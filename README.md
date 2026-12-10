@@ -1,6 +1,6 @@
 # SideStick
 
-**SideStick your sims.**
+**"SideStick your sims"**
 
 SideStick is a joystick remapper for Windows, built for flight and space sims. It reads your sticks, throttles,
 pedals and panels, applies your curves, deadzones, modes and conditions, then hands the result to the game in under
