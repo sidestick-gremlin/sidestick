@@ -47,3 +47,14 @@
 .md-typeset h3 {
   color: var(--md-default-fg-color);
 }
+
+/* The levels' colors (doctor.md "Its colors"): the app's own (crates/gui/src/theme.rs, level()), so the legend shows
+   what the doctor shows. The sign in bold, so a thin sign still carries its color. */
+.md-typeset .level-red { color: #ff2d2d; font-weight: 700; }
+.md-typeset .level-orange { color: #ff9500; font-weight: 700; }
+.md-typeset .level-yellow { color: #e6c84a; font-weight: 700; }
+.md-typeset .level-gray { color: #b4b2a9; font-weight: 700; }
+.md-typeset .level-green { color: #22c55e; font-weight: 700; }
+/* On paper, the yellow and the gray darkened enough to read. */
+[data-md-color-scheme="default"] .md-typeset .level-yellow { color: #a8890f; }
+[data-md-color-scheme="default"] .md-typeset .level-gray { color: #6f6d66; }
