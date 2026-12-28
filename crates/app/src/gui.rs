@@ -264,9 +264,12 @@ pub fn gui(bindings: &Path, on: bool, start_in_tray: bool) -> Result<(), String>
             save_version_seen(seen);
         }
     }
-    let as_usual = updated.is_none();
-    let start_in_tray = as_usual && (start_in_tray || (gui_settings.start_in_tray && !first_run));
-    let on = as_usual && (on || (gui_settings.start_on && !first_run));
+    let (on, start_in_tray) = opens(
+        (on, start_in_tray),
+        (gui_settings.start_on, gui_settings.start_in_tray),
+        first_run,
+        updated.is_some(),
+    );
     gui_settings.start_in_tray = start_in_tray;
     let (engine, gui, commands) = link();
     match updated {
@@ -2571,6 +2574,18 @@ fn set_gui_choice(doc: &mut toml_edit::DocumentMut, choice: &sidestick_gui::mode
     }
 }
 
+/// Whether SideStick opens On and in the tray: `asked` on the command line, or `saved` in the settings (not during first run).
+/// Never right after an update, done or failed: the window, Off.
+fn opens(asked: (bool, bool), saved: (bool, bool), first_run: bool, updated: bool) -> (bool, bool) {
+    match updated {
+        true => (false, false),
+        false => (
+            asked.0 || (saved.0 && !first_run),
+            asked.1 || (saved.1 && !first_run),
+        ),
+    }
+}
+
 /// The opening words of this version don't show again.
 fn save_version_seen(version: &str) {
     if let Err(e) = edit_settings(|doc| {
@@ -2835,6 +2850,32 @@ fn import_now(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whatever the settings and the command line ask: a new version never takes the controls by itself.
+    #[test]
+    fn right_after_an_update_it_opens_off_in_its_window() {
+        let all = (true, true);
+        let none = (false, false);
+        for first_run in [false, true] {
+            assert_eq!(opens(all, all, first_run, true), none);
+        }
+        assert_eq!(opens(none, all, false, false), all);
+        assert_eq!(opens(none, all, true, false), none, "first run: the doctor");
+        assert_eq!(opens(all, none, true, false), all, "asked by hand");
+        assert_eq!(opens(none, none, false, false), none);
+    }
+
+    #[test]
+    fn the_updates_choices_are_saved() {
+        use sidestick_gui::model::GuiChoice;
+        let out = with("format = 1\n", |d| {
+            set_gui_choice(d, &GuiChoice::CheckAtStart(true));
+            set_gui_choice(d, &GuiChoice::SkipUpdate("0.9.2".into()));
+        });
+        let gui = sidestick_core::config::parse_settings(&out).unwrap().gui;
+        assert!(gui.check_at_start, "{out}");
+        assert_eq!(gui.skip_update.as_deref(), Some("0.9.2"));
+    }
 
     /// A section of the wrong type (a hand edit) is left as it is, never a panic.
     #[test]
