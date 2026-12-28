@@ -19,6 +19,8 @@ mod addon_zip;
 #[cfg(windows)]
 mod addons;
 #[cfg(windows)]
+mod app_update;
+#[cfg(windows)]
 mod backup;
 #[cfg(windows)]
 mod bindings;
@@ -297,6 +299,27 @@ enum Command {
         #[arg(long)]
         pid: u32,
     },
+    /// A new version, started by the one it replaces (not for the user): it runs on this PC. Never changes.
+    #[command(hide = true)]
+    UpdateReady,
+    /// The same, once the old version has quit: puts its files in place, then opens SideStick. Its arguments never change,
+    /// only grow: an older SideStick passes them.
+    #[command(hide = true)]
+    UpdateAfter {
+        /// The exe to replace
+        #[arg(long)]
+        exe: PathBuf,
+        /// The SideStick that quits
+        #[arg(long)]
+        pid: u32,
+        /// Its version
+        #[arg(long)]
+        from: String,
+    },
+    /// A test build: this exe replaced by a zip's, never checked against a signed file.
+    #[cfg(all(windows, feature = "practice"))]
+    #[command(hide = true)]
+    UpdateFrom { zip: PathBuf },
     /// Exchange two vJoy devices in a profile, for when a game renumbers its joysticks (Star Citizen's js1 /
     /// js2): what went to vJoy A goes to vJoy B and the other way round. The old file is kept as .bak (the last 10: .bak … .bak10).
     Swap {
@@ -610,6 +633,14 @@ fn command(command: Command, bindings: &Path) -> ExitCode {
         Command::Export { profile, to } => run_export(bindings, &profile, to.as_deref()),
         Command::Import { file } => run_import(bindings, &file),
         Command::RestoreAfter { zip, pid } => run_restore_after(&zip, pid),
+        #[cfg(windows)]
+        Command::UpdateReady => ExitCode::from(app_update::READY),
+        #[cfg(windows)]
+        Command::UpdateAfter { exe, pid, from } => app_update::run_after(&exe, pid, &from),
+        #[cfg(not(windows))]
+        Command::UpdateReady | Command::UpdateAfter { .. } => ExitCode::FAILURE,
+        #[cfg(all(windows, feature = "practice"))]
+        Command::UpdateFrom { zip } => run_update_from(&zip),
         Command::Swap {
             profile,
             a,
@@ -1244,6 +1275,17 @@ fn run_restore(_zip: &Path) -> ExitCode {
     ExitCode::FAILURE
 }
 
+#[cfg(all(windows, feature = "practice"))]
+fn run_update_from(zip: &Path) -> ExitCode {
+    let done = (|| {
+        let data = std::fs::read(zip).map_err(|e| e.to_string())?;
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let ready = app_update::prepare(&data, &exe).map_err(|e| format!("{e:?}"))?;
+        ready.go().map_err(|e| format!("{e:?}"))
+    })();
+    report("update-from", done)
+}
+
 #[cfg(windows)]
 fn run_export(bindings: &Path, what: &str, to: Option<&Path>) -> ExitCode {
     let result = (|| -> Result<(), String> {
@@ -1520,6 +1562,25 @@ mod windowed_tests {
         attaches(&Cli::try_parse_from(
             std::iter::once("SideStick").chain(args.iter().copied()),
         ))
+    }
+
+    /// What an older SideStick starts a new one with: these words never change.
+    #[test]
+    fn an_older_sidestick_can_start_this_one_for_an_update() {
+        let args = |a: &[&str]| {
+            Cli::try_parse_from(std::iter::once("SideStick").chain(a.iter().copied())).is_ok()
+        };
+        assert!(args(&["update-ready"]));
+        let exe = r"D:\SideStick\SideStick.exe";
+        assert!(args(&[
+            "update-after",
+            "--exe",
+            exe,
+            "--pid",
+            "42",
+            "--from",
+            "0.9.1"
+        ]));
     }
 
     #[test]

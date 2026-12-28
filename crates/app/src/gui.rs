@@ -246,8 +246,17 @@ pub fn gui(bindings: &Path, on: bool, start_in_tray: bool) -> Result<(), String>
     if let Err(e) = crate::pretend::start() {
         eprintln!("SIDESTICK_DOCTOR_FAKE doesn't read: {e}");
     }
-    let start_in_tray = start_in_tray || (gui_settings.start_in_tray && !first_run);
-    let on = on || (gui_settings.start_on && !first_run);
+    // Just updated, or the update failed: the window, Off, whatever was asked. A new version never takes the controls by itself.
+    let updated = crate::app_update::said();
+    if let Some(outcome) = &updated {
+        // The last session is read before this one's log opens.
+        let _ = crate::last_session::get();
+        crate::session_log::ensure();
+        crate::session_log::note(&format!("update: {outcome:?}"));
+    }
+    let as_usual = updated.is_none();
+    let start_in_tray = as_usual && (start_in_tray || (gui_settings.start_in_tray && !first_run));
+    let on = as_usual && (on || (gui_settings.start_on && !first_run));
     gui_settings.start_in_tray = start_in_tray;
     let (engine, gui, commands) = link();
     // Said at the launch, not only at Switch on: the zoom, the tips and the windows' places aren't saved meanwhile, and
@@ -399,6 +408,8 @@ fn control(bindings: &Path, engine: &EngineSide, commands: &Receiver<Command>, w
     engine.show_home(first);
     sidestick_gui::launch::mark("device view built, home handed over");
     launch.profile_in(engine);
+    // An update's old files, once this version has opened.
+    crate::app_update::clear_later();
     // A probe timed out: the doctor asks again after the calm (it answers then, or the card stays).
     doctor.launched(launch.key().unwrap_or_default(), launch.timed_out());
     let mut last_home = Instant::now();

@@ -67,10 +67,24 @@ fn held(e: &io::Error) -> bool {
 
 /// `fs::rename`, tried again a few times while the file is held.
 pub(crate) fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    rename_within(from, to, RENAME_WAIT * (RENAME_TRIES - 1))
+}
+
+/// The same, tried again for about `most`.
+pub(crate) fn rename_within(from: &Path, to: &Path, most: Duration) -> io::Result<()> {
+    while_held(most, || fs::rename(from, to))
+}
+
+/// Anything done to a file, tried again for about `most` while it's held: a program that still ends lets go in a moment.
+pub(crate) fn while_held<T>(
+    most: Duration,
+    mut what: impl FnMut() -> io::Result<T>,
+) -> io::Result<T> {
+    let last = 1 + most.as_millis() / RENAME_WAIT.as_millis();
     let mut tries = 1;
     loop {
-        match fs::rename(from, to) {
-            Err(e) if held(&e) && tries < RENAME_TRIES => {
+        match what() {
+            Err(e) if held(&e) && tries < last => {
                 tries += 1;
                 std::thread::sleep(RENAME_WAIT);
             }
