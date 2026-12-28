@@ -1,0 +1,256 @@
+//! SideStick's own newer version, as it reads what's out (DESIGN.md "Settings", Updates): one small signed file, checked here
+//! before a word of it is believed, then the zip it names checked against it. The signature, the addresses and the
+//! fingerprint are [`crate::game::addon_list`]'s, with the same keys. Pure: the app downloads, asks and puts in place.
+//!
+//! A file of its own, not an entry of the add-ons' list: there, one wrong entry refuses the whole list, and a slip on an
+//! add-on must never keep SideStick from its update.
+//!
+//! The file: minisign's four lines, an empty line, then this text, whose exact bytes are what's signed.
+//!
+//! ```text
+//! what = "sidestick"              # what this signed text is: the add-ons' list says "addons"
+//! format = 1                      # another shape gets another address and another number
+//! version = "0.9.2"
+//! url = "https://…/v0.9.2/SideStick-0.9.2.zip"
+//! size = 13936959
+//! sha256 = "…"                    # the zip's, 64 hex digits
+//! changes = "…"                   # its last versions' change log
+//! ```
+//!
+//! A field this SideStick doesn't know is ignored. Anything wrong refuses the file: the signing tool reads it with this
+//! same code before it's published.
+
+use serde::Deserialize;
+
+use crate::game::addon_list::{self, MAX_TEXTS, Refused, Source, ZipRefused};
+use crate::game::addon_rows;
+use crate::game::install::compare;
+
+/// What the signed text says it is, and the newest shape of it this SideStick reads.
+const WHAT: &str = "sidestick";
+const FILE_FORMAT: i64 = 1;
+
+/// The most the zip weighs (14 MB today).
+pub const MAX_ZIP: u64 = 60 * 1024 * 1024;
+
+/// Where SideStick's own versions are published. None: this build asks nobody.
+pub const PUBLISHED: Option<Source<'static>> = None;
+
+/// The version that's out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Update {
+    pub version: String,
+    pub url: String,
+    pub size: u64,
+    pub sha256: [u8; 32],
+    /// Its last versions' change log (Markdown).
+    pub changes: String,
+}
+
+/// As written, before its checks.
+#[derive(Deserialize)]
+struct Raw {
+    version: String,
+    url: String,
+    size: u64,
+    sha256: String,
+    changes: String,
+}
+
+impl Update {
+    /// The downloaded file checked and read.
+    pub fn open(file: &[u8], source: &Source) -> Result<Self, Refused> {
+        let text = addon_list::signed_text(file, source.keys, WHAT, FILE_FORMAT)?;
+        let damaged = |why: &str| Refused::Damaged(why.to_string());
+        let raw: Raw = (toml::Value::Table(text).try_into())
+            .map_err(|e: toml::de::Error| damaged(&e.message().replace('\n', " ")))?;
+        if !addon_list::is_version(&raw.version) {
+            return Err(damaged("its version isn't numbers and dots"));
+        }
+        if !addon_list::is_under(&raw.url, source.zips) {
+            return Err(Refused::Elsewhere(raw.url));
+        }
+        if raw.size == 0 || raw.size > MAX_ZIP {
+            return Err(damaged("its zip's size is 0 or over the most"));
+        }
+        if raw.changes.len() > MAX_TEXTS {
+            return Err(Refused::TooBig);
+        }
+        Ok(Self {
+            sha256: addon_list::hex(&raw.sha256)
+                .ok_or_else(|| damaged("its sha256 isn't 64 hex digits"))?,
+            version: raw.version,
+            url: raw.url,
+            size: raw.size,
+            changes: raw.changes,
+        })
+    }
+
+    /// Whether it's newer than the SideStick that asks: never the same again, never back. `tester`: a tester build, which
+    /// comes before the version it carries the number of.
+    pub fn is_newer_than(&self, here: &str, tester: bool) -> bool {
+        let order = compare(Some(&self.version), Some(here));
+        order.is_gt() || (tester && order.is_eq())
+    }
+
+    /// What's new since the version that asks, every one it skipped included.
+    pub fn whats_new(&self, here: &str) -> String {
+        addon_rows::whats_new(&self.changes, Some(here))
+    }
+
+    /// Whether these bytes are the zip we published, checked before it's opened.
+    pub fn check_zip(&self, zip: &[u8]) -> Result<(), ZipRefused> {
+        addon_list::check_bytes(zip, self.size, &self.sha256)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use minisign::{KeyAlgorithm, KeyPair};
+
+    use super::*;
+
+    const ZIPS: &str = "https://example.org/sidestick/releases/download/";
+    const ZIP: &[u8] = b"a zip's bytes";
+    /// [`ZIP`]'s SHA-256.
+    fn sha() -> String {
+        use sha2::{Digest, Sha256};
+        (Sha256::digest(ZIP).iter())
+            .map(|b| format!("{b:02x}"))
+            .collect()
+    }
+
+    fn file() -> String {
+        format!(
+            "what = \"sidestick\"\nformat = 1\nversion = \"0.9.2\"\nurl = \"{ZIPS}v0.9.2/SideStick-0.9.2.zip\"\n\
+             size = {}\nsha256 = \"{}\"\nchanges = \"\"\"\n## SideStick 0.9.2 (2027-01-20)\n- Two.\n\
+             ## SideStick 0.9.1 (2027-01-10)\n- One.\n## SideStick 0.9.0 (2026-12-28)\n- Zero.\n\"\"\"\n",
+            ZIP.len(),
+            sha()
+        )
+    }
+
+    /// Signed by the right key: what the text itself gives.
+    fn open(text: &str) -> Result<Update, Refused> {
+        let key = KeyPair::generate_unencrypted_keypair(KeyAlgorithm::Ed25519).unwrap();
+        let lines = minisign::sign(None, &key.sk, text.as_bytes(), None, None).unwrap();
+        let file = format!("{}\n\n{text}", lines.into_string().trim_end());
+        open_with(file.as_bytes(), &key.pk.to_base64())
+    }
+
+    fn open_with(file: &[u8], key: &str) -> Result<Update, Refused> {
+        let source = Source {
+            list: "https://example.org/sidestick-1",
+            zips: ZIPS,
+            keys: &[key],
+        };
+        Update::open(file, &source)
+    }
+
+    /// The file with one piece changed (it must be there).
+    fn with(from: &str, to: &str) -> Result<Update, Refused> {
+        let text = file();
+        assert!(text.contains(from), "{from}");
+        open(&text.replacen(from, to, 1))
+    }
+
+    #[test]
+    fn a_file_we_signed_reads() {
+        let u = open(&file()).unwrap();
+        assert_eq!(u.version, "0.9.2");
+        assert_eq!(u.url, format!("{ZIPS}v0.9.2/SideStick-0.9.2.zip"));
+        assert_eq!(u.check_zip(ZIP), Ok(()));
+        assert_eq!(u.check_zip(&ZIP[1..]), Err(ZipRefused::Size));
+        let mut bad = ZIP.to_vec();
+        bad[3] ^= 1;
+        assert_eq!(u.check_zip(&bad), Err(ZipRefused::Fingerprint));
+        // What a later one adds is ignored.
+        assert!(with("format = 1\n", "format = 1\nnews = 5\n").is_ok());
+    }
+
+    /// The signature's own cases are the add-ons' list's: here, that nothing gets past it.
+    #[test]
+    fn a_file_we_did_not_sign_is_refused() {
+        let key = || KeyPair::generate_unencrypted_keypair(KeyAlgorithm::Ed25519).unwrap();
+        let (ours, other) = (key(), key());
+        let lines = minisign::sign(None, &other.sk, file().as_bytes(), None, None).unwrap();
+        let signed = format!("{}\n\n{}", lines.into_string().trim_end(), file());
+        let (ours, other) = (ours.pk.to_base64(), other.pk.to_base64());
+        assert!(open_with(signed.as_bytes(), &other).is_ok());
+        assert_eq!(
+            open_with(signed.as_bytes(), &ours),
+            Err(Refused::UnknownKey)
+        );
+        let changed = signed.replace("version = \"0.9.2\"", "version = \"0.9.3\"");
+        assert_eq!(open_with(changed.as_bytes(), &other), Err(Refused::Changed));
+        assert_eq!(
+            open_with(file().as_bytes(), &other),
+            Err(Refused::NotSigned)
+        );
+    }
+
+    #[test]
+    fn the_add_ons_list_and_a_newer_shape_are_refused() {
+        assert_eq!(with("\"sidestick\"", "\"addons\""), Err(Refused::OtherFile));
+        assert_eq!(
+            with("format = 1\n", "format = 2\n"),
+            Err(Refused::NewerFormat)
+        );
+    }
+
+    #[test]
+    fn a_zip_from_elsewhere_is_refused() {
+        let at = format!("{ZIPS}v0.9.2/SideStick-0.9.2.zip");
+        for url in [
+            "https://example.org/other/releases/download/v0.9.2/a.zip",
+            "https://example.org/sidestick/releases/download/../../../other/a.zip",
+            "http://example.org/sidestick/releases/download/v0.9.2/a.zip",
+            "",
+        ] {
+            assert_eq!(with(&at, url), Err(Refused::Elsewhere(url.into())), "{url}");
+        }
+    }
+
+    #[test]
+    fn a_wrong_file_is_refused() {
+        let size = format!("size = {}\n", ZIP.len());
+        let over = format!("size = {}\n", MAX_ZIP + 1);
+        for (from, to) in [
+            ("version = \"0.9.2\"", "version = \"next\""),
+            ("version = \"0.9.2\"\n", ""),
+            (size.as_str(), "size = 0\n"),
+            (&size, "size = -1\n"),
+            (&size, &over),
+            ("sha256 = \"", "sha256 = \"0"),
+            ("changes = ", "change = "),
+        ] {
+            let got = with(from, to);
+            assert!(matches!(got, Err(Refused::Damaged(_))), "{to:?}: {got:?}");
+        }
+        let long = "a".repeat(MAX_TEXTS);
+        assert_eq!(with("- Two.", &long), Err(Refused::TooBig));
+    }
+
+    #[test]
+    fn only_a_newer_one_is_offered() {
+        let u = open(&file()).unwrap();
+        for older in ["0.9.1", "0.9", "0.8.12"] {
+            assert!(u.is_newer_than(older, false), "{older}");
+        }
+        for not in ["0.9.2", "0.9.10", "1.0.0"] {
+            assert!(!u.is_newer_than(not, false), "{not}");
+        }
+        // Its own tester builds come before it, a later version's don't.
+        assert!(u.is_newer_than("0.9.2-t3", true));
+        assert!(!u.is_newer_than("0.9.3-t1", true));
+    }
+
+    #[test]
+    fn whats_new_has_every_version_skipped() {
+        let u = open(&file()).unwrap();
+        let since = u.whats_new("0.9.0");
+        assert!(since.contains("Two.") && since.contains("One.") && !since.contains("Zero."));
+        let last = u.whats_new("0.9.1");
+        assert!(last.contains("Two.") && !last.contains("One."));
+    }
+}

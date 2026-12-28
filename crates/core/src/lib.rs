@@ -23,8 +23,10 @@
 //! - [`level`]: the levels, one ladder from bad to good (red … green), and what each one does.
 //! - [`notice`]: notifications: typed notices, their levels, sounds, merged repeats.
 //! - [`times`]: this PC's default times, what an action at its default follows.
+//! - [`app_update`]: SideStick's own newer version: the signed file that says what's out.
 //! - [`config`]: profile, bindings and settings files (TOML).
 
+pub mod app_update;
 pub mod axis;
 pub mod bindings;
 pub mod brand;

@@ -5254,20 +5254,30 @@ footer, the zoom with Ctrl + / Ctrl -). `settings.toml` stores them all.
   big overlay too, not in the doctor's footer (it only has the first-run lines).
 - **Tutorials**: in the big overlay's Tutorials tab, "?" or F1 (the "column" above is this tab). "Show tutorials" next to "Reset all tutorials" in the Tutorials tab, or a note on the related
   tutorial cards; to try.
-- **Updates** (designed, not built; sketch: [app-update.html](gui/app-update.html)): one check for SideStick and the add-ons, a category of its own in the
+- **Updates** (being built; sketch: [app-update.html](gui/app-update.html)): one check for SideStick and the add-ons, a category of its own in the
   big overlay's Settings: **"Check for updates"** and a box **"Check when SideStick starts"**, off by default (nothing sent unless asked, above): even a
   check shows the user's IP address to GitHub. **Nothing is installed by itself**: it's the user's decision to modify their system.
   - **SideStick's own**: when a check finds a newer version, the title bar gets a blue pill, "Update to x.y.z", beside the version. A click opens
     **what's new since the user's version**, every version they skipped included, to read before updating. Under it: a link to download it from
     GitHub by hand, "Skip this version" (the pill stays away until a newer one), "Later" and "Update".
   - **"Update"** saves the profiles and settings first (as "Back up everything"), downloads the zip, checks it, then closes SideStick and opens the new one. A toast
-    says "SideStick is now x.y.z", with a "What's new" link.
+    says "SideStick is now x.y.z", with a "What's new" link. **It opens Off**, even with "switch on at start" ticked: a new version never takes the controls by
+    itself. No "go back" button: the setup is backed up before and the older zips stay on GitHub, since a new version may write files an old one can't read.
+  - **How it replaces itself**: Windows lets a running exe be renamed, never overwritten. The zip, checked, is unpacked in a folder inside SideStick's own (same
+    disk, and it proves SideStick can write there). **The new exe does the swap**, started from that folder: if Windows won't let it run, it shows before
+    anything has changed. It waits for SideStick and its helper to end, renames the old files aside and moves the new ones in, the exe last. If a step
+    fails, everything is renamed back, the old version opens and says why. Only the names in the zip are touched, a file of the user's stays. The exe keeps the
+    name it has on this PC, so shortcuts and HidHide's tick (it goes by the path) hold. The old files go once the new version has opened.
+  - **A development build never updates itself.** A tester build is offered the version it came before.
   - **While On**, the window opens and reads; Update is grayed: "Switch off to update." An update never cuts the controls in flight.
   - **When it can't**: a file that isn't what we published, no internet, a cancel: said in the window, nothing changed. A folder SideStick can't write
     in: said too, with the download by hand.
   - **The add-ons** keep their rows, their Update and their change logs in Settings › Add-ons (IDEAS.md "The add-ons list in Settings").
-  - **Where it comes from**: a small signed list on our site says what's out; each zip comes from its own repo's releases on GitHub, SideStick's
-    from SideStick's, an add-on's from the add-on's. The signed fingerprint decides whether a file is ours.
+  - **Where it comes from**: two small signed files on our site say what's out, one for SideStick (`crates/core/src/app_update.rs`) and one for the add-ons
+    (`addon_list.rs`), with the same keys. Two, since one wrong entry refuses the add-ons' whole list: a slip on an add-on must never keep SideStick from its
+    update. Each zip comes from its own repo's releases on GitHub, SideStick's from SideStick's, an add-on's from the add-on's. GitHub answers with one
+    redirect to its download servers: followed once, to `https` addresses of `githubusercontent.com` only. The signed fingerprint decides whether a file is ours.
+  - **The check when SideStick starts** runs on a thread of its own once the window is up. One that fails says nothing (the log has it), one asked by a click says why.
 - **Problem report**: a button in the header (it shows the report in full before anything is sent).
 - **The rest, in context**: sounds on the notices' bell (all muted, or one kind off on a notice); UI scale with
   Ctrl + / Ctrl -; new actions' defaults with "Set as default" in the editor; "ask once per layer change", if it

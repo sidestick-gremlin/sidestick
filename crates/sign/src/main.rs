@@ -1,5 +1,6 @@
 //! Our own tool, never shipped: the signed list of add-ons SideStick downloads (`sidestick_core::game::addon_list`), made from
-//! the add-ons' zips and signed with nothing to type. `tools/release.ps1` runs it.
+//! the add-ons' zips, and the signed file of its own newest version (`sidestick_core::app_update`), made from its release
+//! zip. Signed with nothing to type. `tools/release.ps1` runs it.
 //!
 //! The secret key is locked by Windows to this user account (DPAPI): copied to another PC it opens nothing. It's opened in
 //! memory only, never written in clear, printed or logged. Its folder is outside the repos and SideStick's own folder.
@@ -11,6 +12,7 @@ use std::process::ExitCode;
 use clap::{Parser, Subcommand};
 use minisign::{KeyAlgorithm, KeyPair, SecretKeyBox};
 use sha2::{Digest, Sha256};
+use sidestick_core::app_update::{self, Update};
 use sidestick_core::game::addon::Header;
 use sidestick_core::game::addon_list::{List, MAX_ZIP, PUBLISHED, Source};
 use sidestick_core::game::addon_rows::last_versions;
@@ -21,6 +23,9 @@ mod lock;
 /// The key's two files, in its folder.
 const LOCKED: &str = "key.locked";
 const PUBLIC: &str = "key.pub";
+
+/// SideStick's exe, at the root of its zip.
+const APP: &str = "SideStick.exe";
 
 /// How many versions of its change log an add-on's entry carries.
 const VERSIONS: usize = 5;
@@ -60,7 +65,27 @@ enum Does {
     Address,
     /// Checks a published list and its zips, downloaded, as SideStick does.
     Check { list: PathBuf, zips: Vec<PathBuf> },
+    /// Makes and signs the file of SideStick's own newest version from its release zip, then reads it back as SideStick does.
+    App {
+        /// The key's folder.
+        #[arg(long)]
+        key: PathBuf,
+        /// The file to write.
+        #[arg(long)]
+        out: PathBuf,
+        /// For the practice server: where its zip is, down to a "/". Signed for this key alone, not a real file.
+        #[arg(long)]
+        practice: Option<String>,
+        zip: PathBuf,
+    },
+    /// Prints the address of that published file.
+    AppAddress,
+    /// Checks that published file and its zip, downloaded, as SideStick does.
+    AppCheck { file: PathBuf, zip: PathBuf },
 }
+
+/// Nothing published for SideStick itself.
+const NO_APP: &str = "SideStick has no address for its own updates yet";
 
 fn main() -> ExitCode {
     match run(Cli::parse().does) {
@@ -125,7 +150,7 @@ fn run(does: Does) -> Result<String, String> {
             };
             let text = list(&zips, keep.as_deref(), &new, &source)?;
             let locked = std::fs::read(key.join(LOCKED)).map_err(|e| format!("the key: {e}"))?;
-            let file = sign(&text, &lock::open(&locked)?)?;
+            let file = sign(&text, &lock::open(&locked)?, "SideStick's add-ons")?;
             let read = verified(&file, &source, &zips)?;
             // The practice server also serves a wrong one, on purpose.
             if practice.is_none() {
@@ -141,10 +166,120 @@ fn run(does: Does) -> Result<String, String> {
         Does::Check { list, zips } => {
             let source =
                 PUBLISHED.ok_or("SideStick has no address for the add-ons yet (before launch)")?;
-            let file = std::fs::read(&list).map_err(|e| format!("{}: {e}", list.display()))?;
-            verified(&file, &source, &zips).map(|l| format!("good: {}", said(&l)))
+            verified(&read(&list)?, &source, &zips).map(|l| format!("good: {}", said(&l)))
+        }
+        Does::App {
+            key,
+            out,
+            practice,
+            zip,
+        } => {
+            let own = std::fs::read_to_string(key.join(PUBLIC))
+                .map_err(|e| format!("no key in {}: {e}", key.display()))?;
+            let own = [own.trim()];
+            let source = match &practice {
+                Some(zips) => Source {
+                    list: "",
+                    zips,
+                    keys: &own,
+                },
+                None => app_update::PUBLISHED.ok_or(NO_APP)?,
+            };
+            let zip = Zip::read(&zip)?;
+            let text = app(&zip, &source, practice.is_some())?;
+            let locked = std::fs::read(key.join(LOCKED)).map_err(|e| format!("the key: {e}"))?;
+            let file = sign(&text, &lock::open(&locked)?, "SideStick")?;
+            let update = app_verified(&file, &source, &zip)?;
+            std::fs::write(&out, &file).map_err(|e| format!("{}: {e}", out.display()))?;
+            Ok(format!("{}: SideStick {}", out.display(), update.version))
+        }
+        Does::AppAddress => Ok(app_update::PUBLISHED.ok_or(NO_APP)?.list.to_string()),
+        Does::AppCheck { file, zip } => {
+            let source = app_update::PUBLISHED.ok_or(NO_APP)?;
+            app_verified(&read(&file)?, &source, &Zip::read(&zip)?)
+                .map(|u| format!("good: SideStick {}", u.version))
         }
     }
+}
+
+fn read(path: &Path) -> Result<Vec<u8>, String> {
+    std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn sha256(bytes: &[u8]) -> String {
+    (Sha256::digest(bytes).iter())
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// SideStick's release zip: its file's name, its bytes.
+struct Zip {
+    name: String,
+    bytes: Vec<u8>,
+}
+
+impl Zip {
+    fn read(path: &Path) -> Result<Self, String> {
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+        Ok(Self {
+            name: name.ok_or_else(|| format!("{}: not a file", path.display()))?,
+            bytes: read(path)?,
+        })
+    }
+
+    /// Its change log, once the zip is one of ours by its look: the exe and the change log at its root.
+    fn log(&self) -> Result<String, String> {
+        let at = |why: String| format!("{}: {why}", self.name);
+        let mut zip = (zip::ZipArchive::new(std::io::Cursor::new(&self.bytes)))
+            .map_err(|e| at(e.to_string()))?;
+        if zip.index_for_name(APP).is_none() {
+            return Err(at(format!("no {APP}")));
+        }
+        let mut log = String::new();
+        (zip.by_name("CHANGELOG.md").map_err(|e| at(e.to_string()))?)
+            .read_to_string(&mut log)
+            .map_err(|e| at(format!("CHANGELOG.md: {e}")))?;
+        Ok(log)
+    }
+}
+
+/// The text of SideStick's own file. Its version is the one its change log starts with, which the zip's name must say too: a
+/// draft's or a tester build's zip is refused.
+fn app(zip: &Zip, source: &Source, practice: bool) -> Result<String, String> {
+    let changes = last_versions(&zip.log()?, VERSIONS);
+    let version = (changes.lines().next())
+        .and_then(|l| l.strip_prefix("## SideStick ")?.split_once(" (20"))
+        .map(|(version, _)| version)
+        .ok_or_else(|| format!("{}: its change log starts with no dated version", zip.name))?;
+    if zip.name != format!("SideStick-{version}.zip") {
+        return Err(format!(
+            "{}: its change log starts with {version}",
+            zip.name
+        ));
+    }
+    // A GitHub release's file sits under its tag.
+    let folder = match practice {
+        true => String::new(),
+        false => format!("v{version}/"),
+    };
+    let mut file = toml::Table::new();
+    file.insert("what".into(), "sidestick".into());
+    file.insert("format".into(), 1.into());
+    file.insert("version".into(), version.into());
+    let url = format!("{}{folder}{}", source.zips, zip.name);
+    file.insert("url".into(), url.into());
+    file.insert("size".into(), (zip.bytes.len() as i64).into());
+    file.insert("sha256".into(), sha256(&zip.bytes).into());
+    file.insert("changes".into(), changes.into());
+    toml::to_string(&file).map_err(|e| e.to_string())
+}
+
+/// SideStick's own file read back as SideStick reads it, its zip against it.
+fn app_verified(file: &[u8], source: &Source, zip: &Zip) -> Result<Update, String> {
+    let update = Update::open(file, source).map_err(|why| format!("the file: {why:?}"))?;
+    (update.check_zip(&zip.bytes))
+        .map_err(|why| format!("{} isn't the one it names: {why:?}", zip.name))?;
+    Ok(update)
 }
 
 fn said(list: &List) -> String {
@@ -184,19 +319,14 @@ fn outside(path: &Path) -> Result<(), String> {
     }
 }
 
-fn sign(text: &str, secret: &[u8]) -> Result<Vec<u8>, String> {
+/// `comment`: what the signature says it's for, signed too.
+fn sign(text: &str, secret: &[u8], comment: &str) -> Result<Vec<u8>, String> {
     let secret = std::str::from_utf8(secret).map_err(|_| "the key doesn't read")?;
     let key = (SecretKeyBox::from_string(secret)
         .and_then(SecretKeyBox::into_unencrypted_secret_key))
     .map_err(|e| e.to_string())?;
-    let lines = minisign::sign(
-        None,
-        &key,
-        text.as_bytes(),
-        None,
-        Some("SideStick's add-ons"),
-    )
-    .map_err(|e| e.to_string())?;
+    let lines = minisign::sign(None, &key, text.as_bytes(), None, Some(comment))
+        .map_err(|e| e.to_string())?;
     Ok(format!("{}\n\n{text}", lines.into_string().trim_end()).into_bytes())
 }
 
@@ -316,10 +446,6 @@ fn list(
             .file_name()
             .map(|n| n.to_string_lossy())
             .unwrap_or_default();
-        let sum: String = Sha256::digest(&bytes)
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
         let mut one = toml::Table::new();
         one.insert("signature".into(), header.signature.into());
         one.insert("version".into(), version.into());
@@ -332,7 +458,7 @@ fn list(
         }
         one.insert("url".into(), format!("{}{name}", source.zips).into());
         one.insert("size".into(), (bytes.len() as i64).into());
-        one.insert("sha256".into(), sum.into());
+        one.insert("sha256".into(), sha256(&bytes).into());
         one.insert("changes".into(), changes.into());
         addons.push(one);
     }
@@ -448,7 +574,7 @@ mod tests {
             "# X\n\n## MSFS add-on 1.0 (2027-01-01)\n\n- \"One\".\n",
         );
         let first = list(std::slice::from_ref(&old), None, &[], &source).unwrap();
-        let first = sign(&first, secret.as_bytes()).unwrap();
+        let first = sign(&first, secret.as_bytes(), "a test").unwrap();
         let read = verified(&first, &source, std::slice::from_ref(&old)).unwrap();
         assert_eq!(
             read.addons[0].needs_sidestick.as_deref(),
@@ -457,7 +583,7 @@ mod tests {
         assert!(read.addons[0].changes.contains("- \"One\"."));
         // The next one, of a newer format: the older stays for the SideStick that runs only it.
         let text = body(&first).unwrap().replace("format = 11", "format = 10");
-        let first = sign(&text, secret.as_bytes()).unwrap();
+        let first = sign(&text, secret.as_bytes(), "a test").unwrap();
         let new = zip(
             &dir,
             "1.1",
@@ -465,7 +591,7 @@ mod tests {
             "## MSFS add-on 1.1 (2027-02-01)\n\n- Two.\n",
         );
         let next = list(std::slice::from_ref(&new), Some(&first), &[], &source).unwrap();
-        let next = sign(&next, secret.as_bytes()).unwrap();
+        let next = sign(&next, secret.as_bytes(), "a test").unwrap();
         let read = verified(&next, &source, std::slice::from_ref(&new)).unwrap();
         assert_eq!(said(&read), "msfs 1.1 (format 11), msfs 1.0 (format 10)");
         assert!(verified(&first, &source, std::slice::from_ref(&new)).is_err());
@@ -483,7 +609,7 @@ mod tests {
             std::fs::write(&file, text).unwrap();
             let entries = announced(&file)?;
             let text = list(std::slice::from_ref(&new), None, &entries, &source)?;
-            let signed = sign(&text, secret.as_bytes())?;
+            let signed = sign(&text, secret.as_bytes(), "a test")?;
             all_shown(&signed, &source, &entries)?;
             verified(&signed, &source, std::slice::from_ref(&new))
         };
@@ -500,6 +626,66 @@ mod tests {
         let both = good.replace("\"sc\"", "\"msfs\"");
         assert_eq!(said(&make(&both).unwrap()), "msfs 1.1 (format 11)");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// SideStick's own zip, as the release script names it.
+    fn app_zip(name: &str, files: &[(&str, &str)]) -> Zip {
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for (name, data) in files {
+            zip.start_file(*name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zip.write_all(data.as_bytes()).unwrap();
+        }
+        Zip {
+            name: name.to_string(),
+            bytes: zip.finish().unwrap().into_inner(),
+        }
+    }
+
+    #[test]
+    fn sidesticks_own_file_is_made_signed_and_reads_back() {
+        let k = pair().unwrap();
+        let public = k.pk.to_base64();
+        let keys = [public.as_str()];
+        let source = Source {
+            list: "",
+            zips: "https://example.org/releases/download/",
+            keys: &keys,
+        };
+        let log = "# What's new\n\n## SideStick 0.9.2 (2027-01-20)\n\n- \"Two\".\n\n## SideStick 0.9.1 (2027-01-10)\n\n- One.\n";
+        let files = [(APP, "exe"), ("CHANGELOG.md", log)];
+        let good = app_zip("SideStick-0.9.2.zip", &files);
+        let text = app(&good, &source, false).unwrap();
+        let file = sign(&text, secret(&k).unwrap().as_bytes(), "SideStick").unwrap();
+        let update = app_verified(&file, &source, &good).unwrap();
+        assert_eq!(update.version, "0.9.2");
+        assert!(update.url.ends_with("/download/v0.9.2/SideStick-0.9.2.zip"));
+        assert!(update.whats_new("0.9.1").contains("- \"Two\"."));
+        // The practice server has no release folder.
+        let near = app(&good, &source, true).unwrap();
+        assert!(near.contains("/download/SideStick-0.9.2.zip"));
+        // Another zip than the one it names.
+        let other = app_zip("SideStick-0.9.2.zip", &[(APP, "another"), files[1]]);
+        assert!(app_verified(&file, &source, &other).is_err());
+        // The signed file never passes for the add-ons' list.
+        assert!(List::open(&file, &source, &[]).is_err());
+
+        let undated = log.replace("(2027-01-20)", "(not released yet)");
+        for (name, files) in [
+            ("SideStick-0.9.2-draft.zip", &files[..]),
+            ("SideStick-0.9.1.zip", &files),
+            ("SideStick-0.9.2.zip", &files[1..]),
+            ("SideStick-0.9.2.zip", &files[..1]),
+            (
+                "SideStick-0.9.2.zip",
+                &[files[0], ("CHANGELOG.md", &undated)],
+            ),
+        ] {
+            assert!(
+                app(&app_zip(name, files), &source, false).is_err(),
+                "{name}"
+            );
+        }
     }
 
     /// The change logs of the add-ons a SideStick knows come first: what they leave must hold the new one.
@@ -523,7 +709,7 @@ mod tests {
             let log = format!("## MSFS add-on 1.0 (2027-01-01)\n\n- {log}.\n");
             let zip = zip(&dir, "1.0", 11, &log);
             let text = list(std::slice::from_ref(&zip), None, &entries, &source).unwrap();
-            let signed = sign(&text, secret(&k).unwrap().as_bytes()).unwrap();
+            let signed = sign(&text, secret(&k).unwrap().as_bytes(), "a test").unwrap();
             verified(&signed, &source, std::slice::from_ref(&zip)).unwrap();
             all_shown(&signed, &source, &entries)
         };

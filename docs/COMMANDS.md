@@ -927,6 +927,7 @@ $env:SIDESTICK_ADDONS = 'http://127.0.0.1:8099/addons-1'; cargo run --release -p
 ```
 http://127.0.0.1:8099/ in a browser picks how the next downloads go: as published, slow (time for Cancel), not ours, cut, refused.
 The list is made and signed by `cargo run -p sidestick-sign --features practice -- list --key <folder> --practice http://127.0.0.1:8099/ --out <list> <zips>`
+SideStick's own file, the same way from its release zip: `cargo run -p sidestick-sign --features practice -- app --key <folder> --practice http://127.0.0.1:8099/ --out <file> <zip>`
 `--new <file>` adds `[[new]]` entries, the add-ons a SideStick doesn't know yet (ours: `addons/new.toml`): last in the list after a check, with "Get SideStick…".
 (`key <folder>` makes a throwaway key first: only the one in `addon_store.rs` is taken, `PRACTICE_KEY`: put your key's public half there). All of it at once, no window:
 `cargo test -p sidestick-app --features practice practice_server -- --ignored`, with `SIDESTICK_ADDONS` set and the server up.
