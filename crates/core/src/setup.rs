@@ -101,6 +101,7 @@ pub enum Problem {
     DeviceBusy {
         device: DeviceId,
         required: bool,
+        by: HeldBy,
     },
     /// It dropped out this many times this session (3 or more): a port or power to look at. Until "Got it" (live health
     /// takes it over later).
@@ -228,6 +229,15 @@ pub enum Subject {
     Named(String),
     /// A wait that keeps coming: one card per wait.
     Wait(Wait),
+}
+
+/// The other program that holds a device ([`Problem::DeviceBusy`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeldBy {
+    /// Logitech's software, which keeps a Loupedeck with its window closed: quit from its icon near the clock, it lets go.
+    Logitech,
+    /// One we can't name.
+    Other,
 }
 
 /// A wait the doctor counts (DESIGN.md "The doctor", "A wait that keeps coming becomes a finding"): vJoy, HidHide or the

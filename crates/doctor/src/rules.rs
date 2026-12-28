@@ -232,8 +232,12 @@ pub(crate) fn run(check: Check, facts: &Facts, needs: &VjoyNeeds) -> Vec<Finding
                     .map(|d| {
                         let (device, required) = (d.id, d.required);
                         let problem = match d.busy {
-                            true => Problem::DeviceBusy { device, required },
-                            false => Problem::DeviceOffline {
+                            Some(by) => Problem::DeviceBusy {
+                                device,
+                                required,
+                                by,
+                            },
+                            None => Problem::DeviceOffline {
                                 device,
                                 required,
                                 doubt: d.doubt,
@@ -248,6 +252,19 @@ pub(crate) fn run(check: Check, facts: &Facts, needs: &VjoyNeeds) -> Vec<Finding
                         }
                     }),
             )
+            // Held by another program, used by nothing: a user with no device in a profile yet has to know, for the others it's
+            // a gray note.
+            .chain(facts.devices.held_unused.iter().map(|&(device, by)| {
+                let problem = Problem::DeviceBusy {
+                    device,
+                    required: false,
+                    by,
+                };
+                match used.is_empty() {
+                    true => orange(problem),
+                    false => note(problem),
+                }
+            }))
             // Plugged in but hidden from us: HidHide's card has the fix (red there); here one orange line pointing at
             // it, not "offline". With no device used (a new user's start), the game controllers hidden from us.
             .chain({

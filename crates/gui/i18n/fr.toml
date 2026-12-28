@@ -283,6 +283,11 @@ addon_numbers = { one = "{n} nombre", other = "{n} nombres" }
 buttons = { one = "{n} bouton", other = "{n} boutons" }
 hats = { one = "{n} hat", other = "{n} hats" }
 not_found = "Introuvable : est-il branché ?"
+# A Loupedeck another app holds (EDGE_CASES D36): its card's word, beside "used" or "unused", and what to do.
+held_logitech = "pris par l'app de Logitech"
+held_other = "pris par une autre app"
+held_fix_logitech = "Quittez l'app de Logitech depuis son icône près de l'horloge"
+held_fix_other = "Fermez l'autre app qui s'en sert"
 hidden = "caché"
 hidden_fix = "Caché par HidHide → voir le docteur"
 not_hidden_fix = "Pas caché des jeux → HidHide"
@@ -902,7 +907,9 @@ device_offline.optional_title = "{device} : facultatif, pas branché"
 device_offline.optional = "Le reste marche sans lui."
 # A Loupedeck: one program at a time (EDGE_CASES D36).
 device_busy.title = "Une autre application utilise {device}"
-device_busy.detail = "Une seule application peut s'en servir à la fois. Fermez l'autre (le logiciel de Logitech ?) et {app} le prend tout seul."
+device_busy.detail = "Une seule application peut s'en servir à la fois. Fermez l'autre et {app} le prend tout seul."
+device_busy.logitech_title = "L'application de Logitech utilise {device}"
+device_busy.logitech = "Une seule application peut s'en servir à la fois. Quittez celle de Logitech depuis son icône près de l'horloge : fermer sa fenêtre ne suffit pas. {app} le prend ensuite tout seul."
 dropouts.title = "{device} a décroché {n} fois"
 dropouts.detail = "Pendant cette session. Essayez un autre port USB ou un hub alimenté."
 identical.title = "{n} {product} identiques"

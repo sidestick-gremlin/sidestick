@@ -74,6 +74,8 @@ mod hidhide;
 #[cfg(windows)]
 mod hold_key;
 #[cfg(windows)]
+mod holder;
+#[cfg(windows)]
 mod home;
 #[cfg(windows)]
 mod last_session;

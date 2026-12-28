@@ -19,7 +19,7 @@ fn used(n: u128, online: bool, hidden: Option<bool>) -> UsedDevice {
     UsedDevice {
         doubt: false,
         panel: false,
-        busy: false,
+        busy: None,
         id: dev(n),
         required: true,
         online,

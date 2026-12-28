@@ -1554,7 +1554,10 @@ fn card_ui(
     // dropout keeps the card as it is, "offline" in orange: it may come back by itself.
     // An add-on not connected isn't missing: its game closed is the usual case (it keeps its color, like any
     // other); its band says what's wrong.
-    let absent = matches!(card.state, CardState::Gone | CardState::Missing) && card.addon.is_none();
+    let absent = matches!(
+        card.state,
+        CardState::Gone | CardState::Missing | CardState::Held(_)
+    ) && card.addon.is_none();
     if card.used && !absent {
         painter.rect_stroke(
             rect,
@@ -1664,6 +1667,11 @@ fn card_ui(
                 if card.used { alarm } else { muted },
             ),
             CardState::Missing if hidden => (w.get("home.hidden", &[]), orange),
+            // Orange in a profile or not: it's plugged in and does nothing. Not when it's ignored.
+            CardState::Held(by) => (
+                w.get(crate::wording::held_word(by), &[]),
+                if card.not_used { muted } else { orange },
+            ),
             CardState::Missing => (
                 w.get("home.offline", &[]),
                 if card.used { alarm } else { muted },
@@ -1752,6 +1760,11 @@ fn card_ui(
             crate::model::Doubt::Twins => (CardFix::TellApart, level, w.get("home.twin_fix", &[])),
         };
         line_clicked = fix_lines(ui, w, band, vec![line], off);
+    } else if let CardState::Held(by) = card.state
+        && !card.not_used
+    {
+        let text = w.get(crate::wording::held_fix(by), &[]);
+        ui.put(band, theme::Signed::new(Level::Orange, text));
     } else if card.used && card.state == CardState::Gone {
         ui.put(
             band,

@@ -24,7 +24,7 @@ use sidestick_core::level::Level;
 use sidestick_core::notice::Notice;
 use sidestick_core::output::Output;
 use sidestick_core::profile::{ActionKind, Profile};
-use sidestick_core::setup::{AddonProblem, Change, Problem};
+use sidestick_core::setup::{AddonProblem, Change, HeldBy, Problem};
 use sidestick_doctor::facts::{
     AdminFacts, DeviceFacts, HidHideFacts, IdenticalSet, LedFacts, LedKind, UsedDevice, VjoyFacts,
 };
@@ -89,7 +89,7 @@ pub struct Used {
     pub interface: Option<u8>,
     pub serial: bool,
     /// Another program has its port (a Loupedeck's: EDGE_CASES D36).
-    pub busy: bool,
+    pub busy: Option<HeldBy>,
     /// One like it is plugged in, to say which it is ("Which device is this?").
     pub doubt: bool,
 }
@@ -99,6 +99,8 @@ pub struct Used {
 pub struct Ask {
     pub told: Told,
     pub used: Vec<Used>,
+    /// The devices plugged in that the profile doesn't use, held by another program; one ignored never (H14).
+    pub held_unused: Vec<(DeviceId, HeldBy)>,
     /// The devices online: the engine's while On, the device map's while Off.
     pub online: BTreeSet<DeviceId>,
     /// The latest listing: what's plugged in that we can see.
@@ -129,6 +131,8 @@ pub struct Key {
     /// The profile's devices and whether each is needed: ticking one optional checks again at once.
     pub needed: Vec<(DeviceId, bool)>,
     pub online: Vec<DeviceId>,
+    /// The devices another program holds, and which: closed for another one, the words change.
+    pub held: Vec<(DeviceId, HeldBy)>,
     /// The program in front (its pid): a game, or a tool just started.
     pub front: Option<u32>,
     pub vjoy_changing: bool,
@@ -163,8 +167,7 @@ impl Ask {
                         pid: f.map_or(0, |f| f.pid),
                         interface: f.and_then(|f| f.interface),
                         serial: f.is_some_and(|f| f.serial.is_some()),
-                        busy: (f.and_then(|f| f.path.as_deref()))
-                            .is_some_and(sidestick_input::loupedeck::hub::busy),
+                        busy: (f.and_then(|f| f.path.as_deref())).and_then(crate::holder::of),
                         doubt: doubts.any(id),
                     }
                 })
@@ -184,6 +187,12 @@ impl Ask {
                 let label = bindings.get(id)?.both_names();
                 Some((e.reading.instance.clone(), (id, label)))
             })
+            .collect();
+        let held_unused = (map.map.iter())
+            .filter(|(id, _)| !used.iter().any(|u| u.id == *id))
+            .filter(|(id, _)| bindings.get(*id).is_some_and(|b| !b.not_used))
+            .filter(|(_, e)| map.listed.iter().any(|d| d.instance == e.reading.instance))
+            .filter_map(|(id, e)| Some((id, crate::holder::of(&e.reading.instance)?)))
             .collect();
         let need_setup = need_setup(bindings, &online);
         let leds_found = (map.map.iter())
@@ -207,6 +216,7 @@ impl Ask {
                 addons: Default::default(),
             },
             used,
+            held_unused,
             online,
             listed: map.listed.clone(),
             unbound,
@@ -226,6 +236,9 @@ impl Ask {
             profile: profile.map(|p| p.name.clone()),
             needed: profile.map_or_else(Vec::new, needed),
             online: self.online.iter().copied().collect(),
+            held: (self.used.iter().filter_map(|u| Some((u.id, u.busy?))))
+                .chain(self.held_unused.iter().copied())
+                .collect(),
             front: self.game.as_ref().map(|g| g.0),
             vjoy_changing: self.told.vjoy_changing,
             recent: self.recent.iter().copied().collect(),
@@ -490,6 +503,7 @@ impl Probes for AppProbes {
         };
         DeviceFacts {
             used,
+            held_unused: ask.held_unused.clone(),
             hidden_from_us,
             controllers,
             hiding_unsure: (self.config.as_ref()).is_some_and(|c| c.has_unread_entries()),
@@ -957,6 +971,7 @@ fn listed_only(ask: &Ask) -> DeviceFacts {
                 }
             })
             .collect(),
+        held_unused: ask.held_unused.clone(),
         no_answer: true,
         ..Default::default()
     }
@@ -2059,10 +2074,18 @@ pub fn english(problem: &Problem, label: &dyn Fn(DeviceId) -> String) -> String 
             label(*device),
             if *required { "" } else { " (optional)" }
         ),
-        Problem::DeviceBusy { device, .. } => format!(
-            "{} is held by another program: close it (Logitech's software?), SideStick takes it by itself.",
-            label(*device)
-        ),
+        Problem::DeviceBusy { device, by, .. } => {
+            let how = match by {
+                HeldBy::Logitech => {
+                    "Logitech's software: quit it from its icon near the clock (closing its window isn't enough)"
+                }
+                HeldBy::Other => "another program: close it",
+            };
+            format!(
+                "{} is held by {how}, SideStick takes it by itself.",
+                label(*device)
+            )
+        }
         Problem::Dropouts { device, times } => format!(
             "{} dropped out {times} times this session: try another USB port or a powered hub.",
             label(*device)

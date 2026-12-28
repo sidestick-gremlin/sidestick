@@ -282,6 +282,11 @@ addon_numbers = { one = "{n} number", other = "{n} numbers" }
 buttons = { one = "{n} button", other = "{n} buttons" }
 hats = { one = "{n} hat", other = "{n} hats" }
 not_found = "Not found: is it plugged in?"
+# A Loupedeck another app holds (EDGE_CASES D36): its card's word, beside "used" or "unused", and what to do.
+held_logitech = "taken by Logitech's app"
+held_other = "taken by another app"
+held_fix_logitech = "Quit Logitech's app from its icon near the clock"
+held_fix_other = "Close the other app that uses it"
 hidden = "hidden"
 hidden_fix = "Hidden by HidHide → see the doctor"
 not_hidden_fix = "Not hidden from games → HidHide"
@@ -903,7 +908,9 @@ device_offline.optional_title = "{device}: optional, not plugged in"
 device_offline.optional = "The rest works without it."
 # A Loupedeck: one program at a time (EDGE_CASES D36).
 device_busy.title = "Another app is using {device}"
-device_busy.detail = "Only one app can use it at a time. Close the other one (Logitech's software?) and {app} takes it by itself."
+device_busy.detail = "Only one app can use it at a time. Close the other one and {app} takes it by itself."
+device_busy.logitech_title = "Logitech's app is using {device}"
+device_busy.logitech = "Only one app can use it at a time. Quit Logitech's app from its icon near the clock: closing its window isn't enough. {app} then takes it by itself."
 dropouts.title = "{device} dropped out {n} times"
 dropouts.detail = "This session. Try another USB port or a powered hub."
 identical.title = "{n} identical {product}"

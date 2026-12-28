@@ -1694,6 +1694,8 @@ impl Engine {
                     profile: Some(profile.name.clone()),
                     needed: crate::doctor::needed(profile),
                     online: online.iter().copied().collect(),
+                    // While On a device taken is one that went: the engine says it.
+                    held: Vec::new(),
                     // Any program in front, not only a game: a tool started (the LED software) is seen as it comes up.
                     front: front.as_ref().map(|f| f.pid),
                     vjoy_changing: false,
