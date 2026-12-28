@@ -3,7 +3,7 @@
 Each version in a few lines: what's new, what's fixed, the bugs we already know about and the ones we're hunting. No
 need to report a known bug again, unless you have something new on it.
 
-## SideStick 0.9.2 (not released yet)
+## SideStick 0.9.2 (2026-12-28)
 
 **The first add-on is out, for Microsoft Flight Simulator.** Your controllers' LEDs show the aircraft as it is and your controls fly it, with
 nothing to bind in the sim.
