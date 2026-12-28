@@ -159,6 +159,13 @@ pub struct GuiSettings {
     /// Windows' own language (French Windows → French, any other → English). The app writes it.
     #[serde(default)]
     pub language: Option<String>,
+    /// SideStick asks for newer versions, its own and the add-ons', as it starts (DESIGN.md "Settings", Updates). Off by
+    /// default: nothing is asked unless the user wants it.
+    #[serde(default)]
+    pub check_at_start: bool,
+    /// "Skip this version": the title bar says nothing of this one.
+    #[serde(default)]
+    pub skip_update: Option<String>,
 }
 
 /// `[gui] drawing`: see [`GuiSettings::drawing`].
@@ -221,6 +228,8 @@ impl Default for GuiSettings {
             gpu_priority: true,
             hold_key: Self::default_hold_key(),
             last_version_seen: None,
+            check_at_start: false,
+            skip_update: None,
             language: None,
         }
     }

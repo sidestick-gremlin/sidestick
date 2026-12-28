@@ -105,9 +105,10 @@ impl Update {
         order.is_gt() || (tester && order.is_eq())
     }
 
-    /// What's new since the version that asks, every one it skipped included.
-    pub fn whats_new(&self, here: &str) -> String {
-        addon_rows::whats_new(&self.changes, Some(here))
+    /// What's new since the version that asks, every one it skipped included (a tester build reads its own version's too), and
+    /// whether older ones are left out: the file carries as many as fit.
+    pub fn whats_new(&self, here: &str, tester: bool) -> (String, bool) {
+        addon_rows::whats_new_since(&self.changes, Some(here), tester)
     }
 
     /// Whether these bytes are the zip we published, checked before it's opened.
@@ -159,6 +160,8 @@ pub enum Trouble {
     CantReplace { file: String, error: String },
     /// Files couldn't be put back either: the old version's are kept in `folder`.
     NotPutBack { folder: String, error: String },
+    /// Cut on the way (a power cut): each file is whole, the old one or the new one.
+    Cut,
     /// One a newer SideStick wrote.
     #[serde(other)]
     Unknown,
@@ -168,6 +171,11 @@ pub enum Trouble {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "result", rename_all = "snake_case")]
 pub enum Outcome {
+    /// Left before the first file moves, replaced by one of the two others: still there, the update was cut.
+    Started {
+        from: String,
+        to: String,
+    },
     Updated {
         from: String,
         to: String,
@@ -182,6 +190,18 @@ pub enum Outcome {
 impl Outcome {
     pub fn write(&self) -> String {
         toml::to_string(self).unwrap_or_default()
+    }
+
+    /// As the SideStick that finds it says it: a cut update is done when it's the new version that opens (its exe goes last).
+    pub fn settled(self, here: &str) -> Self {
+        match self {
+            Self::Started { from, to } if to == here => Self::Updated { from, to },
+            Self::Started { to, .. } => Self::Failed {
+                to,
+                why: Trouble::Cut,
+            },
+            said => said,
+        }
     }
 
     /// A note that doesn't read still says an update was tried.
@@ -402,6 +422,19 @@ mod tests {
             };
             assert_eq!(Outcome::read(&failed.write()), failed);
         }
+        // Cut before its end: done if the new one is there, not if it's still the old one.
+        let started = Outcome::Started {
+            from: "0.9.1".into(),
+            to: to.clone(),
+        };
+        let started = Outcome::read(&started.write());
+        assert_eq!(started.clone().settled("0.9.2"), done);
+        let cut = Outcome::Failed {
+            to: to.clone(),
+            why: Trouble::Cut,
+        };
+        assert_eq!(started.settled("0.9.1"), cut);
+        assert_eq!(cut.clone().settled("0.9.2"), cut, "only a cut one changes");
         let newer = "result = \"failed\"\nto = \"0.9.2\"\nwhy = \"the_moon\"\nphase = 3\n";
         let why = Trouble::Unknown;
         assert_eq!(Outcome::read(newer), Outcome::Failed { to, why });
@@ -411,9 +444,20 @@ mod tests {
     #[test]
     fn whats_new_has_every_version_skipped() {
         let u = open(&file()).unwrap();
-        let since = u.whats_new("0.9.0");
-        assert!(since.contains("Two.") && since.contains("One.") && !since.contains("Zero."));
-        let last = u.whats_new("0.9.1");
-        assert!(last.contains("Two.") && !last.contains("One."));
+        let heads = |here: &str, tester| {
+            let (text, older) = u.whats_new(here, tester);
+            let versions: Vec<String> = (text.lines())
+                .filter_map(|l| l.strip_prefix("## SideStick "))
+                .map(|l| l[..5].to_string())
+                .collect();
+            (versions.join(" "), older)
+        };
+        assert_eq!(heads("0.9.0", false), ("0.9.2 0.9.1".into(), false));
+        assert_eq!(heads("0.9.1", false), ("0.9.2".into(), false));
+        // A tester build hasn't read the version it became.
+        assert_eq!(heads("0.9.2-t3", true), ("0.9.2".into(), false));
+        assert_eq!(heads("0.9.1-t3", true), ("0.9.2 0.9.1".into(), false));
+        // From before the oldest one the file has: all of them, and that some are missing.
+        assert_eq!(heads("0.8", false), ("0.9.2 0.9.1 0.9.0".into(), true));
     }
 }

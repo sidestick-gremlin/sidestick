@@ -63,47 +63,16 @@ pub(crate) fn show(
 ) {
     let t = |key: &str| w.get(&format!("addon_list.{key}"), &[]);
     let busy = view.checking || view.rows.iter().any(|r| r.busy.is_some());
-    if view.online {
-        ui.horizontal(|ui| {
-            let check = egui::Button::new(t("check"));
-            let check = (ui.add_enabled(!busy && !view.no_network, check))
-                .hint(t("check_hint"))
-                .disabled_hint(match view.no_network {
-                    true => t("no_network"),
-                    false => t("one_at_a_time"),
-                });
-            if check.clicked() {
-                out.push(Command::AddonsCheck);
-            }
-            match (view.checking, view.trouble, view.said) {
-                (true, ..) => {
-                    ui.label(RichText::new(t("checking")).color(DARK.muted));
-                }
-                _ if view.no_network => {
-                    ui.label(RichText::new(t("no_network")).color(DARK.muted));
-                }
-                (_, None, Some(said)) => {
-                    let color = match said {
-                        crate::model::AddonsSaid::UpToDate => DARK.ok,
-                        crate::model::AddonsSaid::Nothing => DARK.muted,
-                    };
-                    ui.label(RichText::new(words::said(w, said)).color(color));
-                }
-                _ => {}
-            }
-        });
-        if let Some(trouble) = view.trouble.filter(|_| !view.checking) {
-            orange(ui, w, &words::trouble(w, trouble), out);
-        }
-    }
     if on {
         ui.label(RichText::new(t("off_first")).color(DARK.faint));
     }
-    for row in &view.rows {
-        ui.separator();
+    for (i, row) in view.rows.iter().enumerate() {
+        if on || i > 0 {
+            ui.separator();
+        }
         one(ui, w, view, row, on, state, out);
     }
-    // News, nothing wrong: no orange. Its button only opens our page, so it works while On too.
+    // News, nothing wrong: no orange. Its button only opens the update's window or our page, so it works while On too.
     for (i, new) in view.fresh.iter().enumerate() {
         ui.separator();
         ui.push_id(("new", i), |ui| {
@@ -112,7 +81,7 @@ pub(crate) fn show(
                 ui.label(RichText::new(t("new")).color(theme::HINT));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui.button(w.get("addon_ask.get_app", &[])).clicked() {
-                        out.push(Command::OpenReleases);
+                        out.push(Command::GetApp);
                     }
                 });
             });
@@ -218,7 +187,7 @@ fn orange(ui: &mut egui::Ui, w: &Words, line: &words::Orange, out: &mut Vec<Comm
     ui.horizontal_wrapped(|ui| {
         ui.add(theme::Signed::new(Level::Orange, line.text.as_str()).wrap());
         if line.get_app && ui.link(w.get("addon_ask.get_app", &[])).clicked() {
-            out.push(Command::OpenReleases);
+            out.push(Command::GetApp);
         }
     });
 }

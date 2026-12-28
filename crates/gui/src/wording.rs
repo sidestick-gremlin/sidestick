@@ -291,6 +291,14 @@ pub fn word(w: &Words, notice: &Notice, label: &dyn Fn(DeviceId) -> String) -> (
             t("restore_failed.title", &[]),
             t("restore_failed.detail", &[("why", why)]),
         ),
+        Notice::AppUpdated { version } => (
+            t("app_updated.title", &[("version", version)]),
+            String::new(),
+        ),
+        Notice::AppNotUpdated { version, why } => (
+            t("app_not_updated.title", &[("version", version)]),
+            crate::app_update_words::why_not(w, why),
+        ),
         Notice::AddonPlaced {
             name, version, how, ..
         } => (
@@ -956,6 +964,13 @@ mod tests {
                 left_out: vec![],
             },
             Notice::RestoreFailed { why: "x".into() },
+            Notice::AppUpdated {
+                version: "0.9.2".into(),
+            },
+            Notice::AppNotUpdated {
+                version: "0.9.2".into(),
+                why: sidestick_core::app_update::Trouble::StillRunning,
+            },
             Notice::AddonRemoved {
                 name: "MSFS".into(),
             },

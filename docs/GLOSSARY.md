@@ -181,6 +181,8 @@ For the commands themselves, see [COMMANDS.md](COMMANDS.md).
 | notifier | `sidestick notifier`, a second `SideStick.exe` that `run` starts for the sounds (later the overlay): it outlives a crash of `run` and says it. |
 | telemetry add-on | Being built (IDEAS.md "Game readers: the shape"): a separate exe for one game (Star Citizen's telemetry, MSFS through SimConnect…), talking to `run` over a local pipe; it shows as a game device on home (its values and states as inputs) and offers game commands. A crash in it never stops the remapping. Our own second exe is the notifier. |
 | signed list (of add-ons) | The file SideStick will download to know which add-ons exist: each one's version, its zip's address, size and fingerprint, signed with our secret key and checked with the public key SideStick carries (IDEAS.md "The add-ons list in Settings"). |
+| signed file (SideStick's own) | The same for SideStick itself: the version that's out, its zip and what's new in it (DESIGN.md "Settings", Updates). |
+| update pill | "Update to 0.9.2" in blue in the title bar: a newer SideStick is out. A click opens what's new in it. |
 | practice server | A small web server of ours that plays our site for the add-ons' downloads (`tools/addons-practice.py` on a PC or a Raspberry Pi), good or misbehaving on demand. Only a test build (`--features practice`) reads it. |
 | new add-on (in the list) | One the signed list names and this SideStick doesn't know: its name, a line and "Get SideStick…", nothing to download (`[[new]]`, `addons/new.toml`). |
 | fingerprint (of a zip) | Its SHA-256: 64 characters made from its bytes, another number altogether if a single byte changes. Not a device's fingerprint. |

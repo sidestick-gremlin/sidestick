@@ -34,6 +34,8 @@ start_on = false
 # Hold inputs (every axis held where it is, to tune a zone or a curve by feel), in game and in the window, only
 # while On. A letter or digit is the key at that place on a QWERTY keyboard (A is Q on AZERTY). Needs Ctrl, Alt or Win.
 hold_key = "Ctrl+Shift+A"
+# Ask for newer versions, SideStick's and the add-ons', each time SideStick starts (off by default: only a click asks).
+check_at_start = false
 
 # How new actions start, per kind (vjoy_button, key, mouse, switch): "Set as default" in a new action's editor
 # writes it here. A kind not listed opens its editor when added. Delete a section to be asked again.

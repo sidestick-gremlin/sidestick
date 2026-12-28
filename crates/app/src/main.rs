@@ -121,6 +121,8 @@ mod trace;
 #[cfg(windows)]
 mod transfer;
 #[cfg(windows)]
+mod update_store;
+#[cfg(windows)]
 mod vendor_front;
 #[cfg(windows)]
 mod vjoy;

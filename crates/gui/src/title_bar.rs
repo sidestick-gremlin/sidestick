@@ -72,6 +72,8 @@ pub enum Click {
     Help,
     /// "Report": the report dialog.
     Report,
+    /// "Update to 0.9.2": the update's window.
+    Update,
 }
 
 /// What the strip drew and was asked this frame.
@@ -199,6 +201,7 @@ pub fn show(
     bar: &mut TitleBar,
     kind: Kind,
     brightness: Option<Level>,
+    update: Option<&str>,
 ) -> Strip {
     let live = kind == Kind::Live;
     let full = matches!(kind, Kind::Main { full: true });
@@ -264,13 +267,17 @@ pub fn show(
                     .size()
                     .x
             };
+            // A newer version is out: its pill, last before the window buttons.
+            let update =
+                (update.filter(|_| full)).map(|v| w.get("title_bar.update", &[("version", v)]));
+            let pill = update.as_deref().map_or(0.0, |t| width(t) + 24.0 + 6.0);
             // What always shows: the sun, the cog, "?", the bug's icon in its pill, the gaps.
             let sun = if brightness.is_some() {
                 ICON + 6.0
             } else {
                 0.0
             };
-            let fixed = sun + ICON * 2.0 + 32.0 + 6.0 * 4.0;
+            let fixed = pill + sun + ICON * 2.0 + 32.0 + 6.0 * 4.0;
             let shown = title_bar_rule::shown(
                 (right.width() - fixed).max(0.0),
                 width(&version) + 12.0,
@@ -282,6 +289,15 @@ pub fn show(
                     .layout(Layout::right_to_left(Align::Center)),
                 |ui| {
                     ui.spacing_mut().item_spacing.x = 6.0;
+                    if let Some(text) = &update {
+                        let clicked = ui
+                            .add_enabled_ui(!blocked, |ui| update_pill(ui, w, text).clicked())
+                            .inner;
+                        if clicked {
+                            strip.click = Some(Click::Update);
+                        }
+                        ui.add_space(4.0);
+                    }
                     // The version opens About: the opening words, what's new first.
                     if shown.version {
                         let live = full && !blocked;
@@ -515,6 +531,27 @@ fn report_pill(ui: &mut egui::Ui, w: &Words, text: &str, word: bool) -> egui::Re
         let at = pos2(icon_rect.right() + 6.0, rect.center().y - g.size().y / 2.0);
         painter.galley(at, g, theme::HINT);
     }
+    response
+}
+
+/// "Update to 0.9.2": the report pill's shape, filled in sky blue, dark words on it.
+fn update_pill(ui: &mut egui::Ui, w: &Words, text: &str) -> egui::Response {
+    let galley =
+        ui.painter()
+            .layout_no_wrap(text.to_owned(), FontId::proportional(13.0), theme::STRIP);
+    let size = vec2(galley.size().x + 24.0, 24.0);
+    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+    let response = response
+        .on_hover_cursor(CursorIcon::PointingHand)
+        .hint(w.get("title_bar.update_hint", &[]));
+    let hot = response.hovered() || response.has_focus();
+    let fill = match hot {
+        true => theme::HINT.lerp_to_gamma(Color32::WHITE, 0.25),
+        false => theme::HINT,
+    };
+    ui.painter().rect_filled(rect, CornerRadius::same(12), fill);
+    let at = rect.center() - galley.size() / 2.0;
+    ui.painter().galley(at, galley, theme::STRIP);
     response
 }
 

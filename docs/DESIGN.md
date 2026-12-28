@@ -4156,7 +4156,7 @@ only where one choice is clearly the better default.
      spreads it into a list, away folds it back (**a click on the folded stack doesn't dismiss**, it spreads it; a click on a
      spread toast dismisses that one);
      (2) **a toast's clock runs only while it can be seen**: among the 3 shown, the window in front and not
-     minimized, the mouse not over the stack (one is never missed behind the game); (3) **one toast that changes
+     minimized, no tutorial's shade over it, the mouse not over the stack (one is never missed behind the game); (3) **one toast that changes
      as things happen** ("Looking for your devices…" → "4 online"), "one toast per story" applied to a wait: **every
      wait does the same**, each wait a story of its own in core. **The waits** (those that end by themselves): "vJoy is being changed", vJoy or a device
      not answering, a device offline → back ("Looking for your devices…" stays silent;
@@ -4176,6 +4176,8 @@ only where one choice is clearly the better default.
      one); its buttons only when the share's toast would ask (Off, no doctor, first run, dialog or setup walk over it), else a click
      puts it away; "Calibrate" opens the doctor's walk
      over its devices; once calibrated, its "fixed" takes its place. **The share's toast stays apart, above the stack**.
+     **On the right, a stack of its own**: Hold inputs' key and what an update of SideStick did, which have nothing to do with the footer's
+     left part. The left side never covers them nor takes their places: after an update, the setup's questions wait on the left.
      **Spreading and folding slide in 150 ms** (eased; the front toast stays put, only the ones behind move). The rest of the movement's feel (a toast arriving, shrinking into
      the bell) is still to try (IDEAS.md "Toasts that stack"). Performance: drawn once, then idle; a redraw only while a toast moves or its clock shows.
      **"Clear"**: a small button right of the column's "Notifications" title, shown only when
@@ -5254,7 +5256,7 @@ footer, the zoom with Ctrl + / Ctrl -). `settings.toml` stores them all.
   big overlay too, not in the doctor's footer (it only has the first-run lines).
 - **Tutorials**: in the big overlay's Tutorials tab, "?" or F1 (the "column" above is this tab). "Show tutorials" next to "Reset all tutorials" in the Tutorials tab, or a note on the related
   tutorial cards; to try.
-- **Updates** (being built; sketch: [app-update.html](gui/app-update.html)): one check for SideStick and the add-ons, a category of its own in the
+- **Updates** (sketch: [app-update.html](gui/app-update.html); nothing is asked until `app_update::PUBLISHED` has an address): one check for SideStick and the add-ons, a category of its own in the
   big overlay's Settings: **"Check for updates"** and a box **"Check when SideStick starts"**, off by default (nothing sent unless asked, above): even a
   check shows the user's IP address to GitHub. **Nothing is installed by itself**: it's the user's decision to modify their system.
   - **SideStick's own**: when a check finds a newer version, the title bar gets a blue pill, "Update to x.y.z", beside the version. A click opens
@@ -5263,6 +5265,11 @@ footer, the zoom with Ctrl + / Ctrl -). `settings.toml` stores them all.
   - **"Update"** saves the profiles and settings first (as "Back up everything"), downloads the zip, checks it, then closes SideStick and opens the new one. A toast
     says "SideStick is now x.y.z", with a "What's new" link. **It opens Off**, even with "switch on at start" ticked: a new version never takes the controls by
     itself. No "go back" button: the setup is backed up before and the older zips stay on GitHub, since a new version may write files an old one can't read.
+    The opening words' "What's new" doesn't come up by itself after it: the user has just read it.
+  - **"Get SideStick…"** (an add-on that needs a newer one) opens the same window. If nothing was checked yet, that click is the check. Nothing newer or no
+    answer: our releases page.
+  - **A failed check** is said beside its button, SideStick's and the add-ons' once when it's the same. A failed update is said in its window, or by a toast
+    when SideStick had closed: the old version, open again, says why.
   - **How it replaces itself** (`crates/app/src/app_update.rs`): Windows never lets a running exe be overwritten. The zip, checked, is unpacked in a folder inside
     SideStick's own, "SideStick update" (same disk, and it proves SideStick can write there). **The new exe does the swap**, started from that folder. It's run
     once before SideStick closes, only to answer: if Windows or an antivirus won't let it run, it shows before anything has changed. Then it waits for
@@ -5270,6 +5277,8 @@ footer, the zoom with Ctrl + / Ctrl -). `settings.toml` stores them all.
     last: at any moment, a power cut included, every file is there, old or new, and `SideStick.exe` opens. A file another program holds is waited for, 10 s at
     most. If a step fails, every file is put back, the old version opens and says why. Only the names in the zip are touched, a file of the user's stays.
     The exe keeps the name it has on this PC, so shortcuts and HidHide's tick (it goes by the path) hold. The old files go once the new version has opened.
+    A note is left before the first file moves: after a power cut, the SideStick that opens finds it, opens Off and says the update was cut (or done, when
+    the new exe was in place already). A SideStick double-clicked meanwhile ends at once: the new one opens by itself.
   - **What one version starts another with never changes**: `update-ready`, `update-after --exe --pid --from` and the note it leaves (`update-result.toml`). An
     older SideStick runs a newer one's exe, and may read its note after a failure: they only grow.
   - **A development build never updates itself.** A tester build is offered the version it came before.

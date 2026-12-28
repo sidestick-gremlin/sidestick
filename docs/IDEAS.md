@@ -1733,7 +1733,7 @@ The app is open there already, so it does the download, a first step toward the 
    find out. Its "no internet" alone grays nothing, it can be wrong: the click tries. A click that
    fails: an orange line, nothing changed.
 6. **Refused, in orange under the line, nothing changed**: a download that isn't the one we published; a version that needs a newer
-   SideStick ("Get SideStick…" in place of Update).
+   SideStick ("Get SideStick…" in place of Update: it opens SideStick's own update, DESIGN.md "Settings", Updates).
 7. **While On**, all grayed but "Check for updates".
 8. **"Add from a zip…"** stays as a small link, with the dialog of "Adding and updating an add-on": a PC without internet, going back to an
    older one. "Add-ons folder" beside it. "Get add-ons…" and "Refresh" go: the folder is read again each time Settings opens.
@@ -1752,7 +1752,7 @@ The app is open there already, so it does the download, a first step toward the 
     newer SideStick." and **"Get SideStick…"**. No orange: it's news, nothing is wrong. After "Check for updates" only, as nothing is asked by
     itself. In the user's language, in English when that line isn't translated. Only once it's really out, never "coming soon". It's
     text: nothing in it can be downloaded or started. "All up to date" can stay above it: that's about what the user has. The button works
-    while On too, it only opens our page. Once SideStick is updated, its normal row with Add takes over.
+    while On too: it only opens SideStick's own update, or our page. Once SideStick is updated, its normal row with Add takes over.
 
 *Weighed, not kept*: a "Download" on the web page that opens SideStick. It needs an entry in Windows' registry (our guide says we write
 none), the browser asks too and any site could open it.

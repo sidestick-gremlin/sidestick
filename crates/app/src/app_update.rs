@@ -61,7 +61,8 @@ impl Places {
         }
     }
 
-    /// Both folders gone, and the one around them unless something else is in it.
+    /// Both folders gone, and the one around them unless something else is in it. `new` first: while its exe still puts files in
+    /// place it can't go, so `old`, which a failure needs, stays.
     fn clear(&self) -> io::Result<()> {
         for folder in [&self.new, &self.old] {
             match std::fs::remove_dir_all(folder) {
@@ -88,11 +89,33 @@ pub struct Ready {
     exe: PathBuf,
     /// The new one, in the update's folder.
     new: PathBuf,
+    /// The new one runs: the folder is its own now.
+    gone: bool,
+}
+
+/// Given up (cancelled, switched on meanwhile, it wouldn't start): what was unpacked goes.
+impl Drop for Ready {
+    fn drop(&mut self) {
+        if !self.gone {
+            let _ = Places::of(&self.exe).clear();
+        }
+    }
+}
+
+/// Whether SideStick can write in its own folder, tried with the update's folder.
+pub fn can_write(exe: &Path) -> bool {
+    let _in_use = IN_USE.lock().unwrap_or_else(PoisonError::into_inner);
+    let folder = Places::of(exe).all;
+    if folder.is_dir() {
+        return true;
+    }
+    let made = std::fs::create_dir(&folder).is_ok();
+    let _ = std::fs::remove_dir(&folder);
+    made
 }
 
 /// All that comes before SideStick closes. `zip`: checked against the signed file; `exe`: the one that runs. Takes seconds:
 /// never on the window's thread nor the controller's.
-#[cfg_attr(not(feature = "practice"), allow(dead_code))]
 pub fn prepare(zip: &[u8], exe: &Path) -> Result<Ready, Trouble> {
     if !build::updates_itself() && !cfg!(feature = "practice") {
         return Err(Trouble::DevBuild);
@@ -116,13 +139,13 @@ pub fn prepare(zip: &[u8], exe: &Path) -> Result<Ready, Trouble> {
     Ok(Ready {
         exe: exe.to_path_buf(),
         new: at.new.join(EXE),
+        gone: false,
     })
 }
 
 impl Ready {
     /// The new version started: it waits for this process to end. The caller ends it now.
-    #[cfg_attr(not(feature = "practice"), allow(dead_code))]
-    pub fn go(self) -> Result<(), Trouble> {
+    pub fn go(mut self) -> Result<(), Trouble> {
         let started = start(&self.new, self.exe.parent(), |c| {
             c.arg("update-after")
                 .arg("--exe")
@@ -132,15 +155,10 @@ impl Ready {
                 .arg("--from")
                 .arg(build::version());
         });
-        match started {
-            Ok(_) => Ok(()),
-            Err(e) => {
-                let _ = Places::of(&self.exe).clear();
-                Err(Trouble::WontRun {
-                    error: e.to_string(),
-                })
-            }
-        }
+        self.gone = started.is_ok();
+        started.map(|_| ()).map_err(|e| Trouble::WontRun {
+            error: e.to_string(),
+        })
     }
 }
 
@@ -261,16 +279,25 @@ pub fn run_after(exe: &Path, pid: u32, from: &str) -> ExitCode {
         eprintln!("update-after: only SideStick's own update starts it");
         return ExitCode::FAILURE;
     }
+    // A double-click meanwhile (its window is gone for a few seconds) ends at once.
+    let updating = sidestick_gui::single::Update::mark();
     wait_for(pid, WINDOW_WAIT);
     let since = Instant::now();
     while !others(exe).is_empty() && since.elapsed() < OTHERS_WAIT {
         std::thread::sleep(Duration::from_millis(100));
     }
+    let to = build::version();
     let done = match others(exe).is_empty() {
-        true => put(&at, exe.file_name().unwrap_or(OsStr::new(EXE)), held_rename),
+        true => {
+            // Found by the next launch if a power cut stops this one: it opens Off too.
+            leave(&Outcome::Started {
+                from: from.to_string(),
+                to: to.clone(),
+            });
+            put(&at, exe.file_name().unwrap_or(OsStr::new(EXE)), held_rename)
+        }
         false => Err(Trouble::StillRunning),
     };
-    let to = build::version();
     let failed = |why: Trouble| Outcome::Failed {
         to: to.clone(),
         why,
@@ -282,6 +309,7 @@ pub fn run_after(exe: &Path, pid: u32, from: &str) -> ExitCode {
                 from: from.to_string(),
                 to: to.clone(),
             });
+            drop(updating);
             match open() {
                 Ok(_) => true,
                 Err(e) => {
@@ -298,6 +326,7 @@ pub fn run_after(exe: &Path, pid: u32, from: &str) -> ExitCode {
         }
         Err(why) => {
             leave(&failed(why));
+            drop(updating);
             let _ = open();
             false
         }
@@ -480,7 +509,7 @@ fn leave(outcome: &Outcome) {
 pub fn said() -> Option<Outcome> {
     let text = std::fs::read_to_string(note()).ok()?;
     let _ = std::fs::remove_file(note());
-    Some(Outcome::read(&text))
+    Some(Outcome::read(&text).settled(&build::version()))
 }
 
 /// This SideStick has opened: the update's folder goes, on a thread of its own (the new exe may still be ending in it). Files

@@ -133,13 +133,21 @@ pub fn row<'a>(signature: &str, found: &'a [Found], list: Option<&'a List>) -> R
 /// What's new since the user's version, from a change log whose headings say each one's ("## MSFS add-on 0.9 (2026-12-24)"):
 /// the sections of the versions after it. Theirs not among them, or none: all of them.
 pub fn whats_new(log: &str, since: Option<&str>) -> String {
+    whats_new_since(log, since, false).0
+}
+
+/// The same, and whether the log stops before the user's version (some they skipped aren't in it). `its_own`: their version's
+/// section too, a tester build's, which comes before the version it carries the number of.
+pub fn whats_new_since(log: &str, since: Option<&str>, its_own: bool) -> (String, bool) {
     let sections = sections(log);
     let against = |v: &str| compare(Some(v), since);
     let among = sections.iter().any(|(v, _)| against(v).is_eq());
-    (sections.into_iter())
-        .filter(|(v, _)| !among || against(v).is_gt())
+    let stops = !among && sections.iter().all(|(v, _)| against(v).is_gt());
+    let text = (sections.into_iter())
+        .filter(|(v, _)| !among || against(v).is_gt() || (its_own && against(v).is_eq()))
         .map(|(_, text)| text)
-        .collect()
+        .collect();
+    (text, stops)
 }
 
 /// The newest `most` versions' sections, for the signed list: never the whole file.
@@ -148,6 +156,18 @@ pub fn last_versions(log: &str, most: usize) -> String {
         .take(most)
         .map(|(_, text)| text)
         .collect()
+}
+
+/// The newest versions' sections, as many as weigh `most` bytes together.
+pub fn versions_within(log: &str, most: usize) -> String {
+    let mut out = String::new();
+    for (_, text) in sections(log) {
+        if out.len() + text.len() > most {
+            break;
+        }
+        out.push_str(&text);
+    }
+    out
 }
 
 /// A change log's versions with their text, in the file's order (the newest first).

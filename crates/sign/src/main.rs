@@ -14,8 +14,8 @@ use minisign::{KeyAlgorithm, KeyPair, SecretKeyBox};
 use sha2::{Digest, Sha256};
 use sidestick_core::app_update::{self, Update};
 use sidestick_core::game::addon::Header;
-use sidestick_core::game::addon_list::{List, MAX_ZIP, PUBLISHED, Source};
-use sidestick_core::game::addon_rows::last_versions;
+use sidestick_core::game::addon_list::{List, MAX_TEXTS, MAX_ZIP, PUBLISHED, Source};
+use sidestick_core::game::addon_rows::{last_versions, versions_within};
 use sidestick_core::game::install::{self, Entry, LIST_FILE, Plan};
 
 mod lock;
@@ -246,7 +246,8 @@ impl Zip {
 /// The text of SideStick's own file. Its version is the one its change log starts with, which the zip's name must say too: a
 /// draft's or a tester build's zip is refused.
 fn app(zip: &Zip, source: &Source, practice: bool) -> Result<String, String> {
-    let changes = last_versions(&zip.log()?, VERSIONS);
+    // As many versions as fit: someone who skipped a lot of them reads them all.
+    let changes = versions_within(&zip.log()?, MAX_TEXTS);
     let version = (changes.lines().next())
         .and_then(|l| l.strip_prefix("## SideStick ")?.split_once(" (20"))
         .map(|(version, _)| version)
@@ -660,7 +661,7 @@ mod tests {
         let update = app_verified(&file, &source, &good).unwrap();
         assert_eq!(update.version, "0.9.2");
         assert!(update.url.ends_with("/download/v0.9.2/SideStick-0.9.2.zip"));
-        assert!(update.whats_new("0.9.1").contains("- \"Two\"."));
+        assert!(update.whats_new("0.9.1", false).0.contains("- \"Two\"."));
         // The practice server has no release folder.
         let near = app(&good, &source, true).unwrap();
         assert!(near.contains("/download/SideStick-0.9.2.zip"));

@@ -281,7 +281,7 @@ fn window(
     let mix = handle.mix();
     let mut jump = None;
     if let Ok(mut bar) = bar.lock() {
-        crate::title_bar::show(ui, w, &mut bar, crate::title_bar::Kind::Live, None);
+        crate::title_bar::show(ui, w, &mut bar, crate::title_bar::Kind::Live, None, None);
     }
     header(ui, w, &mix, off);
     egui::CentralPanel::default()
