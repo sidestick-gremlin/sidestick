@@ -20,6 +20,7 @@ use sidestick_core::notice::Notice;
 use sidestick_core::output::{VJoyAxis, VJoyButton, VJoyHat};
 use sidestick_core::park::Preview;
 use sidestick_core::profile::{ItemId, ModeId};
+use sidestick_core::setup::HeldBy;
 use sidestick_core::stack_edit::StackAt;
 
 use sidestick_core::level::Level;
@@ -774,6 +775,8 @@ pub enum CardState {
     Gone,
     /// Off, not plugged in.
     Missing,
+    /// Plugged in, but another program holds it and only one can (a Loupedeck: EDGE_CASES D36).
+    Held(HeldBy),
 }
 
 impl CardState {
@@ -787,7 +790,8 @@ impl CardState {
     pub fn level(self, optional: bool) -> Level {
         match self {
             Self::Online => Level::Green,
-            Self::Dropout => Level::Orange,
+            // The user's other app may well be wanted: never red.
+            Self::Dropout | Self::Held(_) => Level::Orange,
             Self::Missing if optional => Level::Gray,
             Self::Gone if optional => Level::Orange,
             Self::Gone | Self::Missing => Level::Red,

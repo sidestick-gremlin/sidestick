@@ -632,8 +632,11 @@ impl Home {
                 }
             }
         }
+        let held =
+            |id: DeviceId| (map.map.get(id)).and_then(|e| crate::holder::of(&e.reading.instance));
         let state_of = |id: DeviceId| match (online.contains(&id), on, gone.contains(&id)) {
             (true, _, _) => CardState::Online,
+            _ if let Some(by) = held(id) => CardState::Held(by),
             (false, false, _) => CardState::Missing,
             (false, true, _) if never.contains(&id) => CardState::Missing,
             (false, true, true) => CardState::Gone,

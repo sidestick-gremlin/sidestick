@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use sidestick_core::input::{Axis, DeviceId};
 use sidestick_core::output::{Output, VJoyId};
+use sidestick_core::setup::HeldBy;
 pub use sidestick_core::setup::Holder;
 
 /// Everything the light check looks at, gathered once per run.
@@ -128,6 +129,9 @@ pub enum HidHideFacts {
 pub struct DeviceFacts {
     /// The devices the active profile uses (empty with no profile).
     pub used: Vec<UsedDevice>,
+    /// Devices plugged in that no part of the profile uses (or no profile), held by another program: a new user reads why theirs
+    /// does nothing.
+    pub held_unused: Vec<(DeviceId, HeldBy)>,
     /// Sets of identical devices with no serial to tell them apart, by product name.
     pub identical: Vec<IdenticalSet>,
     /// Devices that dropped out 3 times or more this session, with how many, not "Got it" since.
@@ -175,7 +179,7 @@ pub struct UsedDevice {
     /// A control panel (a Loupedeck): no game sees it, nothing to hide.
     pub panel: bool,
     /// Another program has it, so we can't read it: said instead of "offline".
-    pub busy: bool,
+    pub busy: Option<HeldBy>,
     /// Not found, but one like it is plugged in: the user says which it is on its card ("Which device is this?").
     pub doubt: bool,
 }

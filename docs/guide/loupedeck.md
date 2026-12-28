@@ -9,14 +9,19 @@ Its screens show what you want: a word on a key, a value beside a knob, a color 
 
 ## Plug it in { #plug }
 
-1. **Close Loupedeck's own software** (Logitech's). Only one app can use the device at a time.
+1. **Quit Loupedeck's own software** (Logitech's) from its icon near the clock: right-click it, then quit. Closing its window
+   isn't enough, it goes on in the background. Only one app can use the device at a time.
 2. Plug it in: it shows on home like your other devices and each key lights up with its number.
 3. Add it to your profile, then **"Pre-map"**, as in [your first profile](first-profile.md).
 
 There's nothing to calibrate and nothing to hide: games never see the Loupedeck itself, only what SideStick sends them.
 
-The doctor says **"Another app is using Loupedeck Live"**? The other software is still running. Close it and SideStick
-takes the device by itself.
+Its card says **"taken by Logitech's app"** or **"taken by another app"**? That software still runs. Quit it and SideStick
+takes the device by itself, within a second or two. SideStick never closes it for you.
+
+**It's back after each restart?** Logitech's software starts with Windows. To stop that: Windows' Settings › **Apps** ›
+**Startup**, then switch **LogiPluginService** off. Leave it on if you use it for another of Logitech's devices: quit it before you
+play instead.
 
 ## What's on it { #inputs }
 

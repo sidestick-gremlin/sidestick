@@ -222,6 +222,7 @@ pub fn helpers(problem: &Problem, check: Check) -> Vec<Helper> {
         | Problem::DeviceBusy {
             device,
             required: true,
+            ..
         } => vec![Helper::NotNeeded(*device), guide],
         Problem::VjoyDisabled => vec![Helper::TurnVjoyOn, guide],
         Problem::VjoyMissing

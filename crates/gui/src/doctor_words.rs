@@ -491,7 +491,7 @@ pub(crate) mod tests {
                     .map(|n| UsedDevice {
                         doubt: false,
                         panel: false,
-                        busy: false,
+                        busy: None,
                         id: id(n),
                         required: n != 3,
                         online: true,

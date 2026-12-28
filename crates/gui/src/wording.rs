@@ -5,7 +5,7 @@ use sidestick_core::game::addon::Refusal;
 use sidestick_core::input::DeviceId;
 use sidestick_core::level::Level;
 use sidestick_core::notice::{Helper, Notice, RepeatHow, StopCause, Unreached};
-use sidestick_core::setup::{AddonProblem, Change, Problem};
+use sidestick_core::setup::{AddonProblem, Change, HeldBy, Problem};
 
 use crate::i18n::Words;
 
@@ -613,10 +613,20 @@ pub fn setup(w: &Words, problem: &Problem, label: &dyn Fn(DeviceId) -> String) -
                 t("device_offline.optional", &[]),
             ),
         },
-        Problem::DeviceBusy { device, .. } => (
-            t("device_busy.title", &[("device", &label(*device))]),
-            t("device_busy.detail", &[]),
-        ),
+        Problem::DeviceBusy { device, by, .. } => {
+            let device = label(*device);
+            let device = [("device", device.as_str())];
+            match by {
+                HeldBy::Logitech => (
+                    t("device_busy.logitech_title", &device),
+                    t("device_busy.logitech", &[]),
+                ),
+                HeldBy::Other => (
+                    t("device_busy.title", &device),
+                    t("device_busy.detail", &[]),
+                ),
+            }
+        }
         // Full keys, for the i18n scan.
         Problem::WaitsKeepComing { wait, times, secs } => {
             use sidestick_core::setup::Wait;
@@ -821,6 +831,22 @@ fn wait_done(problem: &sidestick_core::setup::Problem) -> Option<&'static str> {
         P::DeviceOffline { .. } => "notice.device_back.title",
         _ => return None,
     })
+}
+
+/// A card's word for a device another program holds (its key in the translation files).
+pub fn held_word(by: HeldBy) -> &'static str {
+    match by {
+        HeldBy::Logitech => "home.held_logitech",
+        HeldBy::Other => "home.held_other",
+    }
+}
+
+/// What to do about it, on the card.
+pub fn held_fix(by: HeldBy) -> &'static str {
+    match by {
+        HeldBy::Logitech => "home.held_fix_logitech",
+        HeldBy::Other => "home.held_fix_other",
+    }
 }
 
 #[cfg(test)]
@@ -1141,6 +1167,12 @@ mod tests {
             Problem::DeviceBusy {
                 device: d,
                 required: true,
+                by: HeldBy::Logitech,
+            },
+            Problem::DeviceBusy {
+                device: d,
+                required: false,
+                by: HeldBy::Other,
             },
             Problem::DeviceOffline {
                 device: d,

@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use sidestick_core::input::{Axis, DeviceId};
 use sidestick_core::output::{Output, VJoyAxis, VJoyButton, VJoyHat, VJoyId};
+use sidestick_core::setup::HeldBy;
 use sidestick_doctor::facts::*;
 use sidestick_doctor::report::{Button, Line, Outcome, Status};
 use sidestick_doctor::{
@@ -19,7 +20,7 @@ fn dev(n: u128) -> DeviceId {
 fn used(n: u128) -> UsedDevice {
     UsedDevice {
         panel: false,
-        busy: false,
+        busy: None,
         doubt: false,
         id: dev(n),
         required: true,
@@ -1745,13 +1746,14 @@ fn a_loupedeck_another_app_holds_is_said_so_not_offline() {
             required,
             online: false,
             panel: true,
-            busy: true,
+            busy: Some(HeldBy::Logitech),
             ..used(n)
         });
     }
     let busy = |n, required| Problem::DeviceBusy {
         device: dev(n),
         required,
+        by: HeldBy::Logitech,
     };
     let r = Report::evaluate(&f, &needs());
     assert_eq!(
@@ -1759,6 +1761,28 @@ fn a_loupedeck_another_app_holds_is_said_so_not_offline() {
         [(Level::Red, busy(3, true)), (Level::Gray, busy(4, false))]
     );
     assert_eq!(r.switch_on(), SwitchOn::Refused { anyway: true });
+}
+
+/// With no profile yet, a held Loupedeck is said too: nothing else tells a new user why it does nothing.
+#[test]
+fn a_held_loupedeck_no_profile_uses_is_said_all_the_same() {
+    let mut f = healthy();
+    f.devices.held_unused = vec![(dev(3), HeldBy::Other)];
+    let busy = Problem::DeviceBusy {
+        device: dev(3),
+        required: false,
+        by: HeldBy::Other,
+    };
+    let r = Report::evaluate(&f, &needs());
+    assert_eq!(
+        problems(&r, Check::DevicesOnline),
+        [(Level::Gray, busy.clone())],
+        "the profile's own devices are fine"
+    );
+    assert_eq!(r.switch_on(), SwitchOn::Go);
+    f.devices.used.clear();
+    let r = Report::evaluate(&f, &needs());
+    assert_eq!(problems(&r, Check::DevicesOnline), [(Level::Orange, busy)]);
 }
 
 /// One like it is plugged in, for the user to say on its card: the same levels as offline, told apart so its words don't ask
