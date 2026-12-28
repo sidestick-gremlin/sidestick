@@ -90,6 +90,7 @@ pub const RUNTIME: &[&str] = &[
     "engine-on.txt",
     "leds-in-use.txt",
     "restore-result.txt",
+    "update-result.toml",
 ];
 
 /// Left out of a restore without a word: the session logs and the markers stay as they are here.

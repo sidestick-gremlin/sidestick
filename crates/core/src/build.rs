@@ -31,6 +31,15 @@ pub fn for_everyone() -> bool {
     everyones(TESTER, COMMIT)
 }
 
+/// Whether this build may update itself: the release script made it, for everyone or for a tester. A dev build never does.
+pub fn updates_itself() -> bool {
+    scripted(COMMIT)
+}
+
+fn scripted(commit: Option<&str>) -> bool {
+    commit.is_some_and(|c| !c.is_empty())
+}
+
 fn everyones(tester: Option<&str>, commit: Option<&str>) -> bool {
     let said = |s: Option<&str>| s.is_some_and(|s| !s.is_empty());
     said(commit) && !said(tester)
@@ -81,6 +90,7 @@ mod tests {
         assert!(everyones(Some(""), Some("5a6d95a")));
         assert!(!everyones(Some("t1"), Some("5a6d95a")));
         assert!(!everyones(None, None), "a dev build");
+        assert!(scripted(Some("5a6d95a")) && !scripted(None) && !scripted(Some("")));
         assert!(before_one("0.9.0") && !before_one("1.0.0") && !before_one("10.0.1"));
     }
 }

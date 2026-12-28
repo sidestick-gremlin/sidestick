@@ -20,11 +20,14 @@
 //! A field this SideStick doesn't know is ignored. Anything wrong refuses the file: the signing tool reads it with this
 //! same code before it's published.
 
-use serde::Deserialize;
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
 
 use crate::game::addon_list::{self, MAX_TEXTS, Refused, Source, ZipRefused};
 use crate::game::addon_rows;
-use crate::game::install::compare;
+use crate::game::install::{Entry, compare, plain};
 
 /// What the signed text says it is, and the newest shape of it this SideStick reads.
 const WHAT: &str = "sidestick";
@@ -32,6 +35,15 @@ const FILE_FORMAT: i64 = 1;
 
 /// The most the zip weighs (14 MB today).
 pub const MAX_ZIP: u64 = 60 * 1024 * 1024;
+
+/// The most its files weigh unpacked, and the most of them (41 MB and 117 today, the guide's pages mostly).
+const MAX_UNPACKED: u64 = 300 * 1024 * 1024;
+const MAX_FILES: usize = 2000;
+
+/// The exe's name in the zip. On a PC it keeps the name it has there.
+pub const EXE: &str = "SideStick.exe";
+/// The folder an update works in, inside SideStick's own.
+pub const FOLDER: &str = "SideStick update";
 
 /// Where SideStick's own versions are published. None: this build asks nobody.
 pub const PUBLISHED: Option<Source<'static>> = None;
@@ -101,6 +113,83 @@ impl Update {
     /// Whether these bytes are the zip we published, checked before it's opened.
     pub fn check_zip(&self, zip: &[u8]) -> Result<(), ZipRefused> {
         addon_list::check_bytes(zip, self.size, &self.sha256)
+    }
+}
+
+/// Whether the zip's directory is a SideStick to put in place, no data read: its exe at the root, every name one Windows writes
+/// as it reads, none twice, nothing in the update's own folder.
+pub fn is_sidestick(entries: &[Entry]) -> bool {
+    let mut seen = BTreeSet::new();
+    let mut total: u64 = 0;
+    let files = entries.iter().filter(|e| !e.dir);
+    for e in files {
+        total = total.saturating_add(e.size);
+        let fits = e.rel.as_deref().is_some_and(|p| {
+            let first = p.components().next().map(|c| c.as_os_str());
+            plain(p)
+                && !first.is_some_and(|f| f.eq_ignore_ascii_case(FOLDER))
+                && seen.insert(p.to_string_lossy().replace('\\', "/").to_lowercase())
+        });
+        if !fits || total > MAX_UNPACKED || seen.len() > MAX_FILES {
+            return false;
+        }
+    }
+    entries
+        .iter()
+        .any(|e| !e.dir && e.rel.as_deref() == Some(Path::new(EXE)))
+}
+
+/// Why SideStick is still the version it was. `error`: Windows' own words.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "why", rename_all = "snake_case")]
+pub enum Trouble {
+    /// A development build never updates itself.
+    DevBuild,
+    /// The zip doesn't open or isn't a SideStick.
+    NotSideStick,
+    /// Another SideStick from the same folder runs (a `run` in a terminal, say).
+    StillRunning,
+    /// SideStick's folder can't be written in.
+    CantWrite { file: String, error: String },
+    /// The setup couldn't be backed up first.
+    NoBackup { error: String },
+    /// Windows, or an antivirus, doesn't let the new version run.
+    WontRun { error: String },
+    /// A file couldn't be replaced; every one before it was put back.
+    CantReplace { file: String, error: String },
+    /// Files couldn't be put back either: the old version's are kept in `folder`.
+    NotPutBack { folder: String, error: String },
+    /// One a newer SideStick wrote.
+    #[serde(other)]
+    Unknown,
+}
+
+/// What an update did, left for the SideStick that opens next: the new one, or the old one again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "result", rename_all = "snake_case")]
+pub enum Outcome {
+    Updated {
+        from: String,
+        to: String,
+    },
+    Failed {
+        to: String,
+        #[serde(flatten)]
+        why: Trouble,
+    },
+}
+
+impl Outcome {
+    pub fn write(&self) -> String {
+        toml::to_string(self).unwrap_or_default()
+    }
+
+    /// A note that doesn't read still says an update was tried.
+    pub fn read(text: &str) -> Self {
+        toml::from_str(text).unwrap_or(Self::Failed {
+            to: String::new(),
+            why: Trouble::Unknown,
+        })
     }
 }
 
@@ -243,6 +332,80 @@ mod tests {
         // Its own tester builds come before it, a later version's don't.
         assert!(u.is_newer_than("0.9.2-t3", true));
         assert!(!u.is_newer_than("0.9.3-t1", true));
+    }
+
+    fn entries(names: &[&str]) -> Vec<Entry> {
+        (names.iter())
+            .map(|n| Entry {
+                rel: Some(n.into()),
+                size: 10,
+                dir: n.ends_with('/'),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn only_a_sidestick_is_put_in_place() {
+        let ours = ["guide/", "guide/index.html", "SideStick.exe", "LICENSE"];
+        assert!(is_sidestick(&entries(&ours)));
+        for bad in [
+            "../LICENSE",
+            "C:/LICENSE",
+            "a:b",
+            "guide/INDEX.html",
+            "SideStick update/new/a",
+            "sidestick UPDATE/a",
+        ] {
+            let mut names = ours.to_vec();
+            names.push(bad);
+            assert!(!is_sidestick(&entries(&names)), "{bad}");
+        }
+        assert!(!is_sidestick(&entries(&["guide/index.html"])));
+        assert!(!is_sidestick(&entries(&["SideStick/SideStick.exe"])));
+        let mut out = entries(&ours);
+        out[3].rel = None;
+        assert!(!is_sidestick(&out), "a name out of the zip's own folder");
+        let mut big = entries(&ours);
+        big[3].size = u64::MAX;
+        assert!(!is_sidestick(&big));
+        let names: Vec<String> = (0..MAX_FILES).map(|i| format!("{i}.txt")).collect();
+        let mut many: Vec<&str> = names.iter().map(String::as_str).collect();
+        many.push(EXE);
+        assert!(!is_sidestick(&entries(&many)));
+    }
+
+    /// Written by one version and read by another: these lines never change shape.
+    #[test]
+    fn the_note_reads_back_and_an_older_sidestick_reads_a_newer_ones() {
+        let error = "Access is denied. (os error 5)".to_string();
+        let to = "0.9.2".to_string();
+        let done = Outcome::Updated {
+            from: "0.9.1".into(),
+            to: to.clone(),
+        };
+        assert_eq!(
+            done.write(),
+            "result = \"updated\"\nfrom = \"0.9.1\"\nto = \"0.9.2\"\n"
+        );
+        assert_eq!(Outcome::read(&done.write()), done);
+        let file = r"D:\SideStick\guide\index.html".to_string();
+        for why in [
+            Trouble::StillRunning,
+            Trouble::WontRun {
+                error: error.clone(),
+            },
+            Trouble::CantReplace { file, error },
+        ] {
+            let failed = Outcome::Failed {
+                to: to.clone(),
+                why,
+            };
+            assert_eq!(Outcome::read(&failed.write()), failed);
+        }
+        let newer = "result = \"failed\"\nto = \"0.9.2\"\nwhy = \"the_moon\"\nphase = 3\n";
+        let why = Trouble::Unknown;
+        assert_eq!(Outcome::read(newer), Outcome::Failed { to, why });
+        assert!(matches!(Outcome::read("half a li"), Outcome::Failed { .. }));
     }
 
     #[test]

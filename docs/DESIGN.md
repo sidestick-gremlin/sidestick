@@ -5263,11 +5263,15 @@ footer, the zoom with Ctrl + / Ctrl -). `settings.toml` stores them all.
   - **"Update"** saves the profiles and settings first (as "Back up everything"), downloads the zip, checks it, then closes SideStick and opens the new one. A toast
     says "SideStick is now x.y.z", with a "What's new" link. **It opens Off**, even with "switch on at start" ticked: a new version never takes the controls by
     itself. No "go back" button: the setup is backed up before and the older zips stay on GitHub, since a new version may write files an old one can't read.
-  - **How it replaces itself**: Windows lets a running exe be renamed, never overwritten. The zip, checked, is unpacked in a folder inside SideStick's own (same
-    disk, and it proves SideStick can write there). **The new exe does the swap**, started from that folder: if Windows won't let it run, it shows before
-    anything has changed. It waits for SideStick and its helper to end, renames the old files aside and moves the new ones in, the exe last. If a step
-    fails, everything is renamed back, the old version opens and says why. Only the names in the zip are touched, a file of the user's stays. The exe keeps the
-    name it has on this PC, so shortcuts and HidHide's tick (it goes by the path) hold. The old files go once the new version has opened.
+  - **How it replaces itself** (`crates/app/src/app_update.rs`): Windows never lets a running exe be overwritten. The zip, checked, is unpacked in a folder inside
+    SideStick's own, "SideStick update" (same disk, and it proves SideStick can write there). **The new exe does the swap**, started from that folder. It's run
+    once before SideStick closes, only to answer: if Windows or an antivirus won't let it run, it shows before anything has changed. Then it waits for
+    SideStick, its helper and any other SideStick of that folder to end. Each file is copied aside, then the new one put over it **in one move**, the exe
+    last: at any moment, a power cut included, every file is there, old or new, and `SideStick.exe` opens. A file another program holds is waited for, 10 s at
+    most. If a step fails, every file is put back, the old version opens and says why. Only the names in the zip are touched, a file of the user's stays.
+    The exe keeps the name it has on this PC, so shortcuts and HidHide's tick (it goes by the path) hold. The old files go once the new version has opened.
+  - **What one version starts another with never changes**: `update-ready`, `update-after --exe --pid --from` and the note it leaves (`update-result.toml`). An
+    older SideStick runs a newer one's exe, and may read its note after a failure: they only grow.
   - **A development build never updates itself.** A tester build is offered the version it came before.
   - **While On**, the window opens and reads; Update is grayed: "Switch off to update." An update never cuts the controls in flight.
   - **When it can't**: a file that isn't what we published, no internet, a cancel: said in the window, nothing changed. A folder SideStick can't write

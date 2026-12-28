@@ -116,7 +116,7 @@ pub fn root_of(entries: &[Entry]) -> Result<PathBuf, Why> {
 }
 
 /// A path Windows writes as it reads: folders and a file name, no `..`, no drive or stream (`a:b`), nothing Windows trims.
-fn plain(p: &Path) -> bool {
+pub(crate) fn plain(p: &Path) -> bool {
     p.components().next().is_some()
         && p.components().all(|c| match c {
             Component::Normal(n) => n.to_str().is_some_and(|n| {
