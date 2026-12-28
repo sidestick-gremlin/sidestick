@@ -16,5 +16,3 @@ It follows the order you'll meet things in:
 2. **The setup**: your devices, their LEDs and the checkup.
 3. **Add-ons**: what SideStick reads from your games, Microsoft Flight Simulator first.
 4. **Play**: your first profile, step by step, then how to send us a report.
-
-Stuck on "how do I…?" The [recipes](../RECIPES.md) answer the questions people actually had.

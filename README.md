@@ -100,7 +100,6 @@ Windows 11, Smart App Control blocks unsigned apps outright: the guide explains 
 
 - **The guide**, in the zip and here: [docs/guide](docs/guide/index.md). Start with
   [Before you start](docs/guide/before-you-start.md), then [Your first profile](docs/guide/first-profile.md).
-- **"How do I…?"**: [the recipes](docs/RECIPES.md), the questions people actually had.
 - **Something went wrong**: [send a report](docs/guide/report.md) from the app (the beetle) or write to
   sidestick@ktall.org. [For testers](docs/guide/testers.md) says what helps us most.
 
