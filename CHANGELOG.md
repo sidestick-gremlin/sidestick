@@ -3,7 +3,7 @@
 Each version in a few lines: what's new, what's fixed, the bugs we already know about and the ones we're hunting. No
 need to report a known bug again, unless you have something new on it.
 
-## SideStick 0.9.1 (not released yet)
+## SideStick 0.9.1 (2026-12-28)
 
 **SideStick can now update itself.** This version is the last one to download by hand.
 
