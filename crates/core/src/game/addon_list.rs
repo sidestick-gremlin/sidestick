@@ -87,7 +87,7 @@ pub enum Refused {
     /// Not the bytes that were signed.
     Changed,
     /// Ours, but another kind of file.
-    NotAddons,
+    OtherFile,
     /// Ours, of a shape made for a newer SideStick.
     NewerFormat,
     /// Ours, but it leads to a zip outside [`Source::zips`]: the address.
@@ -164,26 +164,13 @@ struct Raw {
 impl List {
     /// The downloaded file checked and read. `known`: the signatures this SideStick runs.
     pub fn open(file: &[u8], source: &Source, known: &[&str]) -> Result<Self, Refused> {
-        if file.len() > MAX_FILE {
-            return Err(Refused::TooBig);
-        }
-        Self::read(signed(file, source.keys)?, source.zips, known)
+        let file = signed_text(file, source.keys, WHAT, LIST_FORMAT)?;
+        Self::read(&file, source.zips, known)
     }
 
     /// The signed text read. Private: only ever after its signature.
-    fn read(text: &[u8], zips: &str, known: &[&str]) -> Result<Self, Refused> {
+    fn read(file: &toml::Table, zips: &str, known: &[&str]) -> Result<Self, Refused> {
         let damaged = |why: &str| Refused::Damaged(why.to_string());
-        let text = std::str::from_utf8(text).map_err(|_| damaged("not UTF-8"))?;
-        let file: toml::Table =
-            toml::from_str(text).map_err(|e| Refused::Damaged(e.message().to_string()))?;
-        if file.get("what").and_then(toml::Value::as_str) != Some(WHAT) {
-            return Err(Refused::NotAddons);
-        }
-        match file.get("format").and_then(toml::Value::as_integer) {
-            Some(LIST_FORMAT) => {}
-            Some(f) if f > LIST_FORMAT => return Err(Refused::NewerFormat),
-            _ => return Err(damaged("no format this SideStick reads")),
-        }
         let entries = match file.get("addon") {
             None => &[][..],
             Some(toml::Value::Array(a)) => a,
@@ -309,13 +296,42 @@ impl Published {
 
     /// Whether these bytes are the zip we published, checked before it's opened.
     pub fn check_zip(&self, zip: &[u8]) -> Result<(), ZipRefused> {
-        if zip.len() as u64 != self.size {
-            return Err(ZipRefused::Size);
-        }
-        match Sha256::digest(zip)[..] == self.sha256 {
-            true => Ok(()),
-            false => Err(ZipRefused::Fingerprint),
-        }
+        check_bytes(zip, self.size, &self.sha256)
+    }
+}
+
+/// Whether these bytes are the ones a signed size and fingerprint name.
+pub(crate) fn check_bytes(zip: &[u8], size: u64, sha256: &[u8; 32]) -> Result<(), ZipRefused> {
+    if zip.len() as u64 != size {
+        return Err(ZipRefused::Size);
+    }
+    match Sha256::digest(zip)[..] == sha256[..] {
+        true => Ok(()),
+        false => Err(ZipRefused::Fingerprint),
+    }
+}
+
+/// A signed file's text, once one of our keys says it's ours and it is `what` was asked for, in a shape up to `format`.
+pub(crate) fn signed_text(
+    file: &[u8],
+    keys: &[&str],
+    what: &str,
+    format: i64,
+) -> Result<toml::Table, Refused> {
+    if file.len() > MAX_FILE {
+        return Err(Refused::TooBig);
+    }
+    let damaged = |why: &str| Refused::Damaged(why.to_string());
+    let text = std::str::from_utf8(signed(file, keys)?).map_err(|_| damaged("not UTF-8"))?;
+    let file: toml::Table =
+        toml::from_str(text).map_err(|e| Refused::Damaged(e.message().to_string()))?;
+    if file.get("what").and_then(toml::Value::as_str) != Some(what) {
+        return Err(Refused::OtherFile);
+    }
+    match file.get("format").and_then(toml::Value::as_integer) {
+        Some(f) if f == format => Ok(file),
+        Some(f) if f > format => Err(Refused::NewerFormat),
+        _ => Err(damaged("no format this SideStick reads")),
     }
 }
 
@@ -340,7 +356,7 @@ fn signed<'a>(file: &'a [u8], keys: &[&str]) -> Result<&'a [u8], Refused> {
 }
 
 /// `https`, under `zips`, with nothing in the rest that could lead out of it (`..`, `%2e`, `?`, a `\`).
-fn is_under(url: &str, zips: &str) -> bool {
+pub(crate) fn is_under(url: &str, zips: &str) -> bool {
     let plain = |part: &str| {
         !part.is_empty()
             && !part.starts_with('.')
@@ -354,13 +370,13 @@ fn is_under(url: &str, zips: &str) -> bool {
 }
 
 /// "1.10": numbers and dots, as [`super::install::compare`] reads them.
-fn is_version(v: &str) -> bool {
+pub(crate) fn is_version(v: &str) -> bool {
     v.len() <= 40
         && (v.split('.'))
             .all(|p| (1..=9).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_digit()))
 }
 
-fn hex(text: &str) -> Option<[u8; 32]> {
+pub(crate) fn hex(text: &str) -> Option<[u8; 32]> {
     let digits: Option<Vec<u8>> = (text.chars())
         .map(|c| c.to_digit(16).and_then(|d| u8::try_from(d).ok()))
         .collect();
@@ -537,7 +553,7 @@ mod tests {
 
     #[test]
     fn another_file_of_ours_and_a_newer_shape_are_refused() {
-        let not = Err(Refused::NotAddons);
+        let not = Err(Refused::OtherFile);
         assert_eq!(open(&with("\"addons\"", "\"sidestick\"")), not);
         assert_eq!(open(&with("what = \"addons\"\n", "")), not);
         let newer = with("format = 1\n", "format = 2\n");
