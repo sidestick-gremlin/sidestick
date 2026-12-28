@@ -59,7 +59,7 @@ While HidHide's window is open, the card says "HidHide is still open": SideStick
 once its window is closed.
 
 **Moved SideStick's folder?** The whitelist remembers where `SideStick.exe` was. After a move (or a new version
-unzipped somewhere else), put it on the whitelist again from its new place.
+unzipped somewhere else), put it on the whitelist again from its new place. SideStick's [own update](updating.md) keeps it.
 
 ### "… hidden by HidHide"
 

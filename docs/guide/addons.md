@@ -47,7 +47,7 @@ row per add-on, saying where it stands:
 - **"Can't start"**: its program isn't in its folder or isn't the one its list names. **Open the add-ons folder**
   to see what's there or [add it again](#add) from its zip: "Replace it" puts it back.
 - **"Too old for this SideStick"** or **"Needs a newer SideStick"**: the add-on and SideStick don't speak the same
-  version. **Check the web page for updates**, SideStick's and the add-on's.
+  version. **Check for updates** in Settings (the cog at the top right): see [Updating SideStick](updating.md).
 - **"No data from … server"**: the add-on and the game run but the game's server sends nothing. If it lasts (a server
   down until further notice), take the add-on out of your profile for now.
 - **"The profile reads names … doesn't have"**: a typo or a name a game update changed. What reads it stays off

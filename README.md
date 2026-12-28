@@ -46,7 +46,7 @@ with VPC's own deadzones and smoothing off, they never felt that good.
 
 **Your PC stays yours:**
 - No telemetry. Nothing leaves your PC by itself: a report is yours to send and it's shown to you in full before it goes.
-  With your OK, we might check for updates, nothing more.
+  With your OK, it checks for updates, nothing more. It never installs one by itself.
 - HidHide is never touched: you manage it with its own tool. SideStick tells you in plain words what to check.
 - vJoy is yours too. SideStick never installs or updates it. With your OK, it can turn vJoy on, add a virtual joystick or
   make one bigger, never smaller, since vJoy's own configuration tool is hard to use. It asks every time and saves your

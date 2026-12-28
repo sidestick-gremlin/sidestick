@@ -42,6 +42,7 @@ nav:
   - Home: index.md
   - The apps:
       - Before you start: before-you-start.md
+      - Updating SideStick: updating.md
       - The doctor: doctor.md
       - vJoy: vjoy.md
       - HidHide: hidhide.md
