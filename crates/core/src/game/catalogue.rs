@@ -1,6 +1,6 @@
 //! An add-on's catalogue (IDEAS.md "The add-on's catalogue"): every name its game can read and every command it takes, by
 //! the game's own name, with the game's category, in a file the add-on ships beside its `addon.toml` (`catalogue.toml`,
-//! generated: MSFS's by `tools/msfs-catalogue.ps1` from the SDK's docs). It only feeds "Type a name"'s name field:
+//! generated: MSFS's by its repo's `tools/catalogue.ps1`, from the SDK's docs). It only feeds "Type a name"'s name field:
 //! suggestions as the user types, the categories to browse when the field is empty. Game-agnostic: the add-on ships its
 //! list, SideStick draws it.
 //!

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/game-detect", "crates/input", "crates/output", "crates/gui", "crates/doctor", "crates/app", "crates/probe", "crates/sign", "addons/msfs"]
+members = ["crates/core", "crates/game-detect", "crates/input", "crates/output", "crates/gui", "crates/doctor", "crates/app", "crates/probe", "crates/sign"]
 
 [workspace.package]
 version = "0.9.1"

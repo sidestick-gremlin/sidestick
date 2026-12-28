@@ -528,9 +528,9 @@ The first real add-on on step 1's plug (the add-ons folder, the wire, the game d
    C152 and the Volocity `Airplane`, the Cabri G2 `Helicopter`. The fuel capacity was probed for electric aircraft
    and left out: the Volocity carries a token 1 gal, not 0.
 3. **The sim's own life**:
-   the add-on writes every system event and state it gets to **a temporary log file of its own**
-   (`%TEMP%\sidestick-msfs.log`), no wire line; in the end it
-   sends only what proves useful, and the file goes once we know enough. **On the wire and the card**:
+   the add-on writes every system event and state it gets to **a log of its own**
+   (its last two runs, `msfs.log` and `msfs-before.log` in SideStick's logs folder: how a problem on a sim we can't check is understood), no wire line; it
+   sends only what proves useful. **On the wire and the card**:
    SideStick On with the sim not up, or the sim booting: **silent** (no `hello`; the
    card's "Waits for MSFS"), the add-on looking for the sim's process every few seconds before any connect;
    connected: `hello`, the list, then **`quiet menu`** in the menus (a new quiet reason), `quiet loading` while a
@@ -625,10 +625,10 @@ The first real add-on on step 1's plug (the add-ons folder, the wire, the game d
 - **The recorder at our own interface**, above the binding: what the add-on receives (data by name, system events,
   with times), replayed into the pure translation whose output is wire lines; the binding `#[cfg(windows)]`, the
   rest tested off Windows. **Real recordings never enter the repo**: they're replayed by hand on the test PC and more are recorded when a test needs one; the repo keeps the small handmade fixture for CI. Recordings hold aircraft titles only, no paths.
-- **Where it lives**: `addons/msfs` in the workspace, its own exe and zip, its own `LICENSE` with the GPL section 7
-  permission for SimConnect from its first commit. The permission covers what's linked into its exe, so **it writes
+- **Where it lives**: a repo of its own, [sidestick-msfs](https://github.com/sidestick-gremlin/sidestick-msfs), with its own versions and zip and the GPL section 7
+  permission for SimConnect. The permission covers what's linked into its exe, so **it writes
   its wire lines itself and takes `sidestick-core` as a dev-dependency only** (its tests check its output with the
-  link's parser). `cargo deny` with the custom license: a clarification in `deny.toml`. `KNOWN` gets `msfs`.
+  link's parser, from the oldest SideStick it runs with). `KNOWN` gets `msfs`.
 - *The three performance questions*: (1) the number kind's zones on every update (the benchmark profiles get a
   number input with that PR); (2) nothing new in SideStick's threads (the add-on is its own process), at most about
   17 value wakes a second plus state changes, measured by `run --stats`' `game` line; (3) no budget change.
@@ -2171,7 +2171,7 @@ and its `--write`):
   moving, 33 and 34 with one). The benchmark profiles have a set, a hold and a step held; the step skip's walks too.
 
 **As built, the MSFS values** (PR (b) of point 24; tested in MSFS 2020 on the Cessna 172 and the A320neo, all good, the 2 % kept):
-- **One place decides** (`addons/msfs/src/values.rs`, pure, in place of `axes.rs`): axis, "Set to", "Hold at", "Step" and another hand in the sim on one value,
+- **One place decides** (`src/values.rs` in the add-on's repo, pure, in place of `axes.rs`): axis, "Set to", "Hold at", "Step" and another hand in the sim on one value,
   each told who has it now. `simconnect.rs` only sends. "Brakes" is two holds there; `held.rs` keeps the repeats alone.
 - **Per engine**: the general throttle's rules are worked out for each of the four engines, and it goes out as its own single event whenever it alone drives them,
   engine by engine only when one follows something else.
@@ -2906,7 +2906,7 @@ no list.
      fact). **Green to build** with the catalogue's commands, the probe first.
    - **The probe built**: `msfs-names-probe.exe`, an exe of its own in the add-on's crate
      (double-clicked, no arguments; never in the tester zip, `tools/release.ps1` copies by name), its finding and
-     counting in `addons/msfs/src/names.rs` for the names mode to reuse. It tries the four usual `UserCfg.opt` places
+     counting in `src/names.rs` in the add-on's repo for the names mode to reuse. It tries the four usual `UserCfg.opt` places
      (2020 and 2024, Steam and the Store; 2024's from the sim's developer forum) and lists the folders named like the
      sim's, one level; looks for `fs-base` under each of `Official`'s folders (never `Steam` by name, never `Community`),
      else lists two levels under `Official`; a drive's root never walked. For the English file: its size, its first
@@ -2992,7 +2992,7 @@ index links every variable by anchor). What the plan leaves open:
    the field, not in the first.
 7. **The files**: the list in a file of its own beside `addon.toml`, `catalogue.toml` (an older
    build ignores it; `addon.toml` stays readable by hand); the script in PowerShell (no Python needed, no new crate
-   for `cargo deny`), `tools/msfs-catalogue.ps1`; each entry keeps its page and anchor per sim for the ⓘ. No page of
+   for `cargo deny`), `tools/catalogue.ps1` in the add-on's repo; each entry keeps its page and anchor per sim for the ⓘ. No page of
    Microsoft's in the repo, fixtures included (handmade ones), and a test that no entry carries a description.
 8. **Performance**: nothing on the hot path; about 3,000 entries (a few hundred KB) read once when the field first opens,
    a search through them well under a millisecond per key.

@@ -2426,14 +2426,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sidestick-msfs"
-version = "0.9.1"
-dependencies = [
- "sidestick-core",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "sidestick-output"
 version = "0.9.1"
 dependencies = [
