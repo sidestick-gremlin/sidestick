@@ -16,6 +16,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWi
 /// Per logon session: one user's app.
 const APP: &str = "Local\\SideStick-app";
 const OPEN: &str = "Local\\SideStick-open";
+/// Held while a new version puts its files in place.
+const UPDATE: &str = "Local\\SideStick-update";
 
 /// A second launch asked for the window since the last look.
 static ASKED: AtomicBool = AtomicBool::new(false);
@@ -95,11 +97,42 @@ pub fn say_admin_runs(words: &crate::i18n::Words) {
 /// The app runs (its window or the tray), a copy run as admin included: for the CLI commands that must not write the
 /// app's files under it (`restore`). Takes nothing: only looks for the first launch's mutex.
 pub fn running() -> bool {
+    held(APP)
+}
+
+/// SideStick is replacing itself: a launch meanwhile ends at once, the new version opens by itself in a moment.
+pub fn updating() -> bool {
+    held(UPDATE)
+}
+
+/// The mark [`updating`] looks for, gone when dropped or with its process.
+#[derive(Debug)]
+pub struct Update(HANDLE);
+
+impl Update {
+    pub fn mark() -> Self {
+        let name = wide(UPDATE);
+        // SAFETY: a valid, NUL-terminated name, no security attributes.
+        Self(unsafe { CreateMutexW(std::ptr::null(), 0, name.as_ptr()) })
+    }
+}
+
+impl Drop for Update {
+    fn drop(&mut self) {
+        if !self.0.is_null() {
+            // SAFETY: the handle made in `mark`, closed once.
+            unsafe { windows_sys::Win32::Foundation::CloseHandle(self.0) };
+        }
+    }
+}
+
+/// Whether a process holds this mutex.
+fn held(name: &str) -> bool {
     use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ACCESS_DENIED};
     use windows_sys::Win32::System::Threading::OpenMutexW;
     // SYNCHRONIZE, a standard access right (winnt.h): enough to find the mutex.
     const SYNCHRONIZE: u32 = 0x0010_0000;
-    let app = wide(APP);
+    let app = wide(name);
     // SAFETY: a valid, NUL-terminated name; the handle, if any, closed at once.
     unsafe {
         let mutex = OpenMutexW(SYNCHRONIZE, 0, app.as_ptr());

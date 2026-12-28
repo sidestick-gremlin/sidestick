@@ -149,6 +149,7 @@ pub fn why_not(w: &Words, why: &Trouble) -> String {
             "not_put_back",
             &[("folder", folder), ("error", windows(error))],
         ),
+        Trouble::Cut => t("cut", &[]),
         Trouble::Unknown => t("unknown", &[]),
     }
 }
@@ -248,12 +249,14 @@ mod tests {
                     folder: file(),
                     error: error(),
                 },
+                Trouble::Cut,
                 Trouble::Unknown,
             ] {
                 let said = why_not(&w, &why);
                 assert!(
-                    !said.contains("updates.") && !said.contains(['{', '('])
-                        || said.contains("terminal"),
+                    !["updates.", "{", "os error"]
+                        .iter()
+                        .any(|x| said.contains(x)),
                     "{why:?}: {said}"
                 );
             }

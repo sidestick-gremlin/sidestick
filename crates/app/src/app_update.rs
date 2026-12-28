@@ -61,7 +61,8 @@ impl Places {
         }
     }
 
-    /// Both folders gone, and the one around them unless something else is in it.
+    /// Both folders gone, and the one around them unless something else is in it. `new` first: while its exe still puts files in
+    /// place it can't go, so `old`, which a failure needs, stays.
     fn clear(&self) -> io::Result<()> {
         for folder in [&self.new, &self.old] {
             match std::fs::remove_dir_all(folder) {
@@ -278,16 +279,25 @@ pub fn run_after(exe: &Path, pid: u32, from: &str) -> ExitCode {
         eprintln!("update-after: only SideStick's own update starts it");
         return ExitCode::FAILURE;
     }
+    // A double-click meanwhile (its window is gone for a few seconds) ends at once.
+    let updating = sidestick_gui::single::Update::mark();
     wait_for(pid, WINDOW_WAIT);
     let since = Instant::now();
     while !others(exe).is_empty() && since.elapsed() < OTHERS_WAIT {
         std::thread::sleep(Duration::from_millis(100));
     }
+    let to = build::version();
     let done = match others(exe).is_empty() {
-        true => put(&at, exe.file_name().unwrap_or(OsStr::new(EXE)), held_rename),
+        true => {
+            // Found by the next launch if a power cut stops this one: it opens Off too.
+            leave(&Outcome::Started {
+                from: from.to_string(),
+                to: to.clone(),
+            });
+            put(&at, exe.file_name().unwrap_or(OsStr::new(EXE)), held_rename)
+        }
         false => Err(Trouble::StillRunning),
     };
-    let to = build::version();
     let failed = |why: Trouble| Outcome::Failed {
         to: to.clone(),
         why,
@@ -299,6 +309,7 @@ pub fn run_after(exe: &Path, pid: u32, from: &str) -> ExitCode {
                 from: from.to_string(),
                 to: to.clone(),
             });
+            drop(updating);
             match open() {
                 Ok(_) => true,
                 Err(e) => {
@@ -315,6 +326,7 @@ pub fn run_after(exe: &Path, pid: u32, from: &str) -> ExitCode {
         }
         Err(why) => {
             leave(&failed(why));
+            drop(updating);
             let _ = open();
             false
         }
@@ -497,7 +509,7 @@ fn leave(outcome: &Outcome) {
 pub fn said() -> Option<Outcome> {
     let text = std::fs::read_to_string(note()).ok()?;
     let _ = std::fs::remove_file(note());
-    Some(Outcome::read(&text))
+    Some(Outcome::read(&text).settled(&build::version()))
 }
 
 /// This SideStick has opened: the update's folder goes, on a thread of its own (the new exe may still be ending in it). Files

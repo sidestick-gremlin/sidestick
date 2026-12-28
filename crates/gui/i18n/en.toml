@@ -123,7 +123,7 @@ newer_shape = "This {app} is too old to read which version is out. Download the 
 title = "{app} {version} is out"
 have = "You have {version}. What's new since:"
 older = "Older versions: on GitHub."
-how = "{app} closes and opens again, switched off. Your profiles and settings are saved first."
+how = "{app} closes then opens again by itself, switched off. Your profiles and settings are saved first."
 downloading = "Downloading… {percent} %"
 preparing = "Checking it and saving your setup…"
 off_first = "Switch off to update."
@@ -141,6 +141,7 @@ why.no_backup = "Your setup couldn't be saved first: {error} Nothing was changed
 why.wont_run = "Windows won't run the new version: {error} You still have the one from before."
 why.cant_replace = "{file} couldn't be replaced: {error} Everything was put back."
 why.not_put_back = "Some files couldn't be put back: {error} The ones from before are in {folder}."
+why.cut = "The update was cut on the way (a power cut?). {app} still works: update again to finish it."
 why.unknown = "Something went wrong. You still have the version from before."
 
 # "Add or update an add-on…" (IDEAS.md "Adding and updating an add-on"; docs/gui/addon-install.html). {addon}: "MSFS 1.0".

@@ -125,7 +125,7 @@ newer_shape = "Ce {app} est trop ancien pour lire quelle version est sortie. Té
 title = "{app} {version} est sorti"
 have = "Vous avez la {version}. Les nouveautés depuis :"
 older = "Versions plus anciennes : sur GitHub."
-how = "{app} se ferme puis s'ouvre à nouveau, éteint. Vos profils et vos réglages sont sauvegardés avant."
+how = "{app} se ferme puis s'ouvre à nouveau tout seul, éteint. Vos profils et vos réglages sont sauvegardés avant."
 downloading = "Téléchargement… {percent} %"
 preparing = "Vérification et sauvegarde de votre configuration…"
 off_first = "Éteignez pour mettre à jour."
@@ -143,6 +143,7 @@ why.no_backup = "Votre configuration n'a pas pu être sauvegardée avant : {erro
 why.wont_run = "Windows ne laisse pas tourner la nouvelle version : {error} Vous avez toujours celle d'avant."
 why.cant_replace = "{file} n'a pas pu être remplacé : {error} Tout a été remis en place."
 why.not_put_back = "Des fichiers n'ont pas pu être remis en place : {error} Ceux d'avant sont dans {folder}."
+why.cut = "La mise à jour s'est arrêtée en route (une coupure de courant ?). {app} marche toujours : mettez à jour à nouveau pour la finir."
 why.unknown = "Quelque chose n'a pas marché. Vous avez toujours la version d'avant."
 
 # "Add or update an add-on…" (IDEAS.md "Adding and updating an add-on"; docs/gui/addon-install.html). {addon}: "MSFS 1.0".

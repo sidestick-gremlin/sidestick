@@ -189,6 +189,11 @@ fn language_at_launch() -> sidestick_gui::i18n::Language {
 pub fn gui(bindings: &Path, on: bool, start_in_tray: bool) -> Result<(), String> {
     // The language first, every word follows it (the admin message below too).
     sidestick_gui::i18n::set_language(language_at_launch());
+    // SideStick is replacing itself (E7): it opens by itself in a moment. This one would hold the exe it replaces.
+    if sidestick_gui::single::updating() {
+        println!("SideStick is updating itself: it opens in a moment.");
+        return Ok(());
+    }
     // One app per PC (EDGE_CASES E4): a second launch brings the first one's window up and ends.
     match sidestick_gui::single::first() {
         sidestick_gui::single::Launch::First => {}
@@ -277,7 +282,8 @@ pub fn gui(bindings: &Path, on: bool, start_in_tray: bool) -> Result<(), String>
         Some(Outcome::Failed { to, why }) => {
             engine.notice(Notice::AppNotUpdated { version: to, why });
         }
-        None => {}
+        // `said` settles a cut one.
+        Some(Outcome::Started { .. }) | None => {}
     }
     // Said at the launch, not only at Switch on: the zoom, the tips and the windows' places aren't saved meanwhile, and
     // the pre-map proposes nothing.

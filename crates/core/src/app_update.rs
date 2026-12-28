@@ -160,6 +160,8 @@ pub enum Trouble {
     CantReplace { file: String, error: String },
     /// Files couldn't be put back either: the old version's are kept in `folder`.
     NotPutBack { folder: String, error: String },
+    /// Cut on the way (a power cut): each file is whole, the old one or the new one.
+    Cut,
     /// One a newer SideStick wrote.
     #[serde(other)]
     Unknown,
@@ -169,6 +171,11 @@ pub enum Trouble {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "result", rename_all = "snake_case")]
 pub enum Outcome {
+    /// Left before the first file moves, replaced by one of the two others: still there, the update was cut.
+    Started {
+        from: String,
+        to: String,
+    },
     Updated {
         from: String,
         to: String,
@@ -183,6 +190,18 @@ pub enum Outcome {
 impl Outcome {
     pub fn write(&self) -> String {
         toml::to_string(self).unwrap_or_default()
+    }
+
+    /// As the SideStick that finds it says it: a cut update is done when it's the new version that opens (its exe goes last).
+    pub fn settled(self, here: &str) -> Self {
+        match self {
+            Self::Started { from, to } if to == here => Self::Updated { from, to },
+            Self::Started { to, .. } => Self::Failed {
+                to,
+                why: Trouble::Cut,
+            },
+            said => said,
+        }
     }
 
     /// A note that doesn't read still says an update was tried.
@@ -403,6 +422,19 @@ mod tests {
             };
             assert_eq!(Outcome::read(&failed.write()), failed);
         }
+        // Cut before its end: done if the new one is there, not if it's still the old one.
+        let started = Outcome::Started {
+            from: "0.9.1".into(),
+            to: to.clone(),
+        };
+        let started = Outcome::read(&started.write());
+        assert_eq!(started.clone().settled("0.9.2"), done);
+        let cut = Outcome::Failed {
+            to: to.clone(),
+            why: Trouble::Cut,
+        };
+        assert_eq!(started.settled("0.9.1"), cut);
+        assert_eq!(cut.clone().settled("0.9.2"), cut, "only a cut one changes");
         let newer = "result = \"failed\"\nto = \"0.9.2\"\nwhy = \"the_moon\"\nphase = 3\n";
         let why = Trouble::Unknown;
         assert_eq!(Outcome::read(newer), Outcome::Failed { to, why });
