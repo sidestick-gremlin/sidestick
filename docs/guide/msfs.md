@@ -19,7 +19,7 @@ sim runs (see [Add-ons](addons.md)).
 the add-on looks, click **Find it…** and point at `SimConnect.dll`. SideStick keeps that place.
 
 **If something's wrong**, tell us with [a report](report.md). The add-on also writes down what the sim tells it and what it sends:
-`msfs.log` and `msfs-before.log`, its last two runs, in `%APPDATA%\SideStick\logs`. Your name is left out. They stay on your PC unless you
+`msfs.log` and `msfs-before.log`, its last two runs, in `%APPDATA%\SideStick\logs`. The name of your Windows folder is left out. They stay on your PC unless you
 attach them, which helps a lot on MSFS 2024: nobody has checked it yet.
 
 ## Reading more of the sim { #more }
