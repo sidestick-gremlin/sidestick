@@ -1953,8 +1953,8 @@ is hard to build.
 *Clashes between the design and the numbers:*
 6. **Several events move the same thing** (`FLAPS_SET` and `AXIS_FLAPS_SET`, `THROTTLE_SET` and `AXIS_THROTTLE_SET`…). The sketch's
    button is on `THROTTLE_SET`, our axis on `AXIS_THROTTLE_SET`: two controls, so "the axis takes back" (points 5 and 8) would never
-   find its axis. Proposal: **the first list has one event per thing**, for buttons and axes both; its twin stays grayed,
-   "the same as FLAPS_SET". Which one, by the runs:
+   find its axis. **The first list has one event per thing**, for buttons and axes both. Its twin was grayed, "the same as FLAPS_SET"; since then it can be
+   added like any other ("Every control we know…", below). Which one is in the first list, by the runs:
 
    | Thing | Event | Why this one |
    |---|---|---|
@@ -2177,9 +2177,10 @@ and its `--write`):
   engine by engine only when one follows something else.
 - **The ranges the design left open**: speed 0 to 400 kt, vertical speed ±5,000 ft/min, the baro 950 to 1,050 hPa (all as measured), the altitude 0 to 50,000 ft (the
   sketch's). First numbers not in the design: speed 1 and 100 kt, vertical speed 100 and 0, the baro 1 and 1,013, trims 0.2 % and 0.
-- **The throttles are out of `same`**: `AXIS_THROTTLE_SET` and `THROTTLE_SET` (and 1 to 4) are values of their own, as what each moves depends on the aircraft (the A320neo's table above; on the TBM 930 all
-  three move the power alone: COMMUNITY.md).
-- **`same` has the design's twins only**, plus the plain `AILERON_SET`, `ELEVATOR_SET` and `RUDDER_SET` (measured). The `…_METRIC` ones are not twins: another unit, they'd be sent as feet.
+- **Every control we know and can drive is the user's to pick.** No name is held back or grayed as "the same as" another, in this add-on and in the next ones: what each moves depends on the aircraft
+  (`AXIS_MIXTURE_SET` does nothing on the A320neo, `AXIS_ELEV_TRIM_SET` goes the other way there, on the TBM 930 every throttle moves the power alone: COMMUNITY.md). We choose what's in the menus from the start, we
+  say what we measured, we don't decide for them. So MSFS's list has no `same` any more and each of those names is a value of its own. What it replaces: "one event per thing" (point 6 below and above). What it costs: a
+  button and an axis on two names of one thing don't know about each other. The `…_METRIC` ones were never twins: another unit.
 - **What "goes to its rest" gives an axis on the autopilot or the baro** (point 1's rule): 0°, 0 ft, 0 kt, 950 hPa at Off. Nobody is likely to put these on an axis.
 - **A new flight told apart from a menu**: `SimStart` comes for both. After a flight or an aircraft loaded, every axis takes back and is told again (point 19); else only what
   drives now is, so a menu never undoes a button.
