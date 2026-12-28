@@ -19,6 +19,7 @@ nothing to bind in the sim.
 
 - **An update or a restore with SideStick's window minimized**: SideStick closed and didn't open again. If you update from 0.9.1 with the
   window minimized, it comes back to the front for a moment, then the update goes on.
+- **SideStick opens on a PC without Microsoft's Visual C++ runtime**: on a fresh Windows it didn't open at all.
 
 What 0.9.0 says below about known bugs still holds, except that there's an add-on to download now.
 

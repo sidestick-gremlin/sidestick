@@ -5494,7 +5494,7 @@ users, check things and collect what's needed to fix a problem.
   2. **A version for everyone or a tester build** (`tools\release.ps1 -Public` or `-Tester <n>`): a version's zip is `SideStick-<version>.zip`, its section in the change log
      `## SideStick <version>`. The script refuses a version not built from the public repo, with a section still "not released yet" or with tester builds in its change log
      (`-Draft` only warns).
-     **Built by a script in `tools/`**, not in CI: a release build, the version, date
+     **Built by a script in `tools/`**, not in CI: a release build with Microsoft's C++ runtime inside (a fresh PC may not have it, the script stops if the exe asks for it), the version, date
      and commit written into the exe (About, every report); a tester build's zip is `SideStick-<version>-t<n>.zip` (`t1`: tester build 1).
      `sidestick_core::build` reads `SIDESTICK_TESTER`, `SIDESTICK_BUILD_DATE` and
      `SIDESTICK_COMMIT` at compile time: "0.4.0-t1 (2026-11-30, 5a6d95a)" in About, reports, crash files, the session

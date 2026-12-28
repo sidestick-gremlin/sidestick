@@ -26,7 +26,7 @@ Recycle Bin. The controls and names you added stay.
 once you've said yes: the controls and names you added stay, the profiles that use it wait until you add it again.
 
 **What SideStick asks for**: a click on Add, Update or Check for updates asks our web page which versions are out, then GitHub for
-the download. They see your PC's internet address, as any website does. Nothing about you, your devices or your profiles is sent.
+the download. So does each start of SideStick, for the versions only, if you ticked "Check when SideStick starts". They see your PC's internet address, as any website does. Nothing about you, your devices or your profiles is sent.
 
 ## From a zip { #zip }
 
