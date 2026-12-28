@@ -5273,12 +5273,13 @@ footer, the zoom with Ctrl + / Ctrl -). `settings.toml` stores them all.
   - **How it replaces itself** (`crates/app/src/app_update.rs`): Windows never lets a running exe be overwritten. The zip, checked, is unpacked in a folder inside
     SideStick's own, "SideStick update" (same disk, and it proves SideStick can write there). **The new exe does the swap**, started from that folder. It's run
     once before SideStick closes, only to answer: if Windows or an antivirus won't let it run, it shows before anything has changed. Then it waits for
-    SideStick, its helper and any other SideStick of that folder to end. Each file is copied aside, then the new one put over it **in one move**, the exe
+    SideStick, its helper and any other SideStick of that folder to end. A window still there after 3 s is woken, as a second launch does: 0.9.1's, minimized,
+    never closes by itself. Each file is copied aside, then the new one put over it **in one move**, the exe
     last: at any moment, a power cut included, every file is there, old or new, and `SideStick.exe` opens. A file another program holds is waited for, 10 s at
     most. If a step fails, every file is put back, the old version opens and says why. Only the names in the zip are touched, a file of the user's stays.
     The exe keeps the name it has on this PC, so shortcuts and HidHide's tick (it goes by the path) hold. The old files go once the new version has opened.
     A note is left before the first file moves: after a power cut, the SideStick that opens finds it, opens Off and says the update was cut (or done, when
-    the new exe was in place already). A SideStick double-clicked meanwhile ends at once: the new one opens by itself.
+    the new exe was in place already). It can't be written (a full disk): nothing moves. A SideStick double-clicked meanwhile ends at once: the new one opens by itself.
   - **What one version starts another with never changes**: `update-ready`, `update-after --exe --pid --from` and the note it leaves (`update-result.toml`). An
     older SideStick runs a newer one's exe, and may read its note after a failure: they only grow.
   - **A development build never updates itself.** A tester build is offered the version it came before.
