@@ -62,7 +62,9 @@ A Cargo workspace. Packages are named `sidestick-<dir>` (a crate can't be called
 - `crates/app`: the binary: wiring, the main loop, the command line.
 - `crates/probe`: a small program sent to a tester to record what a device says.
 - `crates/sign`: our own tool, never shipped: the signed list of add-ons.
-- `addons/`: the add-ons, each a program of its own that SideStick starts and talks to.
+- `addons/new.toml`: the add-ons told to the SideSticks that don't know them yet.
+- The add-ons themselves are programs of their own that SideStick starts and talks to, each in its repo: [sidestick-msfs](https://github.com/sidestick-gremlin/sidestick-msfs). `crates/core/fixtures/` holds copies of their files, for the tests.
+  What the two say to each other changes here first; SideStick keeps reading the older add-ons.
 
 ## Rules of the code
 

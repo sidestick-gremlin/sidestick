@@ -152,7 +152,7 @@ mod tests {
         }
     }
 
-    /// The MSFS add-on's real order (`addons/msfs/addon.toml`): category, engine type, engine count; then another game.
+    /// The MSFS add-on's real order (its `addon.toml`): category, engine type, engine count; then another game.
     fn games() -> Vec<GameLine> {
         vec![
             line("msfs", 5, "category", "airplane"),
