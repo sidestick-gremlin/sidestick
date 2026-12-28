@@ -923,6 +923,13 @@ impl eframe::App for Window {
         if self.dot.is_some() {
             self.follow_tray(ctx);
         }
+        // A restore or an update handed to a second process: the app ends, as Quit does, and opens again once it's done. Here and
+        // not in `ui`, which a minimized window never runs: that process would wait for us in vain.
+        if self.gui.home().restarting {
+            self.handover.borrow_mut().quit = true;
+            self.closing.ours();
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
         self.follow_close(ctx);
     }
 
@@ -1231,13 +1238,6 @@ impl eframe::App for Window {
             &mut out,
         );
         crate::home::forget(ui.ctx(), &self.words, home.forget.as_deref(), &mut out);
-        // The restore handed to `restore-after` (DESIGN.md "Files, storage and import / export"): the app ends, as Quit
-        // does; it opens again once the backup is back.
-        if home.restarting {
-            self.handover.borrow_mut().quit = true;
-            self.closing.ours();
-            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
-        }
         crate::import_ties::show(
             ui.ctx(),
             &self.words,

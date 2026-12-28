@@ -145,6 +145,12 @@ fn held(name: &str) -> bool {
     }
 }
 
+/// Asks the SideStick that runs for its window, as a second launch does: it comes to the front, out of the taskbar or the tray.
+/// Nobody there: nothing.
+pub fn wake() {
+    let _ = wake_the_first();
+}
+
 /// The second launch: the first one may take the foreground (the user just launched us: we may hand it over), then
 /// its event is set. [`Launch::AdminRuns`] only when Windows refuses us the event (the first one runs as admin); not
 /// there yet is a first launch between its mutex and its event (a double-click): looked for again a moment, then this

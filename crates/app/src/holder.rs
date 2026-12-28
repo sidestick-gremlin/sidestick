@@ -14,12 +14,18 @@ const AGAIN: Duration = Duration::from_secs(5);
 /// Logitech's software for the Loupedeck: its background part keeps the port, its window closed or not.
 const LOGITECH: [&str; 2] = ["logipluginservice", "loupedeck"];
 
-/// Who holds this device, by its instance. None: nobody else.
-pub fn of(instance: &str) -> Option<HeldBy> {
-    hub::busy(instance).then(running)
+/// Another program holds this device, by its instance. Nothing is listed: the engine may ask.
+pub fn busy(instance: &str) -> bool {
+    hub::busy(instance)
 }
 
-fn running() -> HeldBy {
+/// Who holds this device. None: nobody else. As [`who`], never on the engine's thread.
+pub fn of(instance: &str) -> Option<HeldBy> {
+    busy(instance).then(who)
+}
+
+/// Which program holds a device known to be held: the PC's programs are listed, too slow for the engine's thread.
+pub fn who() -> HeldBy {
     static LAST: Mutex<Option<(Instant, HeldBy)>> = Mutex::new(None);
     let mut last = LAST
         .lock()
