@@ -88,8 +88,13 @@ pub const KEYS: [&str; 2] = [
     "RWTtO8IEqmYbPG+553ZVmxeNUe6E397+Ah9BASDiN3AR1E9D+xsUNo6p",
 ];
 
-/// Where the add-ons are published. None until the first one is: no address, so no build downloads any.
-pub const PUBLISHED: Option<Source<'static>> = None;
+/// Where the add-ons are published: the signed list on our site, the zips on each add-on's own releases. Every SideStick out there asks this
+/// address, for good: a list of another shape gets another one.
+pub const PUBLISHED: Option<Source<'static>> = Some(Source {
+    list: "https://sidestick.ktall.org/updates/addons-1",
+    zips: ZIPS,
+    keys: &KEYS,
+});
 
 /// Why a list isn't believed. Nothing was changed.
 #[derive(Debug, Clone, PartialEq, Eq)]

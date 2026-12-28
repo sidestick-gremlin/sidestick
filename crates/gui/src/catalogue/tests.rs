@@ -666,8 +666,8 @@ fn a_value_in_the_menus() {
     let name = |n: &str| GameCommand::typed("msfs", n).unwrap();
     let key = |n: &str| GameCommand::new("msfs", n).unwrap();
     let n = |x| Amount::new(x).unwrap();
-    // The same one by any of its names; never without its number.
-    for c in [name("AXIS_FLAPS_SET"), name("flaps_set"), key("flaps_set")] {
+    // The same one by its event or its key; never without its number.
+    for c in [name("FLAPS_SET"), name("flaps_set"), key("flaps_set")] {
         assert!(a.has(&c), "{c:?}");
         assert_eq!(a.label(&c), "FLAPS_SET");
         let first = Act::Set {
@@ -691,8 +691,39 @@ fn a_value_in_the_menus() {
     // An axis is written by its event, an old key read as the same.
     let entry = a.axes.iter().find(|x| x.key == "throttle").unwrap();
     assert_eq!(a.axis_target(entry).unwrap().name, "THROTTLE_AXIS_SET_EX1");
-    for old in ["throttle", "AXIS_THROTTLE_SET", "THROTTLE_AXIS_SET_EX1"] {
+    for old in ["throttle", "THROTTLE_AXIS_SET_EX1"] {
         assert_eq!(a.axis_label(old), "THROTTLE_AXIS_SET_EX1");
+    }
+}
+
+/// Every name MSFS has for a thing can be added, none is "the same as" another: what each moves depends on the aircraft.
+#[test]
+fn every_name_of_a_thing_can_be_added() {
+    let mut pc = Pc::new();
+    pc.file = AddonFile::parse(include_str!(
+        "../../../../crates/core/fixtures/msfs/addon.toml"
+    ))
+    .unwrap();
+    pc.list = Catalogue::parse(include_str!(
+        "../../../../crates/core/fixtures/msfs/catalogue.toml"
+    ))
+    .unwrap();
+    for name in [
+        "AXIS_THROTTLE_SET",
+        "THROTTLE_SET",
+        "AXIS_THROTTLE1_SET",
+        "THROTTLE1_SET",
+        "AXIS_FLAPS_SET",
+        "AXIS_MIXTURE_SET",
+        "AILERON_TRIM_SET",
+    ] {
+        let twin = pc.file.value_named(name).is_some_and(|v| v.is_twin(name));
+        assert!(!twin, "{name}");
+        pc.b.add_control(&pc.file, Some(&pc.list), name).unwrap();
+        assert!(
+            pc.view().named(name).is_some_and(|c| c.name == name),
+            "{name}"
+        );
     }
 }
 

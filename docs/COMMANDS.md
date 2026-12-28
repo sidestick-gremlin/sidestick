@@ -57,7 +57,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\addons-list.ps1 -Zips 
 
 It downloads the published zip and compares it with that one: a difference stops it, nothing is signed. Then it takes the published list, replaces that
 add-on's entry and writes `target\dist\addons-1` (`-FirstList` for the very first one). On our site as it is; then the same command with `-Check` downloads both
-again and checks them as SideStick does. Before the first add-on is out it stops at once: "SideStick has no address for the add-ons yet".
+again and checks them as SideStick does.
 
 `cargo run -p sidestick-app -- <command>` builds the app if needed, then runs it. Everything after `--` goes to
 the app. `cargo run -p sidestick-app -- --help` lists the app's commands. **No command opens the window**, as `gui`
@@ -927,7 +927,7 @@ says "232 kt" and the zone's dot lights between 250 and 300 kt (its LED too). A 
 say (`unit = "km-per-hour"` on MSFS's airspeed) is orange, its panel saying "Use kt". With no add-on in the folder,
 "Zone" is grayed on a number and its zones say "not checked". `check` prints them in their unit ("250 to open knots").
 **The add-ons list** (Settings › Add-ons; sketch `docs/gui/addon-list.html`). Every build: a row per add-on with its version (a click opens its change
-log), Remove (asks, then the Recycle Bin), "Add from a zip…". Add, Update and "Check for updates" only in a test build, on the
+log), Remove (asks, then the Recycle Bin), "Add from a zip…". Add, Update and "Check for updates" ask our site and GitHub. Every way it can go, in a test build on the
 practice server, on an APPDATA copy:
 ```
 python tools/addons-practice.py <the folder with the signed list and its zips>

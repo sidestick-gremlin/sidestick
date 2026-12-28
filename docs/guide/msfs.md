@@ -7,21 +7,20 @@ work the same (not checked yet).
 
 ## Installing it { #install }
 
-!!! note "Coming soon"
-    This add-on isn't out yet: it comes out a little after SideStick 0.9.
-
-The add-on is a download of its own, beside SideStick's: `sidestick-msfs-` and its version. Don't unzip it: switch off, then
-**Settings** (the cog at the top right) › **Add-ons** › **Add from a zip…** and pick it. Its card shows on home,
+Switch off, then **Settings** (the cog at the top right) › **Add-ons** › **Add** beside MSFS. Its card shows on home,
 "Microsoft Flight Simulator telemetry", like a device's. Click its green **+** to add it to your profile.
 
 The add-on starts when you switch On and waits for the sim: the doctor's Add-ons line says "Waits for …" until the
 sim runs (see [Add-ons](addons.md)).
 
-**When a new one comes**, pick its zip the same way: SideStick updates it and keeps the controls you added
-([Add-ons](addons.md#add)).
+**When a new one comes**, [update it](addons.md#update) in the same place. A PC without internet: [from its zip](addons.md#zip).
 
 **"Can't find SimConnect"**: the add-on talks to the sim through SimConnect, a file the sim installs. If it isn't where
 the add-on looks, click **Find it…** and point at `SimConnect.dll`. SideStick keeps that place.
+
+**If something's wrong**, tell us with [a report](report.md). The add-on also writes down what the sim tells it and what it sends:
+`msfs.log` and `msfs-before.log`, its last two runs, in `%APPDATA%\SideStick\logs`. The name of your Windows folder is left out. They stay on your PC unless you
+attach them, which helps a lot on MSFS 2024: nobody has checked it yet.
 
 ## Reading more of the sim { #more }
 
@@ -71,6 +70,15 @@ its card on home. Then **+ Add** lists it:
 **Unbind that axis in the sim first.** When the same control is also bound in MSFS (a vJoy axis on the ailerons, say),
 the sim's binding wins and SideStick's axis seems to do nothing. In **Controls**, clear that binding: one or the other,
 never both.
+
+**Several names for one thing?** The sim often has more than one: `FLAPS_SET` and `AXIS_FLAPS_SET`, three kinds of throttles (`THROTTLE_AXIS_SET_EX1`,
+`AXIS_THROTTLE_SET` and `THROTTLE_SET`, each with a 1 to 4 for a single engine). **Add a control…** has them all, as what each moves depends on the
+aircraft. Start with the ones in your menus: they worked best on the aircraft we tried. If one does nothing on yours, try its
+other name. For a button and an axis on the same thing, pick the same name: the axis then takes back when you move it.
+
+**The lever in the cockpit stays still?** On some aircraft (the TBM 930) the throttles change the power but the lever only follows an axis
+bound in the sim. To see it move there, send your throttle to vJoy and bind that axis in MSFS instead. In that axis's editor, set **Range** to
+**one-sided**: at Off it then goes back to 0 %. Left centered, it goes back to the middle, which is half power.
 
 ## Waiting for the sim { #waits }
 

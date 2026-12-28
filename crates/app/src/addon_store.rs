@@ -30,7 +30,7 @@ const ASK_EVERY: Duration = Duration::from_secs(2);
 #[cfg(feature = "practice")]
 const PRACTICE_KEY: &str = "RWSylV6nCXpUvWnasOyH/6bdV10yl14cXNfLZYypSLiB7Pp44fS+aIUI";
 
-/// Where this build's add-ons come from. None: no online buttons (every build before launch).
+/// Where this build's add-ons come from. None: no online buttons.
 #[cfg(not(feature = "practice"))]
 fn source() -> Option<Source<'static>> {
     addon_list::PUBLISHED

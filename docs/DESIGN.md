@@ -3766,7 +3766,7 @@ the on-air button; Modes and Games).
   beside it closes it** (nothing in it waits to be saved). F-keys, as Ctrl+, is too near the zoom's
   Ctrl+ and Ctrl-; none while a field or a key capture has the keyboard.
   - **Settings** (below, "Settings"): categories as the pre-map's cards, their names in sky blue. **Startup** first
-    (the three choices), **Your setup** (Back up everything, Restore…), **Add-ons** (a list of each one SideStick runs, with its version, its change log and Remove; Add, Update and "Check for updates" from the public repo's launch on; "Add from a zip…", the add-ons folder: IDEAS.md "The add-ons list in Settings") and **Drawing** (the graphics card, the card through DX12 or the processor; the GPU priority
+    (the three choices), **Your setup** (Back up everything, Restore…), **Add-ons** (a list of each one SideStick runs, with its version, its change log and Remove; Add and Update; "Add from a zip…", the add-ons folder: IDEAS.md "The add-ons list in Settings") and **Drawing** (the graphics card, the card through DX12 or the processor; the GPU priority
     following the focus; from the next launch).
   - **App signals**: their editor itself, centered in the tab, its changes applied as they're made; Cancel puts every
     signal back as it was when the tab opened. **Hold inputs' key combination** sits on the Inputs held row, beside
@@ -5494,7 +5494,7 @@ users, check things and collect what's needed to fix a problem.
   2. **A version for everyone or a tester build** (`tools\release.ps1 -Public` or `-Tester <n>`): a version's zip is `SideStick-<version>.zip`, its section in the change log
      `## SideStick <version>`. The script refuses a version not built from the public repo, with a section still "not released yet" or with tester builds in its change log
      (`-Draft` only warns).
-     **Built by a script in `tools/`**, not in CI: a release build, the version, date
+     **Built by a script in `tools/`**, not in CI: a release build with Microsoft's C++ runtime inside (a fresh PC may not have it, the script stops if the exe asks for it), the version, date
      and commit written into the exe (About, every report); a tester build's zip is `SideStick-<version>-t<n>.zip` (`t1`: tester build 1).
      `sidestick_core::build` reads `SIDESTICK_TESTER`, `SIDESTICK_BUILD_DATE` and
      `SIDESTICK_COMMIT` at compile time: "0.4.0-t1 (2026-11-30, 5a6d95a)" in About, reports, crash files, the session
@@ -5530,7 +5530,7 @@ users, check things and collect what's needed to fix a problem.
      email? sidestick@ktall.org". The app's "Open a GitHub issue" picks the form by its link and pre-fills the version and
      the cause; the text is pasted by the user (a link never carries the report).
      **The forms, as built** (`.github/ISSUE_TEMPLATE/`): `1-bug.yml` (fields `what`,
-     `report`, `version`, `cause`), `2-led-share.yml` (`device`, `share`, `notes`, `version`), `3-idea.yml` (`what`,
+     `about` (SideStick or an add-on, to tick), `report`, `version`, `cause`), `2-led-share.yml` (`device`, `share`, `notes`, `version`), `3-idea.yml` (`what`,
      `why`), `4-other.yml` (`what`); `config.yml` turns blank issues off and offers the email (its link the guide's report page: GitHub drops a `mailto:` link). The app's link:
      `https://github.com/sidestick-gremlin/sidestick/issues/new?template=1-bug.yml&version=<v>&cause=<kind>` (URL-encoded), the
      LED share's with `template=2-led-share.yml&version=<v>&device=<name>`. The field IDs are what the link fills:

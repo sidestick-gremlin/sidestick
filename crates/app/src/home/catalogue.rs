@@ -608,7 +608,7 @@ mod tests {
         Edit::Remove { ids, sure }
     }
 
-    /// "Brakes", there for old profiles only: named as its add-on does, held, nothing to add. A value by its key or a twin: the
+    /// "Brakes", there for old profiles only: named as its add-on does, held, nothing to add. A value by its event: the
     /// one control, by its event.
     #[test]
     fn a_hidden_command_is_named_never_offered() {
@@ -632,7 +632,7 @@ mod tests {
         assert_eq!(menus[0].label(&brakes), "Brakes");
         let flaps = GameCommand::typed("fake", "AXIS_FLAPS_SET").unwrap();
         let entry = menus[0].entry(&flaps).unwrap();
-        assert!(!entry.hidden && entry.label == "FLAPS_SET" && !menus[0].has(&flaps));
+        assert!(!entry.hidden && entry.label == "AXIS_FLAPS_SET" && !menus[0].has(&flaps));
     }
 
     /// Each click is one step; Ctrl+Z in the window goes back to its opening and no further, home's

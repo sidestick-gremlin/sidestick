@@ -13,7 +13,6 @@ what you tell us.
 
 - **The first public version, 0.9.** SideStick has flown for weeks on a few PCs. Now it has to work on yours, with
   devices we've never seen.
-- **Updates from inside SideStick**, its own first (0.9.1), then the add-ons'.
 
 ### Next
 
@@ -40,12 +39,12 @@ what you tell us.
 
 ## Add-ons
 
-An add-on connects SideStick to a game. Each one is a separate download.
+An add-on connects SideStick to a game. You add the ones you want from inside SideStick.
 
 ### Now
 
-- **Microsoft Flight Simulator, its first public version.** It's built and tested on MSFS 2020. It comes out a little after
-  SideStick. Then 1.0: MSFS 2024 checked and the last tests in flight done.
+- **Microsoft Flight Simulator, up to 1.0.** Its first public version is out, tested on MSFS 2020. For 1.0: MSFS 2024 checked and
+  the last tests in flight done.
 
 ### Next
 

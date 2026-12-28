@@ -246,3 +246,8 @@ seems to have looked further. The community protocol (charliefoxtwo's
   `THROTTLE_AXIS_SET_EX1` (`THROTTLE1_AXIS_SET_EX1` to `4` per engine), -16384 to 16384. On the A320neo it moves the cockpit's levers, where
   `AXIS_THROTTLE_SET` and `AXIS_THROTTLE1_SET` spool the engines with the levers left at idle. On a C172 both read the same. A tool driving a throttle should send the
   `…_AXIS_SET_EX1` ones. Heard and sent with SideStick's probe (`msfs-telemetry --watch-lever`, `--gentle`), 2026-12-22.
+- [ ] **On MSFS 2020's TBM 930 nothing sent through SimConnect moves the drawn power lever**: `AXIS_THROTTLE_SET`, `THROTTLE_AXIS_SET_EX1`, `THROTTLE_SET`, their engine 1 ones and
+  `GENERAL ENG THROTTLE LEVER POSITION` set directly all change the power and that reading (up to 30 %), the lever staying still. It follows the mouse (the sim says `THROTTLE1_SET`, -2458 to 16384: reverse
+  is below 0) and an axis bound in the sim (`THROTTLE_AXIS_SET_EX1` then `THROTTLE1_SET`, at each change). **Why**: the cockpit catches the sim's own key events before the engine does (its input events' bindings) and moves the lever. An event sent by a program through SimConnect skips that and goes straight to
+  the engine ([a developer's report](https://devsupport.flightsimulator.com/t/xml-key-event-bindings-do-not-intercept-key-events-via-simconnect/8320); FSUIPC's users meet it too). The TBM draws its lever from its input event `ENGINE_Throttle`. SimConnect
+  can set those (`SimConnect_EnumerateInputEvents`, `SimConnect_SetInputEvent`, in MSFS 2020's own SimConnect.dll): most likely the way, not tried yet. 2026-12-28.

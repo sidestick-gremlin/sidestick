@@ -234,7 +234,7 @@ mod tests {
         );
     }
 
-    /// A tester build before launch: no button that goes online; a broken one has the zip by hand.
+    /// A build with no address for the list: no button that goes online; a broken one has the zip by hand.
     #[test]
     fn before_launch_nothing_goes_online() {
         assert_eq!(at(false, false, &row(State::NotInstalled, None)).main, None);

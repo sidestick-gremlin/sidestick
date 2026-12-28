@@ -69,7 +69,7 @@ helping me keep the lights on, there's a [Ko-fi](https://ko-fi.com/ktall) and
 - **LEDs** on Virpil's devices, Sony's DualSense and the Loupedeck Live: lit by your modes, your buttons and your game.
 - **The Loupedeck Live, screens included**: its keys, knobs and strips work like a joystick's. Its keys show a word, an
   axis's position or a number from your game.
-- **Add-ons connect it to your simulator**, both ways. The first is for Microsoft Flight Simulator (coming soon, tested on
+- **Add-ons connect it to your simulator**, both ways. The first is for Microsoft Flight Simulator (tested on
   MSFS 2020): your LEDs show the gear as the aircraft has it, your buttons and axes fly it with nothing to bind in the sim.
 - **The live output** shows what your game receives, while you play.
 - **Send a report** when something goes wrong: you see everything it carries before it leaves your PC.
@@ -90,7 +90,7 @@ right page. You'll need two free apps, which the guide walks you through:
 - **HidHide**, so your game sees only the virtual joysticks, not your real ones next to them:
   [nefarius/HidHide](https://github.com/nefarius/HidHide/releases).
 
-Flying Microsoft Flight Simulator? Its add-on isn't out yet. It's coming soon, as a download of its own.
+Flying Microsoft Flight Simulator? Add its add-on from inside SideStick: Settings (the cog) › Add-ons › Add.
 
 SideStick isn't signed, so Windows' SmartScreen may warn you the first time: "More info", then "Run anyway". On
 Windows 11, Smart App Control blocks unsigned apps outright: the guide explains it

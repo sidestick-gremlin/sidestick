@@ -26,9 +26,8 @@ pub enum AddonFix {
 /// Our releases page: "check the web page for updates". Our repo's address is written once, in the workspace's `Cargo.toml`.
 pub const RELEASES: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases");
 
-/// "Get add-ons…" (a zip refused, in a build that has the add-ons' list): each add-on has a release of its own beside ours.
-/// The whole list, not GitHub's search: our builds' notes name the add-ons too.
-pub const ADDONS_PAGE: &str = RELEASES;
+/// "Get add-ons…" (a zip refused): our site's page, every add-on with its zip. Each has its releases in a repo of its own.
+pub const ADDONS_PAGE: &str = "https://sidestick.ktall.org/addons/";
 
 /// The status line's first word and its color: green connected, orange not connected, red stopped (red stays
 /// for failures). `None`: the muted gray of an unused card.

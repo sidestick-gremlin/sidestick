@@ -94,7 +94,9 @@ $rustupHome = if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $env:U
 $env:CARGO_ENCODED_RUSTFLAGS = @(
     "--remap-path-prefix=$root=SideStick",
     "--remap-path-prefix=$cargoHome=cargo",
-    "--remap-path-prefix=$rustupHome=rustup"
+    "--remap-path-prefix=$rustupHome=rustup",
+    # Microsoft's C++ runtime inside the exe: a fresh PC may not have it, and the program then doesn't open at all.
+    '-Ctarget-feature=+crt-static'
 ) -join [char]0x1f
 $targetDir = Join-Path $root 'target\release-zip'
 # `windowed`: the zip's exe only is a windowed program, no console on a double-click.
@@ -116,6 +118,12 @@ foreach ($encoding in @([System.Text.Encoding]::ASCII, [System.Text.Encoding]::U
     if ($found) { Stop-Release "the exe holds `"$found`": a path wasn't cut (--remap-path-prefix)." }
 }
 Write-Host 'release: no personal path in the exe'
+
+# It opens on any PC: nothing asked from Microsoft's C++ runtime, which Windows doesn't promise.
+$imports = [System.Text.Encoding]::ASCII.GetString($bytes)
+foreach ($dll in 'VCRUNTIME140', 'MSVCP140', 'api-ms-win-crt') {
+    if ($imports.IndexOf($dll, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { Stop-Release "the exe needs $dll (Microsoft's C++ runtime): crt-static didn't take." }
+}
 
 # 4, its links. Nothing leads to the private repo: a stranger would get "not found".
 if ($Public -and [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($exe)).Contains('ktall/gremlin-rs')) {

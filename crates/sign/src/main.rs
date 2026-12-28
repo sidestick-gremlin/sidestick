@@ -159,8 +159,7 @@ fn run(does: Does) -> Result<String, String> {
                     zips,
                     keys: &own,
                 },
-                None => PUBLISHED
-                    .ok_or("SideStick has no address for the add-ons yet (before launch)")?,
+                None => PUBLISHED.ok_or("SideStick has no address for the add-ons")?,
             };
             let keep = match keep {
                 Some(file) => {
@@ -183,12 +182,11 @@ fn run(does: Does) -> Result<String, String> {
             Ok(format!("{}: {}", out.display(), said(&read)))
         }
         Does::Address => Ok(PUBLISHED
-            .ok_or("SideStick has no address for the add-ons yet (before launch)")?
+            .ok_or("SideStick has no address for the add-ons")?
             .list
             .to_string()),
         Does::ZipAddresses { zips } => {
-            let source =
-                PUBLISHED.ok_or("SideStick has no address for the add-ons yet (before launch)")?;
+            let source = PUBLISHED.ok_or("SideStick has no address for the add-ons")?;
             let each: Result<Vec<String>, String> = (zips.iter())
                 .map(|path| {
                     let (header, _) = look(path, &read(path)?)?;
@@ -198,8 +196,7 @@ fn run(does: Does) -> Result<String, String> {
             Ok(each?.join("\n"))
         }
         Does::Check { list, zips } => {
-            let source =
-                PUBLISHED.ok_or("SideStick has no address for the add-ons yet (before launch)")?;
+            let source = PUBLISHED.ok_or("SideStick has no address for the add-ons")?;
             verified(&read(&list)?, &source, &zips).map(|l| format!("good: {}", said(&l)))
         }
         Does::App {
