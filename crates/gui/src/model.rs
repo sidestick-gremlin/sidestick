@@ -3066,7 +3066,12 @@ impl EngineSide {
     /// A new home view (the controller's).
     pub fn show_home(&self, home: HomeView) {
         let colors: Vec<(DeviceId, Color)> = home.cards.iter().map(|c| (c.id, c.color)).collect();
+        let restarting = home.restarting;
         self.shared.home.store(Arc::new(home));
+        // A minimized window looks at nothing by itself: it has to close now.
+        if restarting {
+            self.shared.waker.wake();
+        }
         // A device's color picked on its card while On: the live output's drivers take it at once.
         let mix = self.shared.mix.load_full();
         if let Some(mix) = recolored(&mix, &colors) {

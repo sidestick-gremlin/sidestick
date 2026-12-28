@@ -88,8 +88,8 @@ pub struct Used {
     pub pid: u16,
     pub interface: Option<u8>,
     pub serial: bool,
-    /// Another program has its port (a Loupedeck's: EDGE_CASES D36).
-    pub busy: Option<HeldBy>,
+    /// Another program has its port (a Loupedeck's: EDGE_CASES D36). Which one, the check's thread finds.
+    pub busy: bool,
     /// One like it is plugged in, to say which it is ("Which device is this?").
     pub doubt: bool,
 }
@@ -100,7 +100,7 @@ pub struct Ask {
     pub told: Told,
     pub used: Vec<Used>,
     /// The devices plugged in that the profile doesn't use, held by another program; one ignored never (H14).
-    pub held_unused: Vec<(DeviceId, HeldBy)>,
+    pub held_unused: Vec<DeviceId>,
     /// The devices online: the engine's while On, the device map's while Off.
     pub online: BTreeSet<DeviceId>,
     /// The latest listing: what's plugged in that we can see.
@@ -147,7 +147,8 @@ pub struct Key {
 }
 
 impl Ask {
-    /// From the profile, the bindings, the device map's snapshot and who's online.
+    /// From the profile, the bindings, the device map's snapshot and who's online. On the engine's thread while On: it lists
+    /// nothing and waits for nothing.
     pub fn new(
         profile: Option<&Profile>,
         bindings: &Bindings,
@@ -167,7 +168,7 @@ impl Ask {
                         pid: f.map_or(0, |f| f.pid),
                         interface: f.and_then(|f| f.interface),
                         serial: f.is_some_and(|f| f.serial.is_some()),
-                        busy: (f.and_then(|f| f.path.as_deref())).and_then(crate::holder::of),
+                        busy: (f.and_then(|f| f.path.as_deref())).is_some_and(crate::holder::busy),
                         doubt: doubts.any(id),
                     }
                 })
@@ -192,7 +193,8 @@ impl Ask {
             .filter(|(id, _)| !used.iter().any(|u| u.id == *id))
             .filter(|(id, _)| bindings.get(*id).is_some_and(|b| !b.not_used))
             .filter(|(_, e)| map.listed.iter().any(|d| d.instance == e.reading.instance))
-            .filter_map(|(id, e)| Some((id, crate::holder::of(&e.reading.instance)?)))
+            .filter(|(_, e)| crate::holder::busy(&e.reading.instance))
+            .map(|(id, _)| id)
             .collect();
         let need_setup = need_setup(bindings, &online);
         let leds_found = (map.map.iter())
@@ -229,16 +231,22 @@ impl Ask {
         }
     }
 
-    /// What it depends on, to run again when that changes.
+    /// The devices another program holds, and which. Never on the engine's thread ([`crate::holder::who`]).
+    fn held(&self) -> Vec<(DeviceId, HeldBy)> {
+        (self.used.iter().filter(|u| u.busy).map(|u| u.id))
+            .chain(self.held_unused.iter().copied())
+            .map(|id| (id, crate::holder::who()))
+            .collect()
+    }
+
+    /// What it depends on, to run again when that changes. While Off alone: the engine makes its own.
     pub fn key(&self, map: u64, profile: Option<&Profile>) -> Key {
         Key {
             map,
             profile: profile.map(|p| p.name.clone()),
             needed: profile.map_or_else(Vec::new, needed),
             online: self.online.iter().copied().collect(),
-            held: (self.used.iter().filter_map(|u| Some((u.id, u.busy?))))
-                .chain(self.held_unused.iter().copied())
-                .collect(),
+            held: self.held(),
             front: self.game.as_ref().map(|g| g.0),
             vjoy_changing: self.told.vjoy_changing,
             recent: self.recent.iter().copied().collect(),
@@ -428,7 +436,7 @@ impl Probes for AppProbes {
                     .as_ref()
                     .map(|c| c.hides(u.vid, u.pid, u.interface)),
                 panel: sidestick_core::brand::is_panel(u.vid),
-                busy: u.busy,
+                busy: u.busy.then(crate::holder::who),
                 doubt: u.doubt,
             })
             .collect();
@@ -503,7 +511,7 @@ impl Probes for AppProbes {
         };
         DeviceFacts {
             used,
-            held_unused: ask.held_unused.clone(),
+            held_unused: held_unused(ask),
             hidden_from_us,
             controllers,
             hiding_unsure: (self.config.as_ref()).is_some_and(|c| c.has_unread_entries()),
@@ -951,6 +959,13 @@ pub fn checked() -> bool {
 /// fallback, logged). The device listing keeps its own 15 s (`device_map::START_WAIT`).
 pub const PROBE_WAIT: Duration = Duration::from_secs(10);
 
+/// The devices plugged in that the profile doesn't use, held by another program, and which.
+fn held_unused(ask: &Ask) -> Vec<(DeviceId, HeldBy)> {
+    (ask.held_unused.iter())
+        .map(|&id| (id, crate::holder::who()))
+        .collect()
+}
+
 /// The devices as the listing alone tells them, their details unread (`no_answer`): the used ones online or not, none
 /// known hidden (that needs Windows' plugged-in list and HidHide's settings), so a used one not listed reads offline.
 fn listed_only(ask: &Ask) -> DeviceFacts {
@@ -966,12 +981,12 @@ fn listed_only(ask: &Ask) -> DeviceFacts {
                     plugged_in: online,
                     hidden: None,
                     panel: sidestick_core::brand::is_panel(u.vid),
-                    busy: u.busy,
+                    busy: u.busy.then(crate::holder::who),
                     doubt: u.doubt,
                 }
             })
             .collect(),
-        held_unused: ask.held_unused.clone(),
+        held_unused: held_unused(ask),
         no_answer: true,
         ..Default::default()
     }
@@ -1826,6 +1841,14 @@ pub fn run_cli(bindings_path: &Path, profile: Option<&Profile>) -> Result<(), St
     let mut ask = Ask::new(profile, &bindings, &map, online);
     // The game in front doesn't matter here: the terminal is in front.
     ask.game = None;
+    // SideStick's own window has them: not another program, and there.
+    if sidestick_gui::single::another_runs() {
+        for u in ask.used.iter_mut().filter(|u| u.busy) {
+            u.busy = false;
+            ask.online.insert(u.id);
+        }
+        ask.held_unused.clear();
+    }
     // The add-ons as while Off: the CLI runs none. Their warnings before a real try: the picks looked at once.
     let found = crate::addons::found();
     let admin = crate::addons::admin();

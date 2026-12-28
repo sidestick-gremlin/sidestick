@@ -31,12 +31,18 @@ pub const READY: u8 = 37;
 const PROOF_WAIT: Duration = Duration::from_secs(60);
 /// The window that asked, then every program of the same exe.
 const WINDOW_WAIT: Duration = Duration::from_secs(20);
+/// A window still there after this is woken: 0.9.1's, minimized, never closes by itself.
+const WAKE_AFTER: Duration = Duration::from_secs(3);
 const OTHERS_WAIT: Duration = Duration::from_secs(20);
 /// A file another program still holds.
 const HELD_WAIT: Duration = Duration::from_secs(10);
 
-/// The update's folder in use: an update prepared while the last one's files are being cleared waits for that.
-static IN_USE: Mutex<()> = Mutex::new(());
+/// The update's folder in use: an update prepared while the last one's files are being cleared waits for that. The number of
+/// the last one prepared: the files there are its own.
+static IN_USE: Mutex<u64> = Mutex::new(0);
+
+/// In `old` when its files couldn't be put back: nothing clears them.
+const KEEP: &str = "not put back";
 
 /// The folders of an update, all inside SideStick's own.
 struct Places {
@@ -61,9 +67,21 @@ impl Places {
         }
     }
 
+    /// The old files, which couldn't be put back, under a name nothing clears.
+    fn set_aside(&self) -> io::Result<PathBuf> {
+        let kept = self
+            .all
+            .join(format!("not put back {}", crate::backup::stamp()));
+        std::fs::rename(&self.old, &kept)?;
+        Ok(kept)
+    }
+
     /// Both folders gone, and the one around them unless something else is in it. `new` first: while its exe still puts files in
     /// place it can't go, so `old`, which a failure needs, stays.
     fn clear(&self) -> io::Result<()> {
+        if self.old.join(KEEP).exists() {
+            self.set_aside()?;
+        }
         for folder in [&self.new, &self.old] {
             match std::fs::remove_dir_all(folder) {
                 Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
@@ -89,14 +107,21 @@ pub struct Ready {
     exe: PathBuf,
     /// The new one, in the update's folder.
     new: PathBuf,
+    /// Its number, as in [`IN_USE`].
+    number: u64,
     /// The new one runs: the folder is its own now.
     gone: bool,
 }
 
-/// Given up (cancelled, switched on meanwhile, it wouldn't start): what was unpacked goes.
+/// Given up (cancelled, switched on meanwhile, it wouldn't start): what was unpacked goes, unless another update was prepared
+/// since: the files there are that one's.
 impl Drop for Ready {
     fn drop(&mut self) {
-        if !self.gone {
+        if self.gone {
+            return;
+        }
+        let last = IN_USE.lock().unwrap_or_else(PoisonError::into_inner);
+        if *last == self.number {
             let _ = Places::of(&self.exe).clear();
         }
     }
@@ -123,7 +148,8 @@ pub fn prepare(zip: &[u8], exe: &Path) -> Result<Ready, Trouble> {
     if !others(exe).is_empty() {
         return Err(Trouble::StillRunning);
     }
-    let _in_use = IN_USE.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut last = IN_USE.lock().unwrap_or_else(PoisonError::into_inner);
+    *last += 1;
     let at = Places::of(exe);
     let ready = unpack(zip, &at)
         .and_then(|()| proven(&at.new.join(EXE)))
@@ -139,6 +165,7 @@ pub fn prepare(zip: &[u8], exe: &Path) -> Result<Ready, Trouble> {
     Ok(Ready {
         exe: exe.to_path_buf(),
         new: at.new.join(EXE),
+        number: *last,
         gone: false,
     })
 }
@@ -281,23 +308,28 @@ pub fn run_after(exe: &Path, pid: u32, from: &str) -> ExitCode {
     }
     // A double-click meanwhile (its window is gone for a few seconds) ends at once.
     let updating = sidestick_gui::single::Update::mark();
-    wait_for(pid, WINDOW_WAIT);
+    if !wait_for(pid, WAKE_AFTER) {
+        sidestick_gui::single::wake();
+        wait_for(pid, WINDOW_WAIT);
+    }
     let since = Instant::now();
     while !others(exe).is_empty() && since.elapsed() < OTHERS_WAIT {
         std::thread::sleep(Duration::from_millis(100));
     }
     let to = build::version();
     let done = match others(exe).is_empty() {
-        true => {
-            // Found by the next launch if a power cut stops this one: it opens Off too.
-            leave(&Outcome::Started {
-                from: from.to_string(),
-                to: to.clone(),
-            });
-            put(&at, exe.file_name().unwrap_or(OsStr::new(EXE)), held_rename)
-        }
+        // Found by the next launch if a power cut stops this one: it opens Off too. Without it (a full disk) the new version could
+        // open On, so nothing moves.
+        true => leave(&Outcome::Started {
+            from: from.to_string(),
+            to: to.clone(),
+        })
+        .map_err(|e| cant_write(&note(), &e))
+        .and_then(|()| put(&at, exe.file_name().unwrap_or(OsStr::new(EXE)), held_rename)),
         false => Err(Trouble::StillRunning),
     };
+    // A note that can't be written after that: the one above stays, and says enough.
+    let leave = |outcome: &Outcome| drop(leave(outcome));
     let failed = |why: Trouble| Outcome::Failed {
         to: to.clone(),
         why,
@@ -341,18 +373,21 @@ fn held_rename(from: &Path, to: &Path) -> io::Result<()> {
     rename_within(from, to, HELD_WAIT)
 }
 
-fn wait_for(pid: u32, most: Duration) {
-    use windows_sys::Win32::Foundation::CloseHandle;
+/// Whether it has ended, waited for `most` at the longest.
+fn wait_for(pid: u32, most: Duration) -> bool {
+    use windows_sys::Win32::Foundation::{CloseHandle, WAIT_TIMEOUT};
     use windows_sys::Win32::System::Threading::{
         OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject,
     };
     // SAFETY: a handle opened here, waited on and closed here.
     unsafe {
         let h = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
-        if !h.is_null() {
-            WaitForSingleObject(h, most.as_millis() as u32);
-            CloseHandle(h);
+        if h.is_null() {
+            return true;
         }
+        let waited = WaitForSingleObject(h, most.as_millis() as u32);
+        CloseHandle(h);
+        waited != WAIT_TIMEOUT
     }
 }
 
@@ -464,13 +499,9 @@ fn put_back(
         }
     }
     let Some(e) = failed else { return Ok(()) };
-    let kept = at
-        .all
-        .join(format!("not put back {}", crate::backup::stamp()));
-    let folder = match std::fs::rename(&at.old, &kept) {
-        Ok(()) => kept,
-        Err(_) => at.old.clone(),
-    };
+    // Marked first: held by another program now, the folder gets its name at the next clearing, inside the same one.
+    let _ = std::fs::write(at.old.join(KEEP), "");
+    let folder = at.set_aside().unwrap_or_else(|_| at.all.clone());
     Err(Trouble::NotPutBack {
         folder: folder.display().to_string(),
         error: e.to_string(),
@@ -500,9 +531,9 @@ fn note() -> PathBuf {
     app_dir().join("update-result.toml")
 }
 
-fn leave(outcome: &Outcome) {
-    let _ = std::fs::create_dir_all(app_dir());
-    let _ = crate::safe_write::write(&note(), outcome.write());
+fn leave(outcome: &Outcome) -> io::Result<()> {
+    std::fs::create_dir_all(app_dir())?;
+    crate::safe_write::write(&note(), outcome.write())
 }
 
 /// What the update before this launch did, read once (the note goes).
@@ -697,6 +728,60 @@ mod tests {
         at.clear().unwrap();
         let kept = std::fs::read_to_string(Path::new(&folder).join(EXE)).unwrap();
         assert_eq!(kept, "old exe");
+    }
+
+    /// The old files' folder held by another program while it's given its name: the next clearing does it, never deletes them.
+    #[test]
+    fn old_files_in_a_held_folder_are_kept_too() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let here = Here::new("kept-held");
+        let at = here.at();
+        unpack(&zip_of(&NEW, "/"), &at).unwrap();
+        let placed = put(&at, OsStr::new("My stick.exe"), plain_rename).unwrap();
+        let held = (std::fs::OpenOptions::new().read(true).share_mode(1))
+            .open(at.old.join("LICENSE"))
+            .unwrap();
+        let refused = |_: &Path, _: &Path| Err(io::Error::from_raw_os_error(5));
+        let why = put_back(&at, &placed, refused).unwrap_err();
+        assert!(at.old.exists(), "held: not renamed");
+        let Trouble::NotPutBack { folder, .. } = why else {
+            panic!("{why:?}");
+        };
+        assert_eq!(Path::new(&folder), at.all);
+        assert!(at.clear().is_err());
+        drop(held);
+        at.clear().unwrap();
+        assert!(!at.old.exists());
+        let kept = (std::fs::read_dir(&at.all).unwrap().flatten())
+            .map(|e| e.path().join(EXE))
+            .find(|f| f.is_file())
+            .unwrap();
+        assert_eq!(std::fs::read_to_string(kept).unwrap(), "old exe");
+    }
+
+    /// Cancelled while it was being prepared, then Update again: the first one's end leaves the second one's files.
+    #[test]
+    fn an_update_given_up_clears_its_own_files_only() {
+        let here = Here::new("twice");
+        let at = here.at();
+        let ready = |number| Ready {
+            exe: here.0.join("My stick.exe"),
+            new: at.new.join(EXE),
+            number,
+            gone: false,
+        };
+        let next = || {
+            let mut last = IN_USE.lock().unwrap_or_else(PoisonError::into_inner);
+            *last += 1;
+            *last
+        };
+        let first = ready(next());
+        let second = ready(next());
+        unpack(&zip_of(&NEW, "/"), &at).unwrap();
+        drop(first);
+        assert!(at.new.join(EXE).is_file());
+        drop(second);
+        assert!(!at.all.exists());
     }
 
     #[test]
