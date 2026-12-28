@@ -51,3 +51,28 @@ jobs:
       # The evaluation benchmark, in release: fails only on a blow-up, one test at a time.
       - run: cargo test --release -p sidestick-core --test benchmark -- --ignored --nocapture --test-threads=1
       - uses: EmbarkStudios/cargo-deny-action@v2
+
+  # The add-on people have today, its own tests run with this code: a change that breaks it shows here, not at its next release.
+  # Not one of the required checks: a wanted change of what the two say to each other turns it red. Red is looked at before a merge.
+  published-addon:
+    name: The published MSFS add-on with this SideStick
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: sidestick
+      - name: Its last published version
+        run: echo "tag=$(gh release view --repo sidestick-gremlin/sidestick-msfs --json tagName --jq .tagName)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v5
+        with:
+          repository: sidestick-gremlin/sidestick-msfs
+          ref: ${{ env.tag }}
+          path: sidestick-msfs
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: sidestick-msfs -> target/with-sidestick-build
+      - run: bash sidestick-msfs/tools/with-sidestick.sh "$GITHUB_WORKSPACE/sidestick"
