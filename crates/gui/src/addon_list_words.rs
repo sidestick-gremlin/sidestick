@@ -4,7 +4,7 @@
 use sidestick_core::game::addon_rows::{Fault, State};
 
 use crate::i18n::{Language, Words};
-use crate::model::{AddonRow, AddonTrouble, AddonsSaid, AddonsView, FreshAddon};
+use crate::model::{AddonRow, AddonTrouble, AddonsView, FreshAddon};
 
 /// The add-ons SideStick has its own name and line for, known before any is in place.
 const OURS: [&str; 1] = ["msfs"];
@@ -154,15 +154,6 @@ pub fn trouble(w: &Words, trouble: AddonTrouble) -> Orange {
         text: w.get(&format!("addon_list.{key}"), &[]),
         get_app: trouble == AddonTrouble::NewerApp,
     }
-}
-
-/// Beside "Check for updates": what a check said.
-pub fn said(w: &Words, said: AddonsSaid) -> String {
-    let key = match said {
-        AddonsSaid::UpToDate => "addon_list.up_to_date",
-        AddonsSaid::Nothing => "addon_list.nothing",
-    };
-    w.get(key, &[])
 }
 
 /// "Remove MSFS?" and its text.
@@ -373,7 +364,6 @@ mod tests {
             ] {
                 texts.push(trouble(&w, t).text);
             }
-            texts.extend([AddonsSaid::UpToDate, AddonsSaid::Nothing].map(|s| said(&w, s)));
             for m in [
                 Main::Add,
                 Main::Update,
@@ -384,9 +374,6 @@ mod tests {
                 texts.push(w.get(m.word(), &[]));
             }
             for key in [
-                "check",
-                "checking",
-                "check_hint",
                 "update_hint",
                 "remove",
                 "whats_new",

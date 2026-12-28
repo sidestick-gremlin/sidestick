@@ -378,6 +378,15 @@ pub enum Notice {
     RestoreFailed {
         why: String,
     },
+    /// SideStick replaced itself with a newer version, said by the new one.
+    AppUpdated {
+        version: String,
+    },
+    /// The update to `version` didn't happen, said by the SideStick that's still there.
+    AppNotUpdated {
+        version: String,
+        why: crate::app_update::Trouble,
+    },
     /// "Add or update an add-on…" done: the add-on's short name and version, and what it did (None: a first one).
     AddonPlaced {
         signature: String,
@@ -469,6 +478,8 @@ pub enum NoticeKind {
     SetupBackedUp,
     SetupRestored,
     RestoreFailed,
+    AppUpdated,
+    AppNotUpdated,
     AddonPlaced,
     AddonRemoved,
     AddonNotRemoved,
@@ -545,6 +556,8 @@ impl Notice {
             Self::SetupBackedUp { .. } => NoticeKind::SetupBackedUp,
             Self::SetupRestored { .. } => NoticeKind::SetupRestored,
             Self::RestoreFailed { .. } => NoticeKind::RestoreFailed,
+            Self::AppUpdated { .. } => NoticeKind::AppUpdated,
+            Self::AppNotUpdated { .. } => NoticeKind::AppNotUpdated,
             Self::AddonPlaced { .. } => NoticeKind::AddonPlaced,
             Self::AddonRemoved { .. } => NoticeKind::AddonRemoved,
             Self::AddonNotRemoved { .. } => NoticeKind::AddonNotRemoved,
@@ -693,6 +706,8 @@ impl Notice {
             | K::SetupBackedUp
             | K::SetupRestored
             | K::RestoreFailed
+            | K::AppUpdated
+            | K::AppNotUpdated
             | K::AddonPlaced
             | K::AddonRemoved
             | K::AddonNotRemoved
@@ -785,8 +800,11 @@ impl NoticeKind {
             // Done as asked, its safety copy said (green, with the path).
             Self::DeviceForgotten => Level::Green,
             Self::ProfileImported | Self::SetupBackedUp | Self::SetupRestored => Level::Green,
-            Self::AddonPlaced | Self::AddonRemoved => Level::Green,
-            Self::RestoreFailed | Self::AddonNotPlaced | Self::AddonNotRemoved => Level::Orange,
+            Self::AppUpdated | Self::AddonPlaced | Self::AddonRemoved => Level::Green,
+            Self::AppNotUpdated
+            | Self::RestoreFailed
+            | Self::AddonNotPlaced
+            | Self::AddonNotRemoved => Level::Orange,
             // Done as asked, with a side effect the user may not have meant: "you can fix this" (Ctrl+Z), and a
             // toast (blue only went to the column, unseen).
             // Yellow so it toasts: what to press, said when switching on.

@@ -104,6 +104,8 @@ pub struct DeviceLine {
 pub struct HomeView {
     /// Settings › Add-ons: its list ([`crate::addon_list_words`]).
     pub addons_list: std::sync::Arc<AddonsView>,
+    /// SideStick's own update: the title bar's pill, its window, Settings' "Updates".
+    pub app_update: std::sync::Arc<UpdateView>,
     pub profiles: Vec<ProfileLine>,
     /// The profile shown: the one Switch on starts with (Off), the active one (On).
     pub selected: Option<usize>,
@@ -2004,6 +2006,57 @@ pub struct AddonRow {
     pub news: Option<std::sync::Arc<str>>,
 }
 
+/// SideStick's own update (DESIGN.md "Settings", Updates): what the controller knows of it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct UpdateView {
+    /// This build asks for SideStick's newer versions.
+    pub online: bool,
+    /// A development build, which never updates itself: said beside the check.
+    pub dev_build: bool,
+    /// "Check when SideStick starts".
+    pub at_start: bool,
+    pub checking: bool,
+    /// The last check found nothing newer.
+    pub up_to_date: bool,
+    pub check_trouble: Option<UpdateTrouble>,
+    /// The newer version that's out.
+    pub out: Option<std::sync::Arc<NewApp>>,
+    /// "Skip this version" was clicked on it: no pill.
+    pub skipped: bool,
+    /// Its download, then its preparation, while they run.
+    pub busy: Option<std::sync::Arc<Download>>,
+    /// Why the last "Update" did nothing.
+    pub trouble: Option<UpdateTrouble>,
+    /// Counts the times the controller opens its window ("Get SideStick…").
+    pub opened: u32,
+}
+
+/// The version that's out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewApp {
+    pub version: String,
+    /// The one that runs.
+    pub have: String,
+    /// What's new since (Markdown).
+    pub news: std::sync::Arc<str>,
+    /// Older versions the user skipped aren't in `news`.
+    pub older: bool,
+    /// SideStick can write in its own folder.
+    pub writable: bool,
+}
+
+/// Why a check or an update did nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum UpdateTrouble {
+    /// What came isn't what we published.
+    NotOurs,
+    /// No answer, or cut on the way.
+    CantReach,
+    /// What says which version is out has a shape this SideStick doesn't read.
+    NewerShape,
+    Swap(sidestick_core::app_update::Trouble),
+}
+
 /// How far a download is: written by its thread, read by the window as it draws (home isn't built again for it).
 #[derive(Debug)]
 pub struct Download {
@@ -2063,8 +2116,16 @@ pub enum Command {
     OpenAddonsFolder,
     /// Settings opened (the add-ons folder is read again) or closed (a download stops).
     AddonsOpen(bool),
-    /// "Check for updates": the signed list asked for, nothing else.
-    AddonsCheck,
+    /// "Check for updates": SideStick's signed file and the add-ons' list asked for, nothing else.
+    UpdatesCheck,
+    /// The update window's "Update": downloaded, checked, then SideStick closes and the new one opens. While Off.
+    UpdateGo,
+    /// Its Cancel.
+    UpdateCancel,
+    /// "Get SideStick…": the update's window, after a check if none was made; our releases page when there's nothing newer.
+    GetApp,
+    /// This version's page on GitHub, to update by hand.
+    OpenRelease(String),
     /// Add, Update or "Add again" on this add-on: downloaded, checked, put in place. While Off.
     AddonsGet(String),
     /// Its Cancel.
@@ -3779,6 +3840,10 @@ pub enum GuiChoice {
     GpuPriority(bool),
     /// `hold_key`: Hold inputs' key combination, as `HoldKey::parse` reads it; registered again at once when On.
     HoldKey(String),
+    /// `check_at_start`: "Check when SideStick starts".
+    CheckAtStart(bool),
+    /// `skip_update`: "Skip this version".
+    SkipUpdate(String),
 }
 
 /// "Try it": the add-on, its value's name and the number to send it.

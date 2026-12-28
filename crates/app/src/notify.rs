@@ -299,6 +299,8 @@ pub fn words(notice: &Notice, label: impl Fn(DeviceId) -> String) -> String {
             }
         }
         Notice::RestoreFailed { why } => format!("not restored: {why}"),
+        Notice::AppUpdated { version } => format!("SideStick updated to {version}"),
+        Notice::AppNotUpdated { version, why } => format!("not updated to {version}: {why:?}"),
         Notice::AddonPlaced {
             name, version, how, ..
         } => {

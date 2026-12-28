@@ -952,12 +952,15 @@ impl eframe::App for Window {
         // Our own title bar, on every screen of the window, above everything (DESIGN.md "Our own title bar"); the cog,
         // "?" and the bug once home is shown.
         let full = self.waiter.over() && !self.opening.as_ref().is_some_and(|o| o.by_itself());
+        let update = self.gui.home().app_update.clone();
+        let pill = (update.out.as_deref()).filter(|_| !update.skipped);
         let strip = crate::title_bar::show(
             ui,
             &self.words,
             &mut self.title_bar,
             crate::title_bar::Kind::Main { full },
             self.gui.brightness(),
+            pill.map(|n| n.version.as_str()),
         );
         if let Some(level) = strip.brightness {
             self.gui.send(Command::Brightness(level));
@@ -1042,6 +1045,7 @@ impl eframe::App for Window {
                 self.overlay.toggle(crate::settings_ui::Page::Settings)
             }
             Some(crate::title_bar::Click::Report) => self.homeui.report_problem = true,
+            Some(crate::title_bar::Click::Update) => self.choices.update.open = true,
             Some(crate::title_bar::Click::About) => {
                 self.overlay.page = None;
                 self.opening = Some(crate::opening_ui::OpeningUi::whats_new());
@@ -1274,6 +1278,15 @@ impl eframe::App for Window {
             &self.words,
             home.addon_ask.as_deref(),
             online,
+            &mut out,
+        );
+        // Over them: Settings' link and "Get SideStick…" open it.
+        crate::app_update_ui::show(
+            ui.ctx(),
+            &self.words,
+            &home.app_update,
+            state != EngineState::Off,
+            &mut self.choices.update,
             &mut out,
         );
         crate::led_share::report_dialog(
@@ -3085,6 +3098,9 @@ impl Window {
                 Answer::Later => {}
                 Answer::SetUp(part, devices) => self.doctor.setups = Some((part, devices)),
                 Answer::WhatsNew(signature) => self.choices.addons.show_log_of = Some(signature),
+                Answer::AppWhatsNew => {
+                    self.opening = Some(crate::opening_ui::OpeningUi::whats_new());
+                }
             }
             return;
         }
@@ -3125,6 +3141,8 @@ enum Answer {
     SetUp(crate::setup_flow::Part, Vec<DeviceId>),
     /// An add-on updated: "What's new" in it, by its signature.
     WhatsNew(String),
+    /// SideStick updated: its own "What's new".
+    AppWhatsNew,
 }
 
 /// One toast's content: its title (a ✕ when it waits for a click), detail, a file's link, an asking toast's buttons
@@ -3176,6 +3194,13 @@ fn toast_content(
         let new = ui.link(words.get("addon_list.whats_new", &[]));
         if new.clicked() {
             answer = Some(Answer::WhatsNew(signature.clone()));
+        }
+        link = Some(new.rect);
+    }
+    if matches!(&e.notice, sidestick_core::notice::Notice::AppUpdated { .. }) {
+        let new = ui.link(words.get("addon_list.whats_new", &[]));
+        if new.clicked() {
+            answer = Some(Answer::AppWhatsNew);
         }
         link = Some(new.rect);
     }

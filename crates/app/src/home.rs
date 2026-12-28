@@ -864,6 +864,7 @@ impl Home {
             catalogue_said: self.catalogue_said.clone(),
             // The controller's to fill, as the dialogs.
             addons_list: Default::default(),
+            app_update: Default::default(),
             profiles: (self.profiles.iter().zip(never_used))
                 .map(|(l, never_used)| ProfileLine {
                     name: l.profile.name.clone(),

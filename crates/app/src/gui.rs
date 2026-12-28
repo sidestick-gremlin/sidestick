@@ -8,6 +8,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use sidestick_core::app_update::Outcome;
 use sidestick_core::last_session::EndHow;
 use sidestick_core::led_preset::LedPreset;
 use sidestick_core::macro_preset::MacroPreset;
@@ -22,6 +23,7 @@ use crate::devices::{clear_stop, request_stop};
 use crate::home::{Home, LedEdited};
 use crate::notify::{load_settings, settings_path};
 use crate::run;
+use crate::update_store::{For, Next};
 
 /// How often the controller looks whether the engine stopped by itself.
 const LOOK_EVERY: Duration = Duration::from_millis(100);
@@ -253,12 +255,27 @@ pub fn gui(bindings: &Path, on: bool, start_in_tray: bool) -> Result<(), String>
         let _ = crate::last_session::get();
         crate::session_log::ensure();
         crate::session_log::note(&format!("update: {outcome:?}"));
+        // What's new was read before updating: not again as the opening words, the toast has it. The very first launch's still
+        // come.
+        if matches!(outcome, Outcome::Updated { .. })
+            && let Some(seen) = &mut gui_settings.last_version_seen
+        {
+            *seen = sidestick_gui::opening::version();
+            save_version_seen(seen);
+        }
     }
     let as_usual = updated.is_none();
     let start_in_tray = as_usual && (start_in_tray || (gui_settings.start_in_tray && !first_run));
     let on = as_usual && (on || (gui_settings.start_on && !first_run));
     gui_settings.start_in_tray = start_in_tray;
     let (engine, gui, commands) = link();
+    match updated {
+        Some(Outcome::Updated { to, .. }) => engine.notice(Notice::AppUpdated { version: to }),
+        Some(Outcome::Failed { to, why }) => {
+            engine.notice(Notice::AppNotUpdated { version: to, why });
+        }
+        None => {}
+    }
     // Said at the launch, not only at Switch on: the zoom, the tips and the windows' places aren't saved meanwhile, and
     // the pre-map proposes nothing.
     if let Err(error) = settings {
@@ -410,6 +427,13 @@ fn control(bindings: &Path, engine: &EngineSide, commands: &Receiver<Command>, w
     launch.profile_in(engine);
     // An update's old files, once this version has opened.
     crate::app_update::clear_later();
+    let (at_start, skip) = load_settings()
+        .map(|s| (s.gui.check_at_start, s.gui.skip_update))
+        .unwrap_or_default();
+    let mut updates = crate::update_store::Updates::new(at_start, skip);
+    if updates.started() {
+        addon_store.check();
+    }
     // A probe timed out: the doctor asks again after the calm (it answers then, or the card stays).
     doctor.launched(launch.key().unwrap_or_default(), launch.timed_out());
     let mut last_home = Instant::now();
@@ -539,6 +563,25 @@ fn control(bindings: &Path, engine: &EngineSide, commands: &Receiver<Command>, w
         // The add-ons list: a download stops at Switch on; one that ended is put in place, as a zip picked by hand.
         if running.is_some() {
             addon_store.switched_on();
+            updates.cancel();
+        }
+        match updates.poll() {
+            Next::Nothing => {}
+            Next::Show => rescan = true,
+            Next::Page => open_releases(),
+            Next::Go(ready) => {
+                rescan = true;
+                // Switched on in between: never under the controls.
+                if running.is_none() {
+                    match ready.go() {
+                        Ok(()) => {
+                            crate::session_log::note("update: the new version takes over");
+                            restarting = true;
+                        }
+                        Err(why) => updates.failed(why),
+                    }
+                }
+            }
         }
         let (ready, addons_shown) = addon_store.poll();
         rescan |= addons_shown;
@@ -822,6 +865,12 @@ fn control(bindings: &Path, engine: &EngineSide, commands: &Receiver<Command>, w
                 if matches!(choice, GuiChoice::HoldKey(_)) {
                     hold_key = None;
                 }
+                match &choice {
+                    GuiChoice::CheckAtStart(on) => updates.set_at_start(*on),
+                    GuiChoice::SkipUpdate(version) => updates.skip(version.clone()),
+                    _ => {}
+                }
+                rescan = true;
                 let saved = edit_settings(|doc| set_gui_choice(doc, &choice));
                 if let Err(e) = saved {
                     crate::session_log::quiet(&format!("gui: {choice:?} not saved: {e}"));
@@ -854,15 +903,7 @@ fn control(bindings: &Path, engine: &EngineSide, commands: &Receiver<Command>, w
                 rescan = true;
             }
             // The opening words read: shown again only on a new version.
-            Ok(Command::OpeningSeen(version)) => {
-                if let Err(e) = edit_settings(|doc| {
-                    if let Some(gui) = section(doc, "gui") {
-                        gui.insert("last_version_seen", toml_edit::value(version.as_str()));
-                    }
-                }) {
-                    crate::session_log::quiet(&format!("gui: version seen not saved: {e}"));
-                }
-            }
+            Ok(Command::OpeningSeen(version)) => save_version_seen(&version),
             // A language picked: saved for the next launch; the lines worded here (the device view's) follow at the next
             // look. The window shows it already.
             Ok(Command::Language(language)) => {
@@ -896,9 +937,34 @@ fn control(bindings: &Path, engine: &EngineSide, commands: &Receiver<Command>, w
                 // A folder added or removed by hand shows on home too.
                 if open {
                     home.addons_changed();
+                    updates.settings_opened();
                 }
             }
-            Ok(Command::AddonsCheck) => addon_store.check(),
+            Ok(Command::UpdatesCheck) => {
+                updates.check(For::Settings);
+                addon_store.check();
+                rescan = true;
+            }
+            Ok(Command::UpdateGo) => {
+                if running.is_none() {
+                    updates.go();
+                    rescan = true;
+                }
+            }
+            Ok(Command::UpdateCancel) => {
+                updates.cancel();
+                rescan = true;
+            }
+            Ok(Command::GetApp) => match updates.get_app() {
+                Next::Page => open_releases(),
+                _ => rescan = true,
+            },
+            Ok(Command::OpenRelease(version)) => {
+                open_page(&format!(
+                    "{}/tag/v{version}",
+                    sidestick_gui::addon_words::RELEASES
+                ));
+            }
             Ok(Command::AddonsGet(signature)) => {
                 if running.is_none() {
                     addon_store.get(signature);
@@ -1053,11 +1119,7 @@ fn control(bindings: &Path, engine: &EngineSide, commands: &Receiver<Command>, w
                         .map(|j| (Picking::Needs(device, file), j));
                 }
             }
-            Ok(Command::OpenReleases) => {
-                if let Err(why) = crate::doctor::open_link(sidestick_gui::addon_words::RELEASES) {
-                    crate::session_log::note(&format!("gui: the releases page didn't open: {why}"));
-                }
-            }
+            Ok(Command::OpenReleases) => open_releases(),
             Ok(Command::OpenAddonsPage) => {
                 if let Err(why) = crate::doctor::open_link(sidestick_gui::addon_words::ADDONS_PAGE)
                 {
@@ -2269,6 +2331,7 @@ fn control(bindings: &Path, engine: &EngineSide, commands: &Receiver<Command>, w
                 .and_then(|z| z.file_name())
                 .map(|n| n.to_string_lossy().into_owned());
             view.addons_list = Arc::new(addon_store.view(|s| home.addon_used(s)));
+            view.app_update = Arc::new(updates.view());
             view.addon_ask = addon_ask.as_ref().map(|p| Arc::new(p.ask.clone()));
             view.restarting = restarting;
             if let Some(file) = home.selected_file() {
@@ -2499,6 +2562,34 @@ fn set_gui_choice(doc: &mut toml_edit::DocumentMut, choice: &sidestick_gui::mode
         GuiChoice::HoldKey(key) => {
             gui.insert("hold_key", toml_edit::value(key.as_str()));
         }
+        GuiChoice::CheckAtStart(on) => {
+            gui.insert("check_at_start", toml_edit::value(*on));
+        }
+        GuiChoice::SkipUpdate(version) => {
+            gui.insert("skip_update", toml_edit::value(version.as_str()));
+        }
+    }
+}
+
+/// The opening words of this version don't show again.
+fn save_version_seen(version: &str) {
+    if let Err(e) = edit_settings(|doc| {
+        if let Some(gui) = section(doc, "gui") {
+            gui.insert("last_version_seen", toml_edit::value(version));
+        }
+    }) {
+        crate::session_log::quiet(&format!("gui: version seen not saved: {e}"));
+    }
+}
+
+/// Our releases page.
+fn open_releases() {
+    open_page(sidestick_gui::addon_words::RELEASES);
+}
+
+fn open_page(address: &str) {
+    if let Err(why) = crate::doctor::open_link(address) {
+        crate::session_log::note(&format!("gui: {address} didn't open: {why}"));
     }
 }
 

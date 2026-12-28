@@ -25,6 +25,9 @@ mod addon_list_ui;
 pub mod addon_list_words;
 pub mod addon_words;
 #[cfg(windows)]
+mod app_update_ui;
+pub mod app_update_words;
+#[cfg(windows)]
 mod axis_editor;
 pub mod axis_lines;
 pub mod brightness_rule;

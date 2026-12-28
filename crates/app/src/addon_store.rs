@@ -40,19 +40,25 @@ fn source() -> Option<Source<'static>> {
 #[cfg(feature = "practice")]
 fn source() -> Option<Source<'static>> {
     static AT: std::sync::OnceLock<Option<(String, String)>> = std::sync::OnceLock::new();
-    let at = AT.get_or_init(|| {
-        let list = std::env::var("SIDESTICK_ADDONS").ok()?;
+    practice("SIDESTICK_ADDONS", &AT).or(addon_list::PUBLISHED)
+}
+
+/// A signed file's address in this variable, what it names in the same folder.
+#[cfg(feature = "practice")]
+pub(crate) fn practice(
+    variable: &str,
+    at: &'static std::sync::OnceLock<Option<(String, String)>>,
+) -> Option<Source<'static>> {
+    let at = at.get_or_init(|| {
+        let list = std::env::var(variable).ok()?;
         let folder = list[..=list.rfind('/')?].to_string();
         Some((list, folder))
     });
-    match at {
-        Some((list, zips)) => Some(Source {
-            list,
-            zips,
-            keys: &[PRACTICE_KEY],
-        }),
-        None => addon_list::PUBLISHED,
-    }
+    at.as_ref().map(|(list, zips)| Source {
+        list,
+        zips,
+        keys: &[PRACTICE_KEY],
+    })
 }
 
 /// One folder of the add-ons folder, with its change log.

@@ -88,11 +88,33 @@ pub struct Ready {
     exe: PathBuf,
     /// The new one, in the update's folder.
     new: PathBuf,
+    /// The new one runs: the folder is its own now.
+    gone: bool,
+}
+
+/// Given up (cancelled, switched on meanwhile, it wouldn't start): what was unpacked goes.
+impl Drop for Ready {
+    fn drop(&mut self) {
+        if !self.gone {
+            let _ = Places::of(&self.exe).clear();
+        }
+    }
+}
+
+/// Whether SideStick can write in its own folder, tried with the update's folder.
+pub fn can_write(exe: &Path) -> bool {
+    let _in_use = IN_USE.lock().unwrap_or_else(PoisonError::into_inner);
+    let folder = Places::of(exe).all;
+    if folder.is_dir() {
+        return true;
+    }
+    let made = std::fs::create_dir(&folder).is_ok();
+    let _ = std::fs::remove_dir(&folder);
+    made
 }
 
 /// All that comes before SideStick closes. `zip`: checked against the signed file; `exe`: the one that runs. Takes seconds:
 /// never on the window's thread nor the controller's.
-#[cfg_attr(not(feature = "practice"), allow(dead_code))]
 pub fn prepare(zip: &[u8], exe: &Path) -> Result<Ready, Trouble> {
     if !build::updates_itself() && !cfg!(feature = "practice") {
         return Err(Trouble::DevBuild);
@@ -116,13 +138,13 @@ pub fn prepare(zip: &[u8], exe: &Path) -> Result<Ready, Trouble> {
     Ok(Ready {
         exe: exe.to_path_buf(),
         new: at.new.join(EXE),
+        gone: false,
     })
 }
 
 impl Ready {
     /// The new version started: it waits for this process to end. The caller ends it now.
-    #[cfg_attr(not(feature = "practice"), allow(dead_code))]
-    pub fn go(self) -> Result<(), Trouble> {
+    pub fn go(mut self) -> Result<(), Trouble> {
         let started = start(&self.new, self.exe.parent(), |c| {
             c.arg("update-after")
                 .arg("--exe")
@@ -132,15 +154,10 @@ impl Ready {
                 .arg("--from")
                 .arg(build::version());
         });
-        match started {
-            Ok(_) => Ok(()),
-            Err(e) => {
-                let _ = Places::of(&self.exe).clear();
-                Err(Trouble::WontRun {
-                    error: e.to_string(),
-                })
-            }
-        }
+        self.gone = started.is_ok();
+        started.map(|_| ()).map_err(|e| Trouble::WontRun {
+            error: e.to_string(),
+        })
     }
 }
 

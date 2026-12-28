@@ -52,7 +52,7 @@ pub(crate) fn show(
                         });
                     if opened {
                         out.push(match link {
-                            Link::App => Command::OpenReleases,
+                            Link::App => Command::GetApp,
                             Link::Addons => Command::OpenAddonsPage,
                         });
                     }

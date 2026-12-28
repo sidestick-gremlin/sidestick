@@ -5254,7 +5254,7 @@ footer, the zoom with Ctrl + / Ctrl -). `settings.toml` stores them all.
   big overlay too, not in the doctor's footer (it only has the first-run lines).
 - **Tutorials**: in the big overlay's Tutorials tab, "?" or F1 (the "column" above is this tab). "Show tutorials" next to "Reset all tutorials" in the Tutorials tab, or a note on the related
   tutorial cards; to try.
-- **Updates** (being built; sketch: [app-update.html](gui/app-update.html)): one check for SideStick and the add-ons, a category of its own in the
+- **Updates** (sketch: [app-update.html](gui/app-update.html); nothing is asked until `app_update::PUBLISHED` has an address): one check for SideStick and the add-ons, a category of its own in the
   big overlay's Settings: **"Check for updates"** and a box **"Check when SideStick starts"**, off by default (nothing sent unless asked, above): even a
   check shows the user's IP address to GitHub. **Nothing is installed by itself**: it's the user's decision to modify their system.
   - **SideStick's own**: when a check finds a newer version, the title bar gets a blue pill, "Update to x.y.z", beside the version. A click opens
@@ -5263,6 +5263,11 @@ footer, the zoom with Ctrl + / Ctrl -). `settings.toml` stores them all.
   - **"Update"** saves the profiles and settings first (as "Back up everything"), downloads the zip, checks it, then closes SideStick and opens the new one. A toast
     says "SideStick is now x.y.z", with a "What's new" link. **It opens Off**, even with "switch on at start" ticked: a new version never takes the controls by
     itself. No "go back" button: the setup is backed up before and the older zips stay on GitHub, since a new version may write files an old one can't read.
+    The opening words' "What's new" doesn't come up by itself after it: the user has just read it.
+  - **"Get SideStick…"** (an add-on that needs a newer one) opens the same window. If nothing was checked yet, that click is the check. Nothing newer or no
+    answer: our releases page.
+  - **A failed check** is said beside its button, SideStick's and the add-ons' once when it's the same. A failed update is said in its window, or by a toast
+    when SideStick had closed: the old version, open again, says why.
   - **How it replaces itself** (`crates/app/src/app_update.rs`): Windows never lets a running exe be overwritten. The zip, checked, is unpacked in a folder inside
     SideStick's own, "SideStick update" (same disk, and it proves SideStick can write there). **The new exe does the swap**, started from that folder. It's run
     once before SideStick closes, only to answer: if Windows or an antivirus won't let it run, it shows before anything has changed. Then it waits for

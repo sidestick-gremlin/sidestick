@@ -105,9 +105,10 @@ impl Update {
         order.is_gt() || (tester && order.is_eq())
     }
 
-    /// What's new since the version that asks, every one it skipped included.
-    pub fn whats_new(&self, here: &str) -> String {
-        addon_rows::whats_new(&self.changes, Some(here))
+    /// What's new since the version that asks, every one it skipped included (a tester build reads its own version's too), and
+    /// whether older ones are left out: the file carries as many as fit.
+    pub fn whats_new(&self, here: &str, tester: bool) -> (String, bool) {
+        addon_rows::whats_new_since(&self.changes, Some(here), tester)
     }
 
     /// Whether these bytes are the zip we published, checked before it's opened.
@@ -411,9 +412,20 @@ mod tests {
     #[test]
     fn whats_new_has_every_version_skipped() {
         let u = open(&file()).unwrap();
-        let since = u.whats_new("0.9.0");
-        assert!(since.contains("Two.") && since.contains("One.") && !since.contains("Zero."));
-        let last = u.whats_new("0.9.1");
-        assert!(last.contains("Two.") && !last.contains("One."));
+        let heads = |here: &str, tester| {
+            let (text, older) = u.whats_new(here, tester);
+            let versions: Vec<String> = (text.lines())
+                .filter_map(|l| l.strip_prefix("## SideStick "))
+                .map(|l| l[..5].to_string())
+                .collect();
+            (versions.join(" "), older)
+        };
+        assert_eq!(heads("0.9.0", false), ("0.9.2 0.9.1".into(), false));
+        assert_eq!(heads("0.9.1", false), ("0.9.2".into(), false));
+        // A tester build hasn't read the version it became.
+        assert_eq!(heads("0.9.2-t3", true), ("0.9.2".into(), false));
+        assert_eq!(heads("0.9.1-t3", true), ("0.9.2 0.9.1".into(), false));
+        // From before the oldest one the file has: all of them, and that some are missing.
+        assert_eq!(heads("0.8", false), ("0.9.2 0.9.1 0.9.0".into(), true));
     }
 }

@@ -210,12 +210,18 @@ pub(crate) fn settings_page(
                 }
             });
         });
-        // Shown in every build (the MSFS add-on ships, installed by hand).
-        {
-            category(right, w, "addons", |ui| {
-                crate::addon_list_ui::show(ui, w, &home.addons_list, on, &mut choices.addons, out);
+        // Not in a build that asks nobody.
+        let app = &home.app_update;
+        if app.online || app.dev_build || home.addons_list.online {
+            category(right, w, "updates", |ui| {
+                let addons = &home.addons_list;
+                crate::app_update_ui::card(ui, w, app, addons, &mut choices.update, out);
             });
+            right.add_space(12.0);
         }
+        category(right, w, "addons", |ui| {
+            crate::addon_list_ui::show(ui, w, &home.addons_list, on, &mut choices.addons, out);
+        });
         left.add_space(12.0);
         category(left, w, "times", |ui| {
             crate::default_times_ui::show(ui, w, &mut choices.times, out);
@@ -239,6 +245,8 @@ pub struct Choices {
     pub hold_key: String,
     /// Add-ons' list: its question and its change logs.
     pub(crate) addons: crate::addon_list_ui::AddonList,
+    /// SideStick's own update: its window, open or not.
+    pub(crate) update: crate::app_update_ui::AppUpdate,
     /// The default times as their boxes hold them.
     pub(crate) times: crate::default_times_ui::Draft,
     /// Recording a new combination: the next key pressed with Ctrl or Alt.
@@ -259,6 +267,7 @@ impl Choices {
             recording: false,
             refused: false,
             addons: Default::default(),
+            update: Default::default(),
             times: Default::default(),
         }
     }
