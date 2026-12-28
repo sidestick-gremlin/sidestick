@@ -48,8 +48,6 @@ A firmware update resets your VPC profiles, so:
 4. **Back in SideStick**: press a few buttons you know on each device (the actions page lights them up), then
    calibrate each device again.
 
-Step by step, with what to expect: [Updating my Virpil devices' firmware](../RECIPES.md#updating-my-virpil-devices-firmware).
-
 ## Good to know { #virpil-notes }
 
 - **A VPC save makes the device drop out for a few seconds** (about 5 s on the WarBRD). SideStick waits

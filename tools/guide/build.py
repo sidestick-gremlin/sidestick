@@ -2,10 +2,11 @@
 
     python tools/guide/build.py            # the site in target/guide/site, opened from files (the zip's guide\\)
     python tools/guide/build.py --public   # the showcase site's copy in target/guide-public/site:
-                                           # no testers page, no recipes (until their rewrite), no tester-build note
+                                           # no testers page, no tester-build note
 
 Zensical builds only inside its project folder, so the sources are gathered first into target/guide: the guide's
-pages (docs/guide) and the recipes (docs/RECIPES.md, as recipes.md, its links to repo files kept as their text).
+pages (docs/guide) and the recipes (docs/RECIPES.md, as recipes.md, its links to repo files kept as their text) once
+they're rewritten (NOT_YET).
 Needs Python 3.11+ and tools/guide/requirements.txt."""
 
 import re
@@ -18,11 +19,11 @@ ROOT = Path(__file__).resolve().parents[2]
 HERE = ROOT / "tools" / "guide"
 OUT = ROOT / "target" / "guide"
 SKIP = {"OUTLINE.md", "preview.html"}
-# The public copy leaves these out; a link to them keeps its text.
-PRIVATE = {"testers.md", "RECIPES.md"}
+# The public copy leaves this out; a link to it keeps its text.
+PRIVATE = {"testers.md"}
 # Not shown yet, in either copy: the page stays in docs/guide, the site leaves it out and the doctor page's mention of it.
-# Empty today: the mechanism is kept for the next page held back.
-NOT_YET: set[str] = set()
+# The recipes wait for their rewrite.
+NOT_YET: set[str] = {"recipes.md"}
 
 
 def main() -> int:
@@ -51,15 +52,17 @@ def main() -> int:
             text = page.read_text(encoding="utf-8")
             # The test version's note on the home page, then every link to a page left out, as its text.
             text = re.sub(r'!!! note "A test version"\n(?:    .*\n)+\n', "", text)
-            text = re.sub(rf"\[([^\]]+)\]\((?:\.\./)?(?:{private}|recipes\.md)[^)]*\)", r"\1", text)
+            text = re.sub(rf"\[([^\]]+)\]\((?:\.\./)?(?:{private})[^)]*\)", r"\1", text)
             page.write_text(text, encoding="utf-8")
-        yml = re.sub(r"\n\s*- (?:For testers: testers|Recipes: recipes)\.md", "", yml)
+        yml = re.sub(r"\n\s*- For testers: testers\.md", "", yml)
     yml = re.sub(r"\n\s*- Add-ons: addons\.md", "", yml)
+    for page in NOT_YET:
+        yml = re.sub(rf"\n\s*- [^\n:]+: {re.escape(page)}", "", yml)
     (OUT / "mkdocs.yml").write_text(yml, encoding="utf-8")
     recipes = (ROOT / "docs" / "RECIPES.md").read_text(encoding="utf-8")
     # Links to repo files (examples/profile.toml, COMMANDS.md): the site has no repo, kept as their text.
     recipes = re.sub(r"\[([^\]]+)\]\((?!https?:|#)[^)]*\.(?:toml|md)\)", r"\1", recipes)
-    if not public:
+    if "recipes.md" not in NOT_YET:
         (docs / "recipes.md").write_text(recipes, encoding="utf-8")
     (docs / "stylesheets").mkdir()
     shutil.copy(HERE / "extra.css", docs / "stylesheets" / "extra.css")

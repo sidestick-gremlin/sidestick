@@ -3461,7 +3461,7 @@ card whose helper isn't built yet never leaves the user with nothing to do. The 
   **The tool: Zensical**, Material for MkDocs' successor by its
   authors (MIT), the same Markdown and `mkdocs.yml`: Material is in its last maintenance period and MkDocs 2.0 drops
   the plugins. **As built**: `python tools/guide/build.py` (Python 3.11+,
-  `tools/guide/requirements.txt`) gathers `docs/guide` and `docs/RECIPES.md` (as `recipes.md`) into `target/guide`,
+  `tools/guide/requirements.txt`) gathers `docs/guide` (and `docs/RECIPES.md` as `recipes.md` once it's rewritten) into `target/guide`,
   builds there (Zensical builds only inside its folder) into `target/guide/site`, then makes it **local only**: the
   system's fonts (no Google fonts), the search's helper shipped in the site (`tools/guide/vendor/`, iframe-worker,
   MIT), and the build fails if a page still loads anything from the web (the guide opens offline; nothing leaves the
