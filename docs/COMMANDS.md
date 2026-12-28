@@ -860,7 +860,7 @@ says so at connect), `… dropped: not in its list` for a name it doesn't list, 
 closed or silent, and in its minute line `N commands sent, M dropped`. Nothing goes out at Switch on with the button
 already held.
 **In MSFS**: **+ Add › MSFS ›** Gear, Flaps, Brakes, Lights, Autopilot (twelve commands); on the ground,
-try the lights or the parking brake, never the gear. The add-on's own log (`%TEMP%\sidestick-msfs.log`) says
+try the lights or the parking brake, never the gear. The add-on's own log (`msfs.log` in SideStick's logs folder) says
 `asked: Send { key: "parking_brakes" }` at each press, and `SimConnect exception 7 at the map of <key>: unknown` at a
 connect for one the sim doesn't know. A command sent while the sim is paused plays at the unpause.
 **Game axes in MSFS** (on an APPDATA copy, a small plane on the ground, parking brake set): first the probe,
@@ -871,7 +871,7 @@ which the add-on doesn't use: it sends `THROTTLE_AXIS_SET_EX1`, tried with `--ge
 Throttle** (Engines) or Ailerons, Elevator, Rudder (Flight controls), or by hand `to = { game = "msfs", game_axis = "throttle" }`. The sim's lever
 follows the stick with no binding in the sim, our curve applied (the sim's sensitivity sliders not); **a stick mapped
 straight acts as the sim's own binding would** (forward: nose down, the lever full). Switch Off: the throttle goes to
-idle, the others center (the add-on's log, `%TEMP%\sidestick-msfs.log`: `SideStick gone: THROTTLE_AXIS_SET_EX1 to its rest`, a line each). The
+idle, the others center (the add-on's log: `SideStick gone: THROTTLE_AXIS_SET_EX1 to its rest`, a line each). The
 sim restarted while On: the axes take their values again at its connect. An axis also bound in the sim to a vJoy axis:
 the two fight (K10).
 Through the add-ons folder (below), its `addon.toml` must be the new `LIST_FILE` (format 6, with its commands and
@@ -1087,8 +1087,7 @@ to = { game = "msfs", name = "HEADING_BUG_SET", step = 5, wrap = true }       # 
 to = { game = "msfs", name = "LANDING_LIGHTS_SET", set = 1 }                  # 0: off
 ```
 
-And on an axis `to = { game = "msfs", game_axis = "ELEVATOR_TRIM_SET" }`. The list with its units and ends: `addons/msfs/addon.toml`, `[[value_command]]`. The add-on's log
-(`%TEMP%\sidestick-msfs.log`) says each button's number as the sim gets it (`sent: FLAPS_SET 5406`), where a step goes (`step heading_bug_set: to 5.000`) or why it was
+And on an axis `to = { game = "msfs", game_axis = "ELEVATOR_TRIM_SET" }`. The list with its units and ends: the add-on's `addon.toml`, `[[value_command]]`. Its log says each button's number as the sim gets it (`sent: FLAPS_SET 5406`), where a step goes (`step heading_bug_set: to 5.000`) or why it was
 dropped (`Quiet`: paused; `NoReading`; `Held`), and at Off `SideStick gone: FLAPS_SET to its rest`. With an axis and a button on one value: the button's number stays until the axis
 moves by 2 % of its travel; a hold wins until it's let go. The add-on killed while a brake is held (Task Manager, `msfs-telemetry.exe`), the button let go meanwhile: the brake is let go
 once it's back (3 s), the session log saying `was held when its add-on died: let go now`.
@@ -1109,38 +1108,7 @@ group the row reads "held until …": the group's key stays held while it waits.
 the same link ("until Gear is deployed or 4 s"), the light holding its look until then. A condition's light offers none.
 `run --stats` shows `waiting 1` while a macro stands at its wait. Removing the add-on from the profile (its card's
 "Remove from profile") lists the waiting button as a place (P23).
-**The measuring probe** (IDEAS.md value commands, "the review of the measuring probe"): MSFS running, a flight loaded
-**on the ground, parked** (parking brake set), **engine off, battery and avionics on** (the autopilot's values need
-them), SideStick Off. **hands off the axes** (your own stick or throttle would overwrite the pair being measured). It checks first and refuses
-a plane in the air, an engine running or the parking brake released (`--force` goes on anyway).
-`cargo run -p sidestick-msfs -- --measure "Cessna 172"` (the name is only for the report): 54
-pairs, about 10 minutes (`--only <event>`, repeatable, for some of them), the levers, trims, lights and radios moving on their own and each put back. A throttle not back where it was ends on idle (the sim's F1). Each pair prints
-what it sent, what it read, its verdict ("a line … clamps", "steps", "ignored") and "put back: yes"; a summary at the
-end, all of it also in the add-on's log. Ctrl-C (or closing the window) puts the pair in progress back and stops. Then the same on the A320neo.
-**The radio check** (the radios and the transponder): MSFS running, on the ground, battery and avionics on, SideStick Off, hands off
-the radios: `cargo run -p sidestick-msfs -- --radios "Cessna 172"` (the name is only for the report). About 2 minutes: odd channels in both spacings,
-frequencies past the ends, the sim's own knob commands, the second radios and the swaps, odd transponder codes. Each step says what it
-sent and what every radio reads (`124.35 -> 124.005`, `(unmoved)`). Then a number stays on each screen: compare the cockpit with the last
-lines, note what differs and press Enter: everything is put back (`yes`, or `NOT BACK`). Ctrl-C puts it back too. Then the same on the
-A320neo. All of it is also in the add-on's log.
-**Writing an aircraft's own name** (IDEAS.md value commands, the two sim tests): a flight loaded, on the ground, parked:
-`cargo run -p sidestick-msfs -- --write L:INI_HEADING_DIAL_UP_COMMAND 1`: the name is read, set once, watched for 3 s (each
-change printed), then put back unless it went back by itself ("taken, then back by itself": a knob's click). `--write`
-repeats for several, a unit after a `|` in quotes; `--try <name>` reads another name before and after. An `L:` name the plane
-does not have reads 0 with no error: watch the plane itself. In the air it refuses (`--force` goes on anyway).
-**The throttles, gently** (IDEAS.md value commands: the add-on's against the ones MSFS sends for a bound axis): a jet on the ground, engines running, **parking brake set**, SideStick Off, hands off
-the levers: `cargo run -p sidestick-msfs -- --gentle --try "L:INI_AUTOTHRUST_TLA:1" --try "L:INI_AUTOTHRUST_TLA:2"` (the A320neo's own lever angles): each throttle at 10, 30 then
-0 % for 2 s, then cut; about 50 s. It refuses with the parking brake released and cuts everything if the plane moves or a lever reads past 40 %.
-**Which reading is the lever?** `cargo run -p sidestick-msfs -- --watch-lever target/lever.tsv [--seconds 180] [--try "L:NAME"]`: a
-flight loaded, it only listens (nothing sent) while you move **one** throttle lever; each change of the 258 engine
-readings, the throttle commands going by and the `--try` names is a line of the file (milliseconds, name, value).
-**The names probe** (IDEAS.md idea 12, for MSFS 2024 on another PC): `cargo build --release -p sidestick-msfs --bin
-msfs-names-probe`, then send `target\release\msfs-names-probe.exe` alone. Double-clicked, the sim closed: it prints where
-the sim keeps its command names and how many of our 1,838 events it names, and writes `msfs-names-probe-report.txt`
-beside itself (on the Desktop when opened inside a zip; a second run writes `-2`), no path of the user's (only its
-drive), no word of the sim's, to send back as is; Enter closes it. On a test
-PC's MSFS 2020: "1296 of 1402" commands and "393 of 436" values, 2024 "not on disk". Windows may warn before it runs
-(an unsigned exe): "More info", "Run anyway".
+**The MSFS add-on's own tools** (the measuring probe, the radio check, the throttles, the names probe…) are in [its repo](https://github.com/sidestick-gremlin/sidestick-msfs/blob/main/docs/COMMANDS.md).
 **The catalogue** (IDEAS.md "The add-on's catalogue"): with `catalogue.toml` in the add-on's folder (beside
 `addon.toml`; the zip has it), the form's name field suggests. Off is enough, no sim needed: the MSFS card › **+ Add…**:
 the field empty, a list drops under it with the SDK's 14 categories ("Brake/Landing Gear · 75 names", an ⓘ opening its
@@ -1150,20 +1118,6 @@ yes/no fills the unit `bool` (Advanced open) and Values with No at 0 and Yes at 
 fills `:1` and a hint to change the number; a name not in the list says it's taken as typed (`L:…`). Escape or Enter
 closes the list first, the next one acts as before; a click outside it closes it. The pen on one of your names opens
 the list only at a key, and a pick there keeps its values. No `catalogue.toml` (the fake): a plain field.
-**Making it again** (once per sim update, not at run time): `powershell -NoProfile -ExecutionPolicy Bypass -File
-tools\msfs-catalogue.ps1` reads the SDK's 2020 pages and writes `addons\msfs\catalogue.toml` (facts only: no
-description); `-Cache <folder outside the repo>` keeps the pages between runs. A unit its table doesn't know stops it,
-listing each one ("add them to the table"), nothing written; so do a page with no rows, fewer than 1,000 variables in all
-(1,191 today) or none settable: the docs' markup changed. `cargo test -p sidestick-msfs catalogue` checks the
-result reads strictly (a field it doesn't know, a `description`, refuses it: the license), has every variable the
-add-on reads itself and that the form takes every name.
-**The send probe**: a flight loaded, **on the ground, not paused**, the
-engine off, `msfs-telemetry.exe --send-check` (from `target\debug`). It says what each test moves, waits 2 s, then
-sends and reads back once a sim frame: the elevator over its range (`AXIS_ELEVATOR_SET`, `ELEVATOR_SET`: "straight (no
-curve applied)" or "CURVED"), one `BRAKES` then one every 100 ms (does it fall back by itself?), the trim 21 steps up
-and down, the elevator at 50, 200 and 1,000 sends a second (frames, values shown, the last value's lag), an unknown
-event's exception. About 30 s; the elevator and the trim are put back, the last line compares before and after. Your
-stick moving the elevator meanwhile spoils the curve: hands off.
 
 To see "Modes, the tree"'s last tip name devices whose LEDs we don't know yet (a dev build only), with no such device
 plugged in:
