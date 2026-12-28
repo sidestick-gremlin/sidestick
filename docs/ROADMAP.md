@@ -13,6 +13,7 @@ what you tell us.
 
 - **The first public version, 0.9.** SideStick has flown for weeks on a few PCs. Now it has to work on yours, with
   devices we've never seen.
+- **Updates from inside SideStick**, its own first (0.9.1), then the add-ons'.
 
 ### Next
 

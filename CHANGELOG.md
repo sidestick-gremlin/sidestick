@@ -3,6 +3,23 @@
 Each version in a few lines: what's new, what's fixed, the bugs we already know about and the ones we're hunting. No
 need to report a known bug again, unless you have something new on it.
 
+## SideStick 0.9.1 (2026-12-28)
+
+**SideStick can now update itself.** This version is the last one to download by hand.
+
+### New
+
+- **A blue "Update to …" in the title bar** when a new version is out. Click it to read what's new, then update, wait or skip
+  that version. SideStick saves your profiles and settings, closes then opens again by itself, switched off.
+- **"Check for updates"** in Settings (the cog), for SideStick and the add-ons to come. "Check when SideStick starts" does
+  it for you: it's off until you tick it. Nothing is ever installed by itself.
+
+### Fixed
+
+- **A message that pops up while a tutorial tip dims the window** now waits for you: its time ran out behind the tip.
+
+What 0.9.0 says below about known bugs still holds.
+
 ## SideStick 0.9.0 (2026-12-28)
 
 **The first public version.** SideStick has flown for weeks on a few PCs. Now it has to work on yours, with devices

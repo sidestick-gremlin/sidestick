@@ -32,7 +32,7 @@ All of it, nothing hidden:
 - **Nothing else.** SideStick never changes HidHide (it only opens HidHide's window for you), writes nothing in
   Windows' registry and sends nothing over the internet by itself: each check, download and report is yours to decide.
 
-To remove SideStick later, see [Removing everything](remove.md).
+For the next versions, see [Updating SideStick](updating.md). To remove SideStick later, see [Removing everything](remove.md).
 
 ## SmartScreen { #smartscreen }
 
