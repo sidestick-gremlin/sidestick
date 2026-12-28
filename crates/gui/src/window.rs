@@ -680,6 +680,7 @@ fn one_window(
                 first_run_marked: false,
                 waiter: Default::default(),
                 open_tip: None,
+                shaded: false,
                 on_screen: Default::default(),
                 finding: (false, false),
                 views: false,
@@ -824,6 +825,8 @@ struct Window {
     waiter: crate::waiter_ui::WaiterUi,
     /// The tip open in the Tutorials tab.
     open_tip: Option<&'static str>,
+    /// A tutorial's tip shades the window (as of the last frame).
+    shaded: bool,
     /// The tips whose thing was on screen last frame ("Show me in context").
     on_screen: std::collections::BTreeSet<&'static str>,
     /// Press to find asked of the controller, and whether On (sent on change only).
@@ -2682,6 +2685,7 @@ impl Window {
         if let (Some(("walk_premap", step)), Some(view)) = (walk_shown, view.as_ref()) {
             self.deviceui.premap_walk_look(view, step, out);
         }
+        self.shaded = (current.is_some() && anchor.is_some()) || walk_spot.is_some();
         self.deviceui.hold_hover = page.is_some_and(|(_, s)| s == 1);
         self.deviceui.modes_demo = page.is_some_and(|(_, s)| s == 2);
         self.output_tip(current);
@@ -2907,12 +2911,11 @@ impl Window {
             let rect = self.stacks[side].rect;
             ts::hovered(rect.map(|r| [r.min.x, r.min.y, r.max.x, r.max.y]), mouse)
         });
-        // Point 2: a toast's clock runs only while it can be seen.
+        // Point 2: a toast's clock runs only while it can be seen, a tutorial's shade over it included.
         let front = ctx.input(|i| i.focused && !i.viewport().minimized.unwrap_or(false));
-        let stack = self
-            .notifications
-            .look(self.clock.elapsed(), front && spread == [false; 2]);
-        // Hold inputs' key, said at each Switch on, apart on the right (the only one there).
+        let seen = front && !self.shaded && spread == [false; 2];
+        let stack = self.notifications.look(self.clock.elapsed(), seen);
+        // Hold inputs' key and what an update did, apart on the right.
         let (right, left): (Vec<usize>, Vec<usize>) = (stack.shown.iter()).partition(|&&i| {
             crate::notifications::on_the_right(&self.notifications.entries[i].notice)
         });

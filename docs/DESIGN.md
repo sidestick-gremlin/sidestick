@@ -4156,7 +4156,7 @@ only where one choice is clearly the better default.
      spreads it into a list, away folds it back (**a click on the folded stack doesn't dismiss**, it spreads it; a click on a
      spread toast dismisses that one);
      (2) **a toast's clock runs only while it can be seen**: among the 3 shown, the window in front and not
-     minimized, the mouse not over the stack (one is never missed behind the game); (3) **one toast that changes
+     minimized, no tutorial's shade over it, the mouse not over the stack (one is never missed behind the game); (3) **one toast that changes
      as things happen** ("Looking for your devices…" → "4 online"), "one toast per story" applied to a wait: **every
      wait does the same**, each wait a story of its own in core. **The waits** (those that end by themselves): "vJoy is being changed", vJoy or a device
      not answering, a device offline → back ("Looking for your devices…" stays silent;
@@ -4176,6 +4176,8 @@ only where one choice is clearly the better default.
      one); its buttons only when the share's toast would ask (Off, no doctor, first run, dialog or setup walk over it), else a click
      puts it away; "Calibrate" opens the doctor's walk
      over its devices; once calibrated, its "fixed" takes its place. **The share's toast stays apart, above the stack**.
+     **On the right, a stack of its own**: Hold inputs' key and what an update of SideStick did, which have nothing to do with the footer's
+     left part. The left side never covers them nor takes their places: after an update, the setup's questions wait on the left.
      **Spreading and folding slide in 150 ms** (eased; the front toast stays put, only the ones behind move). The rest of the movement's feel (a toast arriving, shrinking into
      the bell) is still to try (IDEAS.md "Toasts that stack"). Performance: drawn once, then idle; a redraw only while a toast moves or its clock shows.
      **"Clear"**: a small button right of the column's "Notifications" title, shown only when

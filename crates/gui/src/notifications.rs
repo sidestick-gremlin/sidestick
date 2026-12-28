@@ -299,20 +299,32 @@ impl Notifications {
         }
     }
 
-    /// The toasts waiting or shown, oldest first (by their place in the stack), by index in `entries`.
-    fn active(&self) -> Vec<usize> {
+    /// One side's toasts waiting or shown, oldest first (by their place in the stack), by index in `entries`.
+    fn active(&self, right: bool) -> Vec<usize> {
         let mut active: Vec<usize> = (0..self.entries.len())
             .filter(|&i| self.entries[i].toast != Toast::None)
+            .filter(|&i| on_the_right(&self.entries[i].notice) == right)
             .collect();
         active.sort_by_key(|&i| self.entries[i].slot);
         active
+    }
+
+    /// The toasts shown: each side's newest, the left one's first. A side never takes the other's places.
+    fn shown(&self) -> Vec<usize> {
+        let newest = |right| {
+            let mut side = self.active(right);
+            side.split_off(side.len().saturating_sub(MAX_TOASTS))
+        };
+        let mut shown = newest(false);
+        shown.extend(newest(true));
+        shown
     }
 
     /// A long queue: past [`MAX_WAITING`] waiting behind the shown ones, the oldest that aren't red go straight to their
     /// home, waits included (a hub's hiccup); a red one
     /// never does (with reds, the stack may grow past 6).
     fn overflow(&mut self) {
-        let active = self.active();
+        let active = self.active(false);
         let mut waiting = active.len().saturating_sub(MAX_TOASTS);
         let waiters = active[..waiting].to_vec();
         for i in waiters {
@@ -330,8 +342,8 @@ impl Notifications {
         }
     }
 
-    /// A look at the stack at `now` (each frame); `seen`: it can be seen now (the window in front and not minimized,
-    /// the mouse not over the stack). The time since the last look is charged to the shown timed toasts only if the
+    /// A look at the stack at `now` (each frame); `seen`: it can be seen now (the window in front and not minimized, no
+    /// tutorial's shade over it, the mouse not over the stack). The time since the last look is charged to the shown timed toasts only if the
     /// stack could be seen then too (point 2: one is never missed behind the game); those out of time go.
     pub fn look(&mut self, now: Duration, seen: bool) -> Stack {
         // A toast gone whose home isn't the bell leaves nothing behind (before the indexes are handed out: the window
@@ -340,8 +352,7 @@ impl Notifications {
             .retain(|e| e.listed() || e.toast != Toast::None);
         if let Some((then, true)) = self.looked {
             let spent = now.saturating_sub(then).min(MAX_CHARGE);
-            let active = self.active();
-            for &i in &active[active.len().saturating_sub(MAX_TOASTS)..] {
+            for i in self.shown() {
                 self.entries[i].toast = match self.entries[i].toast {
                     Toast::Timed(left) => match left.saturating_sub(spent) {
                         left if left.is_zero() => Toast::None,
@@ -357,14 +368,13 @@ impl Notifications {
             }
         }
         self.looked = Some((now, seen));
-        let active = self.active();
-        if active.is_empty() {
+        let left = self.active(false).len();
+        if left == 0 {
             self.in_bell = 0;
         }
-        let shown = active[active.len().saturating_sub(MAX_TOASTS)..].to_vec();
         Stack {
-            waiting: active.len() - shown.len(),
-            shown,
+            waiting: left.saturating_sub(MAX_TOASTS),
+            shown: self.shown(),
             in_bell: self.in_bell,
         }
     }
@@ -383,10 +393,8 @@ impl Notifications {
 
     /// How long until a shown toast runs out, while seen: to redraw then (an idle window wouldn't).
     pub fn next_end(&self) -> Option<Duration> {
-        let active = self.active();
-        active[active.len().saturating_sub(MAX_TOASTS)..]
-            .iter()
-            .filter_map(|&i| match self.entries[i].toast {
+        (self.shown().into_iter())
+            .filter_map(|i| match self.entries[i].toast {
                 Toast::Timed(left) => Some(left),
                 Toast::Waits(seen) => Some(WAIT_LIMIT.saturating_sub(seen)),
                 _ => None,
@@ -395,12 +403,16 @@ impl Notifications {
     }
 }
 
-/// Hold inputs' key (said at each Switch on, or taken by another app): its toast on the right, the only one there.
-/// Both, so it doesn't change side as the one replaces the other.
+/// Its toast on the right, apart from what the footer's left part tells (the setup, the profile, the devices), where nothing
+/// covers it: Hold inputs' key (said at each Switch on, or taken by another app; both, so it doesn't change side as the one
+/// replaces the other) and what an update of SideStick did.
 pub fn on_the_right(notice: &Notice) -> bool {
     matches!(
         notice,
-        Notice::HoldKeyReady { .. } | Notice::HoldKeyTaken { .. }
+        Notice::HoldKeyReady { .. }
+            | Notice::HoldKeyTaken { .. }
+            | Notice::AppUpdated { .. }
+            | Notice::AppNotUpdated { .. }
     )
 }
 
@@ -1023,6 +1035,39 @@ mod tests {
         );
     }
 
+    /// The launch after an update: whatever the left side has to say, the update's message is seen, its whole time.
+    #[test]
+    fn a_full_left_side_never_hides_what_the_update_did() {
+        let mut n = Notifications::default();
+        let updated = Notice::AppUpdated {
+            version: "0.9.2".into(),
+        };
+        n.push(updated.clone(), words(), String::new(), s(0.0));
+        for d in 1..=9 {
+            let device = DeviceId(Uuid::from_u128(d));
+            let grace = s(9.0);
+            let offline = Notice::DeviceOffline { device, grace };
+            n.push(offline, words(), String::new(), s(0.0));
+        }
+        let seen = |n: &Notifications, stack: &Stack| {
+            (stack.shown.iter()).any(|&i| n.entries[i].notice == updated)
+        };
+        // Shaded by a tutorial's tip: its time waits.
+        for t in 0..20 {
+            let stack = n.look(s(f64::from(t)), false);
+            assert!(seen(&n, &stack));
+            assert_eq!(stack.shown.len(), MAX_TOASTS + 1);
+            assert_eq!(stack.waiting, MAX_WAITING);
+        }
+        for t in 20..26 {
+            let stack = n.look(s(f64::from(t)), true);
+            assert!(seen(&n, &stack), "at {t}");
+        }
+        let stack = n.look(s(26.1), true);
+        assert!(!seen(&n, &stack));
+        assert_eq!(stack.shown.len(), MAX_TOASTS);
+    }
+
     #[test]
     fn a_long_queue_sends_the_oldest_timed_to_the_bell() {
         let mut n = Notifications::default();
@@ -1058,7 +1103,7 @@ mod tests {
         timed(&mut n, 7, 0.0);
         n.look(s(0.0), true);
         assert_eq!(n.look(s(0.0), true).in_bell, 1);
-        for i in n.active() {
+        for i in n.active(false) {
             n.dismiss(i);
         }
         assert_eq!(n.look(s(1.0), true).in_bell, 0);
