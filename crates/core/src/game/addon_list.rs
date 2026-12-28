@@ -70,8 +70,14 @@ pub struct Source<'a> {
     pub keys: &'a [&'a str],
 }
 
-/// Where the add-ons are published. None until launch: no address, no key, so no build downloads anything (the online
-/// buttons come with the public repo).
+/// The public halves of the two keys that sign what we publish, SideStick's versions and the add-ons: the one in use, then its
+/// spare, kept off the PC. The first one lost or stolen, the spare signs in its place and the next SideStick carries a new one.
+pub const KEYS: [&str; 2] = [
+    "RWT2Z4QPV8NsxyU89TWBV9NUuasy04octavtF8mjSfi2e45Ii2BKUgfl",
+    "RWTtO8IEqmYbPG+553ZVmxeNUe6E397+Ah9BASDiN3AR1E9D+xsUNo6p",
+];
+
+/// Where the add-ons are published. None until the first one is: no address, so no build downloads any.
 pub const PUBLISHED: Option<Source<'static>> = None;
 
 /// Why a list isn't believed. Nothing was changed.

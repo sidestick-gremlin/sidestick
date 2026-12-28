@@ -45,8 +45,13 @@ pub const EXE: &str = "SideStick.exe";
 /// The folder an update works in, inside SideStick's own.
 pub const FOLDER: &str = "SideStick update";
 
-/// Where SideStick's own versions are published. None: this build asks nobody.
-pub const PUBLISHED: Option<Source<'static>> = None;
+/// Where SideStick's own versions are published: the signed file on our site, the zips on our releases. Every SideStick out there
+/// asks this address, for good: a file of another shape gets another one.
+pub const PUBLISHED: Option<Source<'static>> = Some(Source {
+    list: "https://sidestick.ktall.org/updates/sidestick-1",
+    zips: "https://github.com/sidestick-gremlin/sidestick/releases/download/",
+    keys: &addon_list::KEYS,
+});
 
 /// The version that's out.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -352,6 +357,28 @@ mod tests {
         // Its own tester builds come before it, a later version's don't.
         assert!(u.is_newer_than("0.9.2-t3", true));
         assert!(!u.is_newer_than("0.9.3-t1", true));
+    }
+
+    #[test]
+    fn our_own_address_and_keys_read() {
+        let at = PUBLISHED.unwrap();
+        assert!(at.list.starts_with("https://") && at.list.ends_with(&format!("-{FILE_FORMAT}")));
+        assert!(addon_list::is_under(
+            &format!("{}v0.9.2/SideStick-0.9.2.zip", at.zips),
+            at.zips
+        ));
+        assert_ne!(at.keys[0], at.keys[1]);
+        for key in at.keys {
+            assert!(minisign_verify::PublicKey::from_base64(key).is_ok());
+        }
+        // Signed by a key that isn't ours: refused.
+        let other = KeyPair::generate_unencrypted_keypair(KeyAlgorithm::Ed25519).unwrap();
+        let lines = minisign::sign(None, &other.sk, file().as_bytes(), None, None).unwrap();
+        let signed = format!("{}\n\n{}", lines.into_string().trim_end(), file());
+        assert_eq!(
+            Update::open(signed.as_bytes(), &at),
+            Err(Refused::UnknownKey)
+        );
     }
 
     fn entries(names: &[&str]) -> Vec<Entry> {
