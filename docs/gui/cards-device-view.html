@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick cards in the device view</title>
+<!-- Validated: the live output window's cards (a lighter background, a light outline, room
+     between them) on the whole device view: the inputs list, the stack's outputs and the devices (the inputs list was tried
+     flat, then the cards kept). A wireframe, not the egui look. Works: the toggle at the top (flat as today / cards). -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #252422; --card: #302f2c; --text: #f1efe8; --muted: #b4b2a9; --faint: #6f6d66;
+          --line: #444441; --outline: rgba(255,255,255,.10); --dev: #9b7bff; --mode: #de52b4; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 16px; background: var(--bg); color: var(--text); font: 13px/1.5 system-ui, sans-serif; }
+  .toggle { display: flex; gap: 6px; margin-bottom: 14px; align-items: center; color: var(--muted); }
+  .toggle button { background: var(--panel); color: var(--text); border: 0.5px solid var(--line); border-radius: 5px;
+                   padding: 3px 12px; cursor: pointer; font: inherit; }
+  .toggle button.on { border-color: var(--text); }
+  .win { background: var(--panel); border: 0.5px solid var(--line); border-radius: 8px; padding: 12px; max-width: 980px; }
+  .crumb { border-left: 3px solid var(--dev); padding: 2px 10px; color: var(--muted); margin-bottom: 12px; }
+  .cols { display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; }
+  h5 { margin: 0 0 6px; font-weight: 500; color: var(--faint); font-size: 12px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+  .mode { padding: 2px 6px; border-radius: 6px; border: 1px solid transparent; margin-bottom: 2px; }
+  .mode.sel { border-color: var(--mode); color: var(--mode); }
+  .devrow { padding: 5px 8px; border-radius: 6px; border: 0.5px solid var(--line); color: var(--muted); margin-bottom: 6px; }
+  .devrow.sel { border: 1px solid var(--dev); color: var(--dev); }
+  .item { padding: 6px 8px; }
+  .item .sub { color: var(--faint); font-size: 12px; }
+  .item.sel { outline: 1px solid var(--dev); border-radius: 6px; }
+  .block { padding: 6px 8px; }
+  .block .out { font-weight: 500; }
+  .block .act { padding-left: 12px; color: var(--muted); }
+  .foot { color: var(--faint); font-size: 12px; padding: 6px 8px; }
+  .modebar { height: 2px; background: var(--mode); margin-bottom: 6px; }
+
+  /* Flat, as today: lines and dividers. */
+  .flat .list { border: 0.5px solid var(--line); border-top: 1px solid var(--dev); }
+  .flat .list .item + .item { border-top: 0.5px solid var(--line); }
+  .flat .stack { border: 0.5px solid var(--line); border-top: 1px solid var(--dev); }
+  .flat .stack .block + .block, .flat .stack .foot { border-top: 0.5px solid var(--line); }
+
+  /* Cards: each input and each output block on a lighter background with a light outline, room between them. */
+  .cards .list, .cards .stack { display: flex; flex-direction: column; gap: 8px; }
+  .cards .item, .cards .block { background: var(--card); border: 0.5px solid var(--outline); border-radius: 6px; padding: 8px 10px; }
+  .cards .item.sel { outline: none; border: 1px solid var(--dev); }
+  .cards .list { border-top: 2px solid var(--dev); padding-top: 8px; }
+  .cards .block .act { padding: 2px 0 0 12px; }
+  .cards .devrow { background: var(--card); border-color: var(--outline); }
+  .cards .devrow.sel { border-color: var(--dev); }
+  .cards .stack { border-top: 2px solid var(--dev); padding-top: 6px; }
+  .cards .foot { padding: 0 4px; }
+  .note { max-width: 980px; color: var(--muted); margin-top: 14px; }
+</style>
+</head>
+<body>
+<div class="toggle">Look: <button id="bf">Flat (as today)</button><button id="bc" class="on">Cards (validated)</button></div>
+<div class="win cards" id="win">
+  <div class="crumb"><span style="color:var(--mode)">Combat</span> › <span style="color:var(--dev)">WarBRD</span> › Z twist</div>
+  <div class="cols">
+    <div>
+      <h5>Modes</h5>
+      <div class="mode"><span class="dot" style="background:#888780"></span>Default</div>
+      <div class="mode" style="margin-left:12px"><span class="dot" style="background:#5298ce"></span>Flight</div>
+      <div class="mode sel" style="margin-left:12px"><span class="dot" style="background:var(--mode)"></span>Combat</div>
+      <div class="mode" style="margin-left:24px"><span class="dot" style="background:#a8ba36"></span>Missile</div>
+      <h5 style="margin-top:14px">Devices</h5>
+      <div class="devrow sel">WarBRD</div>
+      <div class="devrow">VMAX throttle</div>
+      <div class="devrow">Rudder pedals</div>
+    </div>
+    <div class="list">
+      <div class="item">X axis<div class="sub">vJoy 1 X · curve · 2 zones</div></div>
+      <div class="item">Y axis<div class="sub">vJoy 1 Y · curve</div></div>
+      <div class="item sel">Z twist<div class="sub">vJoy 1 Rz · 2 curves · 2 buttons</div></div>
+      <div class="item">Hat 1<div class="sub">4 vJoy buttons</div></div>
+      <div class="item">Button 1<div class="sub">vJoy 1 button 1</div></div>
+      <div class="item">Button 5<div class="sub">switch: Missile while held</div></div>
+    </div>
+    <div class="stack">
+      <div class="modebar"></div>
+      <div class="block"><div class="out">vJoy 1 Rz</div>
+        <div class="act">curve "default"</div><div class="act">curve "precision" · with conditions</div></div>
+      <div class="block"><div class="out">vJoy 1 button 10</div><div class="act">zone "Low" · 0 … 10 %</div></div>
+      <div class="block"><div class="out">vJoy 1 button 11</div><div class="act">zone "High" · 90 … 100 %</div></div>
+      <div class="foot">vJoy 1 Rz is also driven by VMAX throttle · slider</div>
+    </div>
+  </div>
+</div>
+<p class="note">The same screen, two looks. Cards: each input of the list and each output of the stack is a card
+(a lighter background, a light outline, room between them), as in the live output window, and so are the left
+column's devices (as on home); the selected input is its card's outline in the device's colour.
+A wireframe: the egui theme decides the final shades.</p>
+<script>
+const win = document.getElementById("win"), bf = document.getElementById("bf"), bc = document.getElementById("bc");
+bf.onclick = () => { win.className = "win flat"; bf.classList.add("on"); bc.classList.remove("on"); };
+bc.onclick = () => { win.className = "win cards"; bc.classList.add("on"); bf.classList.remove("on"); };
+</script>
+</body>
+</html>

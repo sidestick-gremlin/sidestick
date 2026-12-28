@@ -1,0 +1,416 @@
+<!doctype html>
+<!-- The doctor's message gallery: every message of the doctor, Switch on and the
+     waiter, from crates/gui/i18n/en.toml at c70e04a, laid out by group with its level, when it shows and its buttons.
+     A snapshot: en.toml wins once it changes. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doctor messages</title>
+<style>
+:root { --bg:#1f1e1c; --panel:#262523; --card:#2c2c2a; --text:#f1efe8; --muted:#b4b2a9; --faint:#888780; --line:#444441;
+  --red:#ff2d2d; --orange:#ff9500; --yellow:#e6c84a; --blue:#2f8bff; --gray:#b4b2a9; --green:#22c55e; --hint:#85b7eb; }
+body { background:var(--bg); color:var(--text); font:12.5px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; margin:0; padding:24px 16px; }
+main { max-width:1100px; margin:0 auto; }
+h1 { font-size:18px; margin:0 0 6px; } h2 { font-size:15px; margin:32px 0 10px; }
+.muted { color:var(--muted); } .faint { color:var(--faint); }
+section { margin:18px 0; }
+.row { display:flex; align-items:center; gap:10px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:8px 12px; }
+.row b { font-size:15px; }
+.cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr)); gap:10px; margin:10px 0 0 22px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:10px 12px; display:flex; flex-direction:column; gap:5px; }
+.when { display:flex; align-items:center; gap:6px; color:var(--faint); font-size:11px; }
+.title { font-weight:600; font-size:13.5px; }
+.detail { color:var(--muted); }
+.btns { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; margin-top:2px; }
+.btn { border:1px solid var(--line); border-radius:6px; padding:2px 10px; background:#353532; }
+.btn.hid { border-style:dashed; color:var(--faint); background:none; font-size:11px; }
+.nobtn { color:var(--faint); font-size:11px; font-style:italic; }
+.key { color:#6b6a65; font:10.5px ui-monospace,Menlo,Consolas,monospace; }
+.ph { color:var(--hint); border-bottom:1px dotted var(--hint); }
+.flag { margin-left:auto; background:var(--yellow); color:#1f1e1c; border-radius:9px; padding:0 7px; font-weight:700; font-size:11px; text-decoration:none; }
+.row .flag { margin-left:8px; }
+table.words { border-collapse:collapse; width:100%; }
+table.words td { border-top:1px solid var(--line); padding:5px 8px; vertical-align:top; }
+td.k { color:#6b6a65; font:10.5px ui-monospace,Menlo,Consolas,monospace; width:260px; }
+ol.notes li { margin:6px 0; } ol.notes li:target { background:#3a3524; }
+code { font:11px ui-monospace,Menlo,Consolas,monospace; }
+@media (max-width:600px) { .cards { margin-left:0; } td.k { width:auto; } }
+</style></head><body><main>
+<h1>The doctor's messages</h1>
+<p class="muted">Every message of the doctor, from <code>en.toml</code> at <code>c70e04a</code>: one row per group, then each card as
+it shows, with its level and when. <span class="ph">Blue dotted</span> words are filled in by the app (a sample here;
+hover for the name). Dashed buttons are planned but hidden until their flow is built. The small gray line is the
+key in <code>en.toml</code>. A card has no sign of its own in the window (its row has it): the sign here is
+the level. The yellow numbers are notes, at the bottom; <a class="flag" style="margin-left:0" href="#n1">1</a> is about every card.</p>
+<h2>The cards, by group</h2>
+<section><div class="row"><span data-sign="green" data-size="20"></span><b>vJoy</b>
+  <span class="faint">when fine: <span class="ph" title="{n}">3</span> vJoy devices, maintained version</span></div>
+<div class="cards"><div class="card">
+  <div class="when"><span data-sign="red" data-size="14"></span>a vJoy change runs (our vJoy control, Turn vJoy on)</div>
+  <div class="title" style="color:var(--red)">vJoy is being changed</div>
+  <div class="detail">Switch on waits until it&#x27;s done.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.vjoy_changing.title · setup.vjoy_changing.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="red" data-size="14"></span>vJoy not installed</div>
+  <div class="title" style="color:var(--red)">vJoy isn&#x27;t installed</div>
+  <div class="detail">Install the maintained vJoy (BrunnerInnovation): nothing reaches games without it.</div>
+  <div class="btns"><span class="btn hid" title="hidden until built">the guide</span><span class="nobtn">no button today</span></div>
+  <div class="key">setup.vjoy_missing.title · setup.vjoy_missing.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="red" data-size="14"></span>vJoy didn&#x27;t answer within 10 s at the launch</div>
+  <div class="title" style="color:var(--red)">vJoy didn&#x27;t answer</div>
+  <div class="detail">Its driver may be stuck: nothing reaches games until it answers. <span class="ph" title="{app}">SideStick</span> asks again by itself; restarting Windows usually frees it.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.vjoy_no_answer.title · setup.vjoy_no_answer.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="red" data-size="14"></span>the driver installed but disabled</div>
+  <div class="title" style="color:var(--red)">vJoy is disabled</div>
+  <div class="detail">Its driver is installed but off: nothing reaches games until it&#x27;s on.</div>
+  <div class="btns"><span class="btn">Turn vJoy on</span><span class="btn hid" title="hidden until built">the guide</span></div>
+  <div class="key">setup.vjoy_disabled.title · setup.vjoy_disabled.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="red" data-size="14"></span>the DLL and the driver differ</div>
+  <div class="title" style="color:var(--red)">vJoy is half installed</div>
+  <div class="detail">Its DLL (<span class="ph" title="{dll}">2.2.2</span>) and its driver (<span class="ph" title="{driver}">2.1.9</span>) aren&#x27;t the same version: install vJoy again.</div>
+  <div class="btns"><span class="btn hid" title="hidden until built">the guide</span><span class="nobtn">no button today</span></div>
+  <div class="key">setup.vjoy_mismatch.title · setup.vjoy_mismatch.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>the old vJoy, 2.1.9 or older</div>
+  <div class="title" style="color:var(--orange)">The old vJoy <span class="ph" title="{driver}">2.1.9</span></div>
+  <div class="detail">It&#x27;s abandoned: the maintained vJoy (BrunnerInnovation) is signed for Windows 10 and 11.</div>
+  <div class="btns"><span class="btn hid" title="hidden until built">the guide</span><span class="nobtn">no button today</span></div>
+  <div class="key">setup.vjoy_legacy.title · setup.vjoy_legacy.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="red" data-size="14"></span>a vJoy device the profile uses is held, its holder named</div>
+  <div class="title" style="color:var(--red)"><span class="ph" title="{who}">Joystick Gremlin</span> is using vJoy <span class="ph" title="{vjoy}">2</span></div>
+  <div class="detail">Close it to use this profile.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.vjoy_held.title · setup.vjoy_held.detail</div>
+</div>
+<div class="card">
+  <div class="when"><span data-sign="red" data-size="14"></span>its holder unknown</div>
+  <div class="title" style="color:var(--red)"><span class="ph" title="{who}">Joystick Gremlin</span> is using vJoy <span class="ph" title="{vjoy}">2</span></div>
+  <div class="detail">Close the other program that feeds vJoy (Joystick Gremlin, a game&#x27;s own tool…) to use this profile.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.vjoy_held.title · setup.vjoy_held.unknown</div>
+</div>
+<div class="card">
+  <div class="when"><span data-sign="yellow" data-size="14"></span>one the profile doesn&#x27;t use</div>
+  <div class="title" style="color:var(--yellow)"><span class="ph" title="{who}">Joystick Gremlin</span> is using vJoy <span class="ph" title="{vjoy}">2</span></div>
+  <div class="detail">This profile doesn&#x27;t use it, but two programs feeding vJoy at once can clash. Better close it.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.vjoy_held.title · setup.vjoy_held.unused</div>
+</div><div class="card">
+  <div class="when"><span data-sign="red" data-size="14"></span>a vJoy device the profile drives isn&#x27;t there</div>
+  <div class="title" style="color:var(--red)">vJoy <span class="ph" title="{vjoy}">2</span> isn&#x27;t set up</div>
+  <div class="detail">The profile drives it: add it in the vJoy setup.</div>
+  <div class="btns"><span class="btn">Open our vJoy control</span><span class="btn hid" title="hidden until built">the guide</span></div>
+  <div class="key">setup.vjoy_device_missing.title · setup.vjoy_device_missing.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="red" data-size="14"></span>a vJoy device too small for the profile</div>
+  <div class="title" style="color:var(--red)">vJoy <span class="ph" title="{vjoy}">2</span> is too small</div>
+  <div class="detail">The profile needs <span class="ph" title="{list}">the axes Rx and Slider, 40 buttons</span> on it.</div>
+  <div class="btns"><span class="btn">Open our vJoy control</span><span class="btn hid" title="hidden until built">the guide</span></div>
+  <div class="key">setup.vjoy_too_small.title · setup.vjoy_too_small.detail</div>
+</div></div></section><section><div class="row"><span data-sign="green" data-size="20"></span><b>HidHide</b>
+  <span class="faint">when fine: on, <span class="ph" title="{app}">SideStick</span> on its whitelist</span></div>
+<div class="cards"><div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>HidHide not installed</div>
+  <div class="title" style="color:var(--orange)">HidHide isn&#x27;t installed</div>
+  <div class="detail">Games see your devices as well as vJoy: install HidHide to hide them.</div>
+  <div class="btns"><span class="btn hid" title="hidden until built">the guide</span><span class="nobtn">no button today</span></div>
+  <div class="key">setup.hidhide_missing.title · setup.hidhide_missing.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>installed, its driver not loaded</div>
+  <div class="title" style="color:var(--orange)">HidHide isn&#x27;t running</div>
+  <div class="detail">It&#x27;s installed but its driver isn&#x27;t loaded. Restart Windows and if it stays, re-install HidHide.</div>
+  <div class="btns"><span class="btn hid" title="hidden until built">the guide</span><span class="nobtn">no button today</span></div>
+  <div class="key">setup.hidhide_stopped.title · setup.hidhide_stopped.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>HidHide didn&#x27;t answer within 10 s at the launch</div>
+  <div class="title" style="color:var(--orange)">HidHide didn&#x27;t answer</div>
+  <div class="detail">Your devices work, but whether games still see them is unknown. <span class="ph" title="{app}">SideStick</span> asks again by itself.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.hidhide_no_answer.title · setup.hidhide_no_answer.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="red" data-size="14"></span>it hides a device we use from us</div>
+  <div class="title" style="color:var(--red)"><span class="ph" title="{app}">SideStick</span> isn&#x27;t on HidHide&#x27;s whitelist</div>
+  <div class="detail">HidHide hides your devices from <span class="ph" title="{app}">SideStick</span>: add it to the whitelist.</div>
+  <div class="btns"><span class="btn">Copy path and open HidHide</span><span class="btn hid" title="hidden until built">the guide</span></div>
+  <div class="key">setup.not_whitelisted.title · setup.not_whitelisted.blocking</div>
+</div>
+<div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>not yet in the way</div>
+  <div class="title" style="color:var(--orange)"><span class="ph" title="{app}">SideStick</span> isn&#x27;t on HidHide&#x27;s whitelist</div>
+  <div class="detail">Once HidHide hides a device, <span class="ph" title="{app}">SideStick</span> won&#x27;t see it: add it to the whitelist.</div>
+  <div class="btns"><span class="btn">Copy path and open HidHide</span><span class="btn hid" title="hidden until built">the guide</span></div>
+  <div class="key">setup.not_whitelisted.title · setup.not_whitelisted.later</div>
+</div><div class="card">
+  <div class="when"><span data-sign="red" data-size="14"></span>HidHide&#x27;s window open, not whitelisted, in the way</div>
+  <div class="title" style="color:var(--red)">HidHide is still open</div>
+  <div class="detail">Once <span class="ph" title="{app}">SideStick</span> is on its whitelist, close HidHide&#x27;s window: <span class="ph" title="{app}">SideStick</span> reads it again then.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.hidhide_still_open.title · setup.hidhide_still_open.detail</div>
+</div>
+<div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>not in the way yet</div>
+  <div class="title" style="color:var(--orange)">HidHide is still open</div>
+  <div class="detail">Once <span class="ph" title="{app}">SideStick</span> is on its whitelist, close HidHide&#x27;s window: <span class="ph" title="{app}">SideStick</span> reads it again then.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.hidhide_still_open.title · setup.hidhide_still_open.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="red" data-size="14"></span>HidHide unreadable, a used device hidden from us</div>
+  <div class="title" style="color:var(--red)"><span class="ph" title="{device}">VPC Throttle</span> hidden by HidHide</div>
+  <div class="detail">Add <span class="ph" title="{app}">SideStick</span> to HidHide&#x27;s whitelist.</div>
+  <div class="btns"><span class="btn">Copy path and open HidHide</span><span class="btn hid" title="hidden until built">the guide</span></div>
+  <div class="key">setup.hidden_from_us.title · setup.hidden_from_us.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>a device online but not hidden from games</div>
+  <div class="title" style="color:var(--orange)"><span class="ph" title="{device}">VPC Throttle</span> isn&#x27;t hidden from games</div>
+  <div class="detail">Games see it as well as vJoy: hide it in HidHide.</div>
+  <div class="btns"><span class="btn">Open HidHide</span><span class="btn hid" title="hidden until built">the guide</span></div>
+  <div class="key">setup.not_hidden.title · setup.not_hidden.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>HidHide off, devices online</div>
+  <div class="title" style="color:var(--orange)">HidHide is off</div>
+  <div class="detail">Your <span class="ph" title="{n}">3</span> devices are visible to games.</div>
+  <div class="btns"><span class="btn">Open HidHide</span><span class="btn hid" title="hidden until built">the guide</span></div>
+  <div class="key">setup.hidhide_off.title · setup.hidhide_off.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="gray" data-size="14"></span>HidHide&#x27;s settings unreadable</div>
+  <div class="title" style="color:var(--gray)">HidHide&#x27;s settings didn&#x27;t read</div>
+  <div class="detail">Check by hand that your devices are hidden.</div>
+  <div class="btns"><span class="btn">Open HidHide</span></div>
+  <div class="key">setup.hidhide_unreadable.title · setup.hidhide_unreadable.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="gray" data-size="14"></span>HidHide&#x27;s window open</div>
+  <div class="title" style="color:var(--gray)">HidHide&#x27;s window is open</div>
+  <div class="detail"><span class="ph" title="{app}">SideStick</span> reads it again once you close it.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.hidhide_busy.title · setup.hidhide_busy.detail</div>
+</div></div></section><section><div class="row"><span data-sign="green" data-size="20"></span><b>Devices</b>
+  <span class="faint">when fine: <span class="ph" title="{n}">4</span> online · none in this profile</span></div>
+<div class="cards"><div class="card">
+  <div class="when"><span data-sign="red" data-size="14"></span>the listing didn&#x27;t come within 15 s</div>
+  <div class="title" style="color:var(--red)">Windows didn&#x27;t list your devices</div>
+  <div class="detail">A game or a driver may be holding them. <span class="ph" title="{app}">SideStick</span> asks again by itself; closing the game or replugging a device usually frees it.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.devices_unlisted.title · setup.devices_unlisted.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>the listing came but reading the devices&#x27; details hung</div>
+  <div class="title" style="color:var(--orange)">Couldn&#x27;t finish checking your devices</div>
+  <div class="detail">They&#x27;re online, but reading their details hangs: a driver may be stuck. <span class="ph" title="{app}">SideStick</span> asks again by itself; replugging a device or restarting Windows usually frees it.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.devices_no_answer.title · setup.devices_no_answer.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>devices plugged in but hidden from us by HidHide</div>
+  <div class="title" style="color:var(--orange)"><span class="ph" title="{n}">2</span> out of sight: see HidHide</div>
+  <div class="detail">HidHide hides them from <span class="ph" title="{app}">SideStick</span>: see HidHide above.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.devices_out_of_sight.title · setup.devices_out_of_sight.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="gray" data-size="14"></span>just whitelisted, the devices on their way</div>
+  <div class="title" style="color:var(--gray)">Looking for your devices…</div>
+  <div class="detail">HidHide lets <span class="ph" title="{app}">SideStick</span> see them now: they show in a few seconds.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.devices_arriving.title · setup.devices_arriving.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="red" data-size="14"></span>a required device missing</div>
+  <div class="title" style="color:var(--red)"><span class="ph" title="{device}">VPC Throttle</span> missing</div>
+  <div class="detail">What it drives does nothing. Plugged in?</div>
+  <div class="btns"><span class="btn">Make it optional…</span><span class="btn hid" title="hidden until built">the guide</span></div>
+  <div class="key">setup.device_offline.title · setup.device_offline.detail</div>
+</div>
+<div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>an optional one, or one gone a moment ago</div>
+  <div class="title" style="color:var(--orange)"><span class="ph" title="{device}">VPC Throttle</span> missing</div>
+  <div class="detail">It&#x27;s optional: the rest works without it.</div>
+  <div class="btns"><span class="btn">Make it optional…</span><span class="btn hid" title="hidden until built">the guide</span></div>
+  <div class="key">setup.device_offline.title · setup.device_offline.optional</div>
+</div><div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>a device dropped out 3 times this session</div>
+  <div class="title" style="color:var(--orange)"><span class="ph" title="{device}">VPC Throttle</span> dropped out <span class="ph" title="{n}">3</span> times</div>
+  <div class="detail">This session. Try another USB port or a powered hub.</div>
+  <div class="btns"><span class="btn">Got it</span></div>
+  <div class="key">setup.dropouts.title · setup.dropouts.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="red" data-size="14"></span>identical devices driving something required</div>
+  <div class="title" style="color:var(--red)"><span class="ph" title="{n}">3</span> identical <span class="ph" title="{product}">VPC Throttle</span></div>
+  <div class="detail"><span class="ph" title="{app}">SideStick</span> can&#x27;t tell them apart. Plugging each straight into the PC, not through a hub, usually lets it.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.identical.title · setup.identical.detail</div>
+</div>
+<div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>the others</div>
+  <div class="title" style="color:var(--orange)"><span class="ph" title="{n}">3</span> identical <span class="ph" title="{product}">VPC Throttle</span></div>
+  <div class="detail"><span class="ph" title="{app}">SideStick</span> can&#x27;t tell them apart. Plugging each straight into the PC, not through a hub, usually lets it.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.identical.title · setup.identical.detail</div>
+</div>
+<div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>with LEDs</div>
+  <div class="title" style="color:var(--orange)"><span class="ph" title="{n}">3</span> identical <span class="ph" title="{product}">VPC Throttle</span></div>
+  <div class="detail">No LED control until then.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.identical.title · setup.identical.no_leds</div>
+</div><div class="card">
+  <div class="when"><span data-sign="yellow" data-size="14"></span>devices whose axes aren&#x27;t calibrated</div>
+  <div class="title" style="color:var(--yellow)">Axes to calibrate: <span class="ph" title="{devices}">VPC Stick and VPC Throttle</span></div>
+  <div class="detail">Your devices&#x27; axes aren&#x27;t calibrated yet and we need that. It takes about a minute each and you do it only once.</div>
+  <div class="btns"><span class="btn">Calibrate</span></div>
+  <div class="key">setup.axes_to_calibrate.title · setup.axes_to_calibrate.detail</div>
+</div></div></section><section><div class="row"><span data-sign="green" data-size="20"></span><b>LEDs</b>
+  <span class="faint">when fine: nothing in the way</span></div>
+<div class="cards"><div class="card">
+  <div class="when"><span data-sign="yellow" data-size="14"></span>devices whose LEDs aren&#x27;t placed</div>
+  <div class="title" style="color:var(--yellow)">LEDs to set up: <span class="ph" title="{devices}">VPC Stick and VPC Throttle</span></div>
+  <div class="detail">Show us where your devices&#x27; LEDs are, so profiles can light them. You do it only once each.</div>
+  <div class="btns"><span class="btn">Set up</span></div>
+  <div class="key">setup.leds_to_set_up.title · setup.leds_to_set_up.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="gray" data-size="14"></span>a standard (LampArray) LED device</div>
+  <div class="title" style="color:var(--gray)"><span class="ph" title="{product}">VPC Throttle</span> has standard LEDs</div>
+  <div class="detail">Not in our library, but they work.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.led_standard.title · setup.led_standard.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>an LED device we don&#x27;t know</div>
+  <div class="title" style="color:var(--orange)"><span class="ph" title="{product}">VPC Throttle</span>: LEDs unknown to us</div>
+  <div class="detail"><span class="ph" title="{app}">SideStick</span> doesn&#x27;t know this maker&#x27;s LEDs yet. If your <span class="ph" title="{product}">VPC Throttle</span> has some, would you help us add them in a next update?</div>
+  <div class="btns"><span class="btn">No thanks</span><span class="btn">Help us add it…</span></div>
+  <div class="key">setup.led_unknown.title · setup.led_unknown.detail</div>
+</div>
+<div class="card">
+  <div class="when"><span data-sign="gray" data-size="14"></span>once answered</div>
+  <div class="title" style="color:var(--gray)"><span class="ph" title="{product}">VPC Throttle</span>: LEDs unknown to us</div>
+  <div class="detail">We won&#x27;t ask again, but you can still change your mind.</div>
+  <div class="btns"><span class="btn">No thanks</span><span class="btn">Help us add it…</span></div>
+  <div class="key">setup.led_unknown.title · setup.led_unknown.asked</div>
+</div><div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>a vendor&#x27;s LED tool running</div>
+  <div class="title" style="color:var(--orange)"><span class="ph" title="{program}">VPC Software</span> running</div>
+  <div class="detail">It sets LEDs too: the last one to write wins. Close it for ours.</div>
+  <div class="btns"><span class="btn hid" title="hidden until built">the guide</span><span class="nobtn">no button today</span></div>
+  <div class="key">setup.led_vendor_tool.title · setup.led_vendor_tool.detail</div>
+</div></div></section><section><div class="row"><span data-sign="green" data-size="20"></span><b>Administrator</b>
+  <span class="faint">when fine: nothing runs as administrator</span></div>
+<div class="cards"><div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>our app runs as administrator</div>
+  <div class="title" style="color:var(--orange)"><span class="ph" title="{app}">SideStick</span> runs as administrator</div>
+  <div class="detail">Close it, then start it normally (not as administrator).</div>
+  <div class="btns"><span class="btn hid" title="hidden until built">the guide</span><span class="nobtn">no button today</span></div>
+  <div class="key">setup.app_elevated.title · setup.app_elevated.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>the game runs as administrator</div>
+  <div class="title" style="color:var(--orange)">Start <span class="ph" title="{game}">Star Citizen</span> normally</div>
+  <div class="detail">It runs as administrator, so our keys and clicks can&#x27;t reach it.</div>
+  <div class="btns"><span class="btn hid" title="hidden until built">the guide</span><span class="nobtn">no button today</span></div>
+  <div class="key">setup.game_elevated.title · setup.game_elevated.sure</div>
+</div>
+<div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>it may (Windows didn&#x27;t say)</div>
+  <div class="title" style="color:var(--orange)">Start <span class="ph" title="{game}">Star Citizen</span> normally</div>
+  <div class="detail">It may run as administrator: if our keys and clicks don&#x27;t reach it, that&#x27;s why.</div>
+  <div class="btns"><span class="btn hid" title="hidden until built">the guide</span><span class="nobtn">no button today</span></div>
+  <div class="key">setup.game_elevated.title · setup.game_elevated.maybe</div>
+</div></div></section><section><div class="row"><span data-sign="green" data-size="20"></span><b>Last session</b>
+  <span class="faint">when fine: ended normally</span></div>
+<div class="cards"><div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>the last session crashed, a cause unknown (a known one says its cause)</div>
+  <div class="title" style="color:var(--orange)">The last session crashed</div>
+  <div class="detail">Something went wrong inside <span class="ph" title="{app}">SideStick</span>. Sending us a report helps us fix it.</div>
+  <div class="btns"><span class="btn">Show in folder</span><span class="btn">Send a report…</span><span class="btn">Got it</span></div>
+  <div class="key">setup.last_session.crashed · setup.last_session.unknown</div>
+</div><div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>it crashed more than once</div>
+  <div class="title" style="color:var(--orange)">The last session crashed</div>
+  <div class="detail">And <span class="ph" title="{n}">3</span> more crashes before it.</div>
+  <div class="btns"><span class="btn">Show in folder</span><span class="btn">Send a report…</span><span class="btn">Got it</span></div>
+  <div class="key">setup.last_session.crashed · setup.last_session.more</div>
+</div><div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>it switched off by itself (the detail is its cause: vJoy stopped answering…)</div>
+  <div class="title" style="color:var(--orange)">The last session switched off by itself</div>
+  <div class="detail">Something went wrong inside <span class="ph" title="{app}">SideStick</span>. Sending us a report helps us fix it.</div>
+  <div class="btns"><span class="btn">Send a report…</span><span class="btn">Got it</span></div>
+  <div class="key">setup.last_session.stopped · setup.last_session.unknown</div>
+</div><div class="card">
+  <div class="when"><span data-sign="gray" data-size="14"></span>it didn&#x27;t end normally (no crash file, no end line)</div>
+  <div class="title" style="color:var(--gray)">The last session didn&#x27;t end normally</div>
+  <div class="detail">Nothing crashed: the PC likely restarted or lost power.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.last_session.ended_badly · setup.last_session.ended_badly_detail</div>
+</div></div></section><section><div class="row"><span data-sign="green" data-size="20"></span><b>Checkup</b>
+  <span class="faint">when fine: done</span></div>
+<div class="cards"><div class="card">
+  <div class="when"><span data-sign="gray" data-size="14"></span>never run</div>
+  <div class="title" style="color:var(--gray)">The checkup hasn&#x27;t run</div>
+  <div class="detail">It checks your devices against their calibration and that vJoy passes values on to games: 3 s, hands off. Run it when you like.</div>
+  <div class="btns"><span class="btn hid" title="hidden until built">run the checkup (its row's Run)</span><span class="nobtn">no button today</span></div>
+  <div class="key">setup.checkup_not_run.title · setup.checkup_not_run.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="gray" data-size="14"></span>put off with Later</div>
+  <div class="title" style="color:var(--gray)">The checkup was put off</div>
+  <div class="detail">It checks your devices against their calibration and that vJoy passes values on to games: 3 s, hands off. Run it when you like.</div>
+  <div class="btns"><span class="btn hid" title="hidden until built">run the checkup (its row's Run)</span><span class="nobtn">no button today</span></div>
+  <div class="key">setup.checkup_later.title · setup.checkup_later.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="yellow" data-size="14"></span>a device reports below 125 Hz (125 itself is fine)</div>
+  <div class="title" style="color:var(--yellow)"><span class="ph" title="{device}">VPC Throttle</span> reports only <span class="ph" title="{hz}">100</span> times a second</div>
+  <div class="detail">Measured during its calibration. Try another USB port, straight on the PC rather than through a hub.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.slow_reports.title · setup.slow_reports.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="gray" data-size="14"></span>a device sent nothing in the 3 s hands off</div>
+  <div class="title" style="color:var(--gray)"><span class="ph" title="{device}">VPC Throttle</span> doesn&#x27;t tell Windows when it moves</div>
+  <div class="detail"><span class="ph" title="{app}">SideStick</span> reads it every millisecond instead: nothing to do, it works.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.not_signaling.title · setup.not_signaling.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="yellow" data-size="14"></span>an axis noisier than at its calibration</div>
+  <div class="title" style="color:var(--yellow)"><span class="ph" title="{device}">VPC Throttle</span>: <span class="ph" title="{axis}">the Y axis</span> shakes <span class="ph" title="{times}">2.4</span>× more at rest than at its calibration</div>
+  <div class="detail">Often nothing: an axis without a hard center or with soft springs settles a little differently each time. If it keeps showing or the axis feels jumpy, a sensor wearing out or a loose connector can do that. If all feels fine, calibrate it again: it becomes the new reference.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.noisier.title · setup.noisier.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="orange" data-size="14"></span>vJoy written but not read back</div>
+  <div class="title" style="color:var(--orange)">vJoy <span class="ph" title="{n}">3</span> doesn&#x27;t pass values on</div>
+  <div class="detail">The checkup moved it and couldn&#x27;t read it back the way a game does: games won&#x27;t see it either. Restart the PC, then run the checkup again.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.vjoy_no_read_back.title · setup.vjoy_no_read_back.detail</div>
+</div><div class="card">
+  <div class="when"><span data-sign="gray" data-size="14"></span>Windows took over 1 s to list or open the devices</div>
+  <div class="title" style="color:var(--gray)">Windows takes <span class="ph" title="{s}">1.6</span> s to list your devices</div>
+  <div class="detail">A device or a driver slows it down. Unplug the ones you don&#x27;t use and run the checkup again.</div>
+  <div class="btns"><span class="nobtn">no button today</span></div>
+  <div class="key">setup.slow_device_list.title · setup.slow_device_list.detail</div>
+</div></div></section>
+<h2>As a toast and in the footer</h2><p class="muted">A card found, worse or better comes as a toast with the card's own title and detail. Once fixed, <code>setup.fixed</code> names its group, the old title struck through.</p><table class="words"><tr><td class="k">setup.fixed</td><td><span class="ph" title="{group}">vJoy</span>: fixed</td></tr><tr><td class="k">status.setup_ok</td><td>setup OK</td></tr><tr><td class="k">status.setup_attention</td><td>setup needs your attention</td></tr><tr><td class="k">status.setup_broken</td><td>setup broken: needs a fix</td></tr></table>
+<h2>The window around them</h2><table class="words"><tr><td class="k">doctor.all_good</td><td>All good</td></tr><tr><td class="k">doctor.to_fix</td><td><span class="ph" title="{n}">2</span> things to fix</td></tr><tr><td class="k">doctor.notes</td><td><span class="ph" title="{n}">1</span> note</td></tr><tr><td class="k">doctor.more</td><td><span class="ph" title="{what}">vJoy</span> · <span class="ph" title="{n}">3</span> more</td></tr><tr><td class="k">doctor.waits</td><td>waits for <span class="ph" title="{what}">vJoy</span></td></tr><tr><td class="k">doctor.vjoy_change</td><td>the vJoy change</td></tr><tr><td class="k">doctor.fix</td><td>Fix</td></tr><tr><td class="k">doctor.review</td><td>Review</td></tr><tr><td class="k">doctor.see</td><td>See</td></tr><tr><td class="k">doctor.run</td><td>Run</td></tr><tr><td class="k">doctor.done</td><td>Done</td></tr><tr><td class="k">doctor.checks_by_itself</td><td>Fixed something in HidHide or vJoy? The doctor checks again as soon as you come back here.</td></tr><tr><td class="k">doctor.icon_hint</td><td>The doctor: <span class="ph" title="{summary}">2 things to fix · 1 note</span>. Click to see the details.</td></tr><tr><td class="k">doctor.icon_hint_on</td><td>The doctor: <span class="ph" title="{summary}">2 things to fix · 1 note</span>. Its window opens once switched off.</td></tr><tr><td class="k">doctor.first_run.welcome</td><td>Welcome! First, a look at your setup. Fix what&#x27;s red, the top one first.</td></tr><tr><td class="k">doctor.first_run.close_for_now</td><td>Close for now</td></tr><tr><td class="k">doctor.first_run.close_hint</td><td>Switching on waits until nothing is red. The doctor opens again at the next launch.</td></tr><tr><td class="k">doctor.first_run.continue</td><td>Continue</td></tr><tr><td class="k">doctor.startup.button</td><td>Startup options</td></tr><tr><td class="k">doctor.startup.off_start</td><td>starts Off, window open</td></tr><tr><td class="k">doctor.startup.on_start</td><td>switches on as it starts</td></tr><tr><td class="k">doctor.startup.tray_start</td><td>starts in the tray, switched on</td></tr><tr><td class="k">doctor.startup.and_hides</td><td><span class="ph" title="{what}">vJoy</span> · hides to the tray when switched on</td></tr><tr><td class="k">doctor.startup.start_on</td><td>Switch on as the app starts, with the last used profile</td></tr><tr><td class="k">doctor.startup.start_in_tray</td><td>Start in the tray, switched on, without its window</td></tr><tr><td class="k">doctor.startup.tray</td><td>Hide to the tray when switching on</td></tr><tr><td class="k">doctor.startup.later</td><td>Also in the tray icon&#x27;s menu (right-click it, by the clock). Starting with Windows comes with the installer.</td></tr><tr><td class="k">doctor.footer.signals</td><td>App signals…</td></tr><tr><td class="k">doctor.footer.signals_hint</td><td>What the app tells you on your LEDs, over everything (Inputs held). The PC&#x27;s, not a device&#x27;s.</td></tr><tr><td class="k">doctor.pretend_fixed</td><td>Pretend it&#x27;s fixed</td></tr><tr><td class="k">doctor.this_session</td><td>This session</td></tr><tr><td class="k">doctor.and_then</td><td><span class="ph" title="{a}">2 things to fix</span> · <span class="ph" title="{b}">1 note</span></td></tr><tr><td class="k">doctor.helper.later</td><td>Later</td></tr><tr><td class="k">doctor.helper.turning_vjoy_on</td><td>Turning vJoy on…</td></tr></table>
+<h2>Turn vJoy on</h2><table class="words"><tr><td class="k">doctor.turn_vjoy_on.declined</td><td>Windows&#x27; admin prompt was declined: nothing changed.</td></tr><tr><td class="k">doctor.turn_vjoy_on.failed</td><td>That didn&#x27;t turn it on: tick Enable vJoy in vJoy&#x27;s configuration tool.</td></tr><tr><td class="k">doctor.turn_vjoy_on.game</td><td>Close <span class="ph" title="{game}">Star Citizen</span> first: turning vJoy on restarts its driver.</td></tr></table>
+<h2>The checkup's dialog</h2><table class="words"><tr><td class="k">checkup.title</td><td>Checkup</td></tr><tr><td class="k">checkup.intro</td><td>It times how fast Windows lists your devices, checks how steady each one is at rest against its calibration (3 s hands off) and that vJoy passes values on to games.</td></tr><tr><td class="k">checkup.game</td><td>Close <span class="ph" title="{game}">Star Citizen</span> first: the checkup moves vJoy&#x27;s outputs for a moment.</td></tr><tr><td class="k">checkup.run</td><td>Run the checkup</td></tr><tr><td class="k">checkup.again</td><td>Run it again</td></tr><tr><td class="k">checkup.running</td><td>Checking…</td></tr><tr><td class="k">checkup.close</td><td>Close</td></tr><tr><td class="k">checkup.last</td><td>Last checkup: <span class="ph" title="{at}">2026-11-25 21:40</span></td></tr><tr><td class="k">checkup.never</td><td>Not run yet.</td></tr><tr><td class="k">checkup.devices</td><td>Your devices</td></tr><tr><td class="k">checkup.devices_note</td><td>Measured during each device&#x27;s calibration: what <span class="ph" title="{app}">SideStick</span> compares with later to spot a device wearing out.</td></tr><tr><td class="k">checkup.windows</td><td>Windows</td></tr><tr><td class="k">checkup.list</td><td>Lists and opens your devices in <span class="ph" title="{ms}">12</span> ms</td></tr><tr><td class="k">checkup.vjoy_section</td><td>vJoy</td></tr><tr><td class="k">checkup.vjoy_none</td><td>Not tested yet.</td></tr><tr><td class="k">checkup.hands_off</td><td>Hands off your devices</td></tr><tr><td class="k">checkup.hands_off_line</td><td>Measuring how steady each one is at rest</td></tr></table>
+<h2>Send a report</h2><table class="words"><tr><td class="k">report.title</td><td>Send a report</td></tr><tr><td class="k">report.what_happened</td><td>What happened? (any language)</td></tr><tr><td class="k">report.gathering</td><td>Gathering…</td></tr><tr><td class="k">report.button_hint</td><td>Report a problem: send us what happened, with what <span class="ph" title="{app}">SideStick</span> saw. You&#x27;ll see all of it before it goes.</td></tr></table>
+<h2>The launch's waiter</h2><table class="words"><tr><td class="k">waiter.spooling</td><td>spooling up</td></tr><tr><td class="k">waiter.ready</td><td>ready</td></tr><tr><td class="k">waiter.needs_fix</td><td>needs a fix</td></tr><tr><td class="k">waiter.looking</td><td>Looking for your devices…</td></tr><tr><td class="k">waiter.profile</td><td>Profile</td></tr><tr><td class="k">waiter.no_profile</td><td>none yet</td></tr><tr><td class="k">waiter.profile_problems</td><td><span class="ph" title="{n}">2</span> problems</td></tr><tr><td class="k">waiter.click</td><td>Click to continue</td></tr><tr><td class="k">waiter.slow.devices</td><td>Windows is slow to list the devices (a game may be polling them)…</td></tr><tr><td class="k">waiter.slow.vjoy</td><td>vJoy is slow to answer…</td></tr><tr><td class="k">waiter.slow.hidhide</td><td>HidHide is slow to answer…</td></tr><tr><td class="k">waiter.slow.profile</td><td>Reading the profiles takes a while…</td></tr><tr><td class="k">waiter.slow.leds</td><td>Looking for the LEDs takes a while…</td></tr><tr><td class="k">waiter.slow.administrator</td><td>Windows is slow to say who runs as administrator…</td></tr><tr><td class="k">waiter.slow.last_session</td><td>Looking at the last session takes a while…</td></tr></table>
+<h2>Switch on (go / no-go)</h2><table class="words"><tr><td class="k">go.see_why</td><td>Can&#x27;t switch on yet: see why just below.</td></tr><tr><td class="k">go.blocked</td><td>Can&#x27;t switch on yet:</td></tr><tr><td class="k">go.partly</td><td>It will work, but only partly:</td></tr><tr><td class="k">go.anyway</td><td>Switch on anyway</td></tr><tr><td class="k">go.open_doctor</td><td>Open the doctor</td></tr><tr><td class="k">go.gone_inputs</td><td>Not on their device any more, they read nothing:</td></tr><tr><td class="k">go.gone_read_by_conditions</td><td>Conditions read inputs not on their device any more, they&#x27;re never true:</td></tr><tr><td class="k">go.led_groups_gone</td><td>LED actions or colors name groups their device doesn&#x27;t have, their LEDs stay dark:</td></tr><tr><td class="k">go.led_groups_gone_mode</td><td>Mode <span class="ph" title="{mode}">Landing</span>: its LED colors</td></tr><tr><td class="k">go.led_preset_missing</td><td>LED preset &quot;<span class="ph" title="{name}">Soft</span>&quot; isn&#x27;t on this PC, its buttons&#x27; LEDs stay dark:</td></tr><tr><td class="k">go.macro_preset_missing</td><td>Macro preset &quot;<span class="ph" title="{name}">Soft</span>&quot; isn&#x27;t on this PC, its buttons do nothing:</td></tr><tr><td class="k">go.alone_linked</td><td>Axes rest centered unless their condition holds:</td></tr><tr><td class="k">go.alone_place</td><td><span class="ph" title="{place}">VPC Stick · X</span>: <span class="ph" title="{why}">…</span></td></tr><tr><td class="k">go.unmapped</td><td>Nothing on vJoy yet, so <span class="ph" title="{devices}">VPC Stick and VPC Throttle</span> drive nothing: use Pre-map.</td></tr><tr><td class="k">go.no_devices</td><td>This profile has no device: add the ones you need, then use Pre-map.</td></tr><tr><td class="k">go.not_used</td><td><span class="ph" title="{devices}">VPC Stick and VPC Throttle</span> are marked &quot;Not used with <span class="ph" title="{app}">SideStick</span>&quot;, so their mappings do nothing: untick them in their cards&#x27; ··· menu.</td></tr><tr><td class="k">go.preset_missing</td><td>Curve preset &quot;<span class="ph" title="{name}">Soft</span>&quot; isn&#x27;t on this PC, its axes are straight until fixed:</td></tr><tr><td class="k">go.zone_broken</td><td>Once zone &quot;<span class="ph" title="{name}">Soft</span>&quot; is gone, these conditions read it as off:</td></tr><tr><td class="k">go.place</td><td><span class="ph" title="{device}">VPC Throttle</span> · <span class="ph" title="{input}">X</span></td></tr><tr><td class="k">go.read_instead</td><td>Read &quot;<span class="ph" title="{zone}">Flaps down</span>&quot; instead</td></tr><tr><td class="k">go.read_instead_hint</td><td>These conditions read zone &quot;<span class="ph" title="{zone}">Flaps down</span>&quot; from now on. Ctrl+Z undoes it.</td></tr><tr><td class="k">go.confirm_title</td><td>Switching on might not work as you expect:</td></tr><tr><td class="k">go.profile_title</td><td>This profile, at its last check:</td></tr><tr><td class="k">go.profile_ok</td><td>No problem found in this profile.</td></tr><tr><td class="k">go.dismiss_all</td><td>Dismiss all</td></tr><tr><td class="k">go.close</td><td>Close</td></tr></table>
+<h2>Notes</h2>
+<ol class="notes"><li id="n1"><b>Who speaks</b>: the doctor's cards say {app} for the program (DESIGN.md "Who speaks"), but some [setup] words still say "we" / "us" ("LEDs unknown to us", "Sending us a report"): for the wording pass.</li></ol>
+<p class="faint">Every [setup] key is on this page.</p>
+</main><script>
+const INK = "#1f1e1c";
+const COL = {red:"#ff2d2d",orange:"#ff9500",yellow:"#e6c84a",blue:"#2f8bff",gray:"#b4b2a9",green:"#22c55e"};
+function sign(level, size) {
+  const c = COL[level], w = 2.6;
+  const line = d => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const base = level === "orange"
+    ? `<path d="M12 2.2 L22.6 20.6 Q23.2 21.8 21.8 21.8 L2.2 21.8 Q0.8 21.8 1.4 20.6 Z" fill="${c}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/>`
+    : `<circle cx="12" cy="12" r="11" fill="${c}"/>`;
+  const mark = {
+    red: line("M8 8 L16 16 M16 8 L8 16"),
+    orange: line("M12 9 L12 14.5") + `<circle cx="12" cy="18" r="1.5" fill="${INK}"/>`,
+    yellow: line("M6.5 12 L16.5 12 M12.5 7.5 L17 12 L12.5 16.5"),
+    blue: `<circle cx="12" cy="12" r="3.6" fill="${INK}"/>`,
+    gray: line("M12 11 L12 17") + `<circle cx="12" cy="7.4" r="1.5" fill="${INK}"/>`,
+    green: line("M7 12.5 L10.5 16 L17 8.5"),
+  }[level];
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="flex:none">${base}${mark}</svg>`;
+}
+document.querySelectorAll("[data-sign]").forEach(e => e.innerHTML = sign(e.dataset.sign, +(e.dataset.size || 17)));
+</script></body></html>

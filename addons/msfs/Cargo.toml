@@ -1,0 +1,30 @@
+[package]
+name = "sidestick-msfs"
+description = "SideStick's Microsoft Flight Simulator add-on: what the sim says (gear, lights, airspeed…), read through SimConnect, on the add-on wire (IDEAS.md \"The MSFS add-on, its first step\")."
+version.workspace = true
+edition.workspace = true
+# GPL-3.0 with an additional permission under its section 7 for SimConnect: see this folder's LICENSE.
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+default-run = "msfs-telemetry"
+
+[[bin]]
+name = "msfs-telemetry"
+path = "src/main.rs"
+
+# The names probe for MSFS 2024 (IDEAS.md idea 12, point 4): double-clicked, facts only. Not in the tester zip.
+[[bin]]
+name = "msfs-names-probe"
+path = "src/bin/msfs-names-probe.rs"
+
+# Nothing of SideStick's linked in (the section 7 permission covers what's in this exe): it writes its wire lines
+# itself, and its tests check them with SideStick's own parser.
+[dev-dependencies]
+sidestick-core.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_LibraryLoader", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_Security", "Win32_System_Console"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SideStick: third-party licences</title>
+<style>
+  body { font-family: "Segoe UI", sans-serif; max-width: 60rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h2 { margin-top: 2.5rem; border-bottom: 1px solid #ccc; }
+  pre { white-space: pre-wrap; background: #f6f6f6; padding: 1rem; font-size: 0.85rem; }
+  li { margin: 0.2rem 0; }
+</style>
+</head>
+<body>
+<h1>Third-party licences</h1>
+<p>SideStick is free software under the GNU GPL version 3 (<code>LICENSE</code>, beside this file). It is built
+with the open-source libraries below, each under its own licence, whose notice and text follow. Thanks to their
+authors.</p>
+
+<h2>The guide</h2>
+<p>The guide (<code>guide\</code>) is built with <a href="https://zensical.org">Zensical</a>: its scripts and styles
+in <code>guide\assets</code> are under the MIT licence, "Copyright (c) 2025-2026 Zensical and contributors", its text
+in <code>guide\assets\zensical-LICENSE</code>. The libraries they carry are listed with their licences in
+<code>guide\assets\javascripts\LICENSE</code>; the search runs through iframe-worker, MIT, its text in
+<code>guide\assets\javascripts\iframe-worker-LICENSE</code>; focus-visible's, the W3C Software and Document License, in
+<code>guide\assets\javascripts\focus-visible-LICENSE</code>.</p>
+
+<h2>The app: licences used</h2>
+<ul>
+{{#each overview}}
+  <li><a href="#{{id}}">{{name}}</a> ({{count}})</li>
+{{/each}}
+</ul>
+
+{{#each licenses}}
+<h2 id="{{id}}">{{name}}</h2>
+<p>Used by:</p>
+<ul>
+{{#each used_by}}
+  <li>{{#if crate.repository}}<a href="{{crate.repository}}">{{crate.name}} {{crate.version}}</a>{{else}}{{crate.name}} {{crate.version}}{{/if}}</li>
+{{/each}}
+</ul>
+<pre>{{text}}</pre>
+{{/each}}
+</body>
+</html>

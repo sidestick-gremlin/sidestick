@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick health report sketch</title>
+<!-- Validated: a device's health (DESIGN.md "Device health").
+     Kept clean for a casual user, so two layers. Every card always shows the
+     health icon (calm when fine, the finding's colour otherwise). Three views, Off (nothing opens while On):
+     (1) home, the WarBRD's band shows its worst finding; (2) the band clicked: only the warning, with "Watch it
+     live", "Check again" and "Report"; (3) the report (from "Report", or a double-click on any card's health icon,
+     issue or not): the warning stays on top while the device has one (orange / red), then now, then the history (only issues are recorded, quiet sessions fold into one line, H8).
+     The buttons work in every view. Same style block as doctor.html. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+  :root { --bg: #1f1e1c; --panel: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #888780; --sub: #b4b2a9;
+          --line: #444441; --red: #ff2d2d; --orange: #ff9500; --green: #22c55e; --blue: #2f8bff;
+          --left: #7f77dd; --vmax: #1d9e75; --warbrd: #d85a30; --rudder: #d4537e; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.6 system-ui, sans-serif; }
+  .gui { position: relative; background: var(--panel); border-radius: 12px; padding: 14px; max-width: 980px; min-height: 660px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .btn { border: 0.5px solid var(--sub); border-radius: 6px; padding: 3px 12px; background: var(--panel); white-space: nowrap; cursor: pointer; }
+  .btn.quiet { border-color: var(--line); color: var(--sub); }
+  .ok { color: var(--green); } .bad { color: var(--red); } .warn { color: var(--orange); }
+  .view { color: var(--muted); margin: 18px 0 8px; } .view:first-of-type { margin-top: 0; }
+
+  /* home cards, as in home-review-fixes.html */
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 16px 0; }
+  .card { position: relative; border: 1px solid; border-radius: 6px; padding: 14px; line-height: 1.75; min-height: 150px; }
+  .card .top { display: flex; justify-content: space-between; } .card .name { font-size: 15px; }
+  .card .vj { color: #e8e6e180; } .card .s { color: var(--sub); }
+  .band { position: absolute; left: 14px; right: 64px; bottom: 10px; display: flex; align-items: center; gap: 6px; }
+  .band a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); cursor: pointer; }
+  .more { position: absolute; right: 10px; bottom: 8px; color: var(--muted); cursor: pointer; padding: 0 4px; }
+  .health { position: absolute; right: 30px; bottom: 8px; font-size: 16px; color: var(--muted); opacity: 0.6; cursor: pointer; padding: 0 4px; }
+  .health.warn { color: var(--orange); opacity: 1; }
+  .menu { position: absolute; right: 8px; bottom: 34px; z-index: 2; background: var(--pop); border: 0.5px solid var(--sub);
+          border-radius: 6px; padding: 4px 0; min-width: 170px; display: none; }
+  .menu.on { display: block; }
+  .menu div { padding: 3px 12px; cursor: pointer; } .menu div:hover { background: rgba(255,255,255,0.075); }
+  .menu .sep { border-top: 0.5px solid var(--line); margin: 4px 0; padding: 0; }
+  .status { position: absolute; left: 14px; right: 14px; bottom: 10px; border-top: 0.5px solid var(--line); padding-top: 8px; color: var(--sub); }
+
+  /* the report: the doctor's second layer, over the darkened home */
+  .dim { display: none; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.55); border-radius: 12px; z-index: 3; }
+  .rep { display: none; position: absolute; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%);
+         width: min(640px, 90%); max-height: 92%; overflow: auto; flex-direction: column; gap: 8px; }
+  .open .dim { display: block; } .rep.on { display: flex; }
+  .x { position: absolute; top: 4px; right: 8px; z-index: 1; font-size: 16px; color: var(--sub); cursor: pointer; padding: 2px; }
+  .head { display: flex; align-items: center; gap: 10px; padding: 8px 34px 8px 12px; background: var(--pop);
+          border: 0.5px solid var(--sub); border-radius: 6px; }
+  .head .steth { font-size: 20px; } .head b { font-size: 14px; }
+  .devtag { border-left: 3px solid; padding-left: 6px; color: var(--text); }
+  .item { border: 1px solid var(--line); border-radius: 6px; background: var(--pop); }
+  .item.orange { border-color: var(--orange); }
+  .item .h { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
+  .item .b { padding: 0 10px 10px; color: var(--sub); } .b p { margin: 0 0 6px; }
+  .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .acts .right { margin-left: auto; }
+  .facts { display: grid; grid-template-columns: 110px 1fr; gap: 2px 12px; }
+  .facts .k { color: var(--muted); }
+  .hist { list-style: none; margin: 0; padding: 0; }
+  .hist li { display: flex; gap: 12px; padding: 4px 0; border-bottom: 0.5px solid var(--line); }
+  .hist li:last-child { border-bottom: 0; }
+  .hist .d { color: var(--muted); min-width: 92px; }
+  .hist .quiet { color: var(--muted); font-style: italic; }
+  .sec { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; margin: 2px 0 4px; }
+</style>
+</head>
+<body>
+<div class="view">1. Home, Off: the WarBRD's band shows its worst finding; "…" opens the menu</div>
+<div class="gui">
+  <div class="row"><span>Profile</span><span class="btn quiet" style="width:180px">Star Citizen <span style="float:right">⌄</span></span>
+    <span class="btn quiet">+ New</span><span style="margin-left:auto;color:var(--muted)">Off</span>
+    <span style="width:40px;height:20px;border-radius:10px;background:#555;position:relative;display:inline-block"><span style="position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#ccc"></span></span></div>
+  <div class="cards">
+    <div class="card" style="border-color:var(--left)"><div class="top"><span class="name" style="color:var(--left)">LEFT VPC Stick MT-50CM3</span><span class="vj">vJoy 1</span></div>
+      <div class="s">Virpil</div><div><span class="ok">online</span> · used</div><div class="s">6 axes · 35 buttons</div>
+      <i class="ti ti-stethoscope health" title="Health report (double-click)" data-full aria-label="Health: all fine"></i><span class="more">…</span></div>
+    <div class="card" style="border-color:var(--vmax)"><div class="top"><span class="name" style="color:var(--vmax)">VPC VMAX Prime Throttle</span><span class="vj">vJoy 2</span></div>
+      <div class="s">Virpil</div><div><span class="ok">online</span> · used</div><div class="s">7 axes · 55 buttons</div>
+      <i class="ti ti-stethoscope health" title="Health report (double-click)" data-full aria-label="Health: all fine"></i><span class="more">…</span></div>
+    <div class="card" style="border-color:var(--warbrd)"><div class="top"><span class="name" style="color:var(--warbrd)">RIGHT VPC Stick WarBRD</span><span class="vj">vJoy 3</span></div>
+      <div class="s">Virpil</div><div><span class="ok">online</span> · used</div><div class="s">5 axes · 30 buttons</div>
+      <div class="band warn"><a data-warn>⚠ Button 25 flickers by itself</a></div>
+      <i class="ti ti-stethoscope health warn" title="Health report (double-click)" data-full aria-label="Health: 1 thing to check"></i><span class="more" data-menu>…</span>
+      <div class="menu"><div data-fullmenu>Health report</div><div class="sep"></div><div>Remove from profile</div></div></div>
+    <div class="card" style="border-color:var(--rudder)"><div class="top"><span class="name" style="color:var(--rudder)">VPC ACE-Torq Rudder</span><span class="vj">vJoy 1</span></div>
+      <div class="s">Virpil</div><div><span class="ok">online</span> · used</div><div class="s">1 axis · 1 button</div>
+      <i class="ti ti-stethoscope health" title="Health report (double-click)" data-full aria-label="Health: all fine"></i><span class="more">…</span></div>
+  </div>
+  <div class="status row"><i class="ti ti-stethoscope warn" style="font-size:18px" aria-label="Doctor: 1 thing to check"></i>
+    <span style="margin-left:auto">vJoy 1, 2, 3</span><span class="btn quiet">?</span><span class="btn quiet">🔔</span></div>
+
+  <div class="dim"></div>
+  <div class="rep" id="warn" role="dialog" aria-label="Health warning">
+    <i class="ti ti-x x" aria-label="Close"></i>
+    <div class="head"><i class="ti ti-stethoscope steth warn" aria-hidden="true"></i>
+      <b><span class="devtag" style="border-color:var(--warbrd)">RIGHT VPC Stick WarBRD</span></b>
+      <span style="color:var(--sub)">health report · 1 thing to check</span></div>
+
+    <div class="item orange">
+      <div class="h"><b>Button 25 flickers by itself</b></div>
+      <div class="b"><p>It switched on and off 1,240 times this session, far faster than a hand can. This usually comes
+        from the button's sensor: its setting in Virpil's software, or the sensor itself. SideStick can't fix this.
+        If adjusting it in Virpil's software doesn't help, contact Virpil.</p>
+        <div class="acts"><span class="btn quiet">Watch it live</span><span class="btn quiet">Check again</span><span class="btn right" data-full>Report</span></div></div>
+    </div>
+
+  </div>
+  <div class="rep" id="full" role="dialog" aria-label="Health report">
+    <i class="ti ti-x x" aria-label="Close"></i>
+    <div class="head"><i class="ti ti-stethoscope steth warn" aria-hidden="true"></i>
+      <b><span class="devtag" style="border-color:var(--warbrd)">RIGHT VPC Stick WarBRD</span></b>
+      <span style="color:var(--sub)">health report · 1 thing to check</span></div>
+    <div class="item orange">
+      <div class="h"><b>Button 25 flickers by itself</b></div>
+      <div class="b"><p>It switched on and off 1,240 times this session, far faster than a hand can. This usually comes
+        from the button's sensor: its setting in Virpil's software, or the sensor itself. SideStick can't fix this.
+        If adjusting it in Virpil's software doesn't help, contact Virpil.</p>
+        <div class="acts"><span class="btn quiet">Watch it live</span><span class="btn quiet">Check again</span></div></div>
+    </div>
+    <div class="item">
+      <div class="h"><b>Now</b></div>
+      <div class="b"><div class="facts">
+        <span class="k">Calibration</span><span>done 2026-10-20 · rest band X −1.8 … −0.6 %, Y +0.2 … +1.1 % · ends reached</span>
+        <span class="k">Since then</span><span>rest point steady, full range reached on every axis</span>
+        <span class="k">Connection</span><span>no dropout this session · 500 reports/s</span>
+        <span class="k">Other calibration</span><span>none set in Windows</span>
+      </div>
+      <div class="acts"><span class="btn quiet">Calibrate again</span></div></div>
+    </div>
+
+    <div class="item">
+      <div class="h"><b>History</b><span style="color:var(--muted);margin-left:6px">only issues are recorded: no entry means all was fine</span></div>
+      <div class="b"><ul class="hist">
+        <li><span class="d">2026-11-06</span><span>Button 25 flickered (1,240 times)</span></li>
+        <li><span class="d">2026-11-05</span><span>Button 25 flickered (85 times)</span></li>
+        <li><span class="d"></span><span class="quiet">11 sessions with no issue</span></li>
+        <li><span class="d">2026-10-24</span><span>Dropped out twice, back within 6 s (a VPC save?)</span></li>
+        <li><span class="d"></span><span class="quiet">4 sessions with no issue</span></li>
+        <li><span class="d">2026-10-20</span><span>Calibrated</span></li>
+      </ul></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Sketch only: views 2 and 3 are copies of view 1 with a layer open; the buttons work in every view.
+  const first = document.querySelector('.gui');
+  const labels = ['2. The warning only: the band clicked', '3. The report: "Report" pressed, or a double-click on a card\'s health icon (issue or not)'];
+  labels.forEach(t => { const v = document.createElement('div'); v.className = 'view'; v.textContent = t;
+    document.body.append(v, first.cloneNode(true)); });
+  document.querySelectorAll('.gui').forEach(gui => {
+    const menu = gui.querySelector('.menu');
+    const show = id => { gui.querySelectorAll('.rep').forEach(r => r.classList.toggle('on', r.id === id)); gui.classList.add('open'); };
+    const close = () => { gui.querySelectorAll('.rep').forEach(r => r.classList.remove('on')); gui.classList.remove('open'); };
+    gui.querySelector('[data-menu]').addEventListener('click', e => { e.stopPropagation(); menu.classList.toggle('on'); });
+    gui.querySelector('[data-warn]').addEventListener('click', e => { e.stopPropagation(); show('warn'); });
+    gui.querySelector('[data-fullmenu]').addEventListener('click', e => { e.stopPropagation(); menu.classList.remove('on'); show('full'); });
+    gui.querySelectorAll('.health').forEach(h => h.addEventListener('dblclick', e => { e.stopPropagation(); show('full'); }));
+    gui.querySelector('#warn [data-full]').addEventListener('click', e => { e.stopPropagation(); show('full'); });
+    gui.querySelectorAll('.x, .dim').forEach(b => b.addEventListener('click', close));
+    gui.addEventListener('click', () => menu.classList.remove('on'));
+  });
+  const guis = document.querySelectorAll('.gui');
+  guis[1].querySelector('[data-warn]').click();
+  guis[2].querySelector('#warn [data-full]').click();
+</script>
+</body>
+</html>

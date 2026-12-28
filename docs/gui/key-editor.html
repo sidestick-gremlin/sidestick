@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick key editor sketch</title>
+<!-- The key editor's virtual keyboard (DESIGN.md "Keyboard and mouse", "Picking the keys").
+     Validated: 75% by default with "Numpad and more". One key editor for the key press action and a macro step: a keyboard labelled in the
+     user's layout (French AZERTY drawn here), up to three keys (a key and two modifiers or modifiers alone), no
+     Record, no timing. Works: click the keys; hold keys on your real keyboard and they light, let go and they're picked. -->
+<style>
+:root { --surface-0: #1f1e1c; --surface-1: #262624; --surface-2: #2c2c2a; --surface-3: #3a3936;
+        --text-primary: #f1efe8; --text-secondary: #b4b2a9; --text-muted: #888780; --text-disabled: #5f5e5a;
+        --border: rgba(255, 255, 255, 0.12); --border-strong: rgba(255, 255, 255, 0.2);
+        --border-accent: #378add; --accent-fill: rgba(55, 138, 221, 0.35); --radius: 8px;
+        --font-sans: system-ui, sans-serif; color-scheme: dark; }
+body { margin: 0; padding: 24px; max-width: 880px; background: var(--surface-0); color: var(--text-primary);
+       font: 16px/1.7 var(--font-sans); }
+h3 { font-size: 13px; font-weight: 500; color: var(--text-muted); margin: 18px 0 6px; }
+.gui { position: relative; background: var(--surface-1); border-radius: 12px; padding: 18px; font-size: 13px; }
+.panel { background: var(--surface-3); border: 0.5px solid var(--border-strong); border-radius: var(--radius);
+         padding: 12px 14px; line-height: 1.6; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.btn { border: 0.5px solid var(--border-strong); border-radius: var(--radius); padding: 1px 9px; font-size: 12px;
+       white-space: nowrap; cursor: pointer; user-select: none; }
+.btn.quiet { color: var(--text-secondary); }
+.btn.on { border-color: var(--border-accent); background: var(--accent-fill); }
+.muted { color: var(--text-muted); }
+.faint { color: var(--text-muted); }
+.note { font-size: 11.5px; color: var(--text-muted); }
+.chip { border: 1px solid var(--border-accent); background: var(--accent-fill); border-radius: 5px; padding: 0 7px;
+        font-weight: 500; }
+.plus { color: var(--text-muted); }
+.combo { min-height: 26px; }
+.kb { position: relative; margin: 12px 0 6px; }
+.key { position: absolute; box-sizing: border-box; border: 0.5px solid var(--border-strong); border-radius: 5px;
+       background: var(--surface-2); color: var(--text-secondary); font-size: 11.5px; display: flex;
+       align-items: center; justify-content: center; cursor: pointer; user-select: none; line-height: 1.1;
+       text-align: center; }
+.key:hover { background: #45443f; color: var(--text-primary); }
+.key.mod { color: var(--text-primary); }
+.key.picked { border: 1px solid var(--border-accent); background: var(--accent-fill); color: var(--text-primary); }
+.key.lit { box-shadow: 0 0 0 2px #85b7eb inset; color: var(--text-primary); }
+.steps { border-top: 0.5px solid var(--border); border-bottom: 0.5px solid var(--border); padding: 4px 0;
+         margin: 8px 0 4px; font-size: 12.5px; }
+.step { display: flex; align-items: center; gap: 8px; padding: 1px 6px; border-radius: 4px; }
+.step .t { margin-left: auto; font-variant-numeric: tabular-nums; }
+.step.open { background: rgba(255,255,255,0.06); outline: 0.5px solid var(--border-accent); }
+.kind { width: 16px; text-align: center; color: var(--text-muted); }
+.from-macro, .from-action { display: none; }
+.show-macro .from-macro, .show-action .from-action { display: block; }
+.show-macro .from-macro.row, .show-action .from-action.row { display: flex; }
+</style>
+</head>
+<body>
+
+<div class="row" style="font-size:12px;margin-bottom:6px">
+  <span class="muted">Opened from:</span>
+  <span class="btn on" data-from="action">a key press action</span>
+  <span class="btn" data-from="macro">a macro step</span>
+  <span class="note" style="margin-left:auto">the same editor, only its first and last lines differ</span>
+</div>
+
+<h3>The key editor, over the device view (dimmed behind it, not drawn)</h3>
+<div class="gui show-action" id="gui">
+<div class="panel">
+
+  <div class="from-action row">
+    <span style="font-weight:500">Key press</span><span class="muted" style="font-size:12px">· Button 5</span>
+  </div>
+  <div class="from-macro">
+    <div class="row"><span style="font-weight:500">Macro</span><span class="muted" style="font-size:12px">· Button 5's own</span></div>
+    <div class="steps">
+      <div class="step"><span class="kind">⌨</span>G<span class="t faint">90 ms</span></div>
+      <div class="step open"><span class="kind">⌨</span><span id="stepKeys">LCtrl + F1</span><span class="t faint">90 ms</span></div>
+      <div class="step"><span class="kind">⏱</span><span class="faint">wait</span><span class="t">200 ms</span></div>
+    </div>
+    <div class="note">The step's keys open here; its time stays on its row in the macro editor (no timing in the key editor).</div>
+  </div>
+
+  <div class="row combo" style="margin-top:8px">
+    <span class="muted">Keys</span>
+    <span id="combo" class="row" style="gap:5px"></span>
+    <span class="btn quiet" id="clear" style="margin-left:auto">Clear</span>
+  </div>
+  <div class="note">Click the keys, or press them on your keyboard and let go. Up to three: a key and two modifiers or modifiers alone.</div>
+
+  <div class="kb" id="kb"></div>
+  <div class="row"><span class="note">Labels: French (AZERTY), the keyboard layout Windows had when the app started.</span>
+    <span class="btn quiet" id="more" style="margin-left:auto">Numpad and more ▸</span></div>
+
+  <div class="from-action row" style="margin-top:10px;font-size:12px;border-top:0.5px solid var(--border);padding-top:8px">
+    <span class="muted">How:</span><span>held</span><span class="muted">· Which presses:</span><span>every press</span><span class="faint">(as today)</span>
+    <span class="btn quiet" style="margin-left:auto">Cancel</span><span class="btn">Done</span>
+  </div>
+  <div class="from-macro row" style="margin-top:10px;font-size:12px;border-top:0.5px solid var(--border);padding-top:8px">
+    <span class="muted">Back to the steps:</span><span class="faint">Enter or a click outside</span>
+    <span class="btn" style="margin-left:auto">Done</span>
+  </div>
+</div>
+</div>
+
+<h3>What it shows</h3>
+<div class="note" style="line-height:1.7">
+  <b>Picked</b> keys are filled blue and listed in "Keys". <b>Lit</b> keys (a blue ring) are the ones held down on
+  the real keyboard right now; let go of all of them and they become the pick. Clicking a key: a modifier (Ctrl,
+  Shift, Alt, Win, left and right apart) is added or taken away; any other key takes the key's place. A fourth key
+  pushes out the oldest modifier. Esc and Alt+F4 pressed on the real keyboard keep their usual job (Esc closes the
+  editor), so Esc, the Win keys and F4 with Alt are picked by a click.<br>
+  <b>Compact by default</b>: a 75% keyboard (no numpad; Insert, Scroll Lock, Pause and the menu key left out).
+  <b>Numpad and more</b> adds them at the right; it opens by itself when the pick or a real key pressed is one of them
+  (the numpad pressed on your real keyboard opens it here). The shape is ISO (the European one, with the &lt; key and
+  the tall Enter); a US (ANSI) layout would draw the US shape. No "type its name" field.
+</div>
+
+<script>
+// Key data: x, y, w, h in key units; label as printed (AZERTY); name as written in a profile; code = the browser's physical key.
+let U = 33; const G = 3;
+const K = [];
+function k(x, y, label, name, code, w = 1, h = 1, mod = false) { K.push({ x, y, w, h, label, name, code, mod, extra }); }
+// A 75% keyboard (no numpad), then "Numpad and more" adds the keys it leaves out (extra = true).
+let extra = false;
+function x(fn) { extra = true; fn(); extra = false; }
+// Function row
+k(0, 0, 'Esc', 'Esc', 'Escape');
+['F1','F2','F3','F4'].forEach((f, i) => k(1.25 + i, 0, f, f, f));
+['F5','F6','F7','F8'].forEach((f, i) => k(5.5 + i, 0, f, f, f));
+['F9','F10','F11','F12'].forEach((f, i) => k(9.75 + i, 0, f, f, f));
+k(13.75, 0, 'Impr', 'PrintScreen', 'PrintScreen');
+k(15, 0, 'Suppr', 'Delete', 'Delete');
+// Number row
+const r1 = [['²','²','Backquote'],['&','&','Digit1'],['é','é','Digit2'],['"','"','Digit3'],["'","'",'Digit4'],['(','(','Digit5'],
+            ['-','-','Digit6'],['è','è','Digit7'],['_','_','Digit8'],['ç','ç','Digit9'],['à','à','Digit0'],[')',')','Minus'],['=','=','Equal']];
+r1.forEach(([l, n, c], i) => k(i, 1.25, l, n, c));
+k(13, 1.25, '⟵', 'Backspace', 'Backspace', 2);
+k(15, 1.25, '↖', 'Home', 'Home');
+// Top letter row
+k(0, 2.25, 'Tab ⇥', 'Tab', 'Tab', 1.5);
+'AZERTYUIOP'.split('').forEach((l, i) => k(1.5 + i, 2.25, l, l, 'Key' + 'QWERTYUIOP'[i]));
+k(11.5, 2.25, '^', '^', 'BracketLeft'); k(12.5, 2.25, '$', '$', 'BracketRight');
+k(13.75, 2.25, 'Entrée ⏎', 'Enter', 'Enter', 1.25, 2);
+k(15, 2.25, 'Pg ↑', 'PageUp', 'PageUp');
+// Home row
+k(0, 3.25, 'Verr. maj', 'CapsLock', 'CapsLock', 1.75);
+'QSDFGHJKLM'.split('').forEach((l, i) => k(1.75 + i, 3.25, l, l, i < 9 ? 'Key' + 'ASDFGHJKL'[i] : 'Semicolon'));
+k(11.75, 3.25, 'ù', 'ù', 'Quote'); k(12.75, 3.25, '*', '*', 'Backslash');
+k(15, 3.25, 'Pg ↓', 'PageDown', 'PageDown');
+// Bottom letter row
+k(0, 4.25, 'LShift', 'LShift', 'ShiftLeft', 1.25, 1, true);
+k(1.25, 4.25, '<', '<', 'IntlBackslash');
+const r4 = [['W','KeyZ'],['X','KeyX'],['C','KeyC'],['V','KeyV'],['B','KeyB'],['N','KeyN'],[',','KeyM'],[';','Comma'],[':','Period'],['!','Slash']];
+r4.forEach(([l, c], i) => k(2.25 + i, 4.25, l, l, c));
+k(12.25, 4.25, 'RShift', 'RShift', 'ShiftRight', 1.75, 1, true);
+k(14, 4.25, '↑', 'Up', 'ArrowUp');
+k(15, 4.25, 'Fin', 'End', 'End');
+// Space row
+k(0, 5.25, 'LCtrl', 'LCtrl', 'ControlLeft', 1.25, 1, true);
+k(1.25, 5.25, 'LWin', 'LWin', 'MetaLeft', 1.25, 1, true);
+k(2.5, 5.25, 'LAlt', 'LAlt', 'AltLeft', 1.25, 1, true);
+k(3.75, 5.25, 'Espace', 'Space', 'Space', 6.25);
+k(10, 5.25, 'AltGr', 'RAlt', 'AltRight', 1, 1, true);
+k(11, 5.25, 'RWin', 'RWin', 'MetaRight', 1, 1, true);
+k(12, 5.25, 'RCtrl', 'RCtrl', 'ControlRight', 1, 1, true);
+k(13, 5.25, '←', 'Left', 'ArrowLeft'); k(14, 5.25, '↓', 'Down', 'ArrowDown'); k(15, 5.25, '→', 'Right', 'ArrowRight');
+// Numpad and more: what a 75% keyboard leaves out
+x(() => {
+  k(16.5, 0, 'Inser', 'Insert', 'Insert'); k(17.5, 0, 'Arrêt défil', 'ScrollLock', 'ScrollLock');
+  k(18.5, 0, 'Pause', 'Pause', 'Pause'); k(19.5, 0, '☰', 'Menu', 'ContextMenu');
+  k(16.5, 1.25, 'Verr num', 'NumLock', 'NumLock'); k(17.5, 1.25, '/', 'Numpad/', 'NumpadDivide');
+  k(18.5, 1.25, '*', 'Numpad*', 'NumpadMultiply'); k(19.5, 1.25, '-', 'Numpad-', 'NumpadSubtract');
+  [['7',16.5,2.25],['8',17.5,2.25],['9',18.5,2.25],['4',16.5,3.25],['5',17.5,3.25],['6',18.5,3.25],['1',16.5,4.25],['2',17.5,4.25],['3',18.5,4.25]]
+    .forEach(([d, xx, y]) => k(xx, y, d, 'Numpad' + d, 'Numpad' + d));
+  k(19.5, 2.25, '+', 'Numpad+', 'NumpadAdd', 1, 2);
+  k(16.5, 5.25, '0', 'Numpad0', 'Numpad0', 2); k(18.5, 5.25, '.', 'Numpad.', 'NumpadDecimal');
+  k(19.5, 4.25, 'Entrée', 'NumpadEnter', 'NumpadEnter', 1, 2);
+});
+
+const kb = document.getElementById('kb');
+let more = false;
+function showMore() {
+  // The real window would grow; in a narrow page the keys shrink to fit instead.
+  const wide = more ? 20.5 : 16;
+  U = Math.min(33, Math.floor(kb.parentElement.clientWidth / wide));
+  kb.style.width = (wide * U) + 'px'; kb.style.height = (6.25 * U) + 'px';
+  K.forEach(key => {
+    const d = els.get(key);
+    d.style.left = key.x * U + 'px'; d.style.top = key.y * U + 'px';
+    d.style.width = (key.w * U - G) + 'px'; d.style.height = (key.h * U - G) + 'px';
+  });
+  K.forEach(key => { if (key.extra) els.get(key).style.display = more ? '' : 'none'; });
+  const b = document.getElementById('more');
+  b.textContent = more ? 'Numpad and more ◂' : 'Numpad and more ▸';
+  b.classList.toggle('on', more);
+}
+const els = new Map();
+K.forEach(key => {
+  const d = document.createElement('div');
+  d.className = 'key' + (key.mod ? ' mod' : '');
+  d.textContent = key.label;
+  d.title = key.name;
+  d.onclick = () => clickKey(key);
+  kb.appendChild(d); els.set(key, d);
+});
+
+// The pick: modifiers in the order picked, then the key.
+let mods = [], main = null;
+function setPick(m, k) { mods = m; main = k; draw(); }
+function clickKey(key) {
+  if (key.mod) {
+    if (mods.includes(key)) mods = mods.filter(m => m !== key);
+    else { mods.push(key); if (mods.length > 2) mods.shift(); }
+  } else {
+    main = main === key ? null : key;
+  }
+  draw();
+}
+function draw() {
+  if (typeof more !== 'undefined' && !more && [...mods, main].some(k => k && k.extra)) { more = true; showMore(); }
+  K.forEach(key => els.get(key).classList.toggle('picked', mods.includes(key) || main === key));
+  const combo = document.getElementById('combo');
+  combo.innerHTML = '';
+  const all = [...mods, ...(main ? [main] : [])];
+  if (!all.length) combo.innerHTML = '<span class="faint">nothing yet</span>';
+  all.forEach((key, i) => {
+    if (i) combo.insertAdjacentHTML('beforeend', '<span class="plus">+</span>');
+    combo.insertAdjacentHTML('beforeend', `<span class="chip">${key.name}</span>`);
+  });
+  document.getElementById('stepKeys').textContent = all.length ? all.map(k => k.name).join(' + ') : '…';
+}
+document.getElementById('clear').onclick = () => setPick([], null);
+
+// The real keyboard: keys held light up; once all are let go, they're the pick (up to three, as a click would).
+const byCode = new Map(K.map(key => [key.code, key]));
+let held = new Set(), went = [];
+function lit() { K.forEach(key => els.get(key).classList.toggle('lit', held.has(key))); }
+addEventListener('keydown', e => {
+  const key = byCode.get(e.code);
+  if (!key || e.code === 'Escape') return;
+  e.preventDefault();
+  if (key.extra && !more) { more = true; showMore(); }
+  if (!held.has(key)) { held.add(key); if (!went.includes(key)) went.push(key); }
+  lit();
+});
+addEventListener('keyup', e => {
+  const key = byCode.get(e.code);
+  if (!key) return;
+  held.delete(key); lit();
+  if (held.size === 0 && went.length) {
+    const m = went.filter(k => k.mod).slice(-2);
+    const keys = went.filter(k => !k.mod);
+    setPick(m, keys.length ? keys[keys.length - 1] : null);
+    went = [];
+  }
+});
+addEventListener('blur', () => { held.clear(); went = []; lit(); });
+
+// Opened from: the action or a macro step.
+document.querySelectorAll('[data-from]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-from]').forEach(x => x.classList.toggle('on', x === b));
+  document.getElementById('gui').className = 'gui show-' + b.dataset.from;
+});
+
+document.getElementById('more').onclick = () => { more = !more; showMore(); };
+addEventListener('resize', showMore);
+showMore();
+setPick([K.find(k => k.name === 'LCtrl')], K.find(k => k.name === 'F1'));
+</script>
+</body>
+</html>

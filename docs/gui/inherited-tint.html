@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sketch: inherited rows tinted with their mode's color</title>
+<!-- Validated: an inherited input's text dimmed and tinted with the color of
+     the mode its stack lives in, white when it's the shown mode's own (DESIGN.md "Device view", the inputs).
+     Colors from style.html and MODE_PALETTE (crates/core/src/profile.rs). Works: pick a mode, pick a row, the
+     tint's strength, gray (as built today) to compare. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --line: #444441; --hint: #85b7eb; --orange: #e5a03a; --radius: 6px; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.5 system-ui, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; font-weight: 600; }
+  .lede { color: var(--muted); margin: 0 0 14px; max-width: 900px; }
+  .controls { display: flex; gap: 22px; align-items: center; margin-bottom: 14px; color: var(--muted); flex-wrap: wrap; }
+  .controls label { display: flex; gap: 8px; align-items: center; }
+  .win { display: grid; grid-template-columns: 190px 340px 1fr; gap: 18px; background: var(--bg);
+         border: 1px solid var(--line); border-radius: 8px; padding: 16px; max-width: 980px; }
+  .crumb { grid-column: 1 / -1; border-left: 3px solid var(--orange); padding-left: 10px; color: var(--muted); }
+  .side h3 { font-size: 12.5px; font-weight: 500; color: var(--muted); margin: 0 0 6px; }
+  .mode { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border: 1px solid transparent;
+          border-radius: var(--radius); cursor: pointer; }
+  .mode .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .mode.sel { background: var(--card); }
+  .dev { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 5px 10px; margin: 6px 0; }
+  .dev.sel { border-color: var(--orange); color: var(--orange); }
+  .list { border-top: 2px solid var(--orange); padding-top: 6px; display: flex; flex-direction: column; gap: 7px; }
+  .row { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 10px; cursor: pointer; }
+  .row.sel { border-color: var(--orange); }
+  .stack { border-top: 2px solid var(--orange); padding-top: 6px; }
+  .stack .head { padding: 4px 0 5px; border-bottom: 2px solid; }
+  .stack .from { margin: 4px 0; }
+  .act { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; margin-top: 8px; }
+  .act .how { padding-left: 12px; }
+  .ask { margin-top: 26px; color: var(--muted); }
+  .btn { display: block; margin: 7px auto 0; width: 120px; text-align: center; background: var(--card);
+         border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 0 4px; color: var(--text); }
+  .note { max-width: 980px; color: var(--muted); margin-top: 16px; }
+  .note b { color: var(--text); }
+</style>
+</head>
+<body>
+<h1>Inherited rows, tinted with their mode's color</h1>
+<p class="lede">Pick a mode on the left: each row is <b style="color:var(--text)">white</b> when its stack belongs to that
+mode, dimmed in the color of the mode it comes from otherwise. Button 20 lives in Flight, 22 and 25 in Combat, 27 in
+Missiles, the rest in Default. Opens on Missiles: 27 white (its own), 22 and 25 pink (from Combat), the rest purple (from Default).</p>
+
+<div class="controls">
+  <label><input type="radio" name="look" value="tint" checked> tinted</label>
+  <label><input type="radio" name="look" value="gray"> gray (as built today)</label>
+  <label>tint strength <input type="range" id="t" min="0" max="100" value="54"> <span id="tv"></span></label>
+</div>
+
+<div class="win">
+  <div class="crumb" id="crumb"></div>
+  <div class="side">
+    <h3>Modes</h3>
+    <div id="tree"></div>
+    <h3 style="margin-top:14px">Devices</h3>
+    <div class="dev">LEFT stick</div>
+    <div class="dev">Throttle</div>
+    <div class="dev sel">RIGHT stick</div>
+    <div class="dev">Rudder</div>
+  </div>
+  <div class="list" id="list"></div>
+  <div class="stack" id="stack"></div>
+</div>
+
+<p class="note"><b>The rule:</b> the tint keeps the faint gray's brightness, only its hue moves, so the
+mode's own rows (white) still stand out and the dim / bright difference carries the meaning without color. The
+stack's color line and its "from Default" say the same as the row's tint. The inherited stack on the right stays gray,
+its color line alone naming the mode (only the inputs list is tinted, at 54 %). A mode whose color is a gray (Alt here) tints nothing: its rows look as today.</p>
+
+<script>
+const FAINT = [0x88, 0x87, 0x80], TEXT = '#f1efe8';
+const modes = [
+  { id: 'Default', c: '#7062eb', parent: null, depth: 0 },
+  { id: 'Flight', c: '#23bc9f', parent: 'Default', depth: 1 },
+  { id: 'Alt', c: '#888780', parent: 'Flight', depth: 2 },
+  { id: 'Combat', c: '#de52b4', parent: 'Default', depth: 1 },
+  { id: 'Missiles', c: '#40c4d8', parent: 'Combat', depth: 2 },
+  { id: 'Work', c: '#d39b2c', parent: 'Default', depth: 1 },
+  { id: 'emergency', c: '#b06ad9', parent: 'Default', depth: 1 },
+  { id: 'Landed', c: '#5298ce', parent: 'Default', depth: 1 },
+];
+const byId = Object.fromEntries(modes.map(m => [m.id, m]));
+// Each button: the modes that have a stack of their own for it, and its text there.
+const rows = [];
+for (let n = 17; n <= 30; n++) rows.push({ n, own: { Default: `vJoy 3 button ${n}` } });
+rows[3].own = { Default: 'vJoy 3 button 20', Flight: 'vJoy 3 button 20 + mode → Alt' };
+rows[8].own = { Default: 'vJoy 3 button 25', Combat: 'vJoy 3 button 25 + 1 LED + mode → Missiles' };
+rows[10].own = { Default: 'vJoy 3 button 27', Missiles: 'vJoy 3 button 27 + 1 LED' };
+rows[6].own = { Default: 'vJoy 3 button 23 + 1 macro' };
+rows[5].own = { Default: 'vJoy 3 button 22', Combat: 'vJoy 3 button 22 + 1 LED' };
+
+let mode = 'Missiles', sel = 25;
+
+function hex(c) { return [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); }
+function lum([r, g, b]) { return 0.2126 * r + 0.7152 * g + 0.0722 * b; }
+// The mode's color at the faint gray's brightness: mixed toward it by t, then scaled to its luminance.
+function tint(c, t) {
+  const m = hex(c).map((v, i) => FAINT[i] * (1 - t) + v * t);
+  const k = lum(FAINT) / lum(m);
+  return 'rgb(' + m.map(v => Math.min(255, Math.round(v * k))).join(',') + ')';
+}
+// Where a row's stack lives, seen from a mode: the mode itself or the nearest parent that has one.
+function owner(row, m) { while (m && !row.own[m]) m = byId[m].parent; return m; }
+
+function draw() {
+  const t = document.getElementById('t').value / 100;
+  document.getElementById('tv').textContent = Math.round(t * 100) + ' %';
+  const gray = document.querySelector('input[name=look]:checked').value === 'gray';
+  const dim = m => gray ? 'var(--faint)' : tint(byId[m].c, t);
+  const mc = byId[mode].c;
+
+  document.getElementById('crumb').innerHTML =
+    `<span style="color:${mc}">${mode}</span> › <span style="color:var(--orange)">RIGHT stick</span> › Button ${sel}`;
+
+  document.getElementById('tree').innerHTML = modes.map(m =>
+    `<div class="mode${m.id === mode ? ' sel' : ''}" data-m="${m.id}" style="margin-left:${m.depth * 18}px;` +
+    (m.id === mode ? `border-color:${m.c};color:${m.c}` : '') + `">` +
+    `<span class="dot" style="background:${m.c}"></span>${m.id}</div>`).join('');
+
+  document.getElementById('list').innerHTML = rows.map(r => {
+    const o = owner(r, mode), mine = o === mode;
+    return `<div class="row${r.n === sel ? ' sel' : ''}" data-n="${r.n}" style="color:${mine ? TEXT : dim(o)}">` +
+      `Button ${r.n}: ${r.own[o]}</div>`;
+  }).join('');
+
+  const r = rows.find(r => r.n === sel), o = owner(r, mode), mine = o === mode, oc = byId[o].c;
+  const col = mine ? TEXT : 'var(--faint)'; // the stack's own text stays gray: only the list is tinted
+  document.getElementById('stack').innerHTML =
+    `<div class="head" style="border-color:${oc};color:${col}">Button ${sel}</div>` +
+    (mine ? '' : `<div class="from" style="color:${col}">from ${o}</div>`) +
+    `<div class="act" style="color:${col}">${r.own[o]}<div class="how" style="color:${mine ? 'var(--muted)' : col}">click on press and release</div></div>` +
+    (mine ? '' : `<div class="ask">This stack comes from ${o} mode. Editing it may change other modes too:` +
+      `<span class="btn">Edit anyway</span><span class="btn">Copy stack</span><span class="btn">New stack</span></div>`);
+}
+
+document.addEventListener('click', e => {
+  const m = e.target.closest('[data-m]'), n = e.target.closest('[data-n]');
+  if (m) mode = m.dataset.m;
+  if (n) sel = +n.dataset.n;
+  if (m || n) draw();
+});
+document.querySelectorAll('input').forEach(i => i.addEventListener('input', draw));
+draw();
+</script>
+</body>
+</html>

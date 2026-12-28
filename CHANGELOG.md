@@ -1,0 +1,35 @@
+# What's new
+
+Each version in a few lines: what's new, what's fixed, the bugs we already know about and the ones we're hunting. No
+need to report a known bug again, unless you have something new on it.
+
+## SideStick 0.9.0 (2026-12-28)
+
+**The first public version.** SideStick has flown for weeks on a few PCs. Now it has to work on yours, with devices
+we've never seen. If something doesn't, the beetle at the top right ("Report") tells us.
+
+### Known bugs and limits
+
+- **The window's inside shakes while you resize it** by its edges. It settles as soon as you let go.
+- **The Loupedeck Live only**: the other Loupedecks aren't supported yet.
+- **The DualSense's LEDs work over USB only.** Over Bluetooth its LED page shows, but nothing lights up.
+- **A Virpil encoder can miss clicks when you turn it fast**: in Virpil's software, set its "encoder delay" to 20 ms or
+  none at all (it's 100 by default).
+- **A device renamed while SideStick is On** keeps its old name in the messages that pop up until you switch it off and
+  on again.
+- **A few settings can only be set in the profile file for now**, not in SideStick's window. If you miss one of them,
+  tell us: it helps us pick which comes first.
+  - A different soft center for each side of an axis (pitch up and pitch down, say).
+  - A zone or a merge that reads only one side of an axis.
+  - A profile's own copy of a preset shared with other profiles.
+- **The guide is in English only for now.**
+- **No add-on to download yet.** The first one, for Microsoft Flight Simulator, is coming soon.
+
+### Hunting
+
+- **The lowest brightness in a dark room**: we only tried it in daylight. Is the Loupedeck's screen too bright or too
+  dark to read at 1? Tell us.
+- **A Virpil mini-stick jumping to its end for a moment**, now and then (seen on a WarBRD's grip after firmware
+  `VPC-JOY-20261027`). Meanwhile SideStick can filter it: the stethoscope on the device's card.
+
+What's coming next is on our roadmap: github.com/sidestick-gremlin/sidestick, `docs/ROADMAP.md`.

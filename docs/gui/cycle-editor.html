@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick cycle editor sketch</title>
+<!-- Validated (DESIGN.md "The cycle" wins). The picks: rows numbered, "Add row ›" a list of vJoy button, key and mouse
+     button from day one, the card's rows in one line. The cycle's editor (DESIGN.md "The cycle"): the style guide's
+     "Steps list" reused, one row per press, numbered. Works: drag a row by any empty part, hover for its trash,
+     "Add row ›", the switch at the top for a long-press action on the same button (the second note). -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --line: #444441; --selected: #504f4b; --hint: #85b7eb; --orange: #ff9500; --radius: 6px; color-scheme: dark; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.55 system-ui, sans-serif; }
+  .page { max-width: 900px; }
+  h3 { font-size: 13px; font-weight: 500; color: var(--faint); margin: 26px 0 8px; }
+  .muted { color: var(--muted); } .faint { color: var(--faint); }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 12px 4px; background: var(--card);
+         color: var(--text); font: inherit; white-space: nowrap; cursor: pointer; }
+  .btn:hover { border-color: var(--muted); }
+  .btn.sug { border-color: var(--muted); background: #3a3936; }
+  .chip { padding: 1px 9px 2px; }
+  .rowb { display: flex; gap: 8px; align-items: center; }
+  .rowb .sp { flex: 1; }
+  .dialog { background: var(--card); border: 1px solid var(--faint); border-radius: 10px; padding: 14px 16px; width: 420px; }
+  .dialog h4 { margin: 0; font-size: 15px; font-weight: 600; }
+  .list { border-top: 0.5px solid var(--line); border-bottom: 0.5px solid var(--line); padding: 3px 0; margin: 10px 0 8px; }
+  .r { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 4px; cursor: grab; user-select: none; }
+  .r:hover { background: rgba(255,255,255,.055); }
+  .r .n { width: 16px; text-align: right; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .r .k { width: 16px; text-align: center; color: var(--faint); }
+  .r .del { margin-left: auto; visibility: hidden; color: var(--muted); cursor: pointer; }
+  .r:hover .del { visibility: visible; }
+  .r .del.off { color: var(--line); cursor: default; }
+  .r.drag { opacity: .4; }
+  .r.armed .n { color: var(--hint); }
+  .note { font-size: 11.5px; color: var(--muted); margin: 6px 0 0; }
+  .note b { color: var(--text); font-weight: 500; }
+  .tip { position: absolute; background: #3a3936; border: 1px solid var(--hint); border-radius: var(--radius);
+         padding: 4px 9px; font-size: 11.5px; color: var(--text); pointer-events: none; display: none; max-width: 240px; }
+  .menu { display: none; position: absolute; background: #3a3936; border: 0.5px solid var(--muted); border-radius: var(--radius);
+          padding: 4px 0; min-width: 140px; z-index: 2; }
+  .menu span { display: block; padding: 3px 12px; cursor: pointer; } .menu span:hover { background: var(--selected); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; width: 240px; }
+  .card .sep { border-top: 0.5px solid var(--line); margin-top: 8px; padding-top: 6px; }
+  .switches { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--orange);
+              border-radius: var(--radius); padding: 8px 12px; display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
+  .switches label { margin-right: 12px; cursor: pointer; }
+  .q { color: var(--orange); font-weight: 600; margin-right: 6px; }
+  .cards { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+  .cap { font-size: 11px; color: var(--faint); margin-top: 4px; }
+</style>
+</head>
+<body><div class="page">
+
+<div class="switches">
+  <div><span class="q">?</span>The same button has a long-press action:
+    <label><input type="radio" name="long" value="no" checked> no</label>
+    <label><input type="radio" name="long" value="yes"> yes (a temporary mode)</label></div>
+</div>
+
+<h3>1. The editor: Button 5's cycle (the 737's gear: UP, OFF, DOWN)</h3>
+<div class="dialog" id="ed">
+  <div class="rowb"><h4>Cycle</h4><span class="faint">· Button 5</span></div>
+  <div class="list" id="list"></div>
+  <div class="rowb" style="position:relative">
+    <button class="btn" id="add">Add row</button>
+    <div class="menu" id="menu" style="top:28px;left:0"><span data-k="vjoy">vJoy button</span><span data-k="key">Key</span><span data-k="mouse">Mouse button</span></div>
+  </div>
+  <p class="note" id="n1">Each press sends the next row, <b>when you let go</b>; after the last, row 1 again.</p>
+  <p class="note" id="n2">Held 0.6 s or more: back to row 1, nothing sent.</p>
+  <div class="rowb" style="margin-top:12px"><span class="sp"></span><button class="btn">Cancel</button><button class="btn sug">Done</button></div>
+</div>
+<p class="cap">Drag a row by any empty part (right click: Move up, Move down, Delete). Hover a row for its 🗑; with two
+  rows left it's grayed (hover it). A click on a chip opens its picker (vJoy button: the device and number; key: the key
+  editor's keyboard).</p>
+<div class="tip" id="tip">A cycle needs two rows at least.</div>
+
+<h3>2. Closed, in Button 5's stack</h3>
+<div class="cards">
+  <div><div class="card"><div style="font-weight:500">Button 5</div>
+    <div class="sep"><div>Cycle</div><div class="muted" style="padding-left:12px;font-size:12px" id="c1"></div></div></div>
+    <div class="cap">the rows in a line, the arrow for "then"; a key by its name, a mouse button "Left click"</div></div>
+</div>
+<p class="note">A double click on the card opens the editor, as every action card.</p>
+
+</div>
+<script>
+const KIND = { vjoy: '◎', key: '⌨', mouse: '🖱' };
+let rows = [ {k:'vjoy', t:'vJoy 1 · 21'}, {k:'vjoy', t:'vJoy 1 · 22'}, {k:'vjoy', t:'vJoy 1 · 23'} ];
+// A key reads as its name on the card, a mouse button as "Left click".
+let nextBtn = 24, dragFrom = null;
+const $ = id => document.getElementById(id);
+const opt = n => document.querySelector(`input[name=${n}]:checked`).value;
+const short = r => r.k === 'vjoy' ? r.t.split('· ')[1] : r.k === 'mouse' ? r.t + ' click' : r.t;
+
+function draw() {
+  const num = true;
+  $('list').innerHTML = '';
+  rows.forEach((r, i) => {
+    const d = document.createElement('div');
+    d.className = 'r' + (i === 0 ? ' armed' : ''); d.draggable = true;
+    d.innerHTML = (num ? `<span class="n">${i+1}</span>` : '') +
+      `<span class="k">${KIND[r.k]}</span><button class="btn chip">${r.t}</button>` +
+      `<span class="del${rows.length <= 2 ? ' off' : ''}">🗑</span>`;
+    d.ondragstart = () => { dragFrom = i; d.classList.add('drag'); };
+    d.ondragend = () => d.classList.remove('drag');
+    d.ondragover = e => e.preventDefault();
+    d.ondrop = () => { const [m] = rows.splice(dragFrom, 1); rows.splice(i, 0, m); draw(); };
+    const del = d.querySelector('.del');
+    del.onclick = () => { if (rows.length > 2) { rows.splice(i, 1); draw(); } };
+    del.onmouseenter = e => { if (rows.length <= 2) { const t = $('tip'); t.style.display = 'block';
+      t.style.left = (e.pageX + 10) + 'px'; t.style.top = (e.pageY + 10) + 'px'; } };
+    del.onmouseleave = () => $('tip').style.display = 'none';
+    $('list').appendChild(d);
+  });
+  $('add').textContent = 'Add row ›';
+  $('n2').innerHTML = opt('long') === 'yes'
+    ? 'Held 0.3 s or more: <b>the long press takes it</b> (Landing mode), the cycle stays where it is.'
+    : 'Held 0.6 s or more: back to row 1, nothing sent.';
+  $('c1').textContent = rows.map(short).join(' → ');
+}
+function addRow(k) {
+  rows.push(k === 'vjoy' ? {k, t: `vJoy 1 · ${nextBtn++}`} : k === 'key' ? {k, t: 'G'} : {k, t: 'Left'});
+  $('menu').style.display = 'none'; draw();
+}
+$('add').onclick = () => $('menu').style.display = 'block';
+document.querySelectorAll('#menu span').forEach(s => s.onclick = () => addRow(s.dataset.k));
+document.querySelectorAll('.switches input').forEach(i => i.onchange = draw);
+draw();
+</script>
+</body>
+</html>

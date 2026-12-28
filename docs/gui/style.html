@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick style guide</title>
+<!-- Validated (the clashes settled: 6 px corners, the signs in shape, the suggested button as if hovered, four text sizes, text left everywhere). It keeps the
+     design coherent. Every shared piece on one page, with the theme's real values (crates/gui/src/theme.rs,
+     wording.rs, dialog.rs). The rule: a new idea names the piece it changes or adds; a new piece goes on this page
+     and the rest is checked against it; a clash is settled, one side goes. DESIGN.md wins over this
+     page; this page wins over an older sketch. No icon font (plain signs). -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --line: #444441; --ok: #4cb05a; --selected: #504f4b; --hint: #85b7eb;
+          --red: #ff2d2d; --orange: #ff9500; --yellow: #e6c84a; --blue: #2f8bff; --gray: #b4b2a9; --green: #22c55e;
+          --zone: #22b8cf; --merged: #6cc070; --radius: 6px; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.55 system-ui, sans-serif; }
+  .page { max-width: 980px; }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 600; }
+  h2 { font-size: 15px; margin: 30px 0 10px; font-weight: 600; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  .lede { color: var(--muted); margin: 0 0 6px; }
+  .rule { border: 1px solid var(--line); border-left: 3px solid var(--hint); border-radius: var(--radius);
+          padding: 10px 14px; color: var(--muted); background: var(--panel); }
+  .rule b { color: var(--text); }
+  .muted { color: var(--muted); } .faint { color: var(--faint); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+  .sw { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--card); }
+  .sw .c { height: 44px; }
+  .sw .l { padding: 6px 9px; font-size: 12px; }
+  .sw .l code { color: var(--faint); font-size: 11px; }
+  .levels { width: 100%; border-collapse: collapse; }
+  .levels td, .levels th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .levels th { color: var(--faint); font-weight: 500; font-size: 12px; }
+  .sign { font-size: 17px; line-height: 1; }
+  .piece { display: grid; grid-template-columns: 220px 1fr; gap: 18px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .piece .about b { display: block; margin-bottom: 2px; }
+  .piece .about p { margin: 0 0 4px; color: var(--muted); font-size: 12px; }
+  .piece .about p b { display: inline; margin: 0; color: var(--text); }
+  .piece .about .src { color: var(--faint); font-size: 11px; }
+  .stage { background: var(--bg); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 12px 4px; background: var(--card);
+         color: var(--text); font: inherit; white-space: nowrap; }
+  .btn.sug { border-color: var(--muted); background: #3a3936; }
+  .rowb { display: flex; gap: 8px; align-items: center; }
+  .rowb .sp { flex: 1; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
+  .notice { background: var(--card); border: 1px solid var(--c); border-radius: var(--radius); padding: 9px 12px; width: 300px; box-sizing: border-box; }
+  .notice .t { color: var(--c); font-weight: 600; }
+  .notice .t .s { font-size: 1.35em; line-height: 1; margin-right: 5px; vertical-align: -1px; }
+  .notice .d { color: var(--muted); }
+  .srow { display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--line);
+          border-radius: var(--radius); padding: 6px 12px 6px 8px; }
+  .circle { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; flex: none; }
+  .srow .n { font-weight: 600; } .srow .g { flex: 1; } .srow .cnt { color: var(--faint); }
+  .badge { border-radius: var(--radius); padding: 0 9px; font-weight: 600; font-size: 12px; }
+  .dialog { background: var(--card); border: 1px solid var(--faint); border-radius: 10px; padding: 14px 16px; max-width: 460px; }
+  .dialog h4 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+  .type div { display: flex; align-items: baseline; gap: 14px; padding: 3px 0; }
+  .type code { color: var(--faint); font-size: 11px; width: 120px; flex: none; }
+  .clash { border: 1px solid var(--line); border-left: 3px solid var(--orange); border-radius: var(--radius); padding: 10px 14px; margin: 8px 0; background: var(--panel); }
+  .clash b { color: var(--orange); }
+  .clash p { margin: 4px 0 0; color: var(--muted); }
+  .tag { font-size: 11px; color: var(--faint); border: 1px solid var(--line); border-radius: 10px; padding: 0 7px; margin-left: 6px; }
+  @media (max-width: 680px) { body { padding: 16px; } .piece { grid-template-columns: 1fr; gap: 8px; } }
+</style>
+</head>
+<body>
+<div class="page">
+<h1>SideStick style guide</h1>
+<p class="lede">Every shared piece of the window on one page, with the theme's real values.</p>
+<div class="rule"><b>How to use it.</b> A new idea (a sketch, a picture from a website) names <b>the piece it changes or
+  adds</b>. A variant of a piece: fine. A new piece: it goes on this page, and the pieces around it are checked against
+  it. A clash: one side is picked, the other goes, everywhere. DESIGN.md wins over this page; this page wins over an
+  older sketch.</div>
+
+<h2>1. Colors</h2>
+<div class="grid">
+  <div class="sw"><div class="c" style="background:var(--bg)"></div><div class="l">bg <code>#1f1e1c</code><br><span class="faint">the window</span></div></div>
+  <div class="sw"><div class="c" style="background:var(--panel)"></div><div class="l">panel <code>#262523</code><br><span class="faint">fields, wells</span></div></div>
+  <div class="sw"><div class="c" style="background:var(--card)"></div><div class="l">card <code>#2c2c2a</code><br><span class="faint">cards, dialogs, toasts</span></div></div>
+  <div class="sw"><div class="c" style="background:var(--selected)"></div><div class="l">selected <code>#504f4b</code><br><span class="faint">a picked option</span></div></div>
+  <div class="sw"><div class="c" style="background:var(--line)"></div><div class="l">line <code>#444441</code><br><span class="faint">outlines, rules</span></div></div>
+  <div class="sw"><div class="c" style="background:var(--text)"></div><div class="l">text <code>#f1efe8</code></div></div>
+  <div class="sw"><div class="c" style="background:var(--muted)"></div><div class="l">muted <code>#b4b2a9</code><br><span class="faint">details</span></div></div>
+  <div class="sw"><div class="c" style="background:var(--faint)"></div><div class="l">faint <code>#888780</code><br><span class="faint">unused, inherited</span></div></div>
+  <div class="sw"><div class="c" style="background:var(--ok)"></div><div class="l">ok <code>#4cb05a</code><br><span class="faint">On, in use</span></div></div>
+  <div class="sw"><div class="c" style="background:var(--hint)"></div><div class="l">hint <code>#85b7eb</code><br><span class="faint">hints, help</span></div></div>
+  <div class="sw"><div class="c" style="background:var(--zone)"></div><div class="l">zone <code>#22b8cf</code><br><span class="faint">zones, curves</span></div></div>
+  <div class="sw"><div class="c" style="background:var(--merged)"></div><div class="l">merged <code>#6cc070</code><br><span class="faint">merged axes</span></div></div>
+</div>
+<h3 style="font-size:13px;margin:18px 0 6px">Outlines: their color says who speaks</h3>
+<table class="levels" style="margin-bottom:12px">
+  <tr><th>Outline</th><th>Means</th><th>On</th></tr>
+  <tr><td style="color:var(--orange)">a level's color</td><td>a state: something wrong, or fixed</td><td>notices (toasts, the doctor's cards), a warning dialog</td></tr>
+  <tr><td style="color:var(--hint)">sky blue (hint)</td><td>"look here"</td><td>tooltips, a lit button (Pre-map with a new device), a question to answer inside a window</td></tr>
+  <tr><td style="color:var(--muted)">gray (muted)</td><td>a panel you work in</td><td>dialogs, menus and dropdown lists (half width: lighter, they close by themselves), editors, <b>the tutorial's tips and walks</b> (their sky blue inside: the title's line, the words to click, which point at the lit button)</td></tr>
+  <tr><td>white (text)</td><td>under the mouse, <b>never at rest</b></td><td>a toggle, a row, a card hovered</td></tr>
+  <tr><td style="color:#7062eb">a device's color</td><td>that device</td><td>a card that moves, the live views</td></tr>
+  <tr><td class="faint">line</td><td>at rest</td><td>cards, rows, fields</td></tr>
+</table>
+<p class="muted">Device colors: each device's own, one of the modes' sixteen (Swatches, below), stored with its binding and
+  picked on its card: carried everywhere the device shows.</p>
+
+<h2>2. Levels <span class="tag">one table, one place in the theme</span></h2>
+<p class="faint" style="margin:0 0 6px">The signs below are the old font glyphs, kept as the table's shorthand: the theme paints them in shape (2b, <code>look.rs</code>, <code>theme::Signed</code>).</p>
+<table class="levels">
+  <tr><th>Level</th><th>Sign</th><th>Means</th><th>Its toast</th></tr>
+  <tr><td style="color:var(--red)">Red</td><td class="sign" style="color:var(--red)">ⓧ</td><td>what's set up won't happen</td><td>stays until clicked</td></tr>
+  <tr><td style="color:var(--orange)">Orange</td><td class="sign" style="color:var(--orange)">⚠</td><td>works, but something changed or is off</td><td>timed</td></tr>
+  <tr><td style="color:var(--yellow)">Yellow</td><td class="sign" style="color:var(--yellow)">➜</td><td>works as set, probably not what was meant</td><td>timed</td></tr>
+  <tr><td style="color:var(--blue)">Blue</td><td class="sign" style="color:var(--blue)">●</td><td>no problem (a profile switched)</td><td>none: the session log</td></tr>
+  <tr><td style="color:var(--gray)">Gray</td><td class="sign" style="color:var(--gray)">ⓘ</td><td>a note, nothing to do</td><td>none</td></tr>
+  <tr><td style="color:var(--green)">Green</td><td class="sign" style="color:var(--green)">✓</td><td>works, back, fixed</td><td>timed, when it's a change</td></tr>
+</table>
+<p class="muted">A level's color never comes alone: always with its sign (1.35 times the text's size) or its word. The worst
+  wins where one level speaks for many: red, orange, yellow, blue, gray, green.</p>
+
+<h2>2b. The signs in shape <span class="tag">built: the footer's at 14 px</span></h2>
+<p class="muted">Every sign drawn the same way: a filled shape in the level's color, a dark mark inside (#1f1e1c: it
+  reads better than white on every one of our colors, red and blue included). A circle for all, <b>orange keeps its
+  triangle</b>. Drawn as shapes, not font glyphs: the same in every font and size (egui paints a filled circle
+  and a few lines). Left the old glyphs, right in shape, at three sizes.</p>
+<table class="levels" id="signs">
+  <tr><th>Level</th><th>Before (glyphs)</th><th>In shape · row (24)</th><th>· a notice's title (17)</th><th>· the footer (14)</th></tr>
+</table>
+<div class="stage" style="margin-top:10px">
+  <div class="rowb" id="inline1"></div>
+  <div class="rowb" id="inline2"></div>
+</div>
+
+<h2>3. Shape and text</h2>
+<div class="piece"><div class="about"><b>Corners and outlines</b><p>Cards only slightly rounded: 6 px everywhere.
+  Outlines 1 px: in <code>line</code> at rest, <code>muted</code> under the mouse, a level's color on a notice.</p>
+  <p class="src">theme.rs RADIUS, OUTLINE</p></div>
+  <div class="stage"><div class="rowb"><div class="card" style="flex:1">a card, 6 px</div><div class="card" style="flex:1;border-color:var(--muted)">under the mouse</div></div></div></div>
+<div class="piece"><div class="about"><b>Text sizes</b> <p>Four named ones in the theme, every part taking one,
+  in place of the 15 different sizes (10 to 24) of 2026-11-23. Sizes before the window's zoom.</p><p class="src">the older sizes: from the
+  code, 2026-11-23</p></div>
+  <div class="stage type">
+    <div><code>title · 18</code><span style="font-size:18px;font-weight:600">The doctor</span></div>
+    <div><code>heading · 15</code><span style="font-size:15px;font-weight:600">Share the details of TWCS Throttle</span></div>
+    <div><code>body · 12.5</code><span style="font-size:12.5px">Its inputs are released.</span></div>
+    <div><code>small · 11</code><span class="faint" style="font-size:11px">3 devices · axis labels · counts</span></div>
+    <table class="levels" style="margin-top:6px;font-size:12px">
+      <tr><th>Name</th><th>For</th><th>Takes over</th></tr>
+      <tr><td>title</td><td>a screen's or a window's title, the doctor's summary</td><td>17 to 22 (the opening, the device setup, the doctor, home's titles, the LED editor)</td></tr>
+      <tr><td>heading</td><td>a dialog's title, a section, the doctor's big buttons; <b>a device card's name: a point over (16), its gray line
+        under it (Windows' name when renamed, the brand) a point under the body (11.5)</b></td><td>14 to 16</td></tr>
+      <tr><td>body</td><td>everything else: egui's own body size, unchanged</td><td>12, 13 and egui's 12.5</td></tr>
+      <tr><td>small</td><td>labels on drawings (zones, axes, the LED editor), tags, counts</td><td>10 and 11</td></tr>
+    </table>
+    <p class="faint" style="margin:0;font-size:12px">Not text: icons drawn as glyphs (24, the stethoscope) keep their own sizes.</p>
+  </div></div>
+
+<div class="piece"><div class="about"><b>Text alignment: left, everywhere</b> <p>Justified
+  text opens wide gaps between words in our narrow cards and toasts: every text left-aligned,
+  the doctor's cards too. A long text that reads badly is
+  shortened or split, not stretched.</p><p><b>Two exceptions</b> (the big overlay): the App signals tab is a column centered in the overlay, and Tutorials' footer (its hint, then Reset) sits on the right. The text in them stays left-aligned.</p></div>
+  <div class="stage"><div class="card" style="max-width:420px;border-left:3px solid var(--red)"><b>SideStick isn't on HidHide's whitelist</b><p style="margin:4px 0 0;color:var(--muted)">HidHide hides your devices from games, and from us too until we're on its list. Copy our path, add it in HidHide's Applications tab, then come back: the doctor checks again by itself.</p></div></div></div>
+
+<h2>4. Pieces</h2>
+<div class="piece"><div class="about"><b>Swatches</b> <span class="tag">built</span><p>The modes' sixteen
+  colors, 18 px squares with 4 px corners: the current one outlined in the text color, the hovered one framed. A mode's
+  color (the mode tree editor, a row) and a device's (its card's cog › "Color…", four by four; a click sets it and
+  closes). One palette, a device and a mode may share a color. The tenth is an orange (a
+  gray-blue is too close to the grays).</p><p class="src">theme::swatch; profile::MODE_PALETTE</p></div>
+  <div class="stage"><div class="rowb" style="display:grid;grid-template-columns:repeat(4,18px);gap:8px">
+    <span style="width:18px;height:18px;border-radius:4px;background:#7062eb;outline:1.5px solid var(--text);outline-offset:2px"></span><span style="width:18px;height:18px;border-radius:4px;background:#23bc9f"></span><span style="width:18px;height:18px;border-radius:4px;background:#d39b2c"></span><span style="width:18px;height:18px;border-radius:4px;background:#de52b4"></span>
+    <span style="width:18px;height:18px;border-radius:4px;background:#5298ce"></span><span style="width:18px;height:18px;border-radius:4px;background:#a8ba36"></span><span style="width:18px;height:18px;border-radius:4px;background:#b06ad9"></span><span style="width:18px;height:18px;border-radius:4px;background:#40c4d8"></span>
+    <span style="width:18px;height:18px;border-radius:4px;background:#a47551"></span><span style="width:18px;height:18px;border-radius:4px;background:#e57a35"></span><span style="width:18px;height:18px;border-radius:4px;background:#8e5f86"></span><span style="width:18px;height:18px;border-radius:4px;background:#4f9e9a"></span>
+    <span style="width:18px;height:18px;border-radius:4px;background:#b8a07a"></span><span style="width:18px;height:18px;border-radius:4px;background:#7c8cd8"></span><span style="width:18px;height:18px;border-radius:4px;background:#c96f8f"></span><span style="width:18px;height:18px;border-radius:4px;background:#76863c"></span>
+  </div></div></div>
+
+<div class="piece"><div class="about"><b>Buttons</b><p>The suggested choice is drawn as if hovered (a lighter outline and
+  fill), never a color of its own. In a dialog or a card: right-aligned, the main one first, Cancel last on the right.
+  "No thanks" before "Help us add it…": the quiet one first. <b>One exception, a walk's Back · Next</b>:
+  a direction, forward on the right, as every step-by-step screen does. Two actions side by side
+  ("+ New", "Import…") are plain buttons, neither suggested. <b>Its text a little high in its
+  outline</b>: a button 1 px taller than egui's, the extra room under the text (every button and chip, through the
+  theme's padding and the fonts' half-point lift).</p><p class="src">theme::suggested, dialog::buttons; theme::apply, window::load_fonts</p></div>
+  <div class="stage"><div class="rowb"><span class="sp"></span><button class="btn sug">Save</button><button class="btn">Cancel</button></div>
+    <div class="rowb"><span class="sp"></span><button class="btn">No thanks</button><button class="btn sug">Help us add it…</button></div></div></div>
+
+<div class="piece"><div class="about"><b>Notice</b> (a toast, a doctor's card)<p>Card fill, a 1 px outline in its level's
+  color, the sign and title in that color, the detail muted. Toasts: 300 px, bottom left, stacked (3 shown, spread
+  under the mouse). An asking toast adds a row of buttons under its detail: a plain one ("Later"), then the suggested one
+  ("Calibrate"), the Buttons piece's pair.</p><p class="src">window::notice_frame; toast-stack.html</p></div>
+  <div class="stage"><div class="notice" style="--c:var(--orange)"><div class="t"><span class="s">⚠</span>Rudder offline</div><div class="d">Its inputs are released.</div></div>
+    <div class="notice" style="--c:var(--red)"><div class="t"><span class="s">ⓧ</span>Switched off by itself</div><div class="d">vJoy stopped answering: outputs back to neutral.</div></div></div></div>
+
+<div class="piece"><div class="about"><b>Status row</b> <span class="tag">built: the doctor's window and the waiter; its text on the right</span><p>A circle carrying its
+  level's sign, the name, a faint count, a badge with the state's word, a chevron. Shown here <b>in the guide's
+  terms</b>: 6 px corners and the signs in shape (2b).</p><p class="src">doctor-rows.html (IDEAS.md)</p></div>
+  <div class="stage">
+    <div class="srow"><span class="sg" data-l="green" data-s="22"></span><span class="n">vJoy</span><span class="g"></span><span class="cnt">3 devices</span><span class="badge" style="color:var(--green);background:rgba(34,197,94,.14)">OK</span><span class="faint">⌄</span></div>
+    <div class="srow"><span class="sg" data-l="red" data-s="22"></span><span class="n">HidHide</span><span class="g"></span><span class="cnt">on</span><span class="badge" style="color:#ff5a5a;background:rgba(255,45,45,.14)">Fix</span><span class="faint">⌃</span></div>
+    <div class="srow"><span class="sg" data-l="orange" data-s="22"></span><span class="n">LEDs</span><span class="g"></span><span class="cnt">1 device</span><span class="badge" style="color:var(--orange);background:rgba(255,149,0,.14)">Note</span><span class="faint">⌄</span></div>
+  </div></div>
+
+<div class="piece"><div class="about"><b>Badge</b> <span class="tag">built: hugging its word, the badges of a list ending on one line</span><p>A state's word on a faint tint of
+  its level's color. Only beside a name (a row, a card's corner), never alone in a sentence.</p></div>
+  <div class="stage"><div class="rowb"><span class="badge" style="color:var(--green);background:rgba(34,197,94,.14)">OK</span>
+    <span class="badge" style="color:#ff5a5a;background:rgba(255,45,45,.14)">Fix</span>
+    <span class="badge" style="color:var(--orange);background:rgba(255,149,0,.14)">Note</span>
+    <span class="badge" style="color:var(--muted);background:#3a3936">Later</span></div></div></div>
+
+<div class="piece"><div class="about"><b>Segmented choice</b> <span class="tag">built, "Type a name"'s form</span><p>One
+  outlined row of options, each a click away, the picked one filled: for a few options that change what the form shows
+  under it ("Reads as": A number, Values, A range). Not a dropdown (the choice stays in sight) and not a switch (more
+  than two). The picked one in the text color on the line color, the others muted, a faint divider between them.</p><p class="src">theme::segmented; typed-name-form.html</p></div>
+  <div class="stage"><div class="rowb">
+    <span style="display:inline-flex;border:1px solid #b4b2a9;border-radius:4px;overflow:hidden;font-size:13px">
+      <span style="padding:3px 12px;color:#f1efe8;background:#444441">A number</span>
+      <span style="padding:3px 12px;color:#b4b2a9;border-left:1px solid #444441">Values</span>
+      <span style="padding:3px 12px;color:#b4b2a9;border-left:1px solid #444441">A range</span>
+    </span></div></div></div>
+
+<div class="piece"><div class="about"><b>A scroll bar's lane</b><p>A scroll bar never sits on what scrolls: 14 px of its own right of it, only
+  while there's one (the bar is 10 px under the mouse, 2 at rest). A list whose rows already end short of the bar keeps its own room, never both.</p><p class="src">theme::{SCROLL_LANE, own_scroll_room}</p></div>
+  <div class="stage"><div style="display:flex;width:240px;height:64px"><div style="flex:1;font-size:13px;color:#b4b2a9">A long text wraps here, well before its scroll bar on the right.</div><div style="width:14px;position:relative"><div style="position:absolute;right:0;top:0;width:2px;height:30px;border-radius:1px;background:#b4b2a9"></div></div></div></div></div>
+
+<div class="piece"><div class="about"><b>The card's corner</b> <span class="tag">built, live health's first case</span><p>Bottom right of
+  every device card, in the corner (left of it <b>the stethoscope</b>, below; an add-on has none: <b>an open book</b> there, gray as the cog, opens its controls catalogue, only on one that takes controls: controls-catalogue.html): <b>the cog</b> (the device's setup: Calibration…, Set up LEDs, Color…, Rename…, Tell them apart…, Ignore this
+  device, Remove this device… last: H26),
+  and <b>the stethoscope</b>, always there on a device, its color the device's health: gray no baseline, crossed out its health
+  ignored, green healthy, yellow to look at. Hover for its line, click for the device's file: a stack of cards (the
+  sketch's <code>--pop</code> fill) centered between 20 px margins, its scroll bar right of the cards. An issue's
+  three-way switch (eye-off · track · pill) sits in its card's title row.</p><p class="src">home::card_menu, home::stethoscope_ui, theme::{cog, stethoscope, three_way}; device-file-first-build.html</p></div>
+  <div class="stage"><div class="rowb">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#888780" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4.3c.4 -1.8 3 -1.8 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5 -.9 3.3 .8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8 .4 1.8 3 0 3.4a1.7 1.7 0 0 0 -1 2.6c.9 1.5 -.9 3.3 -2.4 2.4a1.7 1.7 0 0 0 -2.6 1c-.4 1.8 -3 1.8 -3.4 0a1.7 1.7 0 0 0 -2.6 -1c-1.5 .9 -3.3 -.9 -2.4 -2.4a1.7 1.7 0 0 0 -1 -2.6c-1.8 -.4 -1.8 -3 0 -3.4a1.7 1.7 0 0 0 1 -2.6c-.9 -1.5 .9 -3.3 2.4 -2.4c1 .6 2.3 .1 2.6 -1.1z"/><circle cx="12" cy="12" r="3"/></svg>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e6c84a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h-1a2 2 0 0 0 -2 2v3.5a5.5 5.5 0 0 0 11 0v-3.5a2 2 0 0 0 -2 -2h-1"/><path d="M8 15a6 6 0 1 0 12 0v-3"/><path d="M11 3v2"/><path d="M6 3v2"/><circle cx="20" cy="10" r="2"/></svg>
+    <span class="faint">·</span>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h-1a2 2 0 0 0 -2 2v3.5a5.5 5.5 0 0 0 11 0v-3.5a2 2 0 0 0 -2 -2h-1"/><path d="M8 15a6 6 0 1 0 12 0v-3"/><path d="M11 3v2"/><path d="M6 3v2"/><circle cx="20" cy="10" r="2"/></svg>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#b4b2a9" stroke-opacity=".5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h-1a2 2 0 0 0 -2 2v3.5a5.5 5.5 0 0 0 11 0v-3.5a2 2 0 0 0 -2 -2h-1"/><path d="M8 15a6 6 0 1 0 12 0v-3"/><path d="M11 3v2"/><path d="M6 3v2"/><circle cx="20" cy="10" r="2"/></svg>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#b4b2a9" stroke-opacity=".5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h-1a2 2 0 0 0 -2 2v3.5a5.5 5.5 0 0 0 11 0v-3.5a2 2 0 0 0 -2 -2h-1"/><path d="M8 15a6 6 0 1 0 12 0v-3"/><path d="M11 3v2"/><path d="M6 3v2"/><circle cx="20" cy="10" r="2"/><path d="M3 21l18 -18"/></svg>
+    <span class="faint">yellow, green, gray (no baseline), crossed out (ignored)</span></div></div></div>
+
+<div class="piece"><div class="about"><b>Dialog</b><p>Over a shade; a title, its text, the buttons' row. Escape or a
+  click beside closes a question, never a form.</p><p>Its outline gray (<code>DARK.muted</code>), or its level's color for a warning. "Tell them
+  apart"'s is gray too, as the other panels.</p><p class="src">dialog.rs</p></div>
+  <div class="stage"><div class="dialog"><h4>Link a game to "Star Citizen"</h4><p class="muted" style="margin:0 0 12px">The profile
+    switches on when this game is in front.</p><div class="rowb"><span class="sp"></span><button class="btn sug">Link</button><button class="btn">Cancel</button></div></div></div></div>
+
+<div class="piece"><div class="about"><b>Title strip</b> <span class="tag">built, the only layout</span><p>Our own title bar,
+  32 px, a shade darker than the window (<code>theme::STRIP</code>). The app's name left; right to left: the window
+  buttons (36 px, smaller than Windows', close turning red on hover), the version (muted, opens What's new), the
+  Report pill (beetle and word sky blue on a soft card), "?", the cog and the sun (the brightness, only when a device
+  can follow). Stays live above a dialog's shade.
+  The live output window has it too: the name, then maximize and close only (no minimize, no
+  taskbar button; no cog, "?", Report or version).</p><p class="src">title_bar.rs, title_bar_rule.rs</p></div>
+  <div class="stage"><div style="display:flex;align-items:center;gap:12px;background:#181716;padding:6px 10px;border-radius:var(--radius)">
+    <span>SideStick</span><span class="sp" style="flex:1"></span><span class="muted">☀</span><span class="muted">⚙</span><span class="muted">?</span>
+    <span style="background:var(--card);border-radius:12px;padding:1px 10px;color:var(--hint)">🪲 Report</span>
+    <span class="muted">v0.4.0</span><span class="muted">–</span><span class="muted">▢</span><span class="muted">✕</span></div></div></div>
+<div class="piece"><div class="about"><b>Slider</b> <span class="tag">validated</span><p>A value moved by hand, in steps:
+  a thin track filled up to a round thumb (<code>DARK.muted</code> on <code>DARK.line</code>), its number on the right. In a small
+  panel under the icon that opens it; a click beside or Escape closes it. Scrolling over the icon moves it without opening. First on the
+  title strip's sun. In a dialog (encoder to axis's step) its number is a field to type in too.</p><p class="src">slider.rs, brightness_rule.rs, brightness.html</p></div>
+  <div class="stage"><div style="display:flex;align-items:center;gap:10px;align-self:flex-start;background:var(--card);border:1px solid var(--faint);border-radius:var(--radius);padding:8px 12px">
+    <span style="position:relative;width:140px;height:4px;border-radius:2px;background:linear-gradient(to right,var(--muted) 67%,var(--line) 67%)"><span style="position:absolute;left:calc(67% - 6px);top:-4px;width:12px;height:12px;border-radius:50%;background:var(--text)"></span></span>
+    <span class="muted">7</span></div></div></div>
+<div class="piece"><div class="about"><b>Input field</b> <span class="tag">built</span><p>A device's input in a dialog, never a list:
+  the one it has, then a red record button and a bin (none while it's empty). 28 px high with 10 px beside its text, the dialog's name field too (20 is tight against the text). Recording, its outline and the button's are sky blue and the line under the fields says what to do, "Ctrl + press" in sky blue; an input
+  it can't take says why there, in orange. In the merge's dialog (Ctrl + move) and encoder to axis's.</p><p class="src">input_field.rs</p></div>
+  <div class="stage"><div style="display:flex;align-items:center;gap:6px;align-self:flex-start">
+    <span style="width:210px;border:1px solid var(--hint);border-radius:var(--radius);padding:5px 10px" class="faint">Not set</span>
+    <span style="border:1px solid var(--hint);border-radius:3px;padding:4px"><span style="display:block;width:10px;height:10px;border-radius:50%;background:#ff2d2d"></span></span></div></div></div>
+<div class="piece"><div class="about"><b>"Try it" bar</b> <span class="tag">validated, built</span><p>In a dialog, what the device
+  does with the settings as they stand there, On or Off: filled from the middle in the merge's green, its value on the right. It sends nothing. First on
+  encoder to axis's step.</p><p class="src">stepped_dialog.rs (bar), encoder-to-axis.html</p></div>
+  <div class="stage"><div style="display:flex;align-items:center;gap:10px;align-self:flex-start">
+    <span style="position:relative;width:200px;height:6px;border-radius:3px;background:var(--line)"><span style="position:absolute;left:50%;width:18%;top:0;bottom:0;border-radius:3px;background:#6cc070"></span><span style="position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--faint)"></span></span>
+    <span class="muted">36 %</span></div></div></div>
+<div class="piece"><div class="about"><b>The big overlay</b> <span class="tag">built</span><p>A dialog using the
+  window, the same margin on every side: its pages as tabs in the opening words' style (the one shown sky blue and
+  underlined), ✕ on the right. Settings is cards in two columns (the name sky blue, a faint line under it); a click on
+  the shade closes it (nothing in it waits to be saved). F1, F2 and F3 open its tabs.</p><p class="src">settings_ui.rs, dialog.rs (<code>Kind::Overlay</code>)</p></div>
+  <div class="stage"><div class="dialog"><div style="margin-bottom:10px"><span style="color:var(--hint);text-decoration:underline">Settings</span>
+    <span class="faint">·</span> <span class="muted">App signals</span> <span class="faint">·</span> <span class="muted">Tutorials</span></div>
+    <div class="card"><span style="color:var(--hint)">Startup</span><p class="faint" style="margin:0">How SideStick starts. Saved as you click.</p></div></div></div></div>
+<div class="piece"><div class="about"><b>Device card, "moved"</b> <span class="tag">built</span><p>"Tell them
+  apart"'s small card, in the live output's look: its color bar on top, a faint tint of its color, its axes as tracks
+  with a marker and its buttons as dots in that color. <b>Moved</b> (press to find's touch on that device): its outline
+  in its color and a soft ring of it, "moving" in the corner; a card not named yet and not moving is dimmed a little
+  (75 %). A card takes its label's color, so a pick swaps the two colors.</p><p class="src">tell_apart::card; tell-them-apart.html</p></div>
+  <div class="stage"><div class="rowb" style="gap:12px;align-items:stretch">
+    <div style="width:150px;border:1.5px solid #7062eb;border-radius:var(--radius);box-shadow:0 0 0 2px rgba(112,98,235,.35);background:#302e38;padding:0 10px 8px;overflow:hidden"><div style="height:5px;margin:0 -10px 8px;background:#7062eb"></div><div style="display:flex"><b>VPC WarBRD</b><span class="sp"></span><span style="font-size:11px">moving</span></div><div style="height:6px;background:var(--panel);border-radius:3px;margin:8px 0;position:relative"><i style="position:absolute;left:80%;top:-2px;width:4px;height:10px;border-radius:2px;background:#7062eb"></i></div></div>
+    <div style="width:150px;border:1px solid #444441;border-radius:var(--radius);background:#2c302f;padding:0 10px 8px;overflow:hidden;opacity:.75"><div style="height:5px;margin:0 -10px 8px;background:#23bc9f"></div><div style="display:flex"><b>VPC WarBRD</b><span class="sp"></span><span class="faint" style="font-size:11px">still</span></div><div style="height:6px;background:var(--panel);border-radius:3px;margin:8px 0;position:relative"><i style="position:absolute;left:49%;top:-2px;width:4px;height:10px;border-radius:2px;background:#23bc9f"></i></div></div>
+  </div></div></div>
+
+<div class="piece"><div class="about"><b>Dropdown</b> <span class="tag">agreed</span><p>A quiet
+  button (the line's outline, the card's fill) with its value and a faint ⌄; open, a list in the popup's fill under it,
+  the current choice on the selected fill, hover a light tint. The profile picker's and the footer's language picker
+  are the same piece: the language shows its short name ("EN"), its list each language in its own words, never a
+  flag (DESIGN.md "Language").</p><p class="src">the footer, left of About; the profile picker on home</p></div>
+  <div class="stage"><div class="rowb" style="align-items:flex-start;gap:24px">
+    <span class="btn" style="display:inline-flex;gap:8px;align-items:center">EN <span class="faint">⌄</span></span>
+    <span style="display:inline-flex;flex-direction:column;gap:4px">
+      <span class="btn" style="display:inline-flex;gap:8px;align-items:center;border-color:var(--muted)">FR <span class="faint">⌃</span></span>
+      <span style="background:#3a3936;border:0.5px solid var(--muted);border-radius:var(--radius);padding:4px 0;min-width:140px">
+        <span style="display:block;padding:3px 12px">English (US)</span>
+        <span style="display:block;padding:3px 12px;background:var(--selected)">Français</span></span></span>
+    <span class="btn" style="display:inline-flex;gap:8px;align-items:center;min-width:150px;justify-content:space-between">Star Citizen <span class="faint">⌄</span></span>
+  </div></div></div>
+
+<div class="piece"><div class="about"><b>A list by categories</b> <span class="tag">built, the controls catalogue</span><p>List rows under
+  category rows: ▾ open, ▸ folded, the count beside the name, a click folds. Under the mouse, a pen and a bin on the right.
+  <b>Select multiple</b> turns it into a list to pick in: a box on each row, a category's box takes all of it (a dash for some),
+  the tools above become "2 selected", "Move to…", "Remove" and "Done". What was added since the window opened has the add-ons'
+  stripes, about three times as strong as a card's, until it closes. <b>The open book</b>, the card's corner beside the cog: gray, sky blue under the mouse.</p><p class="src">catalogue_ui.rs, theme::book, theme::addon_stripes; the picture: controls-catalogue.html</p></div>
+  <div class="stage"><a href="controls-catalogue.html" style="color:var(--hint)">controls-catalogue.html</a></div></div>
+<div class="piece"><div class="about"><b>List row</b> <span class="tag">agreed</span><p>A line of a
+  Dropdown's list whose entries carry their own tools (the profiles, the presets). <b>The whole line picks it</b>, no
+  outline on its name; hover a light tint, the current one on the selected fill across the line. Its icons on the
+  right, <b>no outline, each in its own color at rest, sky blue under the mouse</b> (their own click and hint: 📦
+  export in a warm tan, ✕ delete muted, the delete asking first), for some life in the app. egui's
+  emoji font has one color per sign, so the tan is a tint; the real emoji colors would need an image, the same question
+  as the guide's pictures in the GUI (not a requirement). A line that can't be picked (a preset already in this stack): its name faint, no tint, a hint saying why;
+  its icons still work.</p><p class="src">theme::list_row, theme::list_icon; home.rs, axis_editor.rs, led_action_editor.rs, macro_editor.rs</p></div>
+  <div class="stage"><div class="rowb" style="align-items:flex-start;gap:24px">
+    <span style="background:#3a3936;border:0.5px solid var(--muted);border-radius:var(--radius);padding:4px;width:230px;display:flex;flex-direction:column">
+      <span style="display:flex;align-items:center;gap:8px;padding:3px 10px;border-radius:var(--radius);background:var(--selected)"><i style="width:8px;height:8px;border-radius:4px;background:var(--ok);display:inline-block"></i>Star Citizen<span class="sp" style="flex:1"></span><span style="color:#c9a16a">📦</span><span style="color:var(--muted)">✕</span></span>
+      <span style="display:flex;align-items:center;gap:8px;padding:3px 10px;border-radius:var(--radius);background:#45443f"><i style="width:8px;height:8px;border-radius:4px;background:#e08a3c;display:inline-block"></i>MSFS<span class="sp" style="flex:1"></span><span style="color:#c9a16a">📦</span><span style="color:var(--hint)">✕</span></span>
+      <span style="display:flex;align-items:center;gap:8px;padding:3px 10px;border-radius:var(--radius)"><i style="width:8px;height:8px;border-radius:4px;background:var(--faint);display:inline-block"></i>Sublime test<span class="sp" style="flex:1"></span><span style="color:#c9a16a">📦</span><span style="color:var(--muted)">✕</span></span></span>
+    <span style="background:#3a3936;border:0.5px solid var(--muted);border-radius:var(--radius);padding:4px;width:200px;display:flex;flex-direction:column">
+      <span style="display:flex;align-items:center;gap:8px;padding:3px 10px;border-radius:var(--radius);background:#45443f">Soft center · 3<span class="sp" style="flex:1"></span><span style="color:var(--muted)">✕</span></span>
+      <span style="display:flex;align-items:center;gap:8px;padding:3px 10px;border-radius:var(--radius)"><span class="faint">Throttle · 1</span><span class="sp" style="flex:1"></span><span style="color:var(--muted)">✕</span></span>
+      <span style="display:flex;align-items:center;gap:8px;padding:3px 10px;border-radius:var(--radius)">Linear rudder · 2<span class="sp" style="flex:1"></span><span style="color:var(--muted)">✕</span></span></span>
+  </div></div></div>
+
+<div class="piece"><div class="about"><b>Waiting</b><p>A spinner only while something runs, never while On, never a loop
+  for show. Under 0.2 s: none (not the launch's waiter: always shown). Past 5 s: a line says what's slow.
+  <b>The launch's waiter</b> (built): the turbine gauge (its arc <code>theme::GAUGE</code>, #24bd8d, the
+  fan in the line color) beside the status rows with no badge, their result on the right; under the Devices row, the
+  device chips (6 px corners, small text, outlined in the gauge's green once found). No waiter (the tray start,
+  <code>--on</code>): this plain spinner and its line.</p><p class="src">loading.rs, waiter_ui.rs; spool-up-doctor.html</p></div>
+  <div class="stage"><div class="rowb"><span style="display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--text);border-radius:50%;animation:s 0.9s linear infinite"></span><span class="muted">Looking for your devices…</span></div></div></div>
+<style>@keyframes s { to { transform: rotate(360deg); } }</style>
+
+<div class="piece"><div class="about"><b>Tip</b> <span class="tag">built</span><p>The tutorial's
+  card, pointing at the thing to click: card fill, 16 × 14 px margins, its title in bold with a short sky blue line under
+  it (40 × 2 px), its words with <b>the things to click in sky blue</b> (written <code>**…**</code> in the translation
+  files). Its buttons on the right. <b>Its outline gray</b>, a panel (white, <code>DARK.text</code>,
+  is too much; Outlines, in 1).</p><p class="src">theme::{tip_title, tip_body, marked}; window.rs, the tips</p></div>
+  <div class="stage"><div class="card" style="width:300px;border-color:var(--muted);padding:14px 16px">
+    <div style="font-weight:600">Your first profile</div><div style="width:40px;height:2px;border-radius:1px;background:var(--hint);margin:3px 0 8px"></div>
+    <div>Click <span style="color:var(--hint)">+ New</span> to make one, or <span style="color:var(--hint)">Import…</span> for one you were sent.</div>
+    <div class="rowb" style="margin-top:10px"><span class="sp"></span><button class="btn">Later</button></div></div></div></div>
+
+<div class="piece"><div class="about"><b>A walk's step</b> <span class="tag">built</span><p>A tip
+  in a chain, one editor's help step by step: a faint "2 of 4" over its title, then the tip. <b>Back</b> from the
+  second step, <b>Next</b> suggested on the right, <b>Got it</b> on the last step (Buttons' one exception). No
+  "don't show again" box: the "?" brings it back.</p><p class="src">window.rs, the walk; tip.walk.*</p></div>
+  <div class="stage"><div class="card" style="width:300px;border-color:var(--muted);padding:14px 16px">
+    <div class="faint" style="font-size:11px">2 of 4</div>
+    <div style="font-weight:600">The rest of the lines</div><div style="width:40px;height:2px;border-radius:1px;background:var(--hint);margin:3px 0 8px"></div>
+    <div><span style="color:var(--hint)">Deadzones</span> for a stick that doesn't rest still, <span style="color:var(--hint)">Range</span> for a throttle.</div>
+    <div class="rowb" style="margin-top:10px"><span class="sp"></span><button class="btn">Back</button><button class="btn sug">Next</button></div></div></div></div>
+
+<div class="piece"><div class="about"><b>"?" before Done</b> <span class="tag">built</span><p>Every
+  editor with a walk: a plain "?" just left of Done, its hover "This editor, step by step: its walk again". The walk on
+  demand, from its first step, rather than a chain that can't be opened again.</p><p class="src">action_editor.rs; tip.help, tip.walk.again</p></div>
+  <div class="stage"><div class="rowb"><span class="sp"></span><button class="btn">?</button><button class="btn sug">Done</button><button class="btn">Cancel</button></div></div></div>
+
+<div class="piece"><div class="about"><b>A fix link</b> <span class="tag">built</span><p>A line on
+  a card's band, in its level's color with its sign, saying what's wrong and, after an arrow, <b>where it's fixed</b>; a
+  click goes there (here HidHide and the doctor, which shows how). Its hover says the why. Any card can carry one: the
+  fix where the problem is seen, not a trip back to the doctor.</p><p class="src">home.rs, the card's band; home.not_hidden_fix</p></div>
+  <div class="stage"><div class="card" style="width:300px"><div style="font-weight:600">VPC WarBRD</div>
+    <div style="color:var(--red);display:flex;gap:6px;align-items:center;margin-top:4px"><span class="sg" data-l="red" data-s="14"></span>Not hidden from games → HidHide</div></div></div></div>
+
+<div class="piece"><div class="about"><b>Menu</b> <span class="tag">built, a zone's first action</span><p>A button's
+  list of choices: the Dropdown's list (the popup fill, hover a light tint), a "›" on an entry that opens a list of its
+  own beside it ("+ Add › Zone › …").</p><p class="src">egui's menus, the theme's popup fill</p></div>
+  <div class="stage"><div class="rowb" style="align-items:flex-start;gap:4px">
+    <span style="background:#3a3936;border:0.5px solid var(--muted);border-radius:var(--radius);padding:4px 0;min-width:130px">
+      <span style="display:flex;padding:3px 12px">vJoy axis</span>
+      <span style="display:flex;padding:3px 12px;background:var(--selected)">Zone<span class="sp" style="flex:1"></span><span class="faint">›</span></span></span>
+    <span style="background:#3a3936;border:0.5px solid var(--muted);border-radius:var(--radius);padding:4px 0;min-width:130px;margin-top:26px">
+      <span style="display:block;padding:3px 12px">vJoy button</span><span style="display:block;padding:3px 12px">Key</span><span style="display:block;padding:3px 12px">Mouse</span><span style="display:block;padding:3px 12px">Mode switch</span><span style="display:block;padding:3px 12px">LED</span><span style="display:block;padding:3px 12px">Macro</span></span>
+  </div></div></div>
+
+<div class="piece"><div class="about"><b>Steps list</b> <span class="tag">built: the macro editor, the LED action editor, the cycle's editor (rows numbered, a double click on a row opens its picker)</span><p>A
+  list of steps in an editor: plain rows (no card each) between two thin lines, a row lit with a light tint under the
+  mouse, its 🗑 on the right only then; dragged by any empty part of it, a right click for Move up, Move down, Delete.
+  Its "Add …" buttons under it ("Add entry", "Add wait"; "Add LEDs", "Add wait"). In the LED action editor each list
+  sits in a card of the window's own grey, outlined: <b>sky blue for a card that plays</b> ("Press" always, "Press
+  again" when ticked), gray otherwise.</p><p class="src">macro_editor::tree_ui, steps_list::rows, led_action_editor::card</p></div>
+  <div class="stage"><div class="card" style="border-color:var(--hint);width:320px">
+    <div style="border-top:0.5px solid var(--line);border-bottom:0.5px solid var(--line);padding:2px 0">
+      <div style="padding:3px 6px">● <button class="btn">Gear</button> <span>green</span></div>
+      <div style="padding:3px 6px;background:rgba(255,255,255,.055);border-radius:4px;display:flex">⏱ wait <button class="btn" style="margin-left:6px">1.0 s</button><span class="sp" style="flex:1"></span><span class="muted">🗑</span></div></div>
+    <div class="rowb" style="margin-top:8px"><button class="btn">Add LEDs</button><button class="btn">Add wait</button></div></div></div></div>
+
+<div class="piece"><div class="about"><b>The levels' legend</b> <span class="tag">validated</span><p>What the
+  colors mean, in the user's words: right after the welcome's opening words, and at the top of the doctor on first run
+  (DESIGN.md "Onboarding made strict"). The Levels table (2) as its base: every level, the problems and the
+  rest, in the same order, each with its sign in shape at 17, its name in its color, its meaning muted. The words go
+  through the wording pass; they're the user's, the table's "Means" (2) stays ours.</p>
+  <p class="src">theme::Signed, wording.rs; a new piece</p></div>
+  <div class="stage"><div class="card" style="max-width:520px">
+    <div style="font-weight:600;margin-bottom:4px">What the colors mean</div>
+    <table class="levels">
+      <tr><td><span class="sg" data-l="red" data-s="17"></span></td><td style="color:var(--red);font-weight:600">Red</td><td class="muted">Must be fixed: no Switch on until it is.</td></tr>
+      <tr><td><span class="sg" data-l="orange" data-s="17"></span></td><td style="color:var(--orange);font-weight:600">Orange</td><td class="muted">Important to fix, but it can work meanwhile.</td></tr>
+      <tr><td><span class="sg" data-l="yellow" data-s="17"></span></td><td style="color:var(--yellow);font-weight:600">Yellow</td><td class="muted">To do when you can.</td></tr>
+      <tr><td><span class="sg" data-l="blue" data-s="17"></span></td><td style="color:var(--blue);font-weight:600">Blue</td><td class="muted">For your information.</td></tr>
+      <tr><td><span class="sg" data-l="gray" data-s="17"></span></td><td style="color:var(--gray);font-weight:600">Gray</td><td class="muted">A note.</td></tr>
+      <tr><td><span class="sg" data-l="green" data-s="17"></span></td><td style="color:var(--green);font-weight:600">Green</td><td class="muted">All good: it works.</td></tr>
+    </table>
+  </div></div></div>
+
+<h2>5. Clashes found while drawing this</h2>
+<div class="clash" style="border-left-color:var(--green)"><b style="color:var(--green)">1. The status row's corners: 6 px.</b><p>Less rounded cards are fine. One shape everywhere; doctor-rows.html's pills give way.</p></div>
+<div class="clash" style="border-left-color:var(--green)"><b style="color:var(--green)">2. The signs: in shape.</b><p>In shape, the icons all have the same size (2b; orange keeps its triangle).</p></div>
+<div class="clash" style="border-left-color:var(--green)"><b style="color:var(--green)">3. The suggested button: as if hovered.</b><p>The app's way; the sketches' green outline was wrong.</p></div>
+<div class="clash" style="border-left-color:var(--green)"><b style="color:var(--green)">4. Text sizes: four named ones.</b><p>Title 18, heading 15, body 12.5, small 11.</p></div>
+<div class="clash" style="border-left-color:var(--green)"><b style="color:var(--green)">5. A walk's buttons: Back · Next.</b><p>Forward on the right, the Buttons rule's one exception; the walk stays as built.</p></div>
+<div class="clash" style="border-left-color:var(--green)"><b style="color:var(--green)">6. Outlines by kind: their color says who speaks.</b><p>Tooltips sky blue, the tutorial gray (the table in 1). The only change in the app: the tips and walks, white at rest, become gray; white stays for under the mouse.</p></div>
+</div>
+<script>
+const COL = { red: "#ff2d2d", orange: "#ff9500", yellow: "#e6c84a", blue: "#2f8bff", gray: "#b4b2a9", green: "#22c55e" };
+const TODAY = { red: "ⓧ", orange: "⚠", yellow: "➜", blue: "●", gray: "ⓘ", green: "✓" };
+const INK = "#1f1e1c";
+// One sign: a filled shape in the level's color, a dark mark inside. Drawn on a 24-unit grid.
+function sign(level, size) {
+  const c = COL[level], w = 2.6;
+  const line = d => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const base = level === "orange"
+    ? `<path d="M12 2.2 L22.6 20.6 Q23.2 21.8 21.8 21.8 L2.2 21.8 Q0.8 21.8 1.4 20.6 Z" fill="${c}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/>`
+    : `<circle cx="12" cy="12" r="11" fill="${c}"/>`;
+  const mark = {
+    red: line("M8 8 L16 16 M16 8 L8 16"),
+    orange: line("M12 9 L12 14.5") + `<circle cx="12" cy="18" r="1.5" fill="${INK}"/>`,
+    yellow: line("M6.5 12 L16.5 12 M12.5 7.5 L17 12 L12.5 16.5"),
+    blue: `<circle cx="12" cy="12" r="3.6" fill="${INK}"/>`,
+    gray: line("M12 11 L12 17") + `<circle cx="12" cy="7.4" r="1.5" fill="${INK}"/>`,
+    green: line("M7 12.5 L10.5 16 L17 8.5"),
+  }[level];
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="vertical-align:middle;flex:none">${base}${mark}</svg>`;
+}
+const names = { red: "Red", orange: "Orange", yellow: "Yellow", blue: "Blue", gray: "Gray", green: "Green" };
+const t = document.getElementById("signs");
+Object.keys(COL).forEach(l => {
+  t.insertAdjacentHTML("beforeend", `<tr><td style="color:${COL[l]}">${names[l]}</td>
+    <td style="color:${COL[l]};font-size:17px">${TODAY[l]}</td><td>${sign(l, 24)}</td><td>${sign(l, 17)}</td><td>${sign(l, 14)}</td></tr>`);
+});
+document.getElementById("inline1").innerHTML = `<span style="color:${COL.orange};font-weight:600;display:flex;gap:6px;align-items:center">${sign("orange", 17)}Rudder offline</span>
+  <span class="sp"></span><span class="faint">today:</span><span style="color:${COL.orange};font-weight:600"><span style="font-size:17px">⚠</span> Rudder offline</span>`;
+document.getElementById("inline2").innerHTML = `<span class="muted" style="display:flex;gap:6px;align-items:center">${sign("red", 13)} setup broken: needs a fix · ${sign("green", 13)} profile OK</span>
+  <span class="sp"></span><span class="faint">today:</span><span class="muted"><span style="color:${COL.red}">ⓧ</span> setup broken: needs a fix · <span style="color:${COL.green}">✓</span> profile OK</span>`;
+document.querySelectorAll(".sg").forEach(e => e.outerHTML = sign(e.dataset.l, +e.dataset.s));
+</script>
+</body>
+</html>

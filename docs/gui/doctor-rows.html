@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick doctor rows sketch</title>
+<!-- Validated (the cards' buttons on the right; compact, not roomy), from a beautifului.dev "Task Rows" picture: the doctor's
+     window with one "status row" per check group: a circle (its state), the group's name, a gray count, a badge, a
+     chevron that opens the group's cards right under it. Beside today's look, for comparison. Fake setup: HidHide
+     not whitelisted (red), an unknown LED device (orange), the devices still arriving (the spinner). Same colors as led-share.html, no icon font (plain signs). Only the spinner moves, and only while its check runs. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #888780; --sub: #b4b2a9;
+          --line: #444441; --red: #ff2d2d; --orange: #ff9500; --yellow: #f5d90a; --green: #22c55e; --blue: #2f8bff;
+          --sky: #5ec8f2; --row: #262624; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.6 system-ui, sans-serif; }
+  .note { color: var(--muted); margin: 0 0 10px; max-width: 980px; }
+  .tabs { display: flex; gap: 6px; margin: 0 0 12px; flex-wrap: wrap; align-items: center; }
+  .tabs button { border: 0.5px solid var(--line); border-radius: 14px; padding: 3px 14px; background: none; color: var(--muted);
+                 font: inherit; cursor: pointer; }
+  .tabs button.on { color: var(--text); border-color: var(--sub); }
+  .tabs .gap { width: 18px; }
+  .gui { position: relative; background: var(--panel); border-radius: 12px; max-width: 980px; overflow: hidden; }
+  .btn { border: 0.5px solid var(--sub); border-radius: 6px; padding: 3px 12px; background: var(--panel); color: var(--text);
+         white-space: nowrap; cursor: pointer; font: inherit; }
+  .btn.quiet { border-color: var(--line); color: var(--sub); }
+  .btn.main { border-color: var(--green); color: var(--green); }
+  .muted { color: var(--muted); } .sub { color: var(--sub); }
+  .doctor { padding: 16px 18px 18px; }
+  .head { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+  .head h3 { margin: 0; font-size: 16px; font-weight: 600; flex: 1; }
+  .head .sum { color: var(--sub); }
+
+  /* today's look (as built, step 2): one line per group, a dot, the cards open under it */
+  .old .group { border-top: 0.5px solid var(--line); padding: 7px 0; }
+  .old .line { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+  .old .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .old .name { width: 120px; }
+  .old .what { flex: 1; color: var(--sub); }
+
+  /* the status rows */
+  .rows { display: flex; flex-direction: column; gap: 8px; }
+  .srow { background: var(--row); border: 0.5px solid var(--line); border-radius: 22px; }
+  .roomy .srow { border-radius: 28px; }
+  .srow .line { display: flex; align-items: center; gap: 12px; padding: 7px 14px 7px 8px; cursor: pointer; }
+  .roomy .srow .line { padding: 11px 16px 11px 11px; }
+  .circle { width: 26px; height: 26px; border-radius: 50%; flex: none; display: grid; place-items: center;
+            font-size: 15px; font-weight: 700; color: #1f1e1c; }
+  .roomy .circle { width: 32px; height: 32px; font-size: 18px; }
+  .circle.green { background: var(--green); } .circle.red { background: var(--red); color: #fff; }
+  .circle.orange { background: var(--orange); } .circle.gray { background: var(--pop); color: var(--sub); }
+  .circle.run { background: none; border: 2px solid var(--line); border-top-color: var(--sub); color: var(--sub);
+                font-size: 12px; position: relative; }
+  .circle.run::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid transparent;
+                       border-top-color: var(--text); animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .srow .name { font-weight: 600; font-size: 14px; }
+  .roomy .srow .name { font-size: 15px; }
+  .srow .grow { flex: 1; }
+  .srow .count { color: var(--muted); white-space: nowrap; }
+  .badge { border-radius: 12px; padding: 1px 11px; font-weight: 600; white-space: nowrap; }
+  .badge.green { color: var(--green); background: rgba(34,197,94,0.14); }
+  .badge.red { color: #ff5a5a; background: rgba(255,45,45,0.14); }
+  .badge.orange { color: var(--orange); background: rgba(255,149,0,0.14); }
+  .badge.gray { color: var(--sub); background: var(--pop); }
+  .chev { color: var(--muted); font-size: 18px; line-height: 1; margin-top: -6px; display: inline-block; transition: transform 0.15s; }
+  .open .chev { transform: rotate(180deg); }
+  .cards { display: none; padding: 0 14px 12px 46px; }
+  .roomy .cards { padding-left: 55px; }
+  .open .cards { display: block; }
+  .card { border: 0.5px solid var(--line); border-radius: 10px; padding: 9px 13px; margin-top: 4px; }
+  .card.red { border-left: 3px solid var(--red); } .card.orange { border-left: 3px solid var(--orange); }
+  .card b { font-weight: 600; }
+  .card p { margin: 2px 0 8px; color: var(--sub); }
+  .card .acts { display: flex; gap: 8px; justify-content: flex-end; }
+  .card .acts .sp { flex: 1; }
+  .foot { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: var(--muted); }
+  .foot .sp { flex: 1; }
+  .why { max-width: 980px; color: var(--sub); margin-top: 14px; }
+  .why li { margin: 2px 0; }
+  @media (max-width: 640px) { body { padding: 12px; } .srow .count { display: none; } }
+</style>
+</head>
+<body>
+<p class="note">The doctor's window, one <b>status row</b> per check group (from a "Task Rows" picture
+  on beautifului.dev). Click a row to open or close it. "Check again" replays the look: the rows wait, then settle one
+  by one. Fake setup: HidHide doesn't know us (red), an unknown LED device (orange), the devices still arriving.</p>
+<div class="tabs">
+  <button class="on" data-v="rows">Status rows</button>
+  <button data-v="old">Today (as built)</button>
+  <span class="gap"></span>
+  <button class="on" data-d="compact">Compact</button>
+  <button data-d="roomy">Roomy</button>
+</div>
+
+<div class="gui">
+  <div class="doctor" id="rowsView">
+    <div class="head"><span style="font-size:18px">🩺</span><h3>The doctor</h3>
+      <span class="sum" id="sum">1 thing to fix · 1 note</span></div>
+    <div class="rows compact" id="rows"></div>
+    <div class="foot"><span>Back from HidHide or our vJoy control, the doctor checks again by itself.</span>
+      <span class="sp"></span><button class="btn quiet" id="again">Check again</button><button class="btn">Done</button></div>
+  </div>
+
+  <div class="doctor old" id="oldView" hidden>
+    <div class="head"><span style="font-size:18px">🩺</span><h3>The doctor</h3>
+      <span class="sum">1 thing to fix · 1 note</span></div>
+    <div id="old"></div>
+    <div class="foot"><span>Back from HidHide or our vJoy control, the doctor checks again by itself.</span>
+      <span class="sp"></span><button class="btn">Done</button></div>
+  </div>
+</div>
+
+<ul class="why">
+  <li><b>What changes</b>: the dot becomes a circle with its own sign (✓ ✕ ! i, or the spinner), so a state never
+    rests on color alone; the count moves right, in gray; the state's word sits in a badge; the chevron says the row
+    opens. The cards themselves stay as they are, under their row.</li>
+  <li><b>What it costs</b>: one shared "status row" in the theme (a rounded frame, a circle, a badge), reused for the
+    device list or the first run's steps. Still drawn once, then idle: only the spinner redraws, while
+    its check runs (a second or two), never while On.</li>
+  <li><b>To weigh</b>: compact or roomy (the doctor's window is 70 % of the app's; roomy fits 6 rows, compact all 8);
+    "Check again" is back here only to replay the look: today the doctor checks by itself.</li>
+</ul>
+
+<script>
+const GROUPS = [
+  { name: "vJoy", count: "3 devices", state: "green", badge: "OK", sign: "✓",
+    old: "3 vJoy devices, maintained version" },
+  { name: "HidHide", count: "on", state: "red", badge: "Fix", sign: "✕", open: true,
+    old: "SideStick isn't on HidHide's whitelist",
+    cards: [{ level: "red", title: "SideStick isn't on HidHide's whitelist",
+      text: "HidHide hides your devices from games, and from us too until we're on its list. Add us, then come back: the doctor checks again by itself.",
+      acts: ["Copy path and open HidHide"] }] },
+  { name: "Devices", count: "4 of 5 online", state: "run", badge: "Looking…", sign: "",
+    old: "Looking for your devices…", wait: true },
+  { name: "LEDs", count: "1 device", state: "orange", badge: "Note", sign: "!",
+    old: "From the doctor: TWCS Throttle",
+    cards: [{ level: "orange", title: "From the doctor",
+      text: "We have no integration for this vendor yet. If your TWCS Throttle has LEDs, we can't drive them. Would you help us add it in the next update?",
+      acts: ["No thanks", "Help us add it…"] }] },
+  { name: "Administrator", count: "", state: "green", badge: "OK", sign: "✓", old: "nothing runs as administrator" },
+  { name: "Last session", count: "", state: "green", badge: "OK", sign: "✓", old: "ended normally" },
+  { name: "Startup", count: "starts Off, window open", state: "gray", badge: "", sign: "i", old: "starts Off, window open" },
+  { name: "Full check", count: "", state: "gray", badge: "Later", sign: "…", old: "The full check comes in a later version." },
+];
+const COLORS = { green: "var(--green)", red: "var(--red)", orange: "var(--orange)", gray: "var(--muted)", run: "var(--sub)" };
+const rowsEl = document.getElementById("rows"), oldEl = document.getElementById("old");
+let checking = -1;
+
+function cardsHtml(g) {
+  return (g.cards || []).map(c => `<div class="card ${c.level}"><b>${c.title}</b><p>${c.text}</p><div class="acts">${
+    c.acts.map(a => a === "" ? '<span class="sp"></span>' : `<button class="btn ${a.startsWith("Help") || a.startsWith("Copy") ? "main" : "quiet"}">${a}</button>`).join("")
+  }</div></div>`).join("") || '<div class="card"><p style="margin:0">Nothing to do here.</p></div>';
+}
+function render() {
+  rowsEl.innerHTML = GROUPS.map((g, i) => {
+    const waiting = checking >= 0 && i >= checking;
+    const state = waiting ? "run" : g.state;
+    const circle = state === "run" ? `<span class="circle run">${g.wait && !waiting ? "4" : ""}</span>`
+      : `<span class="circle ${state}">${g.sign}</span>`;
+    const badge = waiting ? '<span class="badge gray">Checking…</span>'
+      : g.badge ? `<span class="badge ${g.state === "run" ? "gray" : g.state}">${g.badge}</span>` : "";
+    return `<div class="srow ${g.open ? "open" : ""}" data-i="${i}"><div class="line">${circle}
+      <span class="name">${g.name}</span><span class="grow"></span><span class="count">${waiting ? "" : g.count}</span>${badge}
+      <span class="chev">⌄</span></div><div class="cards">${cardsHtml(g)}</div></div>`;
+  }).join("");
+  oldEl.innerHTML = GROUPS.map((g, i) => `<div class="group ${g.open ? "open" : ""}" data-i="${i}"><div class="line">
+      <span class="dot" style="background:${COLORS[g.state]}"></span><span class="name">${g.name}</span>
+      <span class="what">${g.old}</span></div>${g.open ? `<div style="padding:4px 0 2px 19px">${cardsHtml(g)}</div>` : ""}</div>`).join("");
+}
+function toggle(e) {
+  const r = e.target.closest("[data-i]");
+  if (!r || e.target.closest("button")) return;
+  const g = GROUPS[r.dataset.i]; g.open = !g.open; render();
+}
+rowsEl.onclick = toggle; oldEl.onclick = toggle;
+document.getElementById("again").onclick = () => {
+  if (checking >= 0) return;
+  checking = 0; render();
+  const step = () => { checking++; if (checking > GROUPS.length) { checking = -1; } render(); if (checking >= 0) setTimeout(step, 260); };
+  setTimeout(step, 600);
+};
+document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[data-v]").forEach(x => x.classList.toggle("on", x === b));
+  document.getElementById("rowsView").hidden = b.dataset.v !== "rows";
+  document.getElementById("oldView").hidden = b.dataset.v !== "old";
+});
+document.querySelectorAll("[data-d]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[data-d]").forEach(x => x.classList.toggle("on", x === b));
+  rowsEl.className = "rows " + b.dataset.d;
+});
+render();
+</script>
+</body>
+</html>

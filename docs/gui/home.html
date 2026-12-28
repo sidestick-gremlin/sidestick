@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick home screen sketch</title>
+<!-- Superseded by home-review-fixes.html; kept to compare.
+     The home screen as first built (DESIGN.md "GUI", use case 3). A wireframe for
+     layout and spacing only: colours, fonts and icons are placeholders; the real GUI is egui. -->
+<style>
+  :root { --bg: #f4f3ee; --card: #ffffff; --text: #1f1e1c; --muted: #6b6a65; --faint: #b4b2a9;
+          --line: #d3d1c7; --ok: #3b6d11; --warn: #854f0b; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text);
+         font: 13px/1.8 system-ui, sans-serif; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .btn { border: 0.5px solid var(--muted); border-radius: 6px; padding: 2px 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+  .card { background: var(--card); border: 1px solid; border-radius: 8px; padding: 16px; }
+  .card.unused { border: 1px dashed var(--line); color: var(--muted); }
+  .top { display: flex; justify-content: space-between; }
+  .name { font-weight: 500; font-size: 15px; }
+  .vjoy { color: var(--muted); opacity: 0.5; }
+  .sub { color: var(--muted); }
+  .band { height: 44px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .icon { font-size: 28px; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); }
+</style>
+</head>
+<body>
+<div class="row">
+  <b>Profile</b> <span class="btn">Star Citizen ▾</span> <span class="btn">+ New</span>
+  <span style="margin-left:auto" class="ok">in use</span> <span class="btn">Switch off</span>
+</div>
+<div class="row sub" style="margin:16px 0 28px">
+  <span class="btn" style="color:var(--text)">Games</span> StarCitizen.exe (LIVE, PTU)
+</div>
+<div class="grid">
+  <div class="card" style="border-color:#7f77dd">
+    <div class="top"><div><div class="name" style="color:#3c3489">WarBRD</div><div class="sub">Virpil · right hand</div></div><div class="vjoy">vJoy 1</div></div>
+    <div style="margin-top:8px"><span class="ok">online</span> · used</div><div class="sub">3 axes · 32 buttons · 1 hat</div>
+    <div class="band"><span></span><span class="icon" style="color:#7f77dd">stick</span></div>
+  </div>
+  <div class="card" style="border-color:#1d9e75">
+    <div class="top"><div><div class="name" style="color:#085041">VMAX throttle</div><div class="sub">Virpil · left hand</div></div><div class="vjoy">vJoy 2, 3</div></div>
+    <div style="margin-top:8px"><span class="ok">online</span> · used</div><div class="sub">6 axes · 64 buttons · 20 LEDs</div>
+    <div class="band"><span class="warn">⚠ VPC LED tool running → close it</span><span class="icon" style="color:#1d9e75">throttle</span></div>
+  </div>
+  <div class="card" style="border-color:#d85a30">
+    <div class="top"><div><div class="name" style="color:#712b13">Rudder</div><div class="sub">Virpil · feet · optional</div></div><div class="vjoy">vJoy 1</div></div>
+    <div style="margin-top:8px"><span class="warn">offline</span> · used</div><div class="sub">3 axes</div>
+    <div class="band"><span class="warn">⚠ Not found → plugged in?</span><span></span></div>
+  </div>
+  <div class="card unused">
+    <div class="top"><div><div class="name">Left stick</div><div>Virpil · left hand</div></div><div></div></div>
+    <div style="margin-top:8px">online · unused</div><div>3 axes · 28 buttons</div>
+    <div class="band"><span></span><span class="icon">stick</span></div>
+  </div>
+</div>
+</body>
+</html>

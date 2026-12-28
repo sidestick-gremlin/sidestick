@@ -1,0 +1,376 @@
+# An example profile, in the profile file format (version 1).
+# A unit test reads this file, so it always matches what the app accepts.
+#
+# Devices are referred to by their internal ID only. Which physical device an ID means is in the
+# per-machine bindings file, so this profile can be copied to another PC as it is.
+# (The IDs below are made up.)
+#
+# Zones, modes, merges and shared conditions have a short ID of their own too, given by the app: "z3" for a zone,
+# "m1" for a mode, "mg4" for a merge, "c5" for a shared condition ("m0" is the built-in "Default" mode). Everything that points at one uses its ID; the name is
+# only what the app shows, so renaming one changes one line. An ID is never given twice in a profile:
+# `next_id` below is the next one the app gives.
+
+format = 2
+
+[profile]
+name = "Star Citizen"
+# The game exes this profile is linked to: glob patterns, `*` = within one folder, `**` = across folders.
+executables = ["**/StarCitizen/*/Bin64/StarCitizen.exe"]
+# The mode the profile starts in, every time it becomes active (default: the built-in "Default" mode).
+start_mode = "m1"
+next_id = 6
+# This profile's own LED colors (Virpil), over each device's baseline: here the throttle's LED 1 white.
+leds = [{ device = "0b1c2d3e-0000-4000-8000-000000000002", led = "onboard:1", color = "white" }]
+
+# The devices this profile uses are the ones its stacks read; a [[device]] lists one more (used, no stack yet),
+# or marks one optional: missing, it doesn't block Switch on (an orange light instead). Required by default.
+[[device]]
+id = "0b1c2d3e-0000-4000-8000-000000000003"
+optional = true
+
+# Modes form a tree: each one inherits every stack of its parent (default: the built-in "Default" mode) and
+# only changes the inputs it has its own stacks for. Small changes, like a missile mode; a completely
+# different mapping is another profile. `color`: the mode's color in the app (a name or #RRGGBB); by
+# default one from a palette.
+[[mode]]
+id = "m1"
+name = "Combat"
+color = "#2FB39A"
+
+# A mode can paint LEDs too, like it changes stacks: its parent's colors unless it sets its own. Missile turns
+# throttle LEDs 1 and 2 purple (2 blinking). A button that's live in the mode keeps its own LED: Missile only
+# paints the LEDs no button is using (DESIGN.md "LED control").
+[[mode]]
+id = "m2"
+name = "Missile"
+parent = "m1"
+leds = [
+  { device = "0b1c2d3e-0000-4000-8000-000000000002", led = "onboard:1", color = "purple" },
+  { device = "0b1c2d3e-0000-4000-8000-000000000002", led = "onboard:2", color = "purple", blink_ms = 800 },
+]
+
+# A preset's condition, shared in the profile: one precision curve (an axis preset) on several axes, each live
+# while button 2 or 3 is held, set up once. The app makes it the first time a condition is given to an action using
+# that preset, and links that preset to it when it's added after another action (the spot where it takes over).
+# Each action links it by its ID (`shared_condition = "c5"`), never with conditions of its own; editing it from any
+# of them changes all. `preset` names the curve preset by its ID (the name beside it for a reader); it's left out
+# once the preset is deleted (its actions keep the link).
+# Any condition list (a stack's `when`, an action's, this one) can carry a `light`: LED lines as an LED action's
+# `leds`, shown while the condition holds and what carries it runs; none by default. Here LED 1 is green while the
+# precision curves are on. Or `light_preset = { id = "…", name = "…" }` instead of `light`: an LED preset's "Press"
+# list (its toggle and "Press again" ignored), followed when the preset is edited for all.
+[[shared_condition]]
+id = "c5"
+preset = { id = "8a1d4e6f-2b3c-4d5e-8f90-a1b2c3d4e5f6", name = "Precision" }
+when_any = [
+  { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 2 },
+  { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 3 },
+]
+light = [{ targets = [{ device = "0b1c2d3e-0000-4000-8000-000000000002", led = "onboard:1" }], color = "green" }]
+
+# One [[stack]] per input. Its actions run top to bottom.
+
+# Right stick X → vJoy 1 X, with a small center deadzone and some expo.
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000001", axis = "x" }
+
+[[stack.action]]
+to = { vjoy = 1, axis = "x" }
+deadzone = { center = 0.03 }
+curve = { expo = 0.3 }
+
+# Precision mode: while the stick's button 2 is held, X takes a much softer curve. Of the actions that are
+# live, the last one drives the output, so this one takes over while its condition holds; the switch is eased
+# (150 ms) both ways, never a jump. Conditions: `when = [ … ]` = all of them, `when_any = [ … ]` = any of
+# them; a button condition means held, `not = true` turns it around.
+[[stack.action]]
+to = { vjoy = 1, axis = "x" }
+deadzone = { center = 0.03 }
+curve = { expo = 0.8 }
+when = [
+  { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 2 },
+]
+
+# Right stick Y → vJoy 1 Y, inverted, with a curve through points (smooth, never overshoots).
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000001", axis = "y" }
+
+[[stack.action]]
+to = { vjoy = 1, axis = "y" }
+curve = { points = [[-1.0, -1.0], [-0.5, -0.2], [0.0, 0.0], [0.5, 0.2], [1.0, 1.0]] }
+invert = true
+
+# Y's precision curve: the preset "Precision" (a file in the presets folder), live while the shared condition
+# above holds.
+[[stack.action]]
+to = { vjoy = 1, axis = "y" }
+preset = { id = "8a1d4e6f-2b3c-4d5e-8f90-a1b2c3d4e5f6", name = "Precision" }
+shared_condition = "c5"
+
+# Right stick twist (rz) → vJoy 1 rz, every other axis setting. The steps run in this order:
+# - `smoothing = true`: a filter against jitter, over 150 ms (adds about that much lag); `smoothing_ms`
+#   changes it, here 15 ms for a jittery sensor;
+# - `deadzone`: `center = [-0.02, 0.06]` is a band read as the middle, here off-center (the twist rests a bit
+#   to the right); `center = 0.05` is the same on both sides. `low_end` / `high_end`: the output is already
+#   full that far before each stop;
+# - `curve`: one per side here (`low` = twist left, `high` = twist right), each "linear" or { expo = … };
+# - `invert`;
+# - `limit`: the most the output goes, per side here (full twist left gives 70 %); `limit = 0.8` for both.
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000001", axis = "rz" }
+
+[[stack.action]]
+to = { vjoy = 1, axis = "rz" }
+smoothing = true
+smoothing_ms = 15
+deadzone = { center = [-0.02, 0.06], high_end = 0.02 }
+curve = { low = { expo = 0.5 }, high = { expo = 0.3 } }
+limit = { low = 0.7, high = 1.0 }
+
+# Brake lever: one-sided (rests at one stop), so no center deadzone. The low end takes up its slack.
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000002", axis = "slider0" }
+
+[[stack.action]]
+to = { vjoy = 2, axis = "z" }
+range = "one-sided"
+deadzone = { low_end = 0.08, high_end = 0.02 }
+
+# A zone a condition reads (button 3, below): the lever pulled past 60 %. No stack of its own: it does nothing
+# by itself.
+[[stack.action]]
+zone = { id = "z4", name = "Brake pulled", in = [60, 100] }
+
+# Trigger → vJoy 1 button 1, and also vJoy 2 button 1 (one input, several actions).
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 1 }
+
+[[stack.action]]
+to = { vjoy = 1, button = 1 }
+
+[[stack.action]]
+to = { vjoy = 2, button = 1 }
+enabled = false # kept in the stack, does nothing
+
+# Button 3 → vJoy 1 button 3, only while the brake lever is pulled past 60 % (its zone "Brake pulled", above). A
+# condition on a whole stack: if it's false, none of the stack's actions run. A condition reads a button, a hat
+# direction (`{ device = "…", hat = 1, direction = "up" }`) or a zone: an axis is always read through one of its
+# zones, never a range of its own. The zone lets go only a little beyond its range, so it doesn't flicker.
+# A press keeps going to the action that got it, even if the condition changes while it's held.
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 3 }
+when = [
+  { zone = "z4" },
+]
+
+[[stack.action]]
+to = { vjoy = 1, button = 3 }
+
+# A flip switch on the throttle (button 8) driving an in-game toggle that expects a press (landing gear): a
+# click (a 90 ms press) each time the switch moves, so the game follows the switch. `pulse = "press"` or
+# `"release"` click on one way only; `pulse_ms = …` changes the length (advanced). A second flip while a click
+# is still going isn't lost: it comes right after, with a short gap. No click when the app starts or the
+# device comes back: only real moves click.
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000002", button = 8 }
+
+[[stack.action]]
+to = { vjoy = 2, button = 8 }
+pulse = "both"
+
+# `invert = true`: pressed while the button is released, for a switch that rests "on" (button 9, a safety
+# cover: vJoy 2 button 9 is pressed while the cover is open).
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000002", button = 9 }
+
+[[stack.action]]
+to = { vjoy = 2, button = 9 }
+invert = true
+
+# One button, two jobs: a tap (released before 300 ms) clicks vJoy 2 button 10 on the release; a hold
+# (300 ms or more) holds vJoy 2 button 11 from then until the release. `press_ms = …` changes the threshold
+# (advanced). `toggle = true` (button 12): each press turns vJoy 2 button 12 on, the next one off. Mode
+# switches take `press` too: e.g. a hold for a hard switch.
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000002", button = 10 }
+
+[[stack.action]]
+to = { vjoy = 2, button = 10 }
+press = "short"
+
+[[stack.action]]
+to = { vjoy = 2, button = 11 }
+press = "long"
+
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000002", button = 12 }
+
+[[stack.action]]
+to = { vjoy = 2, button = 12 }
+toggle = true
+
+# Zones: the throttle's afterburner detent, from 80 % of its travel to the stop, is a button of its own. A zone
+# is an action of its axis; `in` is in % of the axis's travel, from its low stop (0 %) to its high stop (100 %),
+# whatever the axis: here the last 20 % before the high stop. The app shows it the way the axis reads (this
+# throttle rests at 0 %; a stick: -100 … 100). An axis with no axis action says how it reads on the zone:
+# `range = "one-sided"`. The zone's button gets its own stack below, like any button: here it holds vJoy 2
+# button 20 while the throttle is in the detent. Conditions read it too: `{ zone = "z3" }`.
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000002", axis = "z" }
+
+[[stack.action]]
+to = { vjoy = 2, axis = "slider1" }
+range = "one-sided"
+
+# Another axis, a slider here, makes that output stronger or softer: all the way up, full at 70 % of the lever; all the
+# way down, the full lever gives 70 %. In its middle, the curve above alone. `by` can be an axis moved by a knob too:
+# `{ stepped_axis = "sa5" }`.
+[[stack.action]]
+saturation = { vjoy = 2, axis = "slider1" }
+max = 30
+by = { device = "0b1c2d3e-0000-4000-8000-000000000002", axis = "ry" }
+
+[[stack.action]]
+zone = { id = "z3", name = "Afterburner", in = [80, 100] }
+
+[[stack]]
+from = { zone = "z3" }
+
+[[stack.action]]
+to = { vjoy = 2, button = 20 }
+
+# Keyboard and mouse: a button can send a key, a combination or a mouse button instead of a vJoy button,
+# with every button setting (click, toggle, long press…). Letters are the keys printed on your keyboard; F1,
+# Ctrl, Num5, Space… are the same everywhere. While this profile is linked to a game, keys only go to that
+# game when it's in front. Here button 11 sends Ctrl+F1, and a long press the right mouse button; button 13
+# turns the wheel one step per press. A zone's stack can send keys too.
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 11 }
+
+[[stack.action]]
+to = { key = "LCtrl+F1" }
+press = "short"
+
+[[stack.action]]
+to = { mouse = "right" }
+press = "long"
+
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 13 }
+
+[[stack.action]]
+to = { mouse = "wheel-up" }
+
+# LEDs (Virpil): a button can light LEDs of any bound device, with every button setting (toggle, click, long
+# press…), as the GUI's LED action editor writes it. `leds` is what shows while it's on: lines, each lighting its
+# `targets` (an LED is board:number, as `sidestick led identify` finds it, or a device's group) in a `color` (a
+# name or #RRGGBB), still or with `blink = "slow"` / `"fast"`; `{ wait_ms = … }` between lines makes a timed list,
+# the last look stays. `leds_off` is what shows when it's off; none: the device's baseline (`sidestick led
+# baseline`), else off. Here button 14 toggles LED onboard:3 of device 2 red, blinking fast, and green when off.
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 14 }
+
+[[stack.action]]
+leds = [{ targets = [{ device = "0b1c2d3e-0000-4000-8000-000000000002", led = "onboard:3" }], color = "red", blink = "fast" }]
+leds_off = [{ targets = [{ device = "0b1c2d3e-0000-4000-8000-000000000002", led = "onboard:3" }], color = "green" }]
+toggle = true
+
+# A timed list: the landing gear. Button 15 toggles throttle LED onboard:4: red blinking for 4 s, then green
+# ("Press"); pressed again, red blinking for 4 s, then off ("Press again"). A new press mid-list starts the other
+# one at once. Before the button was ever on, `leds_off` shows its end (a start doesn't play "gear going up").
+# `led_preset = { id = "…", name = "…" }` instead of the lists: an LED preset shared on this PC (`presets\leds\`).
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 15 }
+
+[[stack.action]]
+leds = [
+  { targets = [{ device = "0b1c2d3e-0000-4000-8000-000000000002", led = "onboard:4" }], color = "red", blink = "fast" },
+  { wait_ms = 4000 },
+  { targets = [{ device = "0b1c2d3e-0000-4000-8000-000000000002", led = "onboard:4" }], color = "green" },
+]
+leds_off = [
+  { targets = [{ device = "0b1c2d3e-0000-4000-8000-000000000002", led = "onboard:4" }], color = "red", blink = "fast" },
+  { wait_ms = 4000 },
+  { targets = [{ device = "0b1c2d3e-0000-4000-8000-000000000002", led = "onboard:4" }], color = "off" },
+]
+toggle = true
+
+# Macros: a button's own `steps`, or `macro_preset = { id = "…", name = "…" }` (a macro preset shared on this PC, in
+# the presets folder's `macros\`, linked by its ID as every preset). A step taps a key, a vJoy button, a mouse button or a device button (that button's stack
+# runs, but not its mode switches): 90 ms by default (`hold_ms`), then a 90 ms release before the next step.
+# `down` / `up` hold a key while the steps between them run (they must nest); `wait_ms` waits (`"default"`: this PC's default
+# wait, in settings.toml). A macro always runs to its end, and doesn't start again while it runs. Button 14 runs it once.
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 14 }
+
+[[stack.action]]
+steps = [
+  { key = "G" },
+  { wait_ms = 500 },
+  { down = { key = "LShift" } },
+  { key = "L" },
+  { up = { key = "LShift" } },
+  { vjoy = 2, button = 30 },
+]
+
+# Button 15 repeats another one every half second, until pressed again (`repeat = "held"`: while held;
+# `repeat = 5`: five runs). A mode change stops a repeat after its run.
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 15 }
+
+[[stack.action]]
+steps = [{ key = "C" }]
+repeat_ms = 500
+
+# Hat → vJoy 1 hat 1.
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000001", hat = 1 }
+
+[[stack.action]]
+to = { vjoy = 1, hat = 1 }
+
+# In Missile mode, the trigger (button 1) fires missiles: vJoy 1 button 2. A stack with `mode = …` belongs to
+# that mode; in the other modes, the trigger keeps its stack above. A press keeps going to the mode that got it,
+# even if the mode changes while it's held.
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 1 }
+mode = "m2"
+
+[[stack.action]]
+to = { vjoy = 1, button = 2 }
+
+# Button 5 turns Missile mode on, and off again. A switch is an action like any other (the same button could
+# also send a click). The others: `{ hard = "m1" }` (stays until another hard switch), `{ temporary = "m2" }`
+# (while held), and `"parent"` (back to the mode under the current one).
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 5 }
+
+[[stack.action]]
+switch = { toggle = "m2" }
+
+# Buttons 16 and 17, an encoder's two directions, move the brightness of the devices that can follow: a step per press,
+# more while held. The level itself is the PC's, in settings.toml.
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 16 }
+
+[[stack.action]]
+brightness = "up"
+
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 17 }
+
+[[stack.action]]
+brightness = "down"
+
+# What a device's screen shows (DESIGN.md "The Screen action"), from any input's stack: here a trim lever writes what the game
+# gets on key 12 of a panel, as long as its mode and its conditions hold. `value = "input"` shows the axis where it is, `text =
+# "Gear\nup"` a text (up to 3 lines; empty, the key's number), `held = true` only while the button is down, `blink = "slow"` or
+# "fast". A color not set is the key's own.
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000001", axis = "slider0" }
+
+[[stack.action]]
+to = { vjoy = 1, axis = "slider0" }
+
+[[stack.action]]
+screen = { on = { device = "0b1c2d3e-0000-4000-8000-000000000002", button = 12 }, value = "output", name = "Trim", background = "medium blue" }

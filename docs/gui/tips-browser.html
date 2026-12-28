@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick tips browser sketch</title>
+<!-- Browsing the tutorials from the "?" next to the bell, in the footer (DESIGN.md "Tutorials", browsing the tips). Validated;
+     the icons and buttons stay the ones the app already draws. A column on the right like the notifications; tips grouped by place; one open: its summary, its
+     Live edit line, "Show me in context". -->
+<style>
+:root { --surface-0: #1f1e1c; --surface-1: #262624; --surface-2: #2c2c2a; --surface-3: #3a3936;
+        --text-primary: #f1efe8; --text-secondary: #b4b2a9; --text-muted: #888780; --text-disabled: #5f5e5a;
+        --border: rgba(255, 255, 255, 0.12); --border-strong: rgba(255, 255, 255, 0.2);
+        --hint: #85b7eb; --green: #97c459; --radius: 8px; --font-sans: system-ui, sans-serif; color-scheme: dark; }
+body { margin: 0; padding: 24px; max-width: 760px; background: var(--surface-0); color: var(--text-primary);
+       font: 16px/1.7 var(--font-sans); }
+.gui { position: relative; background: var(--surface-1); border-radius: 12px; font-size: 13px; min-height: 520px;
+       display: grid; grid-template-columns: minmax(0,1fr) 270px; grid-template-rows: 1fr auto; overflow: hidden; }
+.main { padding: 14px; color: var(--text-muted); }
+.top { display: flex; justify-content: flex-end; gap: 8px; padding: 6px 10px; grid-column: 1 / -1; grid-row: 2;
+       border-top: 0.5px solid var(--border); position: relative; }
+.menu { position: absolute; right: 8px; bottom: 34px; background: var(--surface-3); border: 1px solid var(--hint);
+        border-radius: var(--radius); padding: 4px; font-size: 12px; z-index: 4; }
+.menu div { padding: 2px 10px; border-radius: 4px; white-space: nowrap; }
+.menu div.sel { background: rgba(255,255,255,0.08); }
+.icon { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px;
+        border: 0.5px solid var(--border-strong); color: var(--text-secondary); }
+.icon.on { border-color: var(--hint); color: var(--text-primary); }
+.col { border-left: 0.5px solid var(--border); background: var(--surface-2); padding: 10px 12px; display: flex;
+       flex-direction: column; }
+.col h4 { margin: 0 0 6px; font-size: 13px; font-weight: 500; }
+.group { font-size: 11px; color: var(--text-muted); margin: 10px 0 2px; text-transform: uppercase; letter-spacing: .04em; }
+.tip { display: flex; align-items: center; gap: 6px; padding: 2px 6px; border-radius: 4px; cursor: default; }
+.tip:hover { background: rgba(255,255,255,0.06); }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--hint); margin-left: auto; }
+.open { background: var(--surface-3); border: 1px solid var(--hint); border-radius: var(--radius); padding: 8px 10px; margin: 4px 0; line-height: 1.55; }
+.open .t { font-weight: 500; }
+.open p { margin: 4px 0; color: var(--text-secondary); font-size: 12.5px; }
+.live { color: var(--green); font-size: 11px; }
+.btn { border: 0.5px solid var(--border-strong); border-radius: var(--radius); padding: 1px 9px; font-size: 12px;
+       display: inline-block; margin-top: 4px; }
+.btn.off { color: var(--text-disabled); border-color: var(--border); }
+.why { font-size: 11px; color: var(--text-muted); }
+.foot { margin-top: auto; padding-top: 8px; border-top: 0.5px solid var(--border); font-size: 12px; color: var(--text-secondary); }
+h3 { font-size: 13px; font-weight: 500; color: var(--text-muted); margin: 18px 0 6px; }
+</style>
+</head>
+<body>
+
+<h3>1. The "?" in the footer: "Browse tutorials" opens or closes the column, "Reset all tutorials" shows them again; one tip open, its thing on screen</h3>
+<div class="gui">
+  <div class="top"><span class="icon">🔔</span><span class="icon on">?</span>
+    <div class="menu"><div class="sel">✓ Browse tutorials</div><div>Reset all tutorials</div></div></div>
+  <div class="main">Device view: RIGHT VPC Stick WarBRD<br>(a zone in view)</div>
+  <div class="col">
+    <h4>Tutorials</h4>
+    <div class="group">Home</div>
+    <div class="tip">On and off</div>
+    <div class="tip">Your devices</div>
+    <div class="tip">Notifications</div>
+    <div class="tip">Too small, too big?</div>
+    <div class="group">Device view</div>
+    <div class="tip">This stack is from another mode</div>
+    <div class="group">Editing</div>
+    <div class="tip">Your axis and its curve</div>
+    <div class="tip">Two curves on one axis<span class="dot"></span></div>
+    <div class="tip">Your button's action<span class="dot"></span></div>
+    <div class="open">
+      <div class="t">Your zone's range</div>
+      <p>A zone turns part of an axis's travel into a button. Drag its handles or its bar, or type a value; its
+         name and conditions are a double-click on its title away.</p>
+      <div class="live">Works in Live edit: applies when you let go</div>
+      <span class="btn">Show me in context</span>
+    </div>
+  </div>
+</div>
+
+<h3>2. The fail-safe: the tip's thing isn't on screen</h3>
+<div class="gui" style="min-height:220px">
+  <div class="top"><span class="icon">🔔</span><span class="icon on">?</span></div>
+  <div class="main">Home</div>
+  <div class="col">
+    <h4>Tutorials</h4>
+    <div class="group">Editing</div>
+    <div class="open">
+      <div class="t">Your zone's range</div>
+      <p>A zone turns part of an axis's travel into a button. …</p>
+      <div class="live">Works in Live edit: applies when you let go</div>
+      <span class="btn off">Show me in context</span>
+      <div class="why">Open a device with a zone to see it.</div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

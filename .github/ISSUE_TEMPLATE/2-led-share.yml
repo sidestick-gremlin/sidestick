@@ -1,0 +1,35 @@
+# The app's "Help us add it…" links here: ?template=2-led-share.yml&version=<version>&device=<name>
+# (DESIGN.md "Testers and reporting", point 7; "LED control", unknown devices). Keep the field IDs.
+name: LED share
+description: A device whose LEDs SideStick doesn't know yet. Its details help us add it.
+labels: ["led-share"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! This only carries the device's model and how it talks to its LEDs: nothing about you or your PC.
+  - type: input
+    id: device
+    attributes:
+      label: The device
+      description: Filled in by the app. Its name as Windows shows it.
+    validations:
+      required: true
+  - type: textarea
+    id: share
+    attributes:
+      label: The share from SideStick
+      description: "The app put it on your clipboard: paste it here (Ctrl+V)."
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+      description: Which LEDs it has, the maker's own app if you use one… Empty is fine.
+  - type: input
+    id: version
+    attributes:
+      label: SideStick version
+      description: Filled in by the app.

@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/game-detect", "crates/input", "crates/output", "crates/gui", "crates/doctor", "crates/app", "crates/probe", "crates/sign", "addons/msfs"]
+
+[workspace.package]
+version = "0.9.0"
+edition = "2024"
+license = "GPL-3.0-only"
+# The app's links are made from it (`sidestick_gui::addon_words::RELEASES`, `led_share_words::ISSUES`).
+repository = "https://github.com/sidestick-gremlin/sidestick"
+publish = false
+
+[workspace.dependencies]
+sidestick-core = { path = "crates/core" }
+sidestick-game-detect = { path = "crates/game-detect" }
+sidestick-input = { path = "crates/input" }
+sidestick-output = { path = "crates/output" }
+sidestick-gui = { path = "crates/gui" }
+sidestick-doctor = { path = "crates/doctor" }
+
+[workspace.lints.rust]
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

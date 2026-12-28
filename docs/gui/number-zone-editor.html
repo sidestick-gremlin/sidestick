@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick number zone editor sketch</title>
+<!-- The number zone editor, validated. A zone on a game number (airspeed,
+     altitude, flaps: an add-on's [[number]], IDEAS.md "The MSFS add-on, its first step" point 6). The picks:
+     (1) the zone panel as built (zone-editor.html, built differently: centered, floating, the shade), reused;
+     (2a) typed fields, no bar: a number has no bounds to draw a travel on; (3) the let-go margin in "Advanced", the
+     add-on's default faint; (4) no "Edge here" (no "use the current value" while flying); (5a) the wrong unit (Z13)
+     in C13's orange, "Use km/h" keeps the numbers and takes the new unit (no conversion: it would be game-specific);
+     (6) game-agnostic: the number's name, unit, its shown word and the default margin all come from the add-on.
+     Works: the cases, the fields (the stack's line and the result follow), Advanced, the sim's number slider (the
+     zone lights, with its let-go margin), "Use km/h". Colors from style.html. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #b4b2a9;
+          --faint: #888780; --line: #444441; --selected: #504f4b; --hint: #85b7eb; --orange: #ff9500;
+          --zone: #22b8cf; --ok: #4cb05a; --addon: #e08a3c; --radius: 6px; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 12.5px/1.6 system-ui, sans-serif; }
+  .page { max-width: 1000px; }
+  h1 { font-size: 18px; margin: 0 0 4px; font-weight: 600; }
+  .lede { color: var(--muted); margin: 0 0 12px; max-width: 900px; }
+  .cases { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 12px 3px; background: var(--card);
+         color: var(--text); font: inherit; cursor: pointer; white-space: nowrap; }
+  .btn:hover { border-color: var(--text); }
+  .btn.sug { border-color: var(--muted); background: #3a3936; }
+  .btn.on { background: var(--selected); border-color: var(--muted); }
+  .btn:disabled { color: var(--faint); cursor: default; border-color: var(--line); }
+
+  .gui { position: relative; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+         min-height: 470px; overflow: hidden; }
+  .crumb { border-left: 3px solid var(--addon); padding: 3px 10px; margin-bottom: 10px; color: var(--muted); }
+  .cols { display: grid; grid-template-columns: 170px 210px 1fr; gap: 10px; }
+  .label { color: var(--faint); font-size: 11px; margin: 0 0 4px; }
+  .dev { border: 1px solid var(--line); border-radius: var(--radius); padding: 5px 9px; background: var(--card); margin-bottom: 6px; color: var(--muted); }
+  .dev.sel { border-color: var(--addon); color: var(--text); }
+  .dev .sub { font-size: 11px; color: var(--faint); }
+  .box { border: 1px solid var(--line); border-top: 2px solid var(--addon); border-radius: var(--radius); padding: 6px; background: var(--panel); }
+  .in { display: flex; padding: 3px 7px; border-radius: var(--radius); color: var(--muted); }
+  .in.sel { background: var(--selected); color: var(--text); }
+  .in .v { margin-left: auto; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .in.sel .v { color: var(--muted); }
+  .out { font-weight: 600; padding: 2px 4px 6px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+  .out .faint { font-weight: 400; }
+  .zonebox { position: relative; margin: 6px 0 6px 4px; padding: 4px 8px 4px 10px; border-left: 2px solid var(--line); border-radius: 2px; }
+  .zonebox.lit { border-left-color: var(--zone); }
+  .zline { display: flex; align-items: center; gap: 8px; }
+  .zline .zn { font-weight: 600; }
+  .zline .rng { color: var(--zone); font-variant-numeric: tabular-nums; }
+  .zline .dot { width: 8px; height: 8px; border-radius: 4px; background: var(--line); flex: none; }
+  .zonebox.lit .dot { background: var(--zone); box-shadow: 0 0 6px var(--zone); }
+  .zline .tag { font-size: 11px; color: var(--faint); border: 1px solid var(--line); border-radius: 10px; padding: 0 7px; }
+  .act { padding-left: 16px; font-size: 12px; color: var(--muted); }
+  .add { color: var(--faint); font-size: 12px; padding-left: 16px; }
+  .wrong { color: var(--orange) !important; }
+  .tri { display: inline-block; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent;
+         border-bottom: 12px solid var(--orange); position: relative; vertical-align: -1px; flex: none; }
+  .tri::after { content: "!"; position: absolute; left: -2px; top: 0; font-size: 9px; font-weight: 700; color: var(--bg); line-height: 12px; }
+
+  .shade { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+  .zonebox.bright { position: relative; z-index: 2; background: var(--panel); }
+  .panelz { position: absolute; z-index: 3; left: 14px; top: 44px; width: 372px;
+            background: var(--card); border: 0.5px solid var(--muted); border-radius: var(--radius); padding: 14px 16px; }
+  .ctx { color: var(--muted); margin-bottom: 6px; }
+  .frow { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+  .frow .k { color: var(--faint); width: 52px; }
+  input[type=text] { width: 76px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+         color: var(--text); font: inherit; padding: 2px 7px; font-variant-numeric: tabular-nums; }
+  input[type=text]:focus { outline: none; border-color: var(--hint); }
+  input.name { width: 150px; }
+  input::placeholder { color: var(--faint); }
+  .unit { color: var(--muted); }
+  .result { margin: 8px 0 4px; padding: 6px 10px; background: var(--panel); border-radius: var(--radius); color: var(--muted); }
+  .result b { color: var(--text); font-weight: 500; }
+  .notice { border: 1px solid var(--orange); border-radius: var(--radius); padding: 7px 10px; margin: 6px 0 8px; background: var(--card); }
+  .notice .t { color: var(--orange); font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .notice .d { color: var(--muted); margin: 2px 0 6px; }
+  .note { color: var(--faint); font-size: 12px; }
+  .sep { border-top: 1px solid var(--line); margin: 10px 0 8px; }
+  .rowb { display: flex; gap: 8px; align-items: center; }
+  .sp { flex: 1; }
+  .adv { margin: 4px 0 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius); }
+
+  .sim { margin-top: 14px; display: flex; gap: 12px; align-items: center; color: var(--muted); flex-wrap: wrap; }
+  .sim input[type=range] { width: 320px; accent-color: var(--addon); }
+  .sim .val { font-variant-numeric: tabular-nums; color: var(--text); min-width: 110px; }
+  .notes { margin-top: 18px; color: var(--muted); max-width: 900px; }
+  .notes li { margin: 3px 0; }
+  .notes b { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Number zone editor <span class="note">validated</span></h1>
+<p class="lede">A zone on a game number (airspeed, altitude, flaps) from an add-on: the zone panel as built, its range
+  typed in the number's unit, no bar. Pick a case, type in the fields, open Advanced, move the sim's number below.</p>
+
+<div class="cases" id="cases"></div>
+
+<div class="gui" id="gui">
+  <div class="crumb">Actions · <b style="color:var(--text)">MSFS</b> · Default</div>
+  <div class="cols">
+    <div>
+      <div class="label">Devices</div>
+      <div class="dev">VPC Throttle<div class="sub">8 axes · 60 buttons</div></div>
+      <div class="dev">VPC Stick<div class="sub">5 axes · 30 buttons</div></div>
+      <div class="dev sel" id="addoncard">MSFS<div class="sub" id="addonsub">connected · 4 numbers</div></div>
+    </div>
+    <div>
+      <div class="label">Inputs</div>
+      <div class="box" id="inputs"></div>
+    </div>
+    <div>
+      <div class="label">Stack</div>
+      <div class="box" id="stack"></div>
+    </div>
+  </div>
+  <div class="shade" id="shade"></div>
+  <div class="panelz" id="panel"></div>
+</div>
+
+<div class="sim"><span>The sim's</span><b id="simname" style="color:var(--text)">Airspeed</b>
+  <input type="range" id="sim"><span class="val" id="simval"></span><span class="note" id="simstate"></span></div>
+
+<ul class="notes">
+  <li><b>In the stack</b>, a number zone is one line (no bar): its name, its range in words, its dot lit while on.
+    Its actions under it, "+ Add to zone" as on an axis's zone. Double-click the line: the panel.</li>
+  <li><b>The input's line</b> shows the number live while On ("232 kt"), what the GUI left for this step.</li>
+  <li><b>The panel</b> is the zone panel as built: the context line, Name with "used by", the range (here two fields),
+    then Conditions, Advanced and Done. <b>No "Edge here"</b> on a number.</li>
+  <li><b>The range</b>: "Above" and "Under", either one left empty, both for a band. On from the typed value
+    (250 is above), off again past it by the let-go margin. Whole numbers or decimals as the add-on's number allows
+    (flaps: whole notches).</li>
+  <li><b>Advanced</b> holds the let-go margin: the add-on's default faint in the field, a typed one the zone's own
+    (empty again: back to the add-on's).</li>
+  <li><b>The wrong unit (Z13)</b>: the zone is off, its line and the unit orange with the triangle, as a name the add-on
+    doesn't have (C13). "Use km/h" keeps the numbers and takes the add-on's unit: the user checks them.</li>
+  <li><b>No add-on on this PC</b>: the unit as the profile saved it, "not checked" in gray (C13's words), the margin
+    unknown (0 unless typed).</li>
+  <li><b>Game-agnostic</b>: the number's name, its unit, the unit's shown word ("kt") and the default margin come from
+    the add-on; nothing here is MSFS's own.</li>
+  <li><b>A new zone</b> ("+ Add → Zone" on a number's stack) opens this panel at once, "Above" focused and empty.</li>
+</ul>
+</div>
+
+<script>
+// The add-on's numbers, as its addon.toml says them (unit = the stable word, shown = its translation).
+const NUMBERS = {
+  airspeed: { name: "Airspeed", unit: "knots", shown: "kt", margin: 5, whole: false, live: 232, min: 0, max: 400 },
+  flaps: { name: "Flaps", unit: "notch", shown: "notch", shownMany: "notches", margin: 0, whole: true, live: 0, min: 0, max: 4 },
+  altitude: { name: "Altitude", unit: "feet", shown: "ft", margin: 50, whole: false, live: 3480, min: -300, max: 12000 },
+  vs: { name: "Vertical speed", unit: "feet-per-minute", shown: "ft/min", margin: 100, whole: false, live: -320, min: -3000, max: 3000 },
+};
+const KMH = { unit: "km-per-hour", shown: "km/h" };
+
+const CASES = [
+  { id: "above", label: "Above 250 kt", num: "airspeed", name: "Fast", low: "250", high: "", act: "LED 2 · red" },
+  { id: "under", label: "Under 250 kt", num: "airspeed", name: "Slow", low: "", high: "250", act: "LED 2 · green" },
+  { id: "band", label: "A band, 120.5 to 140 kt", num: "airspeed", name: "Approach", low: "120.5", high: "140", act: "LED 3 · amber" },
+  { id: "flaps", label: "Flaps, whole notches", num: "flaps", name: "Flaps out", low: "1", high: "", act: "LED 4 · green" },
+  { id: "vs", label: "Vertical speed under −500 ft/min", num: "vs", name: "Sinking", low: "", high: "-500", act: "LED 5 · orange" },
+  { id: "wrong", label: "Wrong unit (Z13)", num: "airspeed", name: "Fast", low: "250", high: "", act: "LED 2 · red", wrong: true },
+  { id: "missing", label: "No add-on on this PC", num: "airspeed", name: "Fast", low: "250", high: "", act: "LED 2 · red", missing: true },
+  { id: "new", label: "A new zone", num: "altitude", name: "Zone 1", low: "", high: "", act: null, fresh: true },
+];
+
+let c, z, num, simValue, isOn = false, advOpen = false, panelOpen = true;
+
+function fmt(x) {
+  if (x === null || x === undefined || Number.isNaN(x)) return "";
+  const r = Math.round(x * 10) / 10;
+  return (r < 0 ? "−" : "") + Math.abs(r).toLocaleString("en-US", { maximumFractionDigits: 1 });
+}
+function parse(s) {
+  if (s === undefined || s === null) return null;
+  s = String(s).trim().replace("−", "-").replace(/,/g, "");
+  if (s === "") return null;
+  const v = Number(s);
+  return Number.isFinite(v) ? v : NaN;
+}
+function unitWord(v) {
+  if (z.unitNow !== num.unit && z.unitNow === KMH.unit) return KMH.shown;
+  if (num.shownMany && v !== null && Math.abs(v) !== 1) return num.shownMany;
+  return z.shownTyped;
+}
+function margin() {
+  const own = parse(z.margin);
+  if (own !== null && !Number.isNaN(own)) return own;
+  return z.missing ? 0 : num.margin;
+}
+// The unit the add-on reads the number in now, its shown word.
+function addonShown(v) {
+  if (z.addonUnit === KMH.unit) return KMH.shown;
+  return num.shownMany && Math.abs(v) !== 1 ? num.shownMany : num.shown;
+}
+function wrongUnit() { return !z.missing && z.unitNow !== z.addonUnit; }
+
+// The range in words: "above 250 kt", "under 250 kt", "120.5 … 140 kt".
+function rangeWords() {
+  const lo = parse(z.low), hi = parse(z.high);
+  if (Number.isNaN(lo) || Number.isNaN(hi)) return "not a number";
+  if (lo === null && hi === null) return "no range yet";
+  if (lo !== null && hi !== null) return `${fmt(lo)} … ${fmt(hi)} ${unitWord(hi)}`;
+  if (lo !== null) return `above ${fmt(lo)} ${unitWord(lo)}`;
+  return `under ${fmt(hi)} ${unitWord(hi)}`;
+}
+
+function resultLine() {
+  if (wrongUnit()) return `<span class="wrong">Off: typed in ${z.shownTyped}, the add-on reads ${num.name} in ${KMH.shown}.</span>`;
+  const lo = parse(z.low), hi = parse(z.high), m = margin();
+  if (Number.isNaN(lo) || Number.isNaN(hi)) return `<span class="wrong">Type a number.</span>`;
+  if (lo === null && hi === null) return "Type at least one end. Off until then.";
+  if (lo !== null && hi !== null && lo > hi) return `<span class="wrong">"Above" is over "Under": never on.</span>`;
+  const u = (v) => `${fmt(v)} ${unitWord(v)}`;
+  if (lo !== null && hi !== null)
+    return `On from <b>${u(lo)}</b> to <b>${u(hi)}</b>. Off again below ${u(lo - m)} or above ${u(hi + m)}.`;
+  if (lo !== null) return `On from <b>${u(lo)}</b> up. Off again below ${u(lo - m)}.`;
+  return `On from <b>${u(hi)}</b> down. Off again above ${u(hi + m)}.`;
+}
+
+// The engine's rule: on inside the range; once on, off only past it by the margin.
+function step() {
+  if (wrongUnit() || z.missing) { isOn = false; return; }
+  const lo = parse(z.low), hi = parse(z.high), m = margin(), v = simValue;
+  if (lo === null && hi === null || Number.isNaN(lo) || Number.isNaN(hi)) { isOn = false; return; }
+  const inside = (lo === null || v >= lo) && (hi === null || v <= hi);
+  const held = (lo === null || v >= lo - m) && (hi === null || v <= hi + m);
+  isOn = isOn ? held : inside;
+}
+
+function renderCases() {
+  const el = document.getElementById("cases");
+  el.innerHTML = "";
+  for (const k of CASES) {
+    const b = document.createElement("button");
+    b.className = "btn" + (k.id === c.id ? " on" : "");
+    b.textContent = k.label;
+    b.onclick = () => load(k.id);
+    el.appendChild(b);
+  }
+}
+
+function renderInputs() {
+  const el = document.getElementById("inputs");
+  el.innerHTML = "";
+  for (const [key, n] of Object.entries(NUMBERS)) {
+    const d = document.createElement("div");
+    d.className = "in" + (key === c.num ? " sel" : "");
+    let v;
+    if (z.missing) v = "";
+    else if (key === c.num) v = `${fmt(simValue)} ${addonShown(simValue)}`;
+    else v = `${fmt(n.live)} ${n.shownMany && n.live !== 1 ? n.shownMany : n.shown}`;
+    d.innerHTML = `<span>${n.name}</span><span class="v">${v}</span>`;
+    el.appendChild(d);
+  }
+  document.getElementById("addonsub").textContent = z.missing ? "not installed" : "connected · 4 numbers";
+}
+
+function zoneLine(bright) {
+  const wrong = wrongUnit();
+  const tag = z.missing ? `<span class="tag">not checked</span>` : "";
+  const sign = wrong ? `<span class="tri"></span>` : `<span class="dot"></span>`;
+  const rw = rangeWords();
+  return `<div class="zonebox${isOn ? " lit" : ""}${bright ? " bright" : ""}" id="zonebox">
+    <div class="zline">${sign}<span class="zn">${z.name || "Zone"}</span>
+      <span class="rng${wrong ? " wrong" : ""}">${rw}</span>${tag}</div>
+    ${z.act ? `<div class="act">${z.act}</div>` : ""}
+    <div class="add">+ Add to zone</div></div>`;
+}
+
+function renderStack() {
+  const el = document.getElementById("stack");
+  el.innerHTML = `<div class="out">${num.name} <span style="color:var(--faint);font-weight:400">· MSFS</span></div>
+    ${zoneLine(panelOpen)}
+    <div class="add" style="padding-left:4px">+ Add ⌄</div>`;
+  el.querySelector("#zonebox").ondblclick = () => { panelOpen = true; render(); };
+}
+
+function renderPanel() {
+  const p = document.getElementById("panel"), s = document.getElementById("shade");
+  p.style.display = s.style.display = panelOpen ? "" : "none";
+  if (!panelOpen) return;
+  const wrong = wrongUnit();
+  const uLow = unitWord(parse(z.low)), uHigh = unitWord(parse(z.high));
+  const unitCls = wrong ? "unit wrong" : "unit";
+  const ctx = z.missing
+    ? `Zone · MSFS ${num.name} · in ${z.shownTyped} <span class="note">· not checked: no MSFS add-on on this PC</span>`
+    : `Zone · MSFS ${num.name} · in ${wrong ? `<span class="wrong">${z.shownTyped}</span>` : z.shownTyped}`;
+  const notice = wrong ? `<div class="notice"><div class="t"><span class="tri"></span>${num.name} now reads in ${KMH.shown}</div>
+      <div class="d">This zone was typed in ${z.shownTyped}: off until it uses ${KMH.shown}. Its numbers are kept: check them.</div>
+      <div class="rowb"><span class="sp"></span><button class="btn sug" id="usekmh">Use ${KMH.shown}</button></div></div>` : "";
+  const ph = z.missing ? "unknown: 0" : `${fmt(num.margin)}, the add-on's`;
+  p.innerHTML = `
+    <div class="ctx">${ctx}</div>
+    <div class="frow"><span class="k">Name</span><input type="text" class="name" id="fname" value="${z.name}">
+      <span class="note">· used by 1 condition</span></div>
+    ${notice}
+    <div class="frow"><span class="k">Above</span><input type="text" id="flow" value="${z.low}"><span class="${unitCls}">${uLow}</span></div>
+    <div class="frow"><span class="k">Under</span><input type="text" id="fhigh" value="${z.high}"><span class="${unitCls}">${uHigh}</span>
+      <span class="note">either one empty: no end there</span></div>
+    <div class="result" id="result">${resultLine()}</div>
+    ${advOpen ? `<div class="adv"><div class="frow" style="margin:0"><span>Lets go</span>
+      <input type="text" id="fmargin" style="width:120px" value="${z.margin}" placeholder="${ph}"><span class="${unitCls}">${unitWord(margin())}</span>
+      <span class="note">past its end</span></div></div>` : ""}
+    <div class="sep"></div>
+    <div class="rowb"><button class="btn">Conditions</button><button class="btn${advOpen ? " on" : ""}" id="advanced">Advanced</button>
+      <span class="sp"></span><button class="btn" id="done">Done</button></div>`;
+  const bind = (id, key) => {
+    const f = document.getElementById(id);
+    if (!f) return;
+    f.oninput = () => { z[key] = f.value; step(); renderLive(); };
+  };
+  bind("fname", "name"); bind("flow", "low"); bind("fhigh", "high"); bind("fmargin", "margin");
+  document.getElementById("advanced").onclick = () => { advOpen = !advOpen; render(); };
+  document.getElementById("done").onclick = () => { panelOpen = false; render(); };
+  const k = document.getElementById("usekmh");
+  if (k) k.onclick = () => { z.unitNow = KMH.unit; z.addonUnit = KMH.unit; z.shownTyped = KMH.shown; render(); };
+  if (z.fresh && !z.focused) { z.focused = true; setTimeout(() => document.getElementById("flow").focus(), 0); }
+}
+
+// Typing updates the line, the result and the units without redrawing the fields (keeps the caret).
+function renderLive() {
+  renderInputs();
+  renderStack();
+  const r = document.getElementById("result");
+  if (r) r.innerHTML = resultLine();
+  renderSim();
+}
+
+function renderSim() {
+  const wrong = wrongUnit();
+  document.getElementById("simname").textContent = num.name;
+  document.getElementById("simval").textContent = z.missing ? "not running" : `${fmt(simValue)} ${addonShown(simValue)}`;
+  document.getElementById("simstate").innerHTML = wrong || z.missing ? "the zone stays off"
+    : isOn ? `<span style="color:var(--zone)">zone on</span>` : "zone off";
+}
+
+function render() { renderCases(); renderInputs(); renderStack(); renderPanel(); renderSim(); }
+
+function load(id) {
+  c = CASES.find((k) => k.id === id);
+  num = NUMBERS[c.num];
+  z = { name: c.name, low: c.low, high: c.high, margin: "", act: c.act, missing: !!c.missing, fresh: !!c.fresh,
+        unitNow: num.unit, addonUnit: c.wrong ? KMH.unit : num.unit, shownTyped: num.shown };
+  advOpen = false; panelOpen = true; isOn = false;
+  const r = document.getElementById("sim");
+  r.min = num.min; r.max = num.max; r.step = num.whole ? 1 : (num.max - num.min > 1000 ? 10 : 0.5);
+  simValue = c.wrong ? 431 : num.live; // the sim in km/h for the wrong unit
+  if (c.wrong) { r.min = 0; r.max = 740; }
+  r.value = simValue;
+  step();
+  render();
+}
+
+document.getElementById("sim").oninput = (e) => { simValue = Number(e.target.value); step(); renderLive(); };
+document.getElementById("shade").onclick = () => {}; // a form: a click beside does nothing (DESIGN.md "Dialogs and the keys")
+load("above");
+</script>
+</body>
+</html>

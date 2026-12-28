@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick: the Game states tab on the actions page</title>
+<!-- Validated: Used for as one-line entries, a pen and a bin, each edited in the
+     conditions editor (IDEAS.md point 4); the editor a floating panel as the others, so Close, not
+     "← Profile". IDEAS.md "The game state layer", point 6. The rule: the tab
+     works as the mode tree does (a lens, Edit / Copy / New, the layer's color line), the editor as the mode tree
+     editor; nothing new to learn. Colors from style.html. Works: the two tabs, a config picked, the editor. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --grayed: #6a6964; --line: #444441; --ok: #4cb05a; --hint: #85b7eb; --selected: #504f4b;
+          --red: #ff2d2d; --orange: #ff9500; --radius: 6px; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.55 system-ui, sans-serif; }
+  .page { max-width: 980px; }
+  h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; }
+  h2 { font-size: 15px; margin: 26px 0 10px; font-weight: 600; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  .lede { color: var(--muted); margin: 0 0 6px; max-width: 860px; }
+  .win { background: var(--panel); border-radius: 10px; padding: 14px; }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 10px; background: var(--card); color: var(--text); font: inherit; cursor: pointer; }
+  .btn.sug { border-color: var(--hint); color: var(--hint); }
+  .loc { border-left: 3px solid var(--dev); padding: 3px 10px; margin: 12px 0; color: var(--muted); }
+  .cols { display: grid; grid-template-columns: 190px minmax(0,1fr) minmax(0,1.1fr); gap: 12px; }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+  .tab { padding: 3px 9px; color: var(--faint); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tab.on { color: var(--text); border-bottom-color: var(--hint); }
+  .gear { margin-left: auto; color: var(--faint); cursor: pointer; padding: 3px 4px; }
+  .md { padding: 1px 7px; border-radius: var(--radius); border: 1px solid transparent; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+  .row { line-height: 2.1; }
+  .sumr { color: var(--faint); font-size: 11px; margin: -6px 0 2px 22px; line-height: 1.4; }
+  .live { color: var(--ok); font-size: 11px; margin-left: 4px; }
+  .devs { color: var(--faint); margin: 14px 0 4px; }
+  .dev { border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 8px; color: var(--muted); margin-bottom: 6px; }
+  .dev.sel { border-color: var(--dev); color: var(--dev); background: color-mix(in srgb, var(--dev) 10%, transparent); }
+  .list { border: 1px solid var(--line); border-top: 2px solid var(--dev); padding: 6px; }
+  .in { padding: 4px 6px; border-radius: var(--radius); border: 1px solid transparent; }
+  .in.inh { color: var(--grayed); }
+  .in.sel { border-color: var(--dev); }
+  .stack { border: 1px solid var(--line); border-top: 2px solid var(--dev); }
+  .layer { height: 3px; margin-top: 3px; }
+  .sbody { padding: 8px 10px; line-height: 1.8; }
+  .sbody.inh { color: var(--grayed); position: relative; }
+  .hover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+           background: rgba(38,37,35,.82); backdrop-filter: blur(2px); color: var(--muted); font-size: 12px; }
+  .note { color: var(--faint); font-size: 12px; margin-top: 8px; }
+  /* the editor */
+  .ed { display: grid; grid-template-columns: 260px minmax(0,1fr); gap: 16px; }
+  .cfg { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 6px; background: var(--card); cursor: grab; }
+  .cfg.sel { border-color: var(--c); }
+  .cfg .rank { color: var(--faint); width: 14px; }
+  .side { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; line-height: 1.9; }
+  /* Used for: one line per entry, the pen on the right */
+  .entry { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: var(--radius); background: var(--panel); margin-bottom: 4px; }
+  .pen { margin-left: auto; color: var(--faint); cursor: pointer; padding: 0 4px; }
+  .pen:hover { color: var(--text); }
+  .lnk { color: var(--hint); cursor: pointer; }
+  /* the conditions editor, as built (crates/gui/src/conditions_editor.rs, its words in i18n/en.toml) */
+  .edwrap { position: relative; }
+  .dim { position: absolute; inset: 0; background: rgba(0,0,0,.45); border-radius: 10px; }
+  .cond { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 470px; background: #2c2c2a; border: 1px solid #5f5e5a; border-radius: var(--radius); padding: 12px; line-height: 1.6; }
+  .crow { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 0.5px solid var(--line); }
+  .crow .bar { width: 3px; height: 20px; }
+  .menu { position: absolute; background: #2c2c2a; border: 1px solid #5f5e5a; border-radius: var(--radius); padding: 4px 0; z-index: 5; min-width: 150px; }
+  .menu div { padding: 2px 12px; cursor: pointer; white-space: nowrap; }
+  .menu div:hover { background: var(--selected); }
+  .menu .head { color: var(--faint); cursor: default; font-size: 12px; }
+  .menu .head:hover { background: none; }
+</style>
+</head>
+<body><div class="page">
+<h1>The Game states tab on the actions page</h1>
+<p class="lede"><b>Used for is a list of entries</b>, each edited in the conditions editor (IDEAS.md "The game state layer", point 4,
+  built). The rest (point 6): <b>the tab works as the mode tree does</b>, a config picked
+  is a lens (that config over Default), an input it doesn't change shows Default's stack grayed, the hover brings Edit /
+  Copy / New, the stack's color line says its layer. The example is MSFS: a twin piston, twin turboprop
+  and single turboprop, the case that made rows. Click the tabs and the configs.</p>
+
+<h2>The actions page, Off</h2>
+<div class="win" id="page"></div>
+<p class="lede" style="margin-top:8px">Under each config, <b>its first entry</b>, the others counted ("+1 more"); all of them
+  in the tooltip and the editor.</p>
+
+<h2>The gear: the Game states editor</h2>
+<p class="lede">A floating panel over the actions page, as the other editors (Close). Flat: <b>the order is the
+  priority</b>, the top wins when two match; drag to reorder. The side panel is a mode's, plus <b>Used for</b>: <b>one line
+  per entry, its values only</b> ("Airplane 2 piston"), the pen and the bin on the right. <b>The config is used when any entry
+  matches.</b> Click a pen, or "+ Add…".</p>
+<div class="win edwrap" id="editor"></div>
+
+<h2>The pen: the conditions editor, as built</h2>
+<p class="lede"><b>The same editor as a stack's conditions</b>, its rows, "+ Condition" and "Now", over the darkened
+  Game states editor. <b>An entry matches when all its conditions are true.</b> What it leaves out here, because an
+  entry can't hold it (the file's <code>used_for</code>): the <b>all / any</b> switch (always all), <b>Invert</b>, <b>+ Light</b>
+  and Ctrl + press. "+ Condition" lists only the add-on's states, one value per state (a state already in the entry is
+  gone from the menu). Done with no condition left: the entry is removed. While Off the add-on is parked, so every row
+  reads false.</p>
+
+<h2>Elsewhere</h2>
+<p class="lede"><b>Home's status line</b>, while On: the active config beside the modes, in its color ("Combat ·
+  <span style="color:#2fb39a">Twins</span>"). <b>The session log</b>: a line on each change, as a mode switch, naming
+  the entry that matched. <b>A condition</b> "Twins is active": the "mode is active" condition, the configs listed under
+  the modes.</p>
+</div>
+<script>
+const DEF = { name: 'Default', c: '#888780' };
+// The MSFS add-on's states (addons/msfs/addon.toml); an entry's values read in this order.
+const STATES = [
+  { key: 'category', name: 'Aircraft category', values: ['airplane', 'helicopter', 'other'] },
+  { key: 'engine-count', name: 'Engine count', values: ['0', '1', '2', '3', '4', 'more'] },
+  { key: 'engine-type', name: 'Engine type', values: ['piston', 'turboprop', 'jet', 'helicopter', 'none', 'other'] },
+  { key: 'parking-brake', name: 'Parking brake', values: ['off', 'on'] },
+  { key: 'autopilot', name: 'Autopilot', values: ['off', 'on'] },
+];
+const st = k => STATES.find(s => s.key === k);
+const ord = k => STATES.findIndex(s => s.key === k);
+const cap = v => v.charAt(0).toUpperCase() + v.slice(1);
+const ADDON = '#7F77DD';
+const CFG = [
+  { name: 'Twins', c: '#2fb39a', inputs: ['Z twist', 'Button 5'],
+    rows: [ [['category', 'airplane'], ['engine-type', 'piston'], ['engine-count', '2']],
+            [['category', 'airplane'], ['engine-type', 'turboprop'], ['engine-count', '2']] ] },
+  { name: 'Single turboprop', c: '#d4a23c', inputs: ['Y axis'],
+    rows: [ [['category', 'airplane'], ['engine-type', 'turboprop'], ['engine-count', '1']] ] },
+  { name: 'Jets', c: '#c46ad8', inputs: ['X axis', 'Y axis'],
+    rows: [ [['engine-type', 'jet']] ] },
+  { name: 'Helicopters', c: '#5b8def', inputs: ['Hat 1', 'Z twist'],
+    rows: [ [['category', 'helicopter']] ] },
+];
+const MODES = [ { name: 'Default', c: '#888780', d: 0 }, { name: 'Flight', c: '#d4537e', d: 1 }, { name: 'Combat', c: '#22b8cf', d: 1 }, { name: 'Missile', c: '#c9a227', d: 2 } ];
+const INPUTS = ['X axis', 'Y axis', 'Z twist', 'Hat 1', 'Button 5'];
+const DEV = '#d85a30';
+let tab = 'states', pickedCfg = 0, pickedMode = 2, edSel = 0;
+
+// An entry in one line: its values only, in the states' order.
+const entryText = r => cap([...r].sort((x, y) => ord(x[0]) - ord(y[0])).map(([, v]) => v).join(' '));
+function summary(g) {
+  if (!g.rows.length) return 'Used for nothing yet';
+  return entryText(g.rows[0]) + (g.rows.length > 1 ? ' +' + (g.rows.length - 1) + ' more' : '');
+}
+const fullTip = g => g.rows.map(entryText).join('\nor ');
+
+function page() {
+  const cfg = CFG[pickedCfg];
+  const layer = tab === 'states' ? cfg : MODES[pickedMode];
+  let left = '<div class="tabs"><span class="tab ' + (tab === 'modes' ? 'on' : '') + '" onclick="tab=\'modes\';draw()">Modes</span>'
+    + '<span class="tab ' + (tab === 'states' ? 'on' : '') + '" onclick="tab=\'states\';draw()">Game states</span>'
+    + '<span class="gear" title="' + (tab === 'states' ? 'Edit the game states' : 'Edit the modes') + '">⚙</span></div>';
+  if (tab === 'modes') {
+    left += '<div class="row">' + MODES.map((m, i) => '<div style="padding-left:' + (m.d * 14) + 'px"><span class="md" onclick="pickedMode=' + i + ';draw()" style="'
+      + (i === pickedMode ? 'border-color:' + m.c + ';color:' + m.c + ';background:color-mix(in srgb,' + m.c + ' 12%,transparent)' : '')
+      + '"><span class="dot" style="background:' + m.c + '"></span>' + m.name + '</span></div>').join('') + '</div>';
+  } else {
+    left += '<div class="row">' + CFG.map((g, i) => '<div><span class="md" title="' + fullTip(g) + '" onclick="pickedCfg=' + i + ';draw()" style="'
+      + (i === pickedCfg ? 'border-color:' + g.c + ';color:' + g.c + ';background:color-mix(in srgb,' + g.c + ' 12%,transparent)' : '')
+      + '"><span class="dot" style="background:' + g.c + '"></span>' + g.name + '</span></div><div class="sumr">' + summary(g) + '</div>').join('')
+      + '</div><div class="note">Top wins when two match</div>';
+  }
+  left += '<div class="devs">Devices</div><div class="dev sel">RIGHT WarBRD</div><div class="dev">VMAX Throttle</div>';
+  const own = tab === 'states' ? cfg.inputs : (pickedMode === 0 ? INPUTS : ['Z twist', 'Button 5']);
+  const sel = 'Z twist';
+  const inputs = '<div class="list">' + INPUTS.map(n => '<div class="in ' + (own.includes(n) ? '' : 'inh') + (n === sel ? ' sel' : '') + '">' + n + '</div>').join('')
+    + '</div><div class="note">Grayed: from Default, this ' + (tab === 'states' ? 'config' : 'mode') + ' doesn\'t change it.</div>';
+  const mine = own.includes(sel);
+  const body = '<b>vJoy 1 Rz</b><div style="padding-left:10px">curve "' + (mine ? 'precision' : 'default') + '"</div><b>vJoy 1 buttons</b><div style="padding-left:10px">b10 below 10 %</div>';
+  const stack = '<div class="stack"><div class="layer" style="background:' + (mine ? layer.c : DEF.c) + '"></div><div class="sbody ' + (mine ? '' : 'inh') + '">' + body
+    + (mine ? '' : '<div class="hover">This stack comes from Default, another layer. What do you want to do?<div style="display:flex;gap:6px"><button class="btn">Edit</button><button class="btn">Copy</button><button class="btn">New</button></div></div>')
+    + '</div></div><div class="note">' + (mine ? 'Its color line: ' + layer.name + '.' : 'Copy: the override (Default\'s stack copied into ' + layer.name + ').') + '</div>';
+  document.getElementById('page').innerHTML =
+    '<div style="display:flex;gap:8px;align-items:center"><button class="btn">← Profile</button><span style="margin-left:auto;color:var(--faint)">Off</span></div>'
+    + '<div class="loc" style="--dev:' + DEV + '"><span style="color:' + layer.c + '">' + layer.name + '</span> › <span style="color:' + DEV + '">RIGHT WarBRD</span> › Z twist</div>'
+    + '<div class="cols" style="--dev:' + DEV + '"><div>' + left + '</div><div>' + inputs + '</div><div>' + stack + '</div></div>';
+}
+
+// The conditions editor on an entry: a draft, nothing kept before Done (as built).
+let editing = { r: 1, draft: null }, menuOpen = false;
+function openEntry(r) { const g = CFG[edSel]; editing = { r, draft: r < g.rows.length ? g.rows[r].map(x => [...x]) : [] }; menuOpen = false; draw(); }
+function addCond(k, v) { editing.draft.push([k, v]); menuOpen = false; draw(); }
+function delCond(i) { editing.draft.splice(i, 1); draw(); }
+function done() {
+  const g = CFG[edSel];
+  if (editing.draft.length) { if (editing.r < g.rows.length) g.rows[editing.r] = editing.draft; else g.rows.push(editing.draft); }
+  else if (editing.r < g.rows.length) g.rows.splice(editing.r, 1);
+  editing = null; draw();
+}
+
+function condEditor(g) {
+  const d = editing.draft;
+  const rows = d.map(([k, v], i) => '<div class="crow"><span class="bar" style="background:' + ADDON + '"></span>'
+    + '<span style="color:var(--muted)">MSFS telemetry ·</span><span>' + st(k).name + ' is ' + v + '</span>'
+    + '<span style="margin-left:auto;color:var(--faint)">false</span>'
+    + '<span title="Delete" style="color:var(--faint);cursor:pointer;margin-left:14px" onclick="delCond(' + i + ')">🗑</span></div>').join('');
+  const used = d.map(([k]) => k);
+  const menu = !menuOpen ? '' : '<div class="menu" style="left:12px;bottom:58px"><div class="head">MSFS telemetry › States</div>'
+    + STATES.filter(s => !used.includes(s.key)).map(s => s.values.map(v => '<div onclick="addCond(\'' + s.key + '\',\'' + v + '\')">' + s.name + ' is ' + v + '</div>').join('')).join('')
+    + '</div>';
+  const how = d.length === 0 ? 'no conditions: always' : d.length === 1 ? 'it must be true' : 'all must be true';
+  return '<div class="dim"></div><div class="cond">'
+    + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><span style="font-weight:500">Conditions</span>'
+    + '<span style="color:var(--muted);font-size:12px">Used for · <span style="color:' + g.c + '">' + g.name + '</span></span></div>'
+    + rows
+    + '<div style="display:flex;align-items:center;gap:8px;margin-top:10px;position:relative">'
+    + '<button class="btn" onclick="menuOpen=!menuOpen;draw()">+ Condition</button>'
+    + '<span style="color:var(--faint);font-size:12px">Now: false (' + how + ')</span>'
+    + '<button class="btn" style="margin-left:auto" onclick="done()">Done</button></div>'
+    + (d.length === 0 ? '<div style="color:var(--faint);font-size:12px;margin-top:6px">Done with no condition: no entry.</div>' : '')
+    + menu + '</div>';
+}
+
+function editor() {
+  const g = CFG[edSel];
+  const list = CFG.map((x, i) => '<div class="cfg ' + (i === edSel ? 'sel' : '') + '" style="--c:' + x.c + '" onclick="edSel=' + i + ';editing=null;draw()"><span class="rank">' + (i + 1) + '</span><span class="dot" style="background:' + x.c + '"></span>' + x.name + '<span style="margin-left:auto;color:var(--faint)">⋮⋮</span></div>').join('')
+    + '<button class="btn">+ New game state</button>';
+  const entries = g.rows.map((r, i) => '<div class="entry" style="--c:' + g.c + '">' + entryText(r)
+    + '<span class="pen" title="Edit" onclick="openEntry(' + i + ')">✎</span>'
+    + '<span class="pen" style="margin-left:0" title="Delete" onclick="CFG[edSel].rows.splice(' + i + ',1);draw()">🗑</span></div>').join('');
+  const side = '<div style="font-weight:600;color:' + g.c + '">' + g.name + '</div>'
+    + '<div class="muted" style="color:var(--muted)">Changes ' + g.inputs.length + ' input' + (g.inputs.length > 1 ? 's' : '') + ' on 1 device</div>'
+    + '<div style="margin:8px 0 4px">Used for</div>'
+    + (entries || '<div class="note" style="margin:0 0 4px">Not used yet: the game never picks it.</div>')
+    + '<div style="margin-top:4px"><span class="lnk" onclick="openEntry(' + g.rows.length + ')">+ Add…</span></div>'
+    + '<div style="margin-top:12px;display:flex;gap:8px"><button class="btn">Rename</button><button class="btn">Color…</button></div>'
+    + '<div class="del" style="margin-top:8px">🗑 Delete…</div>';
+  document.getElementById('editor').innerHTML =
+    '<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><span style="color:var(--muted)">MSFS ›</span><b>Game states</b><button class="btn" style="margin-left:auto">Close</button></div>'
+    + '<div class="ed"><div>' + list + '</div><div class="side">' + side + '</div></div>'
+    + (editing ? condEditor(g) : '');
+}
+function draw() { page(); editor(); }
+editing = null; draw();
+</script>
+</body>
+</html>

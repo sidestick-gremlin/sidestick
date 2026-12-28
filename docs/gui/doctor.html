@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick doctor window sketch</title>
+<!-- Validated: the doctor's window (DESIGN.md "The doctor (Valentino)", point 5). Two layers: (1) the window, one clean line per check group, a status icon on its left, a button when
+     needed ("Fix" if red, "Review" if orange, "See" for notes); (2) that button opens a second layer over it with the
+     group's cards (outline and all), worst first. Off, over the darkened home. Two views: the window, then the same with HidHide's "Fix" open; a card layer closes with its X (the buttons work in
+     both). -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+  :root { --bg: #1f1e1c; --panel: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #888780; --sub: #b4b2a9;
+          --line: #444441; --red: #ff2d2d; --orange: #ff9500; --green: #22c55e; --blue: #2f8bff;
+          --warbrd: #7f77dd; --vmax: #1d9e75; --rudder: #d4537e; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.6 system-ui, sans-serif; }
+  .gui { position: relative; background: var(--panel); border-radius: 12px; padding: 14px; max-width: 980px; min-height: 640px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .btn { border: 0.5px solid var(--sub); border-radius: 6px; padding: 3px 12px; background: var(--panel); white-space: nowrap; cursor: pointer; }
+  .btn.quiet { border-color: var(--line); color: var(--sub); }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
+  .card { border: 0.5px solid var(--line); border-radius: 8px; padding: 10px; min-height: 90px; color: var(--sub); }
+  .status { position: absolute; left: 14px; right: 14px; bottom: 10px; border-top: 0.5px solid var(--line); padding-top: 8px; color: var(--sub); }
+  .steth { font-size: 18px; } .ok { color: var(--green); } .bad { color: var(--red); } .warn { color: var(--orange); }
+  .dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.55); border-radius: 12px; z-index: 1; }
+  .status .anchor { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 0 6px;
+                    background: var(--panel); border: 1px solid var(--red); border-radius: 6px; }
+
+  /* the window: centred, the GUI's room */
+  .doc { position: absolute; z-index: 3; inset: 40px 6% 52px; display: flex; flex-direction: column;
+         background: var(--pop); border: 0.5px solid var(--sub); border-radius: 8px; }
+  .doc header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 0.5px solid var(--line); }
+  .doc header .steth { font-size: 22px; }
+  .sum { font-size: 15px; font-weight: 500; } .sum span { color: var(--sub); font-weight: 400; }
+  .list { flex: 1; overflow: auto; padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .item { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+  .item.red { border-color: var(--red); } .item.orange { border-color: var(--orange); }
+  .item .h { display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; }
+  .item .grp { color: var(--muted); font-size: 12px; min-width: 62px; }
+  .item .chev { margin-left: auto; color: var(--muted); }
+  .item .b { padding: 2px 10px 10px 80px; color: var(--sub); }
+  .item.closed .b { display: none; }
+  .item.closed .chev { transform: rotate(-90deg); }
+  .b p { margin: 0 0 6px; } .b ol { margin: 0 0 8px; padding-left: 18px; }
+  .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .acts .right { margin-left: auto; }
+  .devtag { border-left: 3px solid; padding-left: 6px; color: var(--text); }
+  .blink { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--orange); animation: bl 1s steps(2) infinite; }
+  @keyframes bl { 50% { opacity: 0.15; } }
+  @media (prefers-reduced-motion: reduce) { .blink { animation: none; } }
+  .passed { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 4px 2px; color: var(--sub); }
+  .passed .ti { color: var(--green); }
+  .notes { border-top: 0.5px solid var(--line); padding-top: 6px; color: var(--sub); }
+  .notes summary { cursor: pointer; } .notes ul { margin: 4px 0 0; padding-left: 18px; }
+  .lines { padding: 14px 20px; display: flex; flex-direction: column; }
+  .ln { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 0.5px solid var(--line); font-size: 14px; }
+  .ln:last-child { border-bottom: 0; }
+  .ln .ic { font-size: 20px; width: 22px; text-align: center; }
+  .ln .name { min-width: 110px; font-weight: 500; }
+  .ln .what { color: var(--sub); flex: 1; min-width: 0; }
+  .ln .btn { min-width: 64px; text-align: center; }
+  .btn.red { border-color: var(--red); color: var(--text); } .btn.orange { border-color: var(--orange); }
+  .dim2 { display: none; position: absolute; inset: 0; z-index: 4; background: rgba(0, 0, 0, 0.5); border-radius: 8px; }
+  .layer2 { display: none; position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%);
+            width: min(620px, 88%); max-height: 90%; overflow: auto; flex-direction: column; gap: 8px; }
+  .layer2 { overflow: visible; }
+  .open .dim2 { display: block; } .open .layer2.on { display: flex; }
+  .done { display: block; min-width: 90px; text-align: center; padding: 5px 16px; background: var(--pop); border-color: var(--sub); }
+  .view { color: var(--muted); margin: 18px 0 8px; } .view:first-of-type { margin-top: 0; }
+  .x { position: absolute; top: 4px; right: 8px; z-index: 1; font-size: 16px; color: var(--sub); cursor: pointer; padding: 2px; }
+  .layer2 .item:first-child .h { padding-right: 34px; }
+  .layer2 .grp { display: none; } .layer2 .b { padding-left: 10px; } .layer2 .item { background: var(--pop); }
+  .doc footer { position: absolute; left: 50%; bottom: 0; transform: translate(-50%, 50%); }
+  .doc .lines { padding-bottom: 28px; }
+</style>
+</head>
+<body>
+<div class="view">1. The doctor's window</div>
+<div class="gui">
+  <div class="row"><span class="btn">Star Citizen ⌄</span><span class="btn" style="margin-left:auto">Switch on</span></div>
+  <div class="cards">
+    <div class="card" style="border-top:2px solid var(--warbrd)">WarBRD (left)</div>
+    <div class="card" style="border-top:2px solid var(--warbrd)">WarBRD (right)</div>
+    <div class="card" style="border-top:2px solid var(--vmax)">VMAX throttle</div>
+  </div>
+  <div class="status row"><span class="anchor"><i class="ti ti-stethoscope steth bad" aria-label="Doctor: 2 things to fix"></i></span>
+    <span style="margin-left:auto">vJoy 1-3</span><span class="btn">🔔</span></div>
+  <div class="dim"></div>
+
+  <div class="doc" role="dialog" aria-label="Doctor">
+    <header><i class="ti ti-stethoscope steth bad" aria-hidden="true"></i>
+      <div class="sum">2 things to fix <span>· 2 notes</span></div></header>
+
+    <div class="lines">
+      <div class="ln"><i class="ti ti-circle-check ic ok" aria-label="OK"></i><span class="name">vJoy</span><span class="what">3 devices, maintained version</span></div>
+      <div class="ln"><i class="ti ti-circle-x ic bad" aria-label="To fix"></i><span class="name">HidHide</span><span class="what">SideStick isn't allowed to read hidden devices</span><span class="btn red" data-open="l-hid">Fix</span></div>
+      <div class="ln"><i class="ti ti-circle-check ic ok" aria-label="OK"></i><span class="name">Devices</span><span class="what">3 online · 1 note</span><span class="btn quiet" data-open="l-dev">See</span></div>
+      <div class="ln"><i class="ti ti-alert-triangle ic warn" aria-label="To check"></i><span class="name">LEDs</span><span class="what">two WarBRD sticks look the same · 1 note</span><span class="btn orange" data-open="l-led">Review</span></div>
+      <div class="ln"><i class="ti ti-circle-check ic ok" aria-label="OK"></i><span class="name">Last session</span><span class="what">ended normally</span></div>
+      <div class="ln"><i class="ti ti-circle-dashed ic" style="color:var(--muted)" aria-label="Not done"></i><span class="name">Full check</span><span class="what">not done yet: move your sticks to see vJoy follow</span><span class="btn quiet">Run</span></div>
+    </div>
+    <footer><span class="btn done">Done</span></footer>
+    <div class="dim2"></div>
+    <div class="layer2" id="l-hid">
+      <i class="ti ti-x x" aria-label="Close"></i>
+      <div class="item red">
+        <div class="h"><span class="grp">HidHide</span><b>SideStick isn't on HidHide's list of allowed programs</b></div>
+        <div class="b">
+          <p>HidHide hides your <span class="devtag" style="border-color:var(--vmax)">VMAX throttle</span> from games and from
+            SideStick too: this profile can't read it. Add SideStick to HidHide's allowed programs:</p>
+          <ol><li>Click <b>Copy path and open HidHide</b> below.</li><li>In its <b>Applications</b> tab, click <b>+</b> then paste.</li>
+            <li>Come back here: this line checks again by itself.</li></ol>
+          <div class="acts"><span class="btn">Copy path and open HidHide</span>
+            <span class="btn quiet">Open the guide</span><span class="btn right">Check again</span></div>
+        </div>
+      </div>
+
+    </div>
+    <div class="layer2" id="l-led">
+      <i class="ti ti-x x" aria-label="Close"></i>
+      <div class="item orange">
+        <div class="h"><span class="grp">LEDs</span><b>Two WarBRD sticks look the same</b></div>
+        <div class="b">
+          <p>They have no serial number, so SideStick can't tell which LEDs belong to which stick: it leaves them off.
+            One stick's LEDs are blinking now <span class="blink" aria-hidden="true"></span>. Which one?</p>
+          <div class="acts"><span class="btn"><span class="devtag" style="border-color:var(--warbrd)">WarBRD (left)</span></span>
+            <span class="btn"><span class="devtag" style="border-color:var(--warbrd)">WarBRD (right)</span></span>
+            <span class="btn quiet">Blink again</span><span class="btn quiet right">Not now</span></div>
+          <p style="margin-top:8px;color:var(--muted);font-size:12px">Asked once; asked again only if you plug them into other USB ports.</p>
+        </div>
+      </div>
+
+      <div class="item">
+        <div class="h"><span class="grp">LEDs · note</span><b>Your Thrustmaster pedals have LEDs we don't know yet</b></div>
+        <div class="b"><p>SideStick can't drive them. Sharing their details (anonymous, shown to you first) helps us add them.</p>
+          <div class="acts"><span class="btn">Help us add them</span><span class="btn quiet right">No thanks</span></div></div>
+      </div>
+    </div>
+    <div class="layer2" id="l-dev">
+      <i class="ti ti-x x" aria-label="Close"></i>
+      <div class="item">
+        <div class="h"><span class="grp">Devices · note</span><b>New device plugged in: Rudder</b></div>
+        <div class="b"><p>It isn't in this profile yet.</p>
+          <div class="acts"><span class="btn">Set it up</span><span class="btn quiet right">Not now</span></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="view">2. The same, HidHide's "Fix" pressed</div>
+<script>
+  // Sketch only: the second view is a copy of the first with HidHide's cards open; the buttons work in both.
+  const first = document.querySelector('.gui');
+  const second = first.cloneNode(true);
+  document.body.append(second);
+  document.querySelectorAll('.gui').forEach(gui => {
+    const doc = gui.querySelector('.doc');
+    const close = () => { gui.querySelectorAll('.layer2').forEach(l => l.classList.remove('on')); doc.classList.remove('open'); };
+    gui.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => {
+      close(); gui.querySelector('#' + b.dataset.open).classList.add('on'); doc.classList.add('open'); }));
+    gui.querySelectorAll('.x, .dim2').forEach(b => b.addEventListener('click', close));
+  });
+  second.querySelector('[data-open="l-hid"]').click();
+</script>
+</body>
+</html>

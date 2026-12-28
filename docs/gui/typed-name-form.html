@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick "+ Add…" form sketch (Type a name)</title>
+<!-- "Type a name"'s form and the user's names in the add-on's inputs, validated (Cancel and Add, the name checked before Add, "Reads as" picked, a new row at the reading
+     now, a rename following in every profile).
+     IDEAS.md "Type a name" points 1, 2, 4 and 7. Reuses the number zone editor's look (number-zone-editor.html: the
+     floating panel over a shade, its fields, the result line) and the Game states tab's quiet pen and bin. Colors
+     from style.html. "Can't read this name" is for the tester builds only: at release SideStick drops an unusable
+     entry itself (never point the user to editing a file by hand). -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #b4b2a9;
+          --faint: #888780; --line: #444441; --selected: #504f4b; --hint: #85b7eb; --orange: #ff9500;
+          --red: #e5484d; --ok: #4cb05a; --addon: #e08a3c; --radius: 6px; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 12.5px/1.6 system-ui, sans-serif; }
+  .page { max-width: 1040px; }
+  h1 { font-size: 18px; margin: 0 0 4px; font-weight: 600; }
+  .lede { color: var(--muted); margin: 0 0 12px; max-width: 920px; }
+  .cases { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; align-items: center; }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 12px 3px; background: var(--card);
+         color: var(--text); font: inherit; cursor: pointer; white-space: nowrap; }
+  .btn:hover { border-color: var(--text); }
+  .btn.sug { border-color: var(--muted); background: #3a3936; }
+  .btn.on { background: var(--selected); border-color: var(--muted); }
+  .btn:disabled { color: var(--faint); cursor: default; border-color: var(--line); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .seg button { border: 0; border-right: 1px solid var(--line); background: var(--card); color: var(--muted);
+                font: inherit; padding: 2px 12px 3px; cursor: pointer; }
+  .seg button:last-child { border-right: 0; }
+  .seg button.on { background: var(--selected); color: var(--text); }
+
+  .gui { position: relative; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+         min-height: 520px; overflow: hidden; }
+  .crumb { border-left: 3px solid var(--addon); padding: 3px 10px; margin-bottom: 10px; color: var(--muted); }
+  .cols { display: grid; grid-template-columns: 150px 300px 1fr; gap: 10px; }
+  .label { color: var(--faint); font-size: 11px; margin: 0 0 4px; }
+  .dev { border: 1px solid var(--line); border-radius: var(--radius); padding: 5px 9px; background: var(--card); margin-bottom: 6px; color: var(--muted); }
+  .dev.sel { border-color: var(--addon); color: var(--text); }
+  .dev .sub { font-size: 11px; color: var(--faint); }
+  .box { border: 1px solid var(--line); border-top: 2px solid var(--addon); border-radius: var(--radius); padding: 6px; background: var(--panel); }
+  .in { display: flex; align-items: center; gap: 6px; padding: 2px 7px; border-radius: var(--radius); color: var(--muted); }
+  .in.sel { background: var(--selected); color: var(--text); }
+  .in .v { margin-left: auto; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .in.word { padding-left: 20px; }
+  .in.head { color: var(--text); }
+  .group { color: var(--faint); font-size: 11px; margin: 8px 7px 2px; border-top: 1px solid var(--line); padding-top: 6px; }
+  .icons { margin-left: auto; display: flex; gap: 2px; }
+  .ic { color: var(--faint); cursor: pointer; padding: 0 4px; }
+  .ic:hover { color: var(--hint); }
+  .add { color: var(--faint); padding: 4px 7px; cursor: pointer; }
+  .add:hover { color: var(--text); }
+  .wrong { color: var(--orange) !important; }
+  .tri { display: inline-block; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent;
+         border-bottom: 12px solid var(--orange); position: relative; vertical-align: -1px; flex: none; }
+  .tri::after { content: "!"; position: absolute; left: -2px; top: 0; font-size: 9px; font-weight: 700; color: var(--bg); line-height: 12px; }
+  .stackph { color: var(--faint); padding: 6px; }
+
+  .shade { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+  .panelz { position: absolute; z-index: 3; left: 176px; top: 40px; width: 420px;
+            background: var(--card); border: 0.5px solid var(--muted); border-radius: var(--radius); padding: 14px 16px; }
+  .ctx { color: var(--muted); margin-bottom: 6px; }
+  .frow { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+  .frow .k { color: var(--faint); width: 62px; }
+  input[type=text] { width: 70px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+         color: var(--text); font: inherit; padding: 2px 7px; font-variant-numeric: tabular-nums; }
+  input[type=text]:focus { outline: none; border-color: var(--hint); }
+  input.name { width: 290px; }
+  input.word { width: 130px; }
+  input.bad { border-color: var(--orange); }
+  input::placeholder { color: var(--faint); }
+  .live { margin: -2px 0 6px 70px; font-size: 12px; color: var(--faint); }
+  .live b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .rows { margin: 4px 0 0 70px; }
+  .vrow { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+  .vrow .n { color: var(--faint); width: 14px; text-align: right; }
+  .result { margin: 8px 0 4px; padding: 6px 10px; background: var(--panel); border-radius: var(--radius); color: var(--muted); }
+  .result b { color: var(--text); font-weight: 500; }
+  .note { color: var(--faint); font-size: 12px; }
+  .sep { border-top: 1px solid var(--line); margin: 10px 0 8px; }
+  .rowb { display: flex; gap: 8px; align-items: center; }
+  .sp { flex: 1; }
+  .adv { margin: 4px 0 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius); }
+  .ask { position: absolute; z-index: 3; left: 176px; top: 120px; width: 380px; background: var(--card);
+         border: 0.5px solid var(--muted); border-radius: var(--radius); padding: 14px 16px; }
+  .ask .t { font-weight: 600; margin-bottom: 4px; }
+  .ask .d { color: var(--muted); margin-bottom: 10px; }
+
+  .onoff { margin-left: 12px; color: var(--muted); }
+  .notes { margin-top: 18px; color: var(--muted); max-width: 940px; }
+  .notes li { margin: 4px 0; }
+  .notes b { color: var(--text); }
+  .notes .q { color: var(--hint); }
+</style>
+</head>
+<body>
+<div class="page">
+<h1>"+ Add…": a name of your own <span class="note">validated</span></h1>
+<p class="lede">The add-on's inputs with the user's own names under them, each with a quiet pen and bin, and the
+  form that adds or edits one. Pick a case; type in the form; switch On and Off to see what the name field says.</p>
+
+<div class="cases" id="cases"></div>
+
+<div class="gui" id="gui">
+  <div class="crumb">Actions · <b style="color:var(--text)">MSFS</b> · Default</div>
+  <div class="cols">
+    <div>
+      <div class="label">Devices</div>
+      <div class="dev">VPC Throttle<div class="sub">8 axes · 60 buttons</div></div>
+      <div class="dev">VPC Stick<div class="sub">5 axes · 30 buttons</div></div>
+      <div class="dev sel">MSFS<div class="sub" id="addonsub"></div></div>
+    </div>
+    <div>
+      <div class="label">Inputs</div>
+      <div class="box" id="inputs"></div>
+    </div>
+    <div>
+      <div class="label">Stack</div>
+      <div class="box"><div class="stackph">The stack of the input picked (unchanged by this sketch).</div></div>
+    </div>
+  </div>
+  <div class="shade" id="shade"></div>
+  <div class="panelz" id="panel"></div>
+  <div class="ask" id="ask"></div>
+</div>
+
+<ul class="notes">
+  <li><b>The list</b>: the add-on's own inputs first, always there, no icons. Then <b>"Your names"</b>, a faint
+    divider, then each name the user added, in the order added. A name with values is a small heading with its words
+    under it, each word an input line as the add-on's own states are; a range or a plain number is one line.</li>
+  <li><b>The pen and the bin</b> on the name's line (its heading for one with values), quiet as on an action's line in
+    a stack: faint at rest, sky blue under the mouse, their hint on hover ("Edit", "Remove").</li>
+  <li><b>"+ Add…"</b> at the bottom of the list opens the form, the name focused. Only on an add-on that takes typed
+    names (<code>typed_names = true</code>).</li>
+  <li><b>The form</b> is the zone panel as built: the context line, then the fields, the result line, Advanced at the
+    bottom with the unit. <span>Cancel and Add (Save when editing), not applied as you type: a
+    half-typed name would be asked of the sim at each key.</span></li>
+  <li><b>The name field</b> says what the sim says, while On: its reading now ("Now: 2"), "MSFS doesn't know this
+    name" in orange, or "Checked when MSFS runs" while Off. <span>checked when the field is left or
+    after a short pause, so the user knows before Add.</span></li>
+  <li><b>"Reads as"</b>: <b>A number</b> (the default: zones give it its meaning), <b>Values</b> (a state: a lever, a
+    switch) or <b>A range</b> (0 to 100 %, as shield health). <span>picked, not guessed from what's
+    filled.</span></li>
+  <li><b>Values</b>: a row per value, its number and its word, "Add row ›" as in the cycle's editor. <span>
+    while On a new row takes the sim's reading now as its number</span>: move the lever, Add row, type its word.</li>
+  <li><b>Editing a name used by profiles</b>: the context line says by which. <span>a renamed name or
+    word follows in every profile on this PC</span>, as a renamed zone does; a word removed leaves its stacks orange
+    (missing).</li>
+  <li><b>The bin</b> asks first when a profile reads the name (the quiet answer first), at once otherwise. While On the
+    add-on stops reading it at once.</li>
+  <li><b>Orange lines</b>: a name the sim doesn't know (the pen fixes a typo), and a table SideStick can't read:
+    "Can't read this name: see bindings.toml", the bin only (nothing to edit). <b>Tester builds only</b>: at release
+    SideStick drops an unusable entry itself, no line (never point the user to a file).</li>
+  <li><b>Limits</b> said in the result line, in orange, Add grayed: a word of 1 to 32 characters, never twice; 64 values;
+    a name taken (one of the add-on's own or already yours). At 64 names "+ Add…" is grayed, its hint saying why.</li>
+  <li><b>Game-agnostic</b>: the add-on's name ("MSFS") and whether it takes names come from its addon.toml; nothing
+    here is MSFS's own.</li>
+</ul>
+</div>
+
+<script>
+const OWN = [
+  { name: "Airspeed", v: "232 kt" },
+  { name: "Altitude", v: "3,480 ft" },
+  { name: "Gear handle is up", v: "" },
+  { name: "Gear handle is down", v: "lit" },
+];
+const START = () => [
+  { name: "L:XMLVAR_Gear_Lever", kind: "values", values: [[0, "Up"], [1, "Off"], [2, "Down"]], range: ["", ""],
+    unit: "", readBy: ["737 Gear"], status: "ok", live: 2 },
+  { name: "L:B737_SHIELD", kind: "range", values: [], range: ["0", "1"], unit: "", readBy: [], status: "ok", live: 0.62 },
+  { name: "L:XMLVAR_Gaer_Pump", kind: "number", values: [], range: ["", ""], unit: "", readBy: [], status: "unknown", live: null },
+  { name: "L:FLAPS_LEVER", kind: "values", values: [], range: ["", ""], unit: "", readBy: [], status: "unreadable", live: null,
+    why: "a word over 32 characters" },
+];
+// What the sim knows (the sketch's stand-in), its reading now.
+const SIM = { "L:XMLVAR_Gear_Lever": 2, "L:B737_SHIELD": 0.62, "L:XMLVAR_Gear_Pump": 1, "A:FLAPS HANDLE INDEX": 3,
+              "L:A32NX_PARK_BRAKE": 0 };
+
+const CASES = [
+  { id: "list", label: "The list" },
+  { id: "new", label: "+ Add… a lever (values)" },
+  { id: "range", label: "Edit a range" },
+  { id: "typo", label: "Fix a typo (pen)" },
+  { id: "bin", label: "Remove one a profile reads" },
+];
+
+let names, form, ask, on = true, caseId;
+
+function liveText(name) {
+  if (!on) return `<span>Checked when MSFS runs</span>`;
+  const n = name.trim().replace(/\s+/g, " ");
+  if (!n) return "";
+  if (n in SIM) return `Now: <b>${SIM[n]}</b>`;
+  return `<span class="wrong">MSFS doesn't know this name</span>`;
+}
+
+function renderCases() {
+  const el = document.getElementById("cases");
+  el.innerHTML = CASES.map(k => `<button class="btn${k.id === caseId ? " on" : ""}" data-c="${k.id}">${k.label}</button>`).join("")
+    + `<span class="onoff">SideStick <span class="seg"><button id="on" class="${on ? "on" : ""}">On</button><button id="off" class="${on ? "" : "on"}">Off</button></span></span>`;
+  el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => load(b.dataset.c));
+  document.getElementById("on").onclick = () => { on = true; render(); };
+  document.getElementById("off").onclick = () => { on = false; render(); };
+}
+
+const icons = (i, pen = true) => `<span class="icons">${pen ? `<span class="ic" title="Edit" data-pen="${i}">✎</span>` : ""}`
+  + `<span class="ic" title="Remove" data-bin="${i}">🗑</span></span>`;
+
+function renderInputs() {
+  const el = document.getElementById("inputs");
+  let h = OWN.map(o => `<div class="in"><span>${o.name}</span><span class="v">${on ? o.v : ""}</span></div>`).join("");
+  h += `<div class="group">Your names</div>`;
+  names.forEach((n, i) => {
+    if (n.status === "unreadable") {
+      h += `<div class="in wrong"><span class="tri"></span><span>Can't read this name: see bindings.toml</span>${icons(i, false)}</div>`;
+      return;
+    }
+    const unknown = n.status === "unknown" && on;
+    const sign = unknown ? `<span class="tri"></span>` : "";
+    if (n.kind === "values") {
+      h += `<div class="in head${unknown ? " wrong" : ""}">${sign}<span>${n.name}</span>${icons(i)}</div>`;
+      n.values.forEach(([at, w]) => {
+        const lit = on && n.live === at;
+        h += `<div class="in word"><span>is ${w}</span><span class="v">${lit ? "lit" : ""}</span></div>`;
+      });
+    } else {
+      let v = "";
+      if (on && n.live !== null) v = n.kind === "range" ? `${Math.round(n.live * 100)} %` : `${n.live}`;
+      h += `<div class="in${unknown ? " wrong" : ""}">${sign}<span>${n.name}</span><span class="v" style="margin-left:auto;margin-right:6px">${v}</span>`
+        + icons(i).replace('class="icons"', 'class="icons" style="margin-left:0"') + `</div>`;
+    }
+    if (unknown) h += `<div class="in word wrong" style="font-size:11.5px">MSFS doesn't know this name</div>`;
+  });
+  h += `<div class="add" id="addbtn">+ Add…</div>`;
+  el.innerHTML = h;
+  el.querySelectorAll("[data-pen]").forEach(b => b.onclick = () => openForm(+b.dataset.pen));
+  el.querySelectorAll("[data-bin]").forEach(b => b.onclick = () => bin(+b.dataset.bin));
+  document.getElementById("addbtn").onclick = () => openForm(null);
+  document.getElementById("addonsub").textContent = on ? `connected · ${OWN.length + names.length} inputs` : "not running";
+}
+
+function openForm(i) {
+  const n = i === null ? { name: "", kind: "number", values: [], range: ["", ""], unit: "", readBy: [] } : names[i];
+  form = { i, name: n.name, kind: n.kind, values: n.values.map(v => [String(v[0]), v[1]]), range: [...n.range],
+           unit: n.unit, readBy: n.readBy, adv: false, focus: "name" };
+  ask = null; render();
+}
+
+function bin(i) {
+  if (names[i].readBy.length) { ask = i; form = null; render(); }
+  else { names.splice(i, 1); render(); }
+}
+
+// The result line and whether Add can go.
+function check() {
+  const n = form.name.trim().replace(/\s+/g, " ");
+  if (!n) return [false, "Type the sim's name for it."];
+  const taken = names.some((x, j) => j !== form.i && x.name === n) || OWN.some(o => o.name === n);
+  if (taken) return [false, `<span class="wrong">"${n}" is already in the list.</span>`];
+  if (form.kind === "values") {
+    if (!form.values.length) return [false, "Add a row per value: its number, its word."];
+    const words = form.values.map(v => v[1].trim().toLowerCase());
+    if (form.values.some(v => v[0].trim() === "" || isNaN(Number(v[0])))) return [false, `<span class="wrong">Each row needs a number.</span>`];
+    if (words.some(w => w === "")) return [false, `<span class="wrong">Each row needs a word.</span>`];
+    if (form.values.some(v => v[1].trim().length > 32)) return [false, `<span class="wrong">A word is 32 characters at most.</span>`];
+    if (new Set(words).size < words.length) return [false, `<span class="wrong">A word twice: each value its own word.</span>`];
+    const list = form.values.map(v => `<b>${v[1].trim()}</b>`);
+    const said = list.length > 1 ? list.slice(0, -1).join(", ") + " or " + list.at(-1) : list[0];
+    return [true, `Reads as a state: ${n} is ${said}. A reading between two is none of them (the lever moving).`];
+  }
+  if (form.kind === "range") {
+    const [a, b] = form.range.map(x => x.trim() === "" ? NaN : Number(x));
+    if (isNaN(a) || isNaN(b)) return [false, "Type the lowest and the highest the sim gives."];
+    if (a >= b) return [false, `<span class="wrong">"From" must be under "To".</span>`];
+    return [true, `Reads as <b>0 %</b> at ${a} to <b>100 %</b> at ${b}, as shield health. Zones on it.`];
+  }
+  return [true, `Reads as a number, as Airspeed: zones on it give it its meaning.`];
+}
+
+function renderPanel() {
+  const p = document.getElementById("panel"), s = document.getElementById("shade"), a = document.getElementById("ask");
+  s.style.display = form || ask !== null ? "" : "none";
+  p.style.display = form ? "" : "none";
+  a.style.display = ask !== null ? "" : "none";
+  if (ask !== null) {
+    const n = names[ask];
+    a.innerHTML = `<div class="t">Remove ${n.name}?</div>
+      <div class="d">${n.readBy.join(", ")} reads it: its stacks will show it missing, in orange.</div>
+      <div class="rowb"><span class="sp"></span><button class="btn" id="keep">Keep it</button><button class="btn sug" id="rm">Remove</button></div>`;
+    document.getElementById("keep").onclick = () => { ask = null; render(); };
+    document.getElementById("rm").onclick = () => { names.splice(ask, 1); ask = null; render(); };
+  }
+  if (!form) return;
+  const editing = form.i !== null;
+  const by = editing && form.readBy.length ? ` <span class="note">· read by ${form.readBy.join(", ")}</span>` : "";
+  const kinds = [["number", "A number"], ["values", "Values"], ["range", "A range"]];
+  let body = "";
+  if (form.kind === "values") {
+    body = `<div class="rows">` + form.values.map((v, j) => `<div class="vrow"><span class="n">${j + 1}</span>
+        <input type="text" data-at="${j}" value="${v[0]}" placeholder="number">
+        <input type="text" class="word${v[1].trim().length > 32 ? " bad" : ""}" data-w="${j}" value="${v[1]}" placeholder="its word">
+        <span class="ic" title="Remove the row" data-rm="${j}">✕</span></div>`).join("")
+      + `<div class="add" id="addrow" style="padding-left:20px">Add row ›${on && SIM[form.name.trim()] !== undefined ? ` <span class="note">(at the reading now, ${SIM[form.name.trim()]})</span>` : ""}</div></div>`;
+  } else if (form.kind === "range") {
+    body = `<div class="frow" style="margin-left:70px">From <input type="text" id="r0" value="${form.range[0]}"> to
+      <input type="text" id="r1" value="${form.range[1]}"> <span class="note">the sim's lowest and highest</span></div>`;
+  }
+  const [okay, res] = check();
+  p.innerHTML = `
+    <div class="ctx">${editing ? "Edit · " : "A name of your own · "}MSFS${by}</div>
+    <div class="frow"><span class="k">Name</span><input type="text" class="name" id="fname" value="${form.name}" placeholder="the sim's name, as L:XMLVAR_Gear_Lever"></div>
+    <div class="live" id="live">${liveText(form.name)}</div>
+    <div class="frow"><span class="k">Reads as</span><span class="seg">${kinds.map(([k, t]) =>
+      `<button data-k="${k}" class="${form.kind === k ? "on" : ""}">${t}</button>`).join("")}</span></div>
+    ${body}
+    <div class="result" id="result">${res}</div>
+    ${form.adv ? `<div class="adv"><div class="frow" style="margin:0"><span>Unit</span>
+      <input type="text" id="funit" style="width:120px" value="${form.unit}" placeholder="number">
+      <span class="note">as SimConnect wants it: few names need another</span></div></div>` : ""}
+    <div class="sep"></div>
+    <div class="rowb"><button class="btn${form.adv ? " on" : ""}" id="advanced">Advanced</button>
+      <span class="sp"></span><button class="btn" id="cancel">Cancel</button>
+      <button class="btn sug" id="save"${okay ? "" : " disabled"}>${editing ? "Save" : "Add"}</button></div>`;
+  const f = document.getElementById("fname");
+  f.oninput = () => { form.name = f.value; document.getElementById("live").innerHTML = liveText(f.value);
+                      document.getElementById("result").innerHTML = check()[1]; document.getElementById("save").disabled = !check()[0]; };
+  f.onblur = () => renderPanel();
+  p.querySelectorAll("[data-k]").forEach(b => b.onclick = () => {
+    form.kind = b.dataset.k;
+    if (form.kind === "values" && !form.values.length) form.values.push(["", ""]);
+    renderPanel(); });
+  p.querySelectorAll("[data-at]").forEach(x => x.oninput = () => { form.values[+x.dataset.at][0] = x.value; soft(); });
+  p.querySelectorAll("[data-w]").forEach(x => x.oninput = () => { form.values[+x.dataset.w][1] = x.value; soft(); });
+  p.querySelectorAll("[data-rm]").forEach(x => x.onclick = () => { form.values.splice(+x.dataset.rm, 1); renderPanel(); });
+  const ar = document.getElementById("addrow");
+  if (ar) ar.onclick = () => { const now = on ? SIM[form.name.trim()] : undefined;
+    form.values.push([now === undefined ? "" : String(now), ""]); form.focus = "w" + (form.values.length - 1); renderPanel(); };
+  ["r0", "r1"].forEach((id, j) => { const x = document.getElementById(id); if (x) x.oninput = () => { form.range[j] = x.value; soft(); }; });
+  const u = document.getElementById("funit"); if (u) u.oninput = () => { form.unit = u.value; };
+  document.getElementById("advanced").onclick = () => { form.adv = !form.adv; renderPanel(); };
+  document.getElementById("cancel").onclick = () => { form = null; render(); };
+  document.getElementById("save").onclick = () => {
+    const n = { name: form.name.trim().replace(/\s+/g, " "), kind: form.kind,
+                values: form.values.map(v => [Number(v[0]), v[1].trim()]), range: form.range, unit: form.unit,
+                readBy: form.readBy, status: form.name.trim() in SIM ? "ok" : "unknown", live: SIM[form.name.trim()] ?? null };
+    if (form.i === null) names.push(n); else names[form.i] = n;
+    form = null; render(); };
+  if (form.focus) {
+    const el = form.focus === "name" ? f : p.querySelector(`[data-w="${form.focus.slice(1)}"]`);
+    form.focus = null; if (el) setTimeout(() => el.focus(), 0);
+  }
+}
+// Typing in a row: the result and Add follow, the fields stay (keeps the caret).
+function soft() { const [ok, r] = check(); document.getElementById("result").innerHTML = r; document.getElementById("save").disabled = !ok; }
+
+function render() { renderCases(); renderInputs(); renderPanel(); }
+
+function load(id) {
+  caseId = id; names = START(); form = null; ask = null;
+  if (id === "new") { openForm(null); form.name = "L:XMLVAR_Gear_Lever"; form.kind = "values"; form.values = [["0", "Up"], ["", ""]];
+    names.splice(0, 1); form.focus = "w1"; }
+  if (id === "range") openForm(1);
+  if (id === "typo") openForm(2);
+  if (id === "bin") { ask = 0; }
+  render();
+}
+document.getElementById("shade").onclick = () => {}; // a form: a click beside does nothing (DESIGN.md "Dialogs and the keys")
+load("list");
+</script>
+</body>
+</html>

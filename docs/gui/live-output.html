@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick live output sketch</title>
+<!-- The live output display (DESIGN.md "Live output display"), validated. A wireframe: the "on air" button
+     next to the switch (greyed Off, lit On, pressed while its window is open) and the floating window "What the
+     game gets": the profile's vJoy devices, every axis they have, the buttons and hats only while pressed.
+     Under the title, one line per mode layer: the base on top, each temporary mode below it, the mix written out
+     ("Combat + Missile"). On each vJoy card, a segmented line: the real devices driving it in the active modes
+     (a merge shows its real devices), names on hover.
+     Works: the switch (On / Off), the on-air button (opens / closes the window), the missile case's buttons; the
+     values move by themselves. -->
+<style>
+  :root { --bg: #1f1e1c; --card: #2c2c2a; --text: #f1efe8; --muted: #b4b2a9; --faint: #6f6d66; --line: #444441;
+          --green: #22c55e; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.6 system-ui, sans-serif; }
+  .main { background: #252422; border: 0.5px solid var(--line); border-radius: 8px; padding: 14px 16px; max-width: 760px; }
+  .header { display: flex; align-items: center; gap: 12px; }
+  .switch { width: 46px; height: 24px; border-radius: 12px; background: var(--line); position: relative; cursor: pointer; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
+                   background: var(--muted); transition: left .15s; }
+  .on .switch { background: var(--green); }
+  .on .switch::after { left: 25px; background: #fff; }
+  .air { width: 30px; height: 26px; border-radius: 6px; border: 1px solid transparent; display: grid; place-items: center;
+         cursor: not-allowed; position: relative; }
+  .air svg { stroke: var(--faint); }
+  .on .air { cursor: pointer; }
+  .on .air svg { stroke: var(--green); }
+  .on .air.open { background: rgba(34,197,94,.15); border-color: var(--green); }
+  .air .tip { display: none; position: absolute; top: 30px; left: 0; white-space: nowrap; background: var(--card);
+              border: 0.5px solid var(--line); border-radius: 4px; padding: 2px 8px; color: var(--muted); z-index: 2; }
+  .air:hover .tip { display: block; }
+  .state { color: var(--muted); }
+  .on .state { color: var(--green); }
+  .rest { margin-top: 14px; height: 120px; border: 0.5px dashed var(--line); border-radius: 6px; color: var(--faint);
+          display: grid; place-items: center; }
+  .win { position: relative; margin: -60px 0 0 clamp(0px, calc(100% - 480px), 300px); width: 460px; max-width: 100%; box-sizing: border-box; background: var(--card); border: 0.5px solid var(--line);
+         border-radius: 8px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+  .win[hidden] { display: none; }
+  .title { display: flex; align-items: center; gap: 8px; padding: 6px 10px; color: var(--muted); }
+  .title .x { margin-left: auto; cursor: pointer; }
+  .title .mix { margin-left: auto; font-size: 12px; }
+  .title .x { margin-left: 4px; }
+  .modes { display: flex; flex-direction: column; gap: 2px; }
+  .modes div { height: 3px; transition: background .2s; }
+  .segs { display: flex; gap: 2px; height: 3px; margin-bottom: 5px; }
+  .segs span { flex: 1; border-radius: 2px; }
+  .play { max-width: 760px; margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; color: var(--muted); }
+  .play button { background: var(--card); color: var(--text); border: 0.5px solid var(--line); border-radius: 5px; padding: 3px 10px; cursor: pointer; font: inherit; }
+  .body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 12px; }
+  .off .body { opacity: .45; }
+  .dev { background: #33322f; border: 0.5px solid var(--line); border-radius: 6px; padding: 0 10px 8px; overflow: hidden; }
+  .dev .segs { margin: 0 -10px 8px; height: 4px; gap: 0; }
+  .dev .segs span { border-radius: 0; }
+  .dev h4 { margin: 0 0 4px; font-weight: 500; color: var(--muted); }
+  .axis { display: grid; grid-template-columns: 44px 1fr 46px; gap: 8px; align-items: center; height: 18px; }
+  .axis .name { color: var(--muted); }
+  .axis .pct { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bar { position: relative; height: 6px; background: #3a3936; border-radius: 3px; }
+  .bar .fill { position: absolute; top: 0; bottom: 0; background: var(--text); border-radius: 3px; }
+  .bar .tick { position: absolute; left: 50%; top: -3px; width: 1px; height: 12px; background: var(--faint); }
+  .chips { height: 26px; display: flex; flex-wrap: wrap; gap: 4px; align-content: flex-start; margin-top: 4px; overflow: hidden; }
+  .chip { padding: 0 6px; border-radius: 4px; background: #3d3c39; font-variant-numeric: tabular-nums; height: 20px; line-height: 20px; }
+  .note { max-width: 760px; color: var(--muted); margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="main on" id="main">
+  <div class="header">
+    <div class="switch" id="switch" title="Switch on / off"></div>
+    <div class="air open" id="air"><svg width="22" height="16" viewBox="0 0 22 16" fill="none" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="11" cy="8" r="1.8" fill="currentColor"/><path d="M7 4.5a5 5 0 0 0 0 7M15 4.5a5 5 0 0 1 0 7M4 2a9 9 0 0 0 0 12M18 2a9 9 0 0 1 0 12"/></svg>
+      <span class="tip">Live output</span></div>
+    <span class="state" id="state">On</span>
+    <span style="margin-left:auto;color:var(--muted)">Star Citizen</span>
+  </div>
+  <div class="rest">the editor, as today</div>
+</div>
+
+<div class="win" id="win">
+  <div class="title"><span id="wtitle">SideStick · live output</span><span class="mix" id="mix"></span><span class="x" id="close">✕</span></div>
+  <div class="modes" id="modes"></div>
+  <div class="body" id="body"></div>
+</div>
+
+<p class="note">The on-air button: greyed and not clickable while Off; lit while On; pressed while its window is open.
+The window: only the vJoy devices the profile drives, every axis they have (hover a value for vJoy's raw number),
+buttons and hats only while pressed, in a band of fixed height. Switched off, it stays open: everything goes back
+to the middle and lets go, greyed, "Off" in its title; its ✕ closes it. It stays above the main window,
+remembers its place and size, and goes to the tray with the main window.</p>
+
+<div class="play">The missile case:
+  <button onclick="step('Combat', null)">1. Combat</button>
+  <button onclick="step('Combat', 'Missile')">2. Missile held</button>
+  <button onclick="step('Flight', 'Missile')">3. Base → Flight, Missile still held</button>
+  <button onclick="step('Flight', null)">4. Missile let go</button>
+</div>
+
+<script>
+const DEV = { Stick: "#9b7bff", Throttle: "#3cc8c8", Pedals: "#c9a46a" };
+const MODE = { Combat: "#de52b4", Flight: "#5298ce", Missile: "#a8ba36" };
+let base = "Combat", overlay = null;
+// Which real devices drive each vJoy device, by active mode (a merge counts as its real devices: Pedals + Stick).
+function drivers(n) {
+  const active = [base, overlay].filter(Boolean);
+  const d = new Set();
+  if (n === 1) { d.add("Stick"); if (active.includes("Combat")) d.add("Throttle"); }
+  if (n === 2) { d.add("Throttle"); d.add("Pedals"); d.add("Stick"); }
+  if (n === 3) { if (active.includes("Missile")) d.add("Stick"); if (active.includes("Flight")) d.add("Throttle"); }
+  return Object.keys(DEV).filter(k => d.has(k));
+}
+function drawModes() {
+  const layers = [base, overlay].filter(Boolean);
+  document.getElementById("modes").innerHTML = layers.map(m => `<div style="background:${MODE[m]}"></div>`).join("");
+  document.getElementById("mix").innerHTML = layers.map(m => `<span style="color:${MODE[m]}">${m}</span>`).join(" + ");
+  for (const d of devices) {
+    document.getElementById(`s${d.n}`).innerHTML = drivers(d.n).map(k => `<span title="${k}" style="background:${DEV[k]}"></span>`).join("");
+  }
+}
+function step(b, o) { base = b; overlay = o; drawModes(); }
+const devices = [
+  { n: 1, axes: ["X", "Y", "Rz"] },
+  { n: 2, axes: ["X", "Y", "Z", "Slider"] },
+  { n: 3, axes: ["Rx", "Ry"] },
+];
+let on = true, t = 0;
+const main = document.getElementById("main"), win = document.getElementById("win"), air = document.getElementById("air");
+const body = document.getElementById("body");
+body.innerHTML = devices.map(d => `<div class="dev"><div class="segs" id="s${d.n}"></div><h4>vJoy ${d.n}</h4>` +
+  d.axes.map(a => `<div class="axis"><span class="name">${a}</span><div class="bar"><div class="tick"></div><div class="fill" id="f${d.n}${a}"></div></div><span class="pct" id="p${d.n}${a}"></span></div>`).join("") +
+  `<div class="chips" id="c${d.n}"></div></div>`).join("");
+function value(d, i) { // -1 … 1, the middle at 0
+  if (!on) return 0;
+  const v = Math.sin(t / (900 + 300 * i + 170 * d.n) + i * 2 + d.n);
+  return Math.abs(v) < 0.15 ? 0 : v; // a deadzone: exactly the middle
+}
+function draw() {
+  t += 50;
+  for (const d of devices) {
+    d.axes.forEach((a, i) => {
+      const v = value(d, i), pct = Math.round((v + 1) * 50);
+      const f = document.getElementById(`f${d.n}${a}`), p = document.getElementById(`p${d.n}${a}`);
+      const lo = Math.min(50, pct), hi = Math.max(50, pct);
+      f.style.left = lo + "%"; f.style.width = Math.max(hi - lo, 0.6) + "%";
+      p.textContent = pct + " %"; p.title = "vJoy " + Math.round((v + 1) / 2 * 32767);
+    });
+    const pressed = [];
+    if (on) {
+      if (Math.sin(t / 700 + d.n) > 0.6) pressed.push(d.n * 4 - 1);
+      if (Math.sin(t / 1100 + d.n * 3) > 0.4) pressed.push(12 + d.n);
+      if (d.n === 1 && Math.sin(t / 1500) > 0.5) pressed.push("Hat 1 ↗");
+    }
+    document.getElementById(`c${d.n}`).innerHTML = pressed.map(b => `<span class="chip">${b}</span>`).join("");
+  }
+}
+setInterval(draw, 50); draw(); drawModes();
+document.getElementById("switch").onclick = () => {
+  on = !on;
+  main.classList.toggle("on", on); win.classList.toggle("off", !on);
+  document.getElementById("state").textContent = on ? "On" : "Off";
+  document.getElementById("wtitle").textContent = on ? "SideStick · live output" : "SideStick · live output · Off";
+};
+air.onclick = () => { if (!on) return; win.hidden = !win.hidden; air.classList.toggle("open", !win.hidden); };
+document.getElementById("close").onclick = () => { win.hidden = true; air.classList.remove("open"); };
+</script>
+</body>
+</html>

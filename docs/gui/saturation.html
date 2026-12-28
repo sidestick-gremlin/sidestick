@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick saturation sketch</title>
+<!-- Saturation: an axis's second modifier, beside its curve (DESIGN.md "Saturation"). Validated:
+     an action of its own in the stack, not a merge; presets like a curve's; the saturation axis and the maximum its settings, ± 30 % by default.
+     Pieces (style.html): the Dialog, the Input field (Ctrl + move or turn), the Slider with its number to type in, the Menu, Buttons, a fix link; the
+     curve editor's preset line and graph (axis-editor.html). New: the output's "+" opens a small menu ("Curve", "Saturation"); a second curve,
+     faint and dashed, in the graph (the axis as its curve is). "Your hand" is only for trying: not part of the app. Words are drafts. Wireframe; the real GUI is egui. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --line: #444441; --selected: #504f4b; --hint: #85b7eb; --green: #6cc070; --orange: #f0a35e; --curve: #22b8cf; --radius: 6px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.55 system-ui, sans-serif; }
+  .page { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0 0 2px; font-weight: 600; }
+  p { margin: 0 0 12px; color: var(--muted); }
+  button, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 1px solid var(--hint); outline-offset: 1px; }
+  b { font-weight: 500; }
+  .cases { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .cases button { border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 10px 3px; color: var(--muted); }
+  .cases button.on { background: var(--selected); color: var(--text); }
+  .gui { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; min-height: 470px; }
+  .crumb { color: var(--muted); margin-bottom: 12px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 14px; }
+  .lab { color: var(--faint); font-size: 12px; margin-bottom: 4px; }
+  .in { display: block; width: 100%; padding: 5px 8px; border: 1px solid transparent; border-radius: var(--radius); }
+  .in.sel { border-color: var(--faint); background: var(--card); }
+  .in small, .says { color: var(--faint); font-size: 12px; }
+  .in small { display: block; }
+  .out { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px 10px; margin-top: 8px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .row .sp { flex: 1; }
+  .plus { color: var(--muted); padding: 0 6px; border-radius: 4px; }
+  .plus:hover, .how:hover { background: var(--selected); }
+  .how { display: flex; flex-wrap: wrap; gap: 0 8px; width: 100%; padding: 2px 6px 2px 12px; border-radius: 4px; color: var(--faint); font-size: 12.5px; }
+  .how .now { color: var(--green); }
+  .how .to { color: var(--orange); }
+  .add { color: var(--faint); margin-top: 10px; }
+  .menu { position: absolute; z-index: 8; background: var(--pop); border: 1px solid var(--faint); border-radius: var(--radius); padding: 4px 0; min-width: 170px; }
+  .menu button { display: block; width: 100%; padding: 3px 12px; }
+  .menu button:hover { background: var(--selected); }
+  .menu .says { padding: 0 12px 3px; max-width: 250px; }
+  .shade { position: absolute; inset: 0; background: rgba(0, 0, 0, .5); border-radius: 8px; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 12px; }
+  .dlg { min-width: 0; width: 620px; max-width: 100%; background: var(--panel); border: 1px solid var(--muted); border-radius: 8px; padding: 14px 16px; }
+  .dlg h2 { font-size: 15px; margin: 0; font-weight: 600; }
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .top .sp { flex: 1; }
+  .linked { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px; color: var(--muted); }
+  .linked .g { color: var(--green); }
+  .body { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 18px; margin-top: 14px; }
+  .graph { width: 210px; height: 210px; display: block; }
+  .set > div { margin-bottom: 12px; }
+  .set .k { color: var(--faint); margin-bottom: 3px; }
+  .field { display: flex; align-items: center; gap: 6px; }
+  .field .box { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 10px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .field.rec .box, .field.rec .r { border-color: var(--hint); }
+  .field .empty { color: var(--faint); }
+  .r { border: 1px solid var(--line); border-radius: 3px; padding: 5px; }
+  .r i { display: block; width: 10px; height: 10px; border-radius: 50%; background: #ff2d2d; }
+  .bin { color: var(--muted); padding: 0 4px; font-size: 15px; }
+  .sl { display: flex; align-items: center; gap: 8px; }
+  .sl.off { opacity: .5; }
+  input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 60px; height: 16px; margin: 0; background: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--muted) var(--f), var(--line) var(--f)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--text); }
+  input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--muted) var(--f), var(--line) var(--f)); }
+  input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--text); }
+  .n { width: 46px; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; text-align: right; }
+  .foot { display: flex; gap: 8px; margin-top: 14px; }
+  .foot .sp { flex: 1; }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 12px 4px; background: var(--card); }
+  .btn.sm { padding: 1px 9px 2px; font-size: 12px; }
+  .btn.sug { border-color: var(--muted); background: var(--selected); }
+  .hand { margin-top: 14px; border: 1px dashed var(--line); border-radius: var(--radius); padding: 10px 14px; display: grid; grid-template-columns: 110px minmax(0, 1fr) 52px; gap: 6px 12px; align-items: center; }
+  .hand .says { grid-column: 1 / -1; }
+  .hand .num { text-align: right; font-variant-numeric: tabular-nums; }
+  @media (max-width: 620px) { .cols, .body { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body><div class="page">
+<h1>Saturation</h1>
+<p>A knob that makes an axis stronger or softer in flight. Move the two sliders at the bottom: the knob bends the graph, rest stays rest.</p>
+<div class="cases" id="cases"></div>
+<div class="gui" id="gui"></div>
+<div class="hand">
+  <div class="says" id="handsays"></div>
+  <span id="axisname"></span><input type="range" id="pos" min="-100" max="100" aria-label="The axis"><span class="num" id="posn"></span>
+  <span>The knob</span><input type="range" id="knob" min="-100" max="100" step="2" aria-label="The knob"><span class="num" id="knobn"></span>
+</div>
+</div>
+<script>
+  const $ = (s) => document.querySelector(s), gui = $('#gui');
+  const KNOB = 'Loupedeck Live · Strength knob', FEW = 5, MANY = 75;
+  const AXES = { X: ['WarBRD · X axis', 'vJoy 1 X'], Y: ['WarBRD · Y axis', 'vJoy 1 Y'], Z: ['WarBRD · Z twist', 'vJoy 1 Rz'], T: ['Throttle · Z axis', 'vJoy 1 Z'] };
+  // An axis's saturation: linked to the preset, or its own { max, by }. The preset holds the maximum; this profile holds what moves it.
+  const fresh = () => ({ sel: 'X', menu: null, pos: 60, knob: 40, preset: { max: 30 }, by: true, sat: { X: 'preset', Y: 'preset', Z: null, T: null } });
+  const CASES = {
+    'On its card': () => {},
+    "The output's +": () => { S.sel = 'Z'; S.menu = 'plus'; },
+    'A new one': () => { S.sel = 'Z'; S.sat.Z = { max: 30, by: false }; open('Z', true); },
+    'With a preset': () => { open('X'); },
+    'A throttle': () => { S.sel = 'T'; S.sat.T = 'preset'; S.pos = 20; open('T'); },
+    'In another profile': () => { S.by = false; S.sat = { X: 'preset', Y: null, Z: null, T: null }; },
+    "The knob's card": () => { S.sel = 'K'; S.sat.Z = 'preset'; },
+  };
+  let S, D = null, which = 'On its card';
+  const sat = (a) => { const s = S.sat[a]; return !s ? null : s === 'preset' ? { max: S.preset.max, by: S.by, linked: true } : { ...s, linked: false }; };
+  const users = () => Object.keys(S.sat).filter((a) => S.sat[a] === 'preset');
+  const n = (v) => `${Math.round(v)} %`;
+
+  // The curve as set (a soft center, a small center deadzone), on the travel from rest: 0 … 1.
+  const curve = (t, one) => { const d = one ? 0 : 0.05, v = Math.min(1, Math.max(0, (t - d) / (1 - d))); return one ? v : 0.65 * v + 0.35 * v * v * v; };
+  // k: the knob times the maximum. Up, full comes earlier (the center deadzone stays); down, everything is scaled from rest.
+  function strength(t, k, one) {
+    if (k <= 0) return curve(t, one) * (1 + k);
+    const d = one ? 0 : 0.05, end = Math.max(d + 0.02, 1 - k);
+    return curve(t <= d ? t : Math.min(1, d + (t - d) * (1 - d) / (end - d)), one);
+  }
+  const amount = (s) => (s && s.by ? S.knob / 100 * s.max / 100 : 0);
+  const isOne = (a) => a === 'T';
+  // The position as the graph counts it: one-sided 0 … 1, centered -1 … 1.
+  const at = (a) => (isOne(a) ? (S.pos + 100) / 200 : S.pos / 100);
+  const gives = (x, k, one) => Math.sign(x) * strength(Math.abs(x), k, one);
+  function now(s) {
+    if (!s.by) return 'As its curve is, until something moves it.';
+    const k = amount(s);
+    return Math.abs(k) < 0.005 ? 'Now: as its curve is.' : k > 0 ? `Now: full at ${n(100 - k * 100)} of the stroke.` : `Now: the full stroke gives ${n(100 + k * 100)}.`;
+  }
+  function graph(a) {
+    const one = isOne(a), s = sat(a), k = amount(s), px = (x) => (one ? 5 + x * 200 : 105 + x * 100), py = (y) => (one ? 205 - y * 200 : 105 - y * 100);
+    const path = (kk) => { let p = ''; for (let i = 0; i <= 120; i++) { const x = one ? i / 120 : -1 + i / 60; p += `${i ? 'L' : 'M'}${px(x).toFixed(1)} ${py(gives(x, kk, one)).toFixed(1)}`; } return p; };
+    const x = at(a);
+    return `<svg class="graph" viewBox="0 0 210 210" role="img" aria-label="The axis as its curve is, dashed; as the knob makes it, solid"><rect x=".5" y=".5" width="209" height="209" fill="none" stroke="var(--line)"/>
+      ${one ? '' : '<path d="M105 0V210M0 105H210" stroke="var(--line)" stroke-dasharray="2 3"/><rect x="100" y="0" width="10" height="210" fill="var(--faint)" opacity=".12"/>'}
+      <path d="${path(0)}" fill="none" stroke="var(--faint)" stroke-dasharray="4 4"/><path d="${path(k)}" fill="none" stroke="var(--curve)" stroke-width="2"/>
+      <circle cx="${px(x)}" cy="${py(gives(x, k, one))}" r="5" fill="#22c55e"/></svg>`;
+  }
+  const out = (a) => { const x = at(a); return `in ${n(x * 100)} → out ${n(gives(x, amount(sat(a)), isOne(a)) * 100)}`; };
+
+  function line(a) {
+    const s = sat(a);
+    if (!s) return '';
+    const name = s.linked ? 'saturation "Strength"' : 'saturation';
+    return `<button class="how" data-do="edit"><span>${name}</span>${s.by ? `<span>Strength knob · ± ${s.max} %</span>` : '<span class="to">Moved by nothing yet → record its knob</span>'}</button>`;
+  }
+  function stack() {
+    const a = S.sel;
+    if (a === 'K') {
+      const u = Object.keys(S.sat).filter((x) => sat(x) && sat(x).by);
+      return `<b>Strength knob</b><div class="says">Up Button 28 · down Button 27 · reset Button 21. The same stack shows on all.</div>
+        <div class="out"><div><b>Saturation of</b></div>${u.map((x) => `<button class="how" data-in="${x}"><span>${AXES[x][0]}</span><span>→ ${AXES[x][1]}</span></button>`).join('') || '<div class="how">nothing</div>'}</div><div class="add">+ Add</div>`;
+    }
+    const two = a === 'X';
+    return `<b>${AXES[a][0].split(' · ')[1]}</b><div class="out"><div class="row"><b>${AXES[a][1]}</b><span class="sp"></span><button class="plus" data-do="plus" aria-label="Add to this output">+</button></div>
+      <div class="how"><span>${isOne(a) ? 'straight' : 'preset "Soft stick"'}</span>${two ? '<span class="now">now active</span>' : ''}</div>${two ? '<div class="how"><span>preset "Precision"</span><span>with a condition</span></div>' : ''}
+      ${line(a)}</div><div class="add">+ Add</div>`;
+  }
+  function menu() {
+    if (S.menu === 'plus') return `<div class="menu" id="menu" data-at="plus"><button>Curve</button>${S.sat[S.sel] ? '' : '<button data-do="new">Saturation</button>'}</div>`;
+    if (S.menu === 'load') return `<div class="menu" id="menu" data-at="load"><button data-do="link">Strength · ± ${S.preset.max} %</button><div class="says">used by ${users().length || 'no'} ${users().length === 1 ? 'axis' : 'axes'}</div></div>`;
+    return '';
+  }
+  function dialog() {
+    if (!D) return '';
+    const a = D.axis, s = sat(a), u = users().length, locked = s.linked && !D.all;
+    const same = s.linked && u > 1 ? `Same on ${u} axes in this profile.` : '';
+    return `<div class="shade"><div class="dlg" role="dialog" aria-label="Saturation"><div class="top"><h2>Saturation → ${AXES[a][1]}</h2><span class="sp"></span><button class="btn sm" data-do="load">Load preset</button>${s.linked ? '' : '<button class="btn sm" data-do="save">Save as preset</button>'}</div>
+      ${s.linked ? `<div class="linked"><span>${D.all ? 'Editing preset' : 'Preset'} "Strength" · <span class="g">used by ${u} ${u === 1 ? 'axis' : 'axes'}</span></span>${D.all ? '' : `<button class="btn sm" data-do="detach">Detach</button><button class="btn sm" data-do="all">${u === 1 ? 'Edit the preset' : `Edit for all ${u} axes`}</button>`}</div>` : ''}
+      <div class="body"><div><div id="graph">${graph(a)}</div><div class="says" id="out" style="margin-top:4px">${out(a)}</div></div>
+      <div class="set"><div><div class="k">Moved by</div><div class="field ${D.rec ? 'rec' : ''}"><span class="box ${s.by ? '' : 'empty'}">${s.by ? KNOB : 'Not set'}</span><button class="r" data-do="rec" aria-label="Record"><i></i></button>${s.by ? '<button class="bin" data-do="clear" aria-label="Clear">⌫</button>' : ''}</div>
+        <div class="says" style="margin-top:4px">${D.rec ? '<b style="color:var(--hint)">Ctrl + turn</b> a knob or <b style="color:var(--hint)">Ctrl + move</b> an axis to fill it.' : same}</div></div>
+        <div><div class="k">Maximum</div><div class="sl ${locked ? 'off' : ''}"><input type="range" id="max" min="${FEW}" max="${MANY}" step="1" ${locked ? 'disabled' : ''} aria-label="Maximum"><span>±</span><input class="n" id="maxn" inputmode="numeric" ${locked ? 'disabled' : ''} aria-label="Maximum in %"><span>%</span></div>
+        <div class="says" id="ends" style="margin-top:4px"></div></div>
+        <div id="now" style="color:var(--text)">${now(s)}</div></div></div>
+      <div class="foot"><button class="btn" data-do="">Conditions…</button><span class="sp"></span><button class="btn sug" data-do="done">Done</button><button class="btn" data-do="cancel">Cancel</button></div></div></div>`;
+  }
+  function max(v, from) {
+    if (from) { if (S.sat[D.axis] === 'preset') S.preset.max = v; else S.sat[D.axis].max = v; }
+    if (from !== 'max') $('#max').value = v;
+    $('#max').style.setProperty('--f', `${(v - FEW) / (MANY - FEW) * 100}%`);
+    if (from !== 'maxn') $('#maxn').value = v;
+    $('#ends').innerHTML = `All the way up: full at ${100 - v} % of the stroke.<br>All the way down: the full stroke gives ${100 - v} %.`;
+    live();
+  }
+  function live() {
+    const a = S.sel === 'K' ? 'X' : S.sel;
+    for (const [id, v] of [['pos', S.pos], ['knob', S.knob]]) { $(`#${id}`).value = v; $(`#${id}`).style.setProperty('--f', `${(v + 100) / 2}%`); }
+    $('#axisname').textContent = a === 'T' ? 'The throttle' : 'The stick';
+    $('#posn').textContent = n(at(a) * 100); $('#knobn').textContent = n(S.knob);
+    $('#handsays').textContent = D && D.rec ? 'Your hand, only for trying: the field is blue, so here moving the knob stands for Ctrl + turn.' : 'Your hand, only for trying: the middle of the knob leaves the axis as its curve is.';
+    if (D) { $('#graph').innerHTML = graph(D.axis); $('#out').textContent = out(D.axis); $('#now').textContent = now(sat(D.axis)); }
+  }
+  const says = (a) => (a === 'K' ? 'saturation of other axes' : AXES[a][1]);
+  function draw() {
+    const name = S.sel === 'K' ? 'Loupedeck Live › Button 28' : AXES[S.sel][0].replace(' · ', ' › ');
+    gui.innerHTML = `<div class="crumb">${which === 'In another profile' ? 'Another profile › ' : ''}Default › ${name}</div><div class="cols"><div><div class="lab">Inputs</div>${[...Object.keys(AXES), 'K'].map((a) => `<button class="in ${a === S.sel ? 'sel' : ''}" data-in="${a}"><b>${a === 'K' ? 'Loupedeck Live · Button 28' : AXES[a][0]}</b><small>${a === 'K' ? 'Strength knob, up · ' : ''}${says(a)}</small></button>`).join('')}</div><div><div class="lab">Stack</div>${stack()}</div></div>${dialog()}${menu()}`;
+    const m = $('#menu');
+    if (m) {
+      const g = gui.getBoundingClientRect(), r = gui.querySelector(`[data-do="${m.dataset.at}"]`).getBoundingClientRect();
+      Object.assign(m.style, { top: `${r.bottom - g.top + 3}px`, left: `${Math.max(8, Math.min(r.left - g.left, g.width - m.offsetWidth - 8))}px` });
+    }
+    if (D) {
+      max(sat(D.axis).max);
+      $('#max').oninput = (e) => max(+e.target.value, 'max');
+      $('#maxn').oninput = (e) => { const v = parseInt(e.target.value, 10); if (v >= FEW && v <= MANY) max(v, 'maxn'); };
+      $('#maxn').onblur = () => max(sat(D.axis).max);
+    }
+    live();
+  }
+  const copy = () => JSON.parse(JSON.stringify({ sat: S.sat, preset: S.preset, by: S.by }));
+  function open(axis, isNew) { D = { axis, rec: !!isNew, all: false, was: copy() }; if (isNew) D.was.sat[axis] = null; S.menu = null; }
+  const setBy = (v) => { if (S.sat[D.axis] === 'preset') S.by = v; else S.sat[D.axis].by = v; };
+  const DO = {
+    plus: () => { S.menu = S.menu ? null : 'plus'; },
+    new: () => { S.sat[S.sel] = { max: 30, by: false }; open(S.sel, true); },
+    edit: () => open(S.sel),
+    load: () => { S.menu = S.menu ? null : 'load'; },
+    link: () => { if (S.sat[D.axis] !== 'preset') { S.sat[D.axis] = 'preset'; D.rec = !S.by; D.all = false; } S.menu = null; },
+    save: () => { S.preset.max = S.sat[D.axis].max; S.by = S.sat[D.axis].by; S.sat[D.axis] = 'preset'; },
+    detach: () => { S.sat[D.axis] = { max: S.preset.max, by: S.by }; },
+    all: () => { D.all = true; },
+    rec: () => { D.rec = !D.rec; },
+    clear: () => { setBy(false); },
+    done: () => { D = null; },
+    cancel: () => { Object.assign(S, D.was); D = null; },
+  };
+  gui.addEventListener('click', (e) => {
+    const t = e.target.closest('button');
+    if (!t) { if (S.menu) { S.menu = null; draw(); } return; }
+    if (t.dataset.in) { S.sel = t.dataset.in; S.menu = null; } else if (DO[t.dataset.do]) DO[t.dataset.do](); else S.menu = null;
+    draw();
+  });
+  $('#pos').oninput = (e) => { S.pos = +e.target.value; live(); };
+  $('#knob').oninput = (e) => { S.knob = +e.target.value; if (D && D.rec) { D.rec = false; setBy(true); draw(); } else live(); };
+  document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (S.menu) S.menu = null; else if (D) DO.cancel(); draw(); });
+  function show(name) {
+    which = name; S = fresh(); D = null; CASES[name]();
+    $('#cases').innerHTML = Object.keys(CASES).map((c) => `<button class="${c === which ? 'on' : ''}">${c}</button>`).join('');
+    document.querySelectorAll('#cases button').forEach((b) => { b.onclick = () => show(b.textContent); });
+    draw();
+  }
+  show(which);
+</script>
+</body>
+</html>

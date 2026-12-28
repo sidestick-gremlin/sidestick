@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick LED action sketch</title>
+<!-- The stack's LED action (DESIGN.md "The LED canvas", point 16). Validated.
+     One per stack, above the mode switch; built from the macro editor's parts (macro-editor.html), a target per
+     step; its own toggle; presets as curve presets. Dashed outlines: the LED-only parts. -->
+<style>
+:root { --surface-0: #1f1e1c; --surface-1: #262624; --surface-2: #2c2c2a; --surface-3: #3a3936;
+        --text-primary: #f1efe8; --text-secondary: #b4b2a9; --text-muted: #888780;
+        --border: rgba(255, 255, 255, 0.12); --border-strong: rgba(255, 255, 255, 0.2);
+        --led-only: #1d9e75; --radius: 8px; --font-sans: system-ui, sans-serif; color-scheme: dark; }
+body { margin: 0; padding: 24px; max-width: 820px; background: var(--surface-0); color: var(--text-primary);
+       font: 13px/1.6 var(--font-sans); }
+h3 { font-size: 13px; font-weight: 500; color: var(--text-muted); margin: 22px 0 6px; }
+.box { background: var(--surface-2); border: 0.5px solid var(--border); border-radius: 12px; padding: 12px 14px; max-width: 500px; }
+.panel { background: var(--surface-3); border-color: var(--border-strong); }
+.row { display: flex; align-items: center; gap: 8px; }
+.btn { border: 0.5px solid var(--border-strong); border-radius: var(--radius); padding: 1px 9px; font-size: 12px; white-space: nowrap; }
+.faint { color: var(--text-muted); }
+.steps { margin: 8px 0; border-top: 0.5px solid var(--border); border-bottom: 0.5px solid var(--border); padding: 6px 0; font-size: 12.5px; }
+.st { display: flex; align-items: center; gap: 8px; padding: 2px 6px; border-radius: 4px; }
+.st:hover { background: rgba(255, 255, 255, 0.06); }
+.k { width: 16px; text-align: center; color: var(--text-muted); }
+.t { margin-left: auto; font-variant-numeric: tabular-nums; }
+.in { padding-left: 22px; border-left: 1px solid var(--border-strong); margin-left: 12px; }
+.sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; border: 0.5px solid var(--border-strong); }
+.head { font-weight: 500; color: var(--text-secondary); }
+.greyed { opacity: 0.45; }
+.new { outline: 1px dashed var(--led-only); outline-offset: 2px; border-radius: 4px; }
+.sep { border-top: 0.5px solid var(--border); margin-top: 8px; padding-top: 6px; font-size: 12px; }
+.note { font-size: 11.5px; color: var(--text-muted); max-width: 500px; }
+</style>
+</head>
+<body>
+
+<p class="note">Plain: the macro editor's parts as they are. <span class="new" style="padding:0 4px">Dashed</span>: LED-only.</p>
+
+<h3>1. The editor: the button's own LED action, toggle ticked (the gear on a momentary button)</h3>
+<div class="box panel">
+  <div class="row"><span class="faint">LEDs of Button 5</span>
+    <span class="btn" style="margin-left:auto">Load preset</span><span class="btn faint">Save as preset</span></div>
+  <div class="steps">
+    <div class="st head new">Press <span class="btn new" style="margin-left:auto;font-weight:400">▶ Show on the device</span></div>
+    <div class="in">
+      <div class="st"><span class="k">●</span><span class="new">Gear</span><span class="sw" style="background:#e24b4a"></span>blink red · fast</div>
+      <div class="st"><span class="k">●</span><span class="new">Weapons <span class="faint" style="font-size:11px">group</span></span><span class="sw" style="background:#7a2d2d"></span>dim red</div>
+      <div class="st"><span class="k">⏱</span><span class="faint">wait</span><span class="t">4 s</span></div>
+      <div class="st"><span class="k">●</span><span class="new">Gear</span><span class="sw" style="background:#639922"></span>green</div>
+      <div class="st faint" style="font-size:12px">+ Step <span style="font-size:11px">(LEDs · wait)</span></div>
+    </div>
+    <div class="st head new" style="margin-top:6px"><input type="checkbox" checked aria-label="Toggle" style="margin:0"> Press again
+      <span class="faint" style="font-weight:400;font-size:11px">· each press plays the other list</span><span class="btn new" style="margin-left:auto;font-weight:400">▶ Show on the device</span></div>
+    <div class="in">
+      <div class="st"><span class="k">●</span><span class="new">Gear</span><span class="sw" style="background:#e24b4a"></span>blink red · fast</div>
+      <div class="st"><span class="k">⏱</span><span class="faint">wait</span><span class="t">4 s</span></div>
+      <div class="st"><span class="k">●</span><span class="new">Gear</span><span class="sw" style="background:#1a1a19"></span>off</div>
+      <div class="st faint" style="font-size:12px">+ Step</div>
+    </div>
+  </div>
+  <div class="row sep" style="margin-top:10px;padding-top:8px"><span class="faint">On Button 5:</span><span>toggle</span>
+    <span class="btn" style="margin-left:auto">Done</span></div>
+</div>
+<p class="note">A click on a target (Gear, Weapons) opens the small canvas: the device's placed LEDs, groups as frames, a device switcher.</p>
+
+<h3>2. Toggle unticked, a preset: the Press again greyed; released shows what's under</h3>
+<div class="box panel">
+  <div class="row"><span style="font-weight:500">Arm weapons</span><span class="faint" style="font-size:12px">· used by 2 buttons</span>
+    <span class="btn" style="margin-left:auto">Load preset</span><span class="btn faint">Detach</span></div>
+  <div class="steps">
+    <div class="st head new">Press <span class="btn new" style="margin-left:auto;font-weight:400">▶ Show on the device</span></div>
+    <div class="in">
+      <div class="st"><span class="k">●</span><span class="new">Fire</span><span class="sw" style="background:#f1efe8"></span>white</div>
+      <div class="st"><span class="k">●</span><span class="new">Weapons <span class="faint" style="font-size:11px">group</span></span><span class="sw" style="background:#e24b4a"></span>red</div>
+      <div class="st faint" style="font-size:12px">+ Step</div>
+    </div>
+    <div class="st head new greyed" style="margin-top:6px"><input type="checkbox" aria-label="Toggle" style="margin:0"> Press again
+      <span class="faint" style="font-weight:400;font-size:11px">· tick for a toggle</span><span class="btn new" style="margin-left:auto;font-weight:400">▶ Show on the device</span></div>
+  </div>
+  <div class="row sep" style="margin-top:10px;padding-top:8px"><span class="faint">On Button 5:</span><span>plays while held</span>
+    <span class="faint" style="font-size:11.5px">· released: what's under</span>
+    <span class="btn" style="margin-left:auto">Done</span></div>
+</div>
+<p class="note">Fire is in Weapons: its own step wins (G7).</p>
+
+<h3>3. In Button 5's stack: the LED card at the bottom, above the mode switch</h3>
+<div class="box" style="max-width:260px">
+  <div style="font-weight:500">Button 5</div>
+  <div style="font-size:12px;margin-top:4px">vJoy 1 button 12</div>
+  <div style="font-size:12px;color:var(--text-secondary);padding-left:10px">held</div>
+  <div class="sep">
+    <div class="row">LEDs <span class="faint">· toggle</span></div>
+    <div class="row" style="padding-left:12px;color:var(--text-secondary)">
+      <span class="sw" style="background:#e24b4a"></span><span class="sw" style="background:#639922"></span>1st ·
+      <span class="sw" style="background:#e24b4a"></span><span class="sw" style="background:#1a1a19"></span>2nd</div>
+  </div>
+  <div class="sep faint">→ Landing (while held)</div>
+</div>
+<p class="note">A double click on the card opens its editor. A preset shows its name ("LEDs "Arm weapons""). The mode switch stays the last line.</p>
+
+</body>
+</html>

@@ -1,0 +1,16 @@
+name: Idea
+description: Something SideStick could do or do better.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like?
+      description: Any language is fine.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What would it help you with?
+      description: The game or the setup it's for. It helps us find the simplest way.

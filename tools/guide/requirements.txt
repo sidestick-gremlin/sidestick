@@ -1,0 +1,3 @@
+# The guide site's build (tools/guide/build.py), run by the release script. Python 3.11 or newer.
+# Zensical: Material for MkDocs' successor by its authors (a version we can keep on later).
+zensical==0.1.4

@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick device file sketch (live health)</title>
+<!-- Validated: the device's file, live health's first case (DESIGN.md "Live health, its first
+     case: spikes, and the device's file", EDGE_CASES H17). Builds on health-report.html (validated):
+     the icon on every card stays, the report's "Now" and history stay; new: the cog in place of the "…", the
+     stethoscope's colors (gray = no baseline or not watched), the four-part entry (issue → treatment → supposed
+     cause → permanent fix), each issue's three-way switch, "Ignore its health", the cog menu. Its looks: no axis
+     display in the issue (it adds nothing); the switch small, icons and hovers; the topic cards kept;
+     the history without a line per entry; a file for every device to compare. Views, Off: (1) home; then each
+     device's file. Every stethoscope and cog works in every view. Fake data. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #888780; --sub: #b4b2a9;
+          --line: #444441; --red: #ff2d2d; --orange: #ff9500; --yellow: #e6c84a; --green: #22c55e; --blue: #2f8bff;
+          --gray: #b4b2a9; --left: #7f77dd; --vmax: #1d9e75; --warbrd: #d85a30; --rudder: #d4537e; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.6 system-ui, sans-serif; }
+  .gui { position: relative; background: var(--panel); border-radius: 12px; padding: 14px; max-width: 980px; min-height: 780px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .btn { border: 0.5px solid var(--sub); border-radius: 6px; padding: 2px 11px; background: var(--panel); white-space: nowrap; cursor: pointer; color: var(--text); font: inherit; }
+  .btn.quiet { border-color: var(--line); color: var(--sub); }
+  .ok { color: var(--green); }
+  .view { color: var(--muted); margin: 22px 0 8px; max-width: 980px; }
+  .note { color: var(--muted); max-width: 980px; margin: 0 0 16px; border-left: 3px solid #85b7eb; padding: 6px 12px; background: #262523; border-radius: 6px; }
+  .note b { color: var(--text); }
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 16px 0; }
+  .card { position: relative; border: 1px solid; border-radius: 6px; padding: 14px; line-height: 1.75; min-height: 140px; }
+  .card .top { display: flex; justify-content: space-between; } .card .name { font-size: 15px; }
+  .card .vj { color: #e8e6e180; } .card .s { color: var(--sub); }
+  .corner { position: absolute; right: 10px; bottom: 8px; display: flex; gap: 6px; align-items: center; }
+  .ico { width: 18px; height: 18px; cursor: pointer; display: block; }
+  .cog { color: var(--muted); }
+  .steth.gray, .steth.off { color: var(--gray); opacity: 0.5; } .steth.green { color: var(--green); }
+  .steth.yellow { color: var(--yellow); } .steth.orange { color: var(--orange); }
+  .menu { position: absolute; right: 8px; bottom: 34px; z-index: 2; background: var(--pop); border: 0.5px solid var(--sub);
+          border-radius: 6px; padding: 4px 0; min-width: 200px; display: none; }
+  .menu.on { display: block; }
+  .menu div { padding: 3px 12px; cursor: pointer; } .menu div:hover { background: rgba(255,255,255,0.075); }
+  .menu .sep { border-top: 0.5px solid var(--line); margin: 4px 0; padding: 0; }
+  .tip { position: absolute; right: 8px; bottom: 32px; z-index: 2; background: var(--pop); border: 0.5px solid var(--sub);
+         border-radius: 6px; padding: 3px 10px; color: var(--sub); white-space: nowrap; display: none; font-size: 12px; }
+  .corner:hover .tip { display: block; }
+  .status { position: absolute; left: 14px; right: 14px; bottom: 10px; border-top: 0.5px solid var(--line); padding-top: 8px; color: var(--sub); }
+  .dim { display: none; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.55); border-radius: 12px; z-index: 3; }
+  .open .dim { display: block; }
+  .rep { position: absolute; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%);
+         width: min(620px, 92%); max-height: 94%; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+  .x { position: absolute; top: 4px; right: 8px; z-index: 1; font-size: 15px; color: var(--sub); cursor: pointer; padding: 2px; }
+  .head { display: flex; align-items: center; gap: 10px; padding: 7px 34px 7px 12px; background: var(--pop);
+          border: 0.5px solid var(--sub); border-radius: 6px; }
+  .head .ico { width: 20px; height: 20px; cursor: default; } .head b { font-size: 14px; }
+  .head .sum { color: var(--sub); }
+  .devtag { border-left: 3px solid; padding-left: 6px; color: var(--text); }
+  .item { border: 1px solid var(--line); border-radius: 6px; background: var(--pop); }
+  .item.yellow { border-color: var(--yellow); } .item.green { border-color: var(--green); }
+  .item .h { display: flex; align-items: center; gap: 8px; padding: 5px 10px; }
+  .item .h .tag { color: var(--muted); }
+  .item .b { padding: 0 10px 9px; color: var(--sub); }
+  .parts { display: grid; grid-template-columns: 112px 1fr; gap: 3px 12px; }
+  .parts .k { color: var(--muted); }
+  .guess { font-style: italic; }
+  .facts { display: grid; grid-template-columns: 112px 1fr; gap: 1px 12px; }
+  .facts .k { color: var(--muted); }
+  .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; align-items: center; }
+  .hist { list-style: none; margin: 0; padding: 0; }
+  .hist li { display: flex; gap: 12px; padding: 1px 0; }
+  .hist .d { color: var(--muted); min-width: 92px; }
+  .hist .quiet { color: var(--muted); font-style: italic; }
+  .watch { display: flex; align-items: center; gap: 8px; padding: 5px 10px; color: var(--sub); border: 1px solid var(--line); border-radius: 6px; background: var(--pop); }
+  .watch .why { color: var(--muted); font-size: 12px; }
+  /* an issue's three-way switch, in its title row: eye-off (Ignore) · a small track, its knob centered = nothing
+     chosen · a pill (its treatment); hover for the words */
+  .tri { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 18px; }
+  .tri > .hov { display: flex; align-items: center; }
+  .tri .end { width: 16px; height: 16px; display: block; color: var(--muted); cursor: pointer; }
+  .tri .end:hover { color: var(--text); } .tri .end.off { color: #55544f; cursor: not-allowed; }
+  .tri .end.sel-ig { color: var(--sub); } .tri .end.sel-tr { color: var(--green); }
+  .tri .track { position: relative; width: 34px; height: 16px; border-radius: 8px; display: block; background: var(--line); cursor: pointer; }
+  .tri .knob { position: absolute; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--sub); transition: left .12s; }
+  .tri[data-pos="-1"] .knob { left: 2px; } .tri[data-pos="0"] .knob { left: 11px; } .tri[data-pos="1"] .knob { left: 20px; background: var(--green); }
+  .hov { position: relative; } .hov[data-tip]:hover::after { content: attr(data-tip); position: absolute; right: 0; top: 20px; z-index: 5;
+    white-space: nowrap; background: var(--panel); border: 0.5px solid var(--sub); border-radius: 6px; padding: 2px 8px; color: var(--sub); font-size: 12px; }
+  .item.ignored .h > b, .item.ignored .h .tag, .item.ignored .parts { opacity: 0.45; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="steth" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 4h-1a2 2 0 0 0 -2 2v3.5a5.5 5.5 0 0 0 11 0v-3.5a2 2 0 0 0 -2 -2h-1"/><path d="M8 15a6 6 0 1 0 12 0v-3"/>
+    <path d="M11 3v2"/><path d="M6 3v2"/><circle cx="20" cy="10" r="2"/></symbol>
+  <symbol id="stethoff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 4h-1a2 2 0 0 0 -2 2v3.5a5.5 5.5 0 0 0 11 0v-3.5a2 2 0 0 0 -2 -2h-1"/><path d="M8 15a6 6 0 1 0 12 0v-3"/>
+    <path d="M11 3v2"/><path d="M6 3v2"/><circle cx="20" cy="10" r="2"/><path d="M3 21l18 -18"/></symbol>
+  <symbol id="cog" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M10.3 4.3c.4 -1.8 3 -1.8 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5 -.9 3.3 .8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8 .4 1.8 3 0 3.4a1.7 1.7 0 0 0 -1 2.6c.9 1.5 -.9 3.3 -2.4 2.4a1.7 1.7 0 0 0 -2.6 1c-.4 1.8 -3 1.8 -3.4 0a1.7 1.7 0 0 0 -2.6 -1c-1.5 .9 -3.3 -.9 -2.4 -2.4a1.7 1.7 0 0 0 -1 -2.6c-1.8 -.4 -1.8 -3 0 -3.4a1.7 1.7 0 0 0 1 -2.6c-.9 -1.5 .9 -3.3 2.4 -2.4c1 .6 2.3 .1 2.6 -1.1z"/>
+    <circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="eyeoff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2a9 9 0 0 1 2.1 -.2c4 0 7.3 2.3 9 7c-.6 1.5 -1.4 2.8 -2.4 3.8"/>
+    <path d="M6.6 6.6c-1.7 1.1 -2.9 3 -3.6 5.4c1.7 4.7 5 7 9 7c1.6 0 3.1 -.4 4.4 -1.1"/><path d="M3 3l18 18"/></symbol>
+  <symbol id="pill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.5 12.5l8 -8a4.95 4.95 0 0 1 7 7l-8 8a4.95 4.95 0 0 1 -7 -7"/><path d="M8.5 8.5l7 7"/></symbol>
+</svg>
+
+<div class="note"><b>Validated.</b> Builds on <a href="health-report.html" style="color:#85b7eb">health-report.html</a>
+  (validated). Bottom right of each card: <b>the cog</b> (the device's setup), then <b>the stethoscope</b>,
+  always there: <b>gray</b> no baseline yet, <b>crossed out</b> its health ignored (your choice), <b>green</b> healthy (every issue treated or ignored), <b>yellow</b>
+  to look at, <b>orange</b> at most (health never blocks). Hover for its line, click for the file. <b>Each issue has a
+  three-way switch</b>, small, in its title row: <b>eye-off</b> Ignore · the knob centered, nothing chosen (the default) · <b>a pill</b>, its treatment (hover for the words; click an end to send the knob there, the knob to bring it back); ignored, the card dims;
+  treated, its outline goes green; either way the file counts it resolved. An issue with no treatment has only Ignore.
+  At the foot of each file: <b>"Ignore its health"</b>, off by default. The cog's menu: Calibration…, Set up LEDs, Ignore this device (H14, renamed). Try the switches in any WarBRD view.</div>
+
+<div id="views"></div>
+
+<template id="home">
+<div class="gui">
+  <div class="row"><span>Profile</span><span class="btn quiet" style="width:180px">Star Citizen <span style="float:right">⌄</span></span>
+    <span class="btn quiet">+ New</span><span style="margin-left:auto;color:var(--muted)">Off</span>
+    <span style="width:40px;height:20px;border-radius:10px;background:#555;position:relative;display:inline-block"><span style="position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#ccc"></span></span></div>
+  <div class="cards"></div>
+  <div class="status row"><span>setup OK</span><span style="margin-left:auto">vJoy 1, 2, 3</span><span class="btn quiet">?</span><span class="btn quiet">🔔</span></div>
+  <div class="dim"></div>
+</div>
+</template>
+
+<script>
+  // Sketch only: each view is home with one device's file open; the state lives per view.
+  const DEVICES = [
+    { id: 'left', name: 'LEFT VPC Stick MT-50CM3', brand: 'Virpil', color: 'var(--left)', vj: 1, sub: '6 axes · 35 buttons', baseline: true,
+      now: [['Calibration', 'done 2026-11-20 · ends reached'], ['Reports', '1000/s, signals its moves'],
+            ['Noise at rest', '±0.2 % (±0.2 % at calibration)'], ['Connection', 'no dropout this session']],
+      hist: [['', '6 sessions with no issue', true], ['2026-11-20', 'Calibrated']], issues: [] },
+    { id: 'vmax', name: 'VPC VMAX Prime Throttle', brand: 'Virpil', color: 'var(--vmax)', vj: 2, sub: '7 axes · 55 buttons', baseline: false,
+      now: [['Calibration', 'not done yet'], ['Reports', 'not measured yet'], ['Connection', 'no dropout this session']],
+      hist: [], issues: [] },
+    { id: 'warbrd', name: 'RIGHT VPC Stick WarBRD', brand: 'Virpil', color: 'var(--warbrd)', vj: 3, sub: '5 axes · 30 buttons', baseline: true,
+      now: [['Calibration', 'done 2026-11-20 · ends reached'], ['Reports', '1000/s, signals its moves'],
+            ['Noise at rest', '±0.3 % (±0.2 % at calibration)'], ['Connection', 'no dropout this session']],
+      hist: [['2026-11-26', 'Ry sent 14 spikes · button 25 flickered 40 times'], ['2026-11-25', 'Ry sent 7 spikes in a minute'],
+             ['', '3 sessions with no issue', true], ['2026-11-20', 'Calibrated']],
+      issues: [
+        { id: 'ry', title: 'Ry sends spikes',
+          issue: '14 this session: one reading far off, then straight back. No hand moves like that.',
+          treat: 'Filter spikes', treatHow: 'a big jump waits one reading (about 1 ms) and goes only if the next one confirms it',
+          treated: 'Filter spikes, on since 14:32: 9 dropped, none got through.',
+          cause: 'A Hall-effect sensor\'s firmware, likely the grip\'s (a guess).', fix: 'A firmware update for the grip, or Virpil\'s support.' },
+        { id: 'b25', title: 'Button 25 flickers',
+          issue: 'It switched on and off 40 times this session, far faster than a hand can.',
+          treat: null, treatHow: 'SideStick can\'t tell a flicker from a press',
+          cause: 'The button\'s Hall sensor: its setting in Virpil\'s software, or the sensor itself (a guess).', fix: 'Its setting in Virpil\'s software; if that doesn\'t help, Virpil\'s support.' },
+      ] },
+    { id: 'x56', name: 'Logitech X56 Throttle', brand: 'Logitech', color: 'var(--rudder)', vj: 1, sub: '9 axes · 36 buttons', baseline: true,
+      now: [['Calibration', 'done 2026-11-21 · ends reached'], ['Reports', '125/s']],
+      hist: [['2026-11-22', 'Ignored (your choice)'], ['2026-11-21', 'Calibrated']], issues: [] },
+  ];
+  // Per view: the device ignored or not, each issue's switch: -1 ignored, 0 nothing, 1 treated.
+  const state = sw => ({ ignored: { x56: true }, sw: Object.assign({ ry: 0, b25: 0 }, sw || {}) });
+  const open_ = (d, st) => d.issues.filter(i => st.sw[i.id] === 0);
+
+  function color(d, st) {
+    if (st.ignored[d.id]) return 'off';
+    if (!d.baseline) return 'gray';
+    return open_(d, st).length ? 'yellow' : 'green';
+  }
+  function line(d, st) {
+    if (st.ignored[d.id]) return 'Ignored: your choice';
+    if (!d.baseline) return 'No baseline yet: calibrate it so its health can be watched';
+    const o = open_(d, st), t = d.issues.filter(i => st.sw[i.id] === 1).length, g = d.issues.filter(i => st.sw[i.id] === -1).length;
+    if (o.length) return `${o.length} to look at: ${o.map(i => i.title).join(', ')}`;
+    const extra = [t ? `${t} treated` : '', g ? `${g} ignored` : ''].filter(Boolean).join(', ');
+    return 'Healthy' + (extra ? ` · ${extra}` : ' · 1000 reports/s · noise at rest ±0.2 %');
+  }
+  function card(d, st) {
+    return `<div class="card" style="border-color:${d.color}"><div class="top"><span class="name" style="color:${d.color}">${d.name}</span><span class="vj">vJoy ${d.vj}</span></div>
+      <div class="s">${d.brand}</div><div><span class="ok">online</span> · used</div><div class="s">${d.sub}</div>
+      <div class="corner"><svg class="ico cog" data-menu><use href="#cog"/></svg><svg class="ico steth ${color(d, st)}" data-file="${d.id}"><use href="#${color(d, st) === 'off' ? 'stethoff' : 'steth'}"/></svg>
+        <div class="tip">${line(d, st)}</div></div>
+      <div class="menu"><div>Calibration…</div><div>Set up LEDs</div><div>☐ Ignore this device</div></div></div>`;
+  }
+  function issue(i, v) {
+    const cls = v === 1 ? 'green' : v === -1 ? 'ignored' : 'yellow';
+    const tag = v === 1 ? '· treated' : v === -1 ? '· ignored, not counted from now on' : '';
+    const treat = v === 1 ? i.treated : i.treat ? `"${i.treat}": ${i.treatHow}.` : `None: ${i.treatHow}.`;
+    const trTip = i.treat ? (v === 1 ? `Treated: ${i.treat} (click the knob to undo)` : `Treat: ${i.treat}`) : 'No treatment for this one';
+    const igTip = v === -1 ? 'Ignored (click the knob to undo)' : 'Ignore this issue';
+    const sw = `<span class="tri" data-issue="${i.id}" data-pos="${v}">
+        <span class="hov" data-tip="${igTip}"><svg class="end ${v === -1 ? 'sel-ig' : ''}" data-v="-1"><use href="#eyeoff"/></svg></span>
+        <span class="track hov" data-v="0" data-tip="${v === 0 ? 'Nothing chosen yet' : 'Back to nothing chosen'}"><span class="knob"></span></span>
+        <span class="hov" data-tip="${trTip}"><svg class="end ${v === 1 ? 'sel-tr' : ''} ${i.treat ? '' : 'off'}" data-v="1"><use href="#pill"/></svg></span></span>`;
+    return `<div class="item ${cls}"><div class="h"><b>${i.title}</b><span class="tag">${tag}</span>${sw}</div><div class="b"><div class="parts">
+      <span class="k">Issue</span><div>${i.issue}</div>
+      <span class="k">Treatment</span><div>${treat}</div>
+      <span class="k">Supposed cause</span><div class="guess">${i.cause}</div>
+      <span class="k">Permanent fix</span><div>${i.fix}</div></div></div></div>`;
+  }
+  function file(d, st) {
+    const c = color(d, st), ig = !!st.ignored[d.id];
+    const o = open_(d, st).length;
+    const sum = ig ? 'ignored' : !d.baseline ? 'no baseline yet' : o ? `${o} to look at` : 'healthy';
+    let out = `<div class="rep"><span class="x" data-close>✕</span>
+      <div class="head"><svg class="ico steth ${c}"><use href="#${c === 'off' ? 'stethoff' : 'steth'}"/></svg>
+        <b><span class="devtag" style="border-color:${d.color}">${d.name}</span></b><span class="sum">device file · ${sum}</span></div>`;
+    if (!d.baseline && !ig) out += `<div class="item"><div class="h"><b>No baseline yet</b></div><div class="b">
+        Its health is measured against its calibration: nothing to compare with until then.
+        <div class="acts"><span class="btn">Calibration…</span></div></div></div>`;
+    if (!ig) out += d.issues.map(i => issue(i, st.sw[i.id])).join('');
+    out += `<div class="item"><div class="h"><b>Now</b></div><div class="b"><div class="facts">${d.now.map(([k, v]) => `<span class="k">${k}</span><span>${v}</span>`).join('')}</div>
+        ${d.baseline ? '<div class="acts"><span class="btn quiet">Calibrate again</span></div>' : ''}</div></div>`;
+    const done = d.issues.filter(i => st.sw[i.id] === 1).map(i => ['2026-11-26', `${i.treat} on for ${i.title.split(' ')[0]}`]);
+    const hist = done.concat(d.hist);
+    if (hist.length) out += `<div class="item"><div class="h"><b>History</b><span class="tag">only issues are recorded: no entry means all was fine</span></div>
+        <div class="b"><ul class="hist">${hist.map(([dt, t, q]) => `<li><span class="d">${dt}</span><span class="${q ? 'quiet' : ''}">${t}</span></li>`).join('')}</ul></div></div>`;
+    out += `<label class="watch"><input type="checkbox" data-ignore ${ig ? 'checked' : ''}> Ignore its health
+        <span class="why">${ig ? 'nothing is checked on it; untick to watch it again' : 'ticked: nothing is checked on it any more'}</span></label></div>`;
+    return out;
+  }
+  function render(gui, st, open) {
+    gui.querySelector('.cards').innerHTML = DEVICES.map(d => card(d, st)).join('');
+    gui.querySelectorAll('.rep').forEach(r => r.remove());
+    gui.classList.toggle('open', !!open);
+    if (open) gui.insertAdjacentHTML('beforeend', file(DEVICES.find(d => d.id === open), st));
+    gui.onclick = e => {
+      const t = e.target.closest('[data-menu],[data-file],[data-close],[data-v],[data-ignore],.dim');
+      gui.querySelectorAll('.menu').forEach(m => m.classList.remove('on'));
+      if (!t) return;
+      if (t.matches('[data-menu]')) { t.closest('.card').querySelector('.menu').classList.add('on'); return; }
+      if (t.matches('[data-file]')) return render(gui, st, t.dataset.file);
+      if (t.matches('[data-close],.dim')) return render(gui, st, null);
+      if (t.matches('[data-v]')) { if (t.classList.contains('off')) return; st.sw[t.closest('.tri').dataset.issue] = +t.dataset.v; return render(gui, st, open); }
+      if (t.matches('[data-ignore]')) { st.ignored[open] = t.checked; return render(gui, st, open); }
+    };
+  }
+  const VIEWS = [
+    ['1. Home, Off: WarBRD yellow (2 issues), VMAX gray (never calibrated), X56 crossed out (its health ignored), LEFT green', null, null],
+    ['2. The WarBRD\'s file: two issues, nothing chosen yet (the switches centered)', 'warbrd', null],
+    ['3. The same after a choice for each: Ry treated (green outline), button 25 ignored (dimmed): both resolved, the file green', 'warbrd', { ry: 1, b25: -1 }],
+    ['4. A healthy file: the LEFT stick', 'left', null],
+    ['5. No baseline yet: the VMAX, never calibrated', 'vmax', null],
+    ['6. Ignored: the X56, by choice ("notoriously bad")', 'x56', null],
+  ];
+  const tpl = document.getElementById('home'), views = document.getElementById('views');
+  VIEWS.forEach(([label, open, sw]) => {
+    const v = document.createElement('div'); v.className = 'view'; v.textContent = label;
+    const gui = tpl.content.firstElementChild.cloneNode(true);
+    views.append(v, gui);
+    render(gui, state(sw), open);
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick where conditions are added sketch</title>
+<!-- Where the user adds a condition (three levels, the conditions icon), picking with Ctrl + press, and the axis
+     case: zones only, "New zone from here…". Validated: the icon in place of (at the right, like the menu buttons)
+     "with conditions", "Now" at the bottom, B chosen.
+     See README.md for its DESIGN.md section. -->
+<style>
+/* Shared look for the sketches (the same block in each, so each file stands alone): our dark theme, close to the
+   GUI's. Each sketch is a wireframe; the real GUI is egui. */
+:root { --surface-0: #1f1e1c; --surface-1: #262624; --surface-2: #2c2c2a; --surface-3: #3a3936;
+        --text-primary: #f1efe8; --text-secondary: #b4b2a9; --text-muted: #888780; --text-disabled: #5f5e5a;
+        --border: rgba(255, 255, 255, 0.12); --border-strong: rgba(255, 255, 255, 0.2); --border-stronger: rgba(255, 255, 255, 0.4);
+        --text-accent: #85b7eb; --border-accent: #378add; --text-success: #97c459; --border-success: #639922;
+        --bg-success: #27500a; --text-danger: #f09595; --border-danger: #e24b4a; --text-warning: #fac775;
+        --border-warning: #ba7517; --fill-ghost-hover: rgba(255, 255, 255, 0.075); --fill-ghost-selected: rgba(255, 255, 255, 0.15);
+        --radius: 8px; --font-sans: system-ui, sans-serif; color-scheme: dark; }
+body { margin: 0; padding: 24px; max-width: 820px; background: var(--surface-0); color: var(--text-primary);
+       font: 16px/1.7 var(--font-sans); }
+h3 { font-size: 15px; font-weight: 500; margin: 28px 0 4px; }
+p.note { font-size: 13px; color: var(--text-secondary); margin: 0 0 10px; }
+.card { background: var(--surface-1); border: 0.5px solid var(--border); border-top: 1px solid #7F77DD; padding: 10px; font-size: 13px; line-height: 1.7; }
+.dim { color: color-mix(in srgb, var(--text-primary) 82%, transparent); }
+.mut { font-size: 12px; color: var(--text-muted); }
+.btn { border: 0.5px solid var(--border-strong); border-radius: var(--radius); padding: 1px 9px; display: inline-block; font-size: 12px; color: var(--text-secondary); }
+.hint { outline: 1.5px solid #74c0fc; outline-offset: 2px; border-radius: 4px; }
+.num { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: #1971c2; color: #fff; font-size: 11px; font-weight: 600; }
+.row { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-top: 0.5px solid var(--border); }
+.bar { width: 3px; height: 20px; }
+.ed { background: var(--surface-3); border: 0.5px solid var(--border-strong); border-radius: var(--radius); padding: 12px; font-size: 13px; line-height: 1.6; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.cond { font-size: 15px; vertical-align: -2px; }
+.cond.on { color: var(--text-success); } .cond.off { color: var(--text-muted); }
+.pro { color: var(--text-success); } .con { color: var(--text-warning); }
+ul.pc { margin: 8px 0 0; padding-left: 18px; font-size: 12px; color: var(--text-secondary); }
+@media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+</head>
+<body>
+
+<h3>1 · Where a condition is added: three levels, one editor</h3>
+<p class="note">The throttle's Y in the device view. Each blue number is a way into the same conditions editor; what
+the condition gates depends on where it was opened.</p>
+<div class="grid2">
+<div class="card"><div style="height:2px;margin:-7px -10px 7px;background:#1D9E75"></div>
+<div style="display:flex;align-items:center;gap:8px;padding-bottom:6px;border-bottom:0.5px solid var(--border)">
+<span style="font-weight:500">Y axis</span>
+<span style="margin-left:auto" class="num">1</span><span class="hint"><i class="ti ti-filter cond on" aria-label="Conditions: true now"></i></span><i class="ti ti-dots" style="color:var(--text-muted)" aria-label="Stack menu: Add condition"></i></div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="dim" style="font-weight:500">vJoy 1 Z</span><span class="btn"><i class="ti ti-plus" aria-hidden="true"></i></span></div>
+<div style="padding-left:12px" class="mut">curve "default"</div>
+<div style="padding-left:12px;display:flex;align-items:center;gap:6px" class="mut"><span>curve "landing"</span><span style="margin-left:auto" class="num">3</span><span class="hint"><i class="ti ti-filter cond off" aria-label="Conditions: false now"></i></span></div>
+<div style="margin-top:10px;border-left:2px solid var(--border-strong);padding-left:8px">
+<div style="display:flex;align-items:center;gap:8px"><span style="font-weight:500">Afterburner · 90-100 %</span><span style="margin-left:auto" class="num">2</span><span class="hint"><i class="ti ti-filter cond on" aria-label="Conditions: true now"></i></span></div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px"><span class="dim">vJoy 1 b11</span><span class="btn"><i class="ti ti-plus" aria-hidden="true"></i></span></div>
+<div style="padding-left:12px" class="mut">held</div>
+</div>
+</div>
+<div style="font-size:13px;line-height:1.6">
+<div style="display:flex;gap:8px;margin-bottom:10px"><span class="num">1</span><div><b>The whole input</b>. Gates everything the Y axis does, its zones too (Z9). <span class="mut">The master arm case.</span></div></div>
+<div style="display:flex;gap:8px;margin-bottom:10px"><span class="num">2</span><div><b>A zone</b>. Gates that zone's button and its actions.</div></div>
+<div style="display:flex;gap:8px"><span class="num">3</span><div><b>One action</b>. Gates that curve only: "landing" takes over while the gear is down.</div></div>
+<div class="mut" style="margin-top:12px"><b>The conditions icon</b>, a click opens the editor: <i class="ti ti-filter cond on" aria-hidden="true"></i> green, true now; <i class="ti ti-filter cond off" aria-hidden="true"></i> grey, false now; none, no conditions (Off and On alike). <b>Add condition</b> is in each place's "···". The icon sits at the right end, beside the "···", lined up like the menu buttons.</div>
+<div class="mut" style="margin-top:8px">Opened from any of them, the editor's header names the level: "Conditions · curve "landing" · Y axis → vJoy 1 Z".</div>
+</div>
+</div>
+
+<h3>2 · Inside the editor: Ctrl + press picks the input</h3>
+<p class="note">No "listen": Ctrl + press already means "point at this input". Without Ctrl, nothing is added.</p>
+<div class="ed" style="max-width:440px">
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="font-weight:500">Conditions</span><span style="color:var(--text-secondary);font-size:12px">curve "landing" · Y axis → vJoy 1 Z</span>
+<span style="margin-left:auto;display:flex;border:0.5px solid var(--border-strong);border-radius:var(--radius);overflow:hidden;font-size:12px"><span style="padding:1px 10px;background:var(--fill-ghost-selected)">all</span><span style="padding:1px 10px;border-left:0.5px solid var(--border)">any</span></span></div>
+<div class="row"><span class="bar" style="background:#7F77DD"></span><span style="width:150px">Stick · button 5</span><span style="color:var(--text-secondary)">held</span><span style="margin-left:auto;color:var(--text-success);font-size:12px">true</span><i class="ti ti-dots" style="color:var(--text-muted)" aria-label="Options"></i></div>
+<div class="row"><span class="bar" style="background:#7F77DD"></span><span style="width:150px">Stick · hat 1 ↓</span><span style="color:var(--text-secondary)">held</span><span style="margin-left:auto;color:var(--text-muted);font-size:12px">false</span><i class="ti ti-dots" style="color:var(--text-muted)" aria-label="Options"></i></div>
+<div class="row"><span class="bar" style="background:#D85A30"></span><span style="width:150px">Pedals · zone Hard</span><span style="color:var(--text-secondary)">on</span><span class="btn" style="padding:0 7px">Edit zone</span><span style="margin-left:auto;color:var(--text-success);font-size:12px">true</span><i class="ti ti-dots" style="color:var(--text-muted)" aria-label="Options"></i></div>
+<div style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px">
+<span class="btn"><i class="ti ti-plus" aria-hidden="true"></i> Condition</span>
+<span style="color:var(--text-muted)">or Ctrl + press an input</span>
+</div>
+<div style="display:flex;align-items:center;margin-top:12px;padding-top:8px;border-top:0.5px solid var(--border-strong);font-size:12px">
+<span style="color:var(--text-muted)">Now: false (all must be true)</span><span style="margin-left:auto" class="btn">Done</span></div>
+</div>
+
+<h3>3 · Ctrl + moving an axis: B, zones only</h3>
+<p class="note">The user Ctrl + moves the brake pedal in the editor. A was drawn to compare; B is the choice.</p>
+<div class="grid2">
+<div>
+<div style="font-size:13px;font-weight:500;margin-bottom:6px;color:var(--text-muted)">A · a range in the condition (not chosen)</div>
+<div class="ed">
+<div class="row" style="border-top:none"><span class="bar" style="background:#D85A30"></span><span style="width:120px">Pedals · left brake</span><span style="color:var(--text-secondary)">in</span>
+<svg viewBox="0 0 100 14" style="width:90px;height:14px" role="img" xmlns="http://www.w3.org/2000/svg"><title>Range 90 to 100 percent</title><rect x="0" y="5" width="100" height="4" rx="2" fill="var(--border)"/><rect x="90" y="5" width="10" height="4" rx="2" fill="#D85A30"/><circle cx="35" cy="7" r="3" fill="var(--text-primary)"/></svg>
+<span style="font-size:12px;color:var(--text-secondary)">90-100 %</span></div>
+<div class="mut" style="margin-top:4px">A row appears with a range to drag, right here.</div>
+</div>
+<ul class="pc">
+<li class="pro">One step, where the user already is.</li>
+<li class="con">The range lives only here: on the brake's own stack nothing shows that 90 % matters.</li>
+<li class="con">Two ways for one idea: the same thing can be a zone.</li>
+</ul>
+</div>
+<div>
+<div style="font-size:13px;font-weight:500;margin-bottom:6px">B · zones only <span class="pro" style="font-size:12px">chosen</span></div>
+<div class="ed">
+<div style="font-size:12px;color:var(--text-secondary);margin-bottom:4px">Left brake: read which zone?</div>
+<div style="border:0.5px solid var(--border-strong);border-radius:6px;font-size:12px">
+<div style="padding:3px 10px">Hard · 90-100 %</div>
+<div style="padding:3px 10px;border-top:0.5px solid var(--border)">Light · 10-40 %</div>
+<div style="padding:3px 10px;border-top:0.5px solid var(--border);color:var(--text-accent)"><i class="ti ti-plus" aria-hidden="true"></i> New zone from here…</div>
+</div>
+<div class="mut" style="margin-top:4px">The row then reads "Pedals · zone Hard · on". A new zone lands in the stack that drives the brake now, wherever it lives (never a new stack in this mode: it would take the brake over).</div>
+</div>
+<ul class="pc">
+<li class="pro">One concept, one way: a range is always a zone.</li>
+<li class="pro">Seen on the axis: its zone bar, the live dot, "used by 2 conditions".</li>
+<li class="con">"New zone from here…" is one more step (a small panel: name, range).</li>
+<li class="con">Engine and file format change.</li>
+</ul>
+</div>
+</div>
+
+</body>
+</html>

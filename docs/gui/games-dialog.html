@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick games dialog sketch</title>
+<!-- Validated (plus Browse, a game linked elsewhere, the dots in the profile list: DESIGN.md wins): the Games dialog, linking a profile to its game (DESIGN.md "Linking a profile to an
+     exe": best guess, Detect, a path generalised; EDGE_CASES P7, P8, P11, P12, P15). A wireframe over home: a
+     floating card (like the curve editor), opened by home's "Games" button. Works: the "Try" buttons under it
+     (the game running or not, Link, Star Citizen's PTU after LIVE, a game run as admin, Watch the launch). -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #252422; --card: #302f2c; --text: #f1efe8; --muted: #b4b2a9; --faint: #6f6d66;
+          --line: #444441; --outline: rgba(255,255,255,.10); --green: #22c55e; --orange: #ff9500; --sky: #7cc4f0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 16px; background: var(--bg); color: var(--text); font: 13px/1.5 system-ui, sans-serif; }
+  .main { background: var(--panel); border: 0.5px solid var(--line); border-radius: 8px; padding: 12px 14px; max-width: 860px;
+          position: relative; min-height: 600px; }
+  .header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .header .games { color: var(--muted); }
+  .behind { color: var(--faint); border: 0.5px dashed var(--line); border-radius: 6px; height: 500px; margin-top: 14px;
+            display: grid; place-items: center; filter: blur(0.5px); opacity: .5; }
+  .card { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); width: min(620px, calc(100% - 24px));
+          background: var(--card); border: 0.5px solid var(--outline); border-radius: 8px; box-shadow: 0 8px 30px rgba(0,0,0,.5);
+          padding: 16px 18px 18px; }
+  .card h3 { margin: 0 0 2px; font-weight: 500; font-size: 15px; display: flex; justify-content: space-between; }
+  h4 { margin: 18px 0 6px; font-weight: 500; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .sub { color: var(--faint); font-size: 12px; }
+  .link { border: 0.5px solid var(--line); border-radius: 6px; padding: 8px 10px; display: grid; grid-template-columns: 1fr auto;
+          gap: 2px 10px; margin-bottom: 6px; }
+  .link .name { font-weight: 500; }
+  .link .pat { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); word-break: break-all; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--faint); }
+  .dot.on { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .ok { color: var(--green); } .warn { color: var(--orange); }
+  .prog { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; padding: 7px 10px; border-radius: 6px; border: 0.5px solid transparent; }
+  .prog.best { border-color: var(--sky); background: rgba(124,196,240,.06); }
+  .prog.dim { color: var(--faint); }
+  .prog .exe { font-weight: 500; }
+  .prog .where { font-size: 12px; color: var(--muted); }
+  .prog.dim .where { color: var(--faint); }
+  .tag { font-size: 11px; color: var(--sky); margin-left: 6px; }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  button { background: #3d3c39; color: var(--text); border: 0.5px solid var(--line); border-radius: 5px; padding: 3px 10px; cursor: pointer; font: inherit; }
+  button.primary { border-color: var(--sky); }
+  button.x { background: none; border: none; color: var(--faint); padding: 0 4px; }
+  button:disabled { opacity: .4; cursor: default; }
+  .ask { border: 1px solid var(--sky); border-radius: 6px; padding: 10px 12px; margin-top: 10px; }
+  .ask .pat { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .ask .any { color: var(--sky); }
+  .watch { border: 1px dashed var(--line); border-radius: 6px; padding: 10px 12px; margin-top: 10px; color: var(--muted); }
+  .try { max-width: 860px; margin-top: 16px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; color: var(--muted); }
+  .note { max-width: 860px; color: var(--muted); margin-top: 14px; }
+  .note li { margin: 3px 0; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="main">
+  <div class="header">
+    <b>Profile</b> <button>Star Citizen ▾</button> <button>+ New</button>
+    <span style="margin-left:auto" class="sub">Off</span>
+  </div>
+  <div class="header" style="margin-top:10px">
+    <button class="primary">Games</button> <span class="games" id="homeGames">StarCitizen.exe (LIVE)</span>
+  </div>
+  <div class="behind">home: the device cards</div>
+
+  <div class="card">
+    <h3><span>Games for "Star Citizen"</span><button class="x" title="Close (Esc)">✕</button></h3>
+    <div class="sub">This profile takes over when one of these games comes to the front.</div>
+
+    <h4>Linked</h4>
+    <div id="links"></div>
+
+    <h4>Add a game</h4>
+    <div class="sub" id="addHint">Start the game, then pick it here. The list follows what's running.</div>
+    <div id="progs" style="margin-top:6px"></div>
+    <div id="ask"></div>
+    <div class="row">
+      <button id="more">Show all (9)</button>
+      <button title="Windows' file picker: the exe picked is linked as is">Browse for the exe…</button>
+      <button id="watchBtn" title="For a game we can't guess: record its launch, the program that stays in front comes first">⏺ Watch the launch…</button>
+    </div>
+    <div id="watch"></div>
+  </div>
+</div>
+
+<div class="try">Try:
+  <button id="tRun">Game running: Star Citizen LIVE</button>
+  <button id="tPtu">Star Citizen PTU running</button>
+  <button id="tNone">No game running</button>
+  <button id="tAdmin">A game run as admin</button>
+  <button id="tGone">LIVE moved by an update</button>
+  <button id="tReset">Reset</button>
+</div>
+
+<div class="note">
+  <ul>
+    <li><b>Linked</b>: one line per link, the game's name (from Steam / Epic / GOG / the window), the pattern faint under it,
+      and where it matches on this PC ("LIVE on C:, PTU on D:"). A green dot when it runs now. ✕ unlinks (Ctrl+Z brings it back).</li>
+    <li><b>Add a game</b>: the programs running with a window, the most likely game first with a blue outline
+      ("most likely"); launchers, overlays and tools hidden behind "Show all". One click on Link.</li>
+    <li><b>The same exe in another folder</b> (PTU after LIVE): the question under the list, the differing folder
+      shown as <span style="color:var(--sky)">any folder</span>; "Link every folder" suggested.</li>
+    <li><b>Watch the launch</b>: for a game we can't guess (a stub that starts the real game and quits).</li>
+    <li>Off or On alike: a link changes nothing in the profile's mappings, the switching picks it up at once.</li>
+  </ul>
+</div>
+
+<script>
+const LIVE = 'C:\\RSI\\StarCitizen\\LIVE\\Bin64\\StarCitizen.exe';
+const PTU = 'D:\\RSI\\StarCitizen\\PTU\\Bin64\\StarCitizen.exe';
+const OTHERS = [
+  ['Discord.exe', 'C:\\Users\\…\\Discord', 'overlay'],
+  ['RSI Launcher.exe', 'C:\\Program Files\\Roberts Space Industries\\RSI Launcher', 'launcher'],
+  ['sublime_text.exe', 'C:\\Program Files\\Sublime Text', ''],
+];
+let st;
+function reset() {
+  st = { links: [{ name: 'Star Citizen', pat: LIVE, where: 'LIVE on C:', gone: false }], running: 'live', more: false,
+         ask: null, watching: 0, admin: false };
+  draw();
+}
+const $ = id => document.getElementById(id);
+function matches(pat, path) {
+  const rx = '^' + pat.replace(/[.\\]/g, m => '\\' + m).replace(/\*\*\\\\/g, '\u0001').replace(/\*/g, '[^\\\\]*').replace(/\u0001/g, '(.*\\\\)?') + '$';
+  return new RegExp(rx, 'i').test(path);
+}
+function runningPath() { return st.running === 'live' ? LIVE : st.running === 'ptu' ? PTU : null; }
+function draw() {
+  const rp = runningPath();
+  $('links').innerHTML = st.links.length ? st.links.map((l, i) => {
+    const on = !l.gone && rp && matches(l.pat, rp);
+    const where = l.gone
+      ? `<span class="warn">⚠ Not found on this PC: moved by an update? Start the game and link it again.</span>`
+      : `<span class="sub">${l.where}</span>` + (on ? ` · <span class="ok">running now</span>` : '');
+    return `<div class="link"><div><span class="dot ${on ? 'on' : ''}"></span><span class="name">${l.name}</span></div>
+      <button class="x" data-unlink="${i}" title="Unlink">✕</button>
+      <div class="pat">${l.pat.replace(/\*/g, '<span style="color:var(--sky)">*</span>')}</div><div></div>
+      <div>${where}</div></div>`;
+  }).join('') : `<div class="sub">Not linked to a game yet: it's used only when you pick it yourself.</div>`;
+
+  const list = [];
+  if (st.admin) list.push({ exe: 'Wuthering Waves.exe', where: '<span class="warn">its folder can\'t be read (runs as admin?): linked by name, any Wuthering Waves.exe</span>', title: '"Wuthering Waves"', best: true, path: '**\\Wuthering Waves.exe', name: 'Wuthering Waves' });
+  if (rp) {
+    const linked = st.links.some(l => !l.gone && matches(l.pat, rp));
+    list.push({ exe: 'StarCitizen.exe', where: rp.replace(/\\StarCitizen\.exe$/, ''), title: '"Star Citizen"  · RSI', best: !st.admin, linked, path: rp, name: 'Star Citizen' });
+  }
+  if (!list.length) $('addHint').textContent = 'No game running. Start it, then pick it here: the list follows what\'s running.';
+  else $('addHint').textContent = 'Start the game, then pick it here. The list follows what\'s running.';
+  const shown = st.more ? list.concat(OTHERS.map(o => ({ exe: o[0], where: o[1], title: o[2], dim: true, path: o[1] + '\\' + o[0], name: o[0] }))) : list;
+  $('progs').innerHTML = shown.map((p, i) => `<div class="prog ${p.best ? 'best' : ''} ${p.dim ? 'dim' : ''}">
+      <div><span class="exe">${p.exe}</span>${p.best && !p.linked ? '<span class="tag">most likely</span>' : ''}
+        <span class="sub">${p.title}</span></div>
+      <div>${p.linked ? '<span class="ok">linked</span>' : `<button data-link="${i}" ${p.best ? 'class="primary"' : ''}>Link</button>`}</div>
+      <div class="where">${p.where}</div></div>`).join('');
+  $('progs').querySelectorAll('[data-link]').forEach(b => b.onclick = () => link(shown[+b.dataset.link]));
+  $('links').querySelectorAll('[data-unlink]').forEach(b => b.onclick = () => { st.links.splice(+b.dataset.unlink, 1); draw(); });
+  $('more').textContent = st.more ? 'Show likely games only' : 'Show all (9)';
+
+  $('ask').innerHTML = st.ask ? `<div class="ask">
+      <div><b>StarCitizen.exe</b> is already linked in another folder. One link can cover both:</div>
+      <div class="pat" style="margin:6px 0">…\\StarCitizen\\<span class="any">any folder</span>\\Bin64\\StarCitizen.exe</div>
+      <div class="sub">LIVE, PTU and the builds to come (EPTU, TECH-PREVIEW), on any drive.</div>
+      <div class="row"><button class="primary" id="aEvery">Link every folder</button><button id="aOnly">Only this folder</button><button id="aNo">Cancel</button></div>
+    </div>` : '';
+  if (st.ask) {
+    $('aEvery').onclick = () => { const l = st.links[st.ask.i]; l.pat = '**\\StarCitizen\\*\\Bin64\\StarCitizen.exe'; l.where = 'LIVE on C:, PTU on D:'; l.gone = false; st.ask = null; draw(); };
+    $('aOnly').onclick = () => { st.links.push({ name: 'Star Citizen', pat: PTU, where: 'PTU on D:' }); st.ask = null; draw(); };
+    $('aNo').onclick = () => { st.ask = null; draw(); };
+  }
+  $('watch').innerHTML = st.watching ? `<div class="watch">⏺ <b>Watching.</b> Start the game now and get it in front: ${st.watching} s.
+      <div class="sub">What starts, what comes to the front and for how long. The program that stayed in front comes first.</div>
+      <div class="row"><button id="wStop">Stop</button></div></div>` : '';
+  if (st.watching) $('wStop').onclick = () => { st.watching = 0; clearInterval(st.timer); st.running = 'live'; draw(); };
+  $('homeGames').textContent = st.links.length ? st.links.map(l => l.pat.includes('*') ? 'StarCitizen.exe (every folder)' : 'StarCitizen.exe (' + (l.pat.includes('PTU') ? 'PTU' : 'LIVE') + ')').join(', ') : 'not linked to a game';
+}
+function link(p) {
+  if (p.path.includes('StarCitizen.exe') && st.links.some(l => !matches(l.pat, p.path))) {
+    st.ask = { i: st.links.findIndex(l => l.pat.endsWith('StarCitizen.exe')) };
+  } else {
+    st.links.push({ name: p.name, pat: p.path, where: p.path.startsWith('**') ? 'by name, any folder' : 'here' });
+  }
+  draw();
+}
+$('more').onclick = () => { st.more = !st.more; draw(); };
+$('watchBtn').onclick = () => { st.running = null; st.watching = 1; draw(); st.timer = setInterval(() => { st.watching++; draw(); }, 1000); };
+$('tRun').onclick = () => { st.running = 'live'; st.admin = false; draw(); };
+$('tPtu').onclick = () => { st.running = 'ptu'; st.admin = false; draw(); };
+$('tNone').onclick = () => { st.running = null; st.admin = false; draw(); };
+$('tAdmin').onclick = () => { st.admin = true; draw(); };
+$('tGone').onclick = () => { st.links.forEach(l => l.gone = true); draw(); };
+$('tReset').onclick = reset;
+reset();
+</script>
+</body>
+</html>

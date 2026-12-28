@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick LED share sketch</title>
+<!-- Validated. The unknown LED device's share (DESIGN.md "LED control",
+     "Unknown devices", "Filled in"): the app's notice when such a device is connected, the doctor's line (check 11),
+     the dialog that shows the whole file before it goes. Fake device: a TWCS Throttle (a vendor-defined collection with
+     output and feature reports, no brand module). The email itself is the user's mail app: not drawn. Same style block
+     as device-setup.html. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+  :root { --bg: #1f1e1c; --panel: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #888780; --sub: #b4b2a9;
+          --line: #444441; --red: #ff2d2d; --orange: #ff9500; --yellow: #f5d90a; --green: #22c55e; --blue: #2f8bff;
+          --sky: #5ec8f2; --dev: #e0a458; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.6 system-ui, sans-serif; }
+  .note { color: var(--muted); margin: 0 0 10px; max-width: 980px; }
+  .tabs { display: flex; gap: 6px; margin: 0 0 12px; flex-wrap: wrap; }
+  .tabs button { border: 0.5px solid var(--line); border-radius: 14px; padding: 3px 14px; background: none; color: var(--muted);
+                 font: inherit; cursor: pointer; }
+  .tabs button.on { color: var(--text); border-color: var(--sub); }
+  .gui { position: relative; background: var(--panel); border-radius: 12px; max-width: 980px; min-height: 560px; overflow: hidden; }
+  .btn { border: 0.5px solid var(--sub); border-radius: 6px; padding: 3px 12px; background: var(--panel); color: var(--text);
+         white-space: nowrap; cursor: pointer; font: inherit; }
+  .btn.quiet { border-color: var(--line); color: var(--sub); }
+  .btn.main { border-color: var(--green); color: var(--green); }
+  .muted { color: var(--muted); } .sub { color: var(--sub); } .dev { color: var(--dev); }
+  .row { display: flex; align-items: center; gap: 8px; }
+
+  /* a faint home behind (only so the notice sits somewhere) */
+  .home { padding: 16px 18px; opacity: 0.35; }
+  .home .card { border: 0.5px solid var(--line); border-radius: 8px; height: 70px; margin-bottom: 10px; }
+  .footer { position: absolute; left: 0; right: 0; bottom: 0; border-top: 0.5px solid var(--line); padding: 6px 18px; color: var(--sub); }
+
+  /* the notice: the notifications column's toast look, bottom right */
+  .toast { position: absolute; right: 18px; bottom: 46px; width: 360px; background: var(--pop); border-radius: 8px;
+           border-left: 3px solid var(--orange); padding: 12px 14px; box-shadow: 0 6px 24px rgba(0,0,0,0.4); }
+  .toast .head { display: flex; gap: 8px; align-items: baseline; }
+  .toast .head i { color: var(--orange); }
+  .toast p { margin: 4px 0 10px; color: var(--sub); }
+  .toast .acts { display: flex; gap: 8px; justify-content: flex-end; }
+
+  /* the doctor's window, one group open */
+  .doctor { padding: 16px 18px; }
+  .doctor h3 { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+  .group { border-top: 0.5px solid var(--line); padding: 8px 0; }
+  .group .line { display: flex; gap: 10px; align-items: center; }
+  .group .line .dot { width: 9px; height: 9px; border-radius: 50%; }
+  .group .line .what { flex: 1; }
+  .finding { margin: 8px 0 4px 19px; border: 0.5px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+  .finding.orange { border-left: 3px solid var(--orange); }
+  .finding.note { border-left: 3px solid var(--muted); }
+  .finding p { margin: 2px 0 8px; color: var(--sub); }
+
+  /* the share dialog, over a shade */
+  .shade { position: absolute; inset: 0; background: rgba(0,0,0,0.55); }
+  .dialog { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 600px; background: var(--panel);
+            border: 0.5px solid var(--muted); border-radius: 10px; padding: 16px 18px; }
+  .dialog h4 { margin: 0; font-size: 15px; font-weight: 600; }
+  .dialog .intro { color: var(--sub); margin: 4px 0 10px; }
+  .file { background: #232321; border: 0.5px solid var(--line); border-radius: 6px; height: 230px; overflow: auto; padding: 8px 10px;
+          font: 12px/1.5 ui-monospace, Consolas, monospace; color: var(--sub); white-space: pre; }
+  .file b { color: var(--text); font-weight: 600; }
+  .sorted { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+  .dfoot { display: flex; gap: 8px; align-items: center; border-top: 0.5px solid var(--line); margin-top: 12px; padding-top: 10px; }
+  .dfoot .right { margin-left: auto; display: flex; gap: 8px; }
+  .after { margin-top: 10px; border: 0.5px solid var(--sky); border-radius: 8px; padding: 8px 12px; color: var(--text); display: none; }
+  .after.on { display: block; }
+  .after i { color: var(--sky); }
+  .copied { color: var(--green); font-size: 12px; display: none; } .copied.on { display: inline; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<p class="note">The unknown LED device's share (DESIGN.md "LED control", "Unknown devices"). Three places, one flow: the
+  notice when the device is first connected, the doctor's line, the dialog. Click through; "No thanks" is remembered
+  per PC, for that model.</p>
+<div class="tabs">
+  <button data-v="toast" class="on">1. The notice</button>
+  <button data-v="doctor">2. In the doctor</button>
+  <button data-v="share">3. The share</button>
+  <button data-v="asked">4. Once asked</button>
+</div>
+
+<div class="gui">
+  <!-- 1. the notice -->
+  <section id="v-toast">
+    <div class="home"><div class="card"></div><div class="card"></div><div class="card"></div></div>
+    <div class="toast">
+      <div class="head"><i class="ti ti-stethoscope"></i><b>From the doctor</b></div>
+      <p>We have no integration for this vendor yet. If your <span class="dev">TWCS Throttle</span> has LEDs, we can't drive them. Would you help us add it in the next update?</p>
+      <div class="acts">
+        <button class="btn quiet" data-go="asked">No thanks</button>
+        <button class="btn main" data-go="share">Help us add it…</button>
+      </div>
+    </div>
+    <div class="footer">✓ setup OK · ✓ profile OK</div>
+  </section>
+
+  <!-- 2. the doctor -->
+  <section id="v-doctor" class="hidden">
+    <div class="doctor">
+      <h3>The doctor</h3>
+      <div class="group"><div class="line"><span class="dot" style="background:var(--green)"></span><span class="what">vJoy</span><span class="muted">3 devices, all set</span></div></div>
+      <div class="group"><div class="line"><span class="dot" style="background:var(--green)"></span><span class="what">HidHide</span><span class="muted">on, SideStick allowed</span></div></div>
+      <div class="group"><div class="line"><span class="dot" style="background:var(--green)"></span><span class="what">Devices</span><span class="muted">5 connected</span></div></div>
+      <div class="group">
+        <div class="line"><span class="dot" style="background:var(--orange)"></span><span class="what">LEDs</span><span class="muted">4 known · 1 we don't know</span></div>
+        <div class="finding orange">
+          <b>From the doctor</b>
+          <p>We have no integration for this vendor yet. If your <span class="dev">TWCS Throttle</span> has LEDs, we can't drive them. Would you help us add it in the next update?</p>
+          <div class="row"><button class="btn quiet" data-go="asked">No thanks</button><button class="btn main" data-go="share">Help us add it…</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. the share dialog (over the doctor) -->
+  <section id="v-share" class="hidden">
+    <div class="doctor" style="opacity:0.5">
+      <h3>The doctor</h3>
+      <div class="group"><div class="line"><span class="dot" style="background:var(--orange)"></span><span class="what">LEDs</span><span class="muted">4 known · 1 we don't know</span></div></div>
+    </div>
+    <div class="shade"></div>
+    <div class="dialog">
+      <h4>Share the details of <span class="dev">TWCS Throttle</span></h4>
+      <div class="intro">This is all that goes:</div>
+<div class="file"><b>SideStick: a device's LED details</b>
+SideStick 0.9.0 · 2026-11-23
+
+<b>Device</b>      TWCS Throttle
+<b>USB</b>         vendor 044F · product B687
+<b>Firmware</b>    1.07
+<b>Sorted as</b>   vendor-defined (no standard LEDs)
+
+<b>Interface</b>   MI_01 · usage page FF00 (vendor-defined)
+<b>Reports</b>     input 1 (64 bytes)
+            output 2 (64 bytes)
+            feature 3 (32 bytes), feature 255 (130 bytes)
+
+<b>Report descriptor</b> (152 bytes)
+06 00 FF 09 01 A1 01 85 01 15 00 26 FF 00 75 08
+95 3F 09 02 81 02 85 02 95 3F 09 03 91 02 85 03
+95 1F 09 04 B1 02 85 FF 95 81 09 05 B1 02 C0 06
+00 FF 09 06 A1 01 85 04 95 3F 09 07 81 02 C0 05
+01 09 04 A1 01 85 05 05 09 19 01 29 0E 15 00 25
+01 75 01 95 0E 81 02 95 02 81 03 05 01 09 30 09
+31 09 32 09 35 15 00 27 FF FF 00 00 75 10 95 04
+81 02 05 01 09 39 15 00 25 07 35 00 46 3B 01 65
+14 75 04 95 01 81 42 95 04 81 03 C0 06 00 FF 09
+08 A1 01 85 06 95 07 09 09 B1 02 C0 C0 00 00 00</div>
+            <div class="after" id="after"><i class="ti ti-mail"></i> A new email is open in your mail app, addressed to us,
+        the details on your clipboard: <b>paste them (Ctrl+V) and send</b>. Thanks!</div>
+      <div class="dfoot">
+        <button class="btn quiet" id="copy">Copy</button><span class="copied" id="copied">Copied</span>
+        <div class="right">
+          <button class="btn quiet" data-go="doctor">Cancel</button>
+          <button class="btn main" id="mail">Send by email</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. once asked: a note, no notification -->
+  <section id="v-asked" class="hidden">
+    <div class="doctor">
+      <h3>The doctor</h3>
+      <div class="group"><div class="line"><span class="dot" style="background:var(--green)"></span><span class="what">Devices</span><span class="muted">5 connected</span></div></div>
+      <div class="group">
+        <div class="line"><span class="dot" style="background:var(--muted)"></span><span class="what">LEDs</span><span class="muted">4 known · 1 we don't know</span></div>
+        <div class="finding note">
+          <b>From the doctor</b>
+          <p>We won't ask again, but you can still change your mind.</p>
+          <div class="row"><button class="btn quiet" data-go="share">Help us add it…</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<p class="note" style="margin-top:14px">Decided: the notice waits for Off (never while
+  flying); after "Send by email" the doctor's line becomes the note at once (we can't know the email went); the file is
+  plain text, no zip.</p>
+
+<script>
+  const views = ['toast', 'doctor', 'share', 'asked'];
+  function show(v) {
+    views.forEach(x => document.getElementById('v-' + x).classList.toggle('hidden', x !== v));
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+    document.getElementById('after').classList.remove('on');
+    document.getElementById('copied').classList.remove('on');
+  }
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => show(b.dataset.v));
+  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go));
+  document.getElementById('mail').onclick = () => document.getElementById('after').classList.add('on');
+  document.getElementById('copy').onclick = () => document.getElementById('copied').classList.add('on');
+</script>
+</body>
+</html>

@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick encoder to axis sketch</title>
+<!-- Encoder to axis: an axis SideStick keeps itself, moved by steps (IDEAS.md "Encoder to axis"). Validated:
+     one step setting (no faster-spin curve), the user picks Up, Down and Reset, nothing guessed.
+     Pieces (style.html): the Dialog, the Slider (in a dialog for the first time, with its number to type in), the Menu, Buttons. Taken from the merge: its status button
+     on the input's row, its tag, its dialog (merges-and-splits.html); from the conditions' editor: Ctrl + press on the device fills a field.
+     New: the live bar in the editor (there, to feel the step with the app Off, not on the card, where a zone
+     shows the point as usual). "Your hand" is only for trying: not part of the app. Words are drafts. Wireframe; the real GUI is egui. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --line: #444441; --selected: #504f4b; --hint: #85b7eb; --merged: #6cc070; --radius: 6px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.55 system-ui, sans-serif; }
+  .page { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0 0 2px; font-weight: 600; }
+  p { margin: 0 0 12px; color: var(--muted); }
+  button, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+  :focus-visible { outline: 1px solid var(--hint); outline-offset: 1px; }
+  .cases { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .cases button { border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 10px 3px; color: var(--muted); }
+  .cases button.on { background: var(--selected); color: var(--text); }
+  .gui { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; min-height: 500px; }
+  .crumb { color: var(--muted); margin-bottom: 12px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 14px; }
+  .lab { color: var(--faint); font-size: 12px; margin-bottom: 4px; }
+  .in { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; border: 1px solid transparent; border-radius: var(--radius); min-height: 34px; }
+  .in.sel { border-color: var(--faint); background: var(--card); }
+  .in .n { flex: 1; min-width: 0; }
+  .in small { display: block; color: var(--faint); font-size: 11.5px; }
+  .in.lit .n b { color: var(--hint); }
+  b { font-weight: 500; }
+  .chip { border: 1px solid var(--line); border-radius: var(--radius); padding: 0 8px 1px; font-size: 12px; color: var(--faint); white-space: nowrap; }
+  .chip.on { border-color: var(--merged); color: var(--merged); }
+  .chip:hover { background: var(--selected); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
+  .head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .says { color: var(--faint); font-size: 12px; }
+  .live { display: flex; align-items: center; gap: 10px; margin: 12px 0; }
+  .bar { position: relative; flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+  .bar .fill { position: absolute; top: 0; bottom: 0; background: var(--merged); border-radius: 3px; }
+  .bar .mid { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: var(--faint); }
+  .bar .dot { position: absolute; top: -3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--text); }
+  .num { width: 52px; text-align: right; font-variant-numeric: tabular-nums; }
+  .act { border-top: 1px solid var(--line); padding: 8px 0 0; margin-top: 8px; }
+  .add { color: var(--faint); margin-top: 10px; }
+  .menu { position: absolute; z-index: 4; background: var(--pop); border: 1px solid var(--faint); border-radius: var(--radius); padding: 4px 0; min-width: 200px; }
+  .menu button { display: block; width: 100%; padding: 3px 12px; }
+  .menu button:hover { background: var(--selected); }
+  .shade { position: absolute; inset: 0; background: rgba(0, 0, 0, .5); border-radius: 8px; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 12px; }
+  .dlg { min-width: 0; width: 480px; max-width: 100%; background: var(--panel); border: 1px solid var(--muted); border-radius: 8px; padding: 14px 16px; }
+  .dlg h2 { font-size: 15px; margin: 0 0 2px; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 8px 10px; align-items: center; margin: 12px 0 4px; }
+  .grid > span { color: var(--faint); }
+  .grid .live { margin: 4px 0; }
+  .name { background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; width: 100%; }
+  .drop { display: flex; justify-content: space-between; gap: 10px; border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 10px 3px; width: 100%; }
+  .drop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .drop i { color: var(--faint); font-style: normal; }
+  .drop.empty { color: var(--faint); }
+  .drop.wait { border-color: var(--hint); }
+  .step { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 60px; height: 16px; margin: 0; background: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--muted) var(--f), var(--line) var(--f)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--text); }
+  input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--muted) var(--f), var(--line) var(--f)); }
+  input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--text); }
+  .clicks { width: 58px; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; text-align: right; }
+  .foot { display: flex; gap: 8px; margin-top: 16px; }
+  .foot .sp { flex: 1; }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 12px 4px; background: var(--card); }
+  .btn.sug { border-color: var(--muted); background: var(--selected); }
+  .btn:disabled { color: var(--faint); background: none; border-color: var(--line); cursor: default; }
+  .hand { margin-top: 14px; border: 1px dashed var(--line); border-radius: var(--radius); padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .hand .says { width: 100%; }
+  .hand .btn { user-select: none; touch-action: none; }
+  @media (max-width: 620px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body><div class="page">
+<h1>Encoder to axis</h1>
+<p>A knob or two buttons moving an axis of their own. Open "Edit…", turn the knob at the bottom and change the step until it feels right.</p>
+<div class="cases" id="cases"></div>
+<div class="gui" id="gui"></div>
+<div class="hand">
+  <div class="says" id="handsays"></div>
+  <button class="btn" data-b="27">◀ Turn left</button><button class="btn" data-b="28">Turn right ▶</button><button class="btn" data-b="21">Press</button>
+  <button class="btn" data-b="9">Touch key 9</button>
+</div>
+</div>
+<script>
+  // The Loupedeck's own numbers: knob 1's press is 21, its turns 27 (left) and 28 (right).
+  const INPUTS = [27, 28, 21, 9, 10];
+  const FEW = 10, MANY = 400, PAUSE = 400, EVERY = 100;
+  const $ = (s) => document.querySelector(s), gui = $('#gui');
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const CASES = {
+    'On its card': () => {},
+    'Its menu': () => { S.menu = true; },
+    'Edit…': () => { edit(false); },
+    'A new one': () => { S.axis = null; S.sel = 28; S.value = 0; },
+    'Off in this mode': () => { S.on = false; },
+  };
+  let S, D = null, which = 'On its card';
+  const fresh = () => ({ sel: 28, menu: false, on: true, value: 0.36, lit: null, axis: { name: 'Pitch trim', up: 28, down: 27, reset: null, clicks: 100 }, zone: true });
+  const button = (n) => (n ? `Loupedeck Live · Button ${n}` : null);
+  const pct = (v) => `${Math.round(v * 1000) / 10} %`.replace('-0 %', '0 %');
+  const role = (n) => { const a = S.axis; return !a ? null : n === a.up ? 'up' : n === a.down ? 'down' : n === a.reset ? 'reset' : null; };
+  const swept = (c) => `${Math.round(200 / c * 100) / 100} % a click. Held: ${Math.round(c * EVERY / 100) / 10} seconds end to end.`;
+  const toRange = (c) => Math.log(MANY / c) / Math.log(MANY / FEW) * 100, toClicks = (r) => Math.round(MANY * Math.pow(FEW / MANY, r / 100));
+
+  // The editor's own bar: from the middle, with the step as it stands there. Nothing goes out.
+  function bar() {
+    const v = D.value, l = Math.min(0.5, 0.5 + v / 2) * 100, w = Math.abs(v) * 50;
+    return `<div class="live"><div class="bar"><span class="fill" style="left:${l}%;width:${w}%"></span><span class="mid"></span></div><span class="num">${pct(v)}</span></div>`;
+  }
+  // A zone on the card, as any axis's: its range and the live point.
+  function zone() {
+    if (!S.zone) return '';
+    const lit = S.value >= 0.4;
+    return `<div class="act">Zone · 40 to 100 %<div class="live" style="margin:8px 0 2px"><div class="bar"><span class="fill" style="left:70%;width:30%;background:${lit ? 'var(--merged)' : 'var(--faint)'}"></span><span class="dot" id="dot" style="left:${50 + S.value * 50}%"></span></div></div></div>`;
+  }
+  function stack() {
+    const n = S.sel, a = S.axis, r = role(n);
+    if (!r) return `<div class="card"><div class="head"><b>Button ${n}</b></div><div class="add">${n === 9 ? '→ vJoy 1 · Button 9' : 'No actions yet.'}</div><div class="add">+ Add</div></div>`;
+    if (!S.on) return `<div class="card"><div class="head"><b>Button ${n}</b></div><div class="says">Its own stack: ${esc(a.name)} is off in this mode and keeps its value.</div><div class="act">→ vJoy 1 · Button ${n}</div><div class="add">+ Add</div></div>`;
+    const others = [['up', a.up], ['down', a.down], ['reset', a.reset]].filter((o) => o[1]).map((o) => `${o[0]} Button ${o[1]}`).join(' · ');
+    return `<div class="card"><div class="head"><b>Button ${n}</b><span class="chip on">${r === 'reset' ? 'resets' : 'moves'} ${esc(a.name)}</span></div>
+      <div class="says">${others}. The same stack shows on all.</div>
+      <div class="act">→ vJoy 1 · Slider 1<div class="says">straight</div></div>${zone()}<div class="add">+ Add</div></div>`;
+  }
+  function row(n) {
+    const r = role(n), a = S.axis;
+    const what = r && S.on ? (r === 'reset' ? `resets ${esc(a.name)}` : `${esc(a.name)}, ${r}`) : n === 9 || r ? `vJoy 1 · Button ${n}` : 'no actions';
+    return `<div class="in ${n === S.sel ? 'sel' : ''} ${S.lit === n ? 'lit' : ''}"><button class="n" data-in="${n}"><b>Button ${n}</b><small>${what}</small></button>
+      ${r ? `<button class="chip ${S.on ? 'on' : ''}" data-menu="${n}">⇅ ${esc(a.name)}</button>` : n === S.sel ? `<button class="chip" data-menu="${n}" aria-label="Menu">···</button>` : ''}</div>`;
+  }
+  function menu() {
+    if (!S.menu) return '';
+    const items = role(S.sel) ? [['Edit…', 'edit'], [S.on ? 'Off in this mode' : 'On in this mode', 'switch'], ['Delete…', 'delete']]
+      : [['Copy', ''], ...(S.axis ? [] : [['Make it an axis with another button…', 'new']])];
+    return `<div class="menu" id="menu">${items.map((i) => `<button data-do="${i[1]}">${i[0]}</button>`).join('')}</div>`;
+  }
+  function field(key, none) {
+    const v = D[key];
+    return `<button class="drop ${v ? '' : 'empty'} ${D.wait === key ? 'wait' : ''}" data-field="${key}"><span>${button(v) || none}</span><i>▾</i></button>`;
+  }
+  function why() {
+    if (!D.name.trim()) return 'It needs a name.';
+    if (!D.up || !D.down) return '';
+    const set = [D.up, D.down, D.reset].filter(Boolean);
+    return new Set(set).size < set.length ? 'Pick a different button for each.' : '';
+  }
+  function dialog() {
+    if (!D) return '';
+    return `<div class="shade"><div class="dlg" role="dialog" aria-label="Encoder to axis"><h2>${D.fresh ? 'New axis from buttons' : `Axis from buttons · ${esc(D.name)}`}</h2>
+      <div class="says">A knob or two buttons moving an axis by steps. Where it's on, its stack replaces theirs (each keeps its own for later).</div>
+      <div class="grid"><span>Name</span><input class="name" id="name" value="${esc(D.name)}">
+        <span>Up</span>${field('up', 'Pick a button')}<span>Down</span>${field('down', 'Pick a button')}<span>Reset</span>${field('reset', 'None')}</div>
+      <div class="says">${D.wait ? '<b style="color:var(--hint)">Ctrl + press</b> a button or <b style="color:var(--hint)">Ctrl + turn</b> a knob to fill the blue one.' : 'Reset puts it back in the middle, where it starts.'}</div>
+      <div class="grid" style="margin-top:14px"><span>Step</span><div class="step"><span class="says">Fine</span><input type="range" id="range" min="0" max="100" step="0.5" aria-label="Step"><span class="says">Coarse</span></div>
+        <span></span><div>End to end in <input class="clicks" id="clicks" inputmode="numeric" aria-label="Clicks end to end"> clicks<div class="says" id="swept"></div></div>
+        <span>Try it</span><div id="try">${bar()}</div></div>
+      <div class="says" id="why" style="color:var(--text);min-height:20px"></div>
+      <div class="foot">${D.fresh ? '' : '<button class="btn" data-do="delete">Delete</button>'}<span class="sp"></span><button class="btn sug" id="done">Done</button><button class="btn" id="cancel">Cancel</button></div></div></div>`;
+  }
+  function step(from) {
+    const f = toRange(D.clicks);
+    if (from !== 'range') $('#range').value = f;
+    $('#range').style.setProperty('--f', `${f}%`);
+    if (from !== 'clicks') $('#clicks').value = D.clicks;
+    $('#swept').textContent = swept(D.clicks);
+    ok();
+  }
+  function ok() { $('#why').textContent = why(); $('#done').disabled = !!why() || !D.up || !D.down; }
+  function draw() {
+    gui.innerHTML = `<div class="crumb">Default › Loupedeck Live › Button ${S.sel}</div><div class="cols"><div><div class="lab">Inputs</div>${INPUTS.map(row).join('')}</div><div><div class="lab">Stack</div>${stack()}</div></div>${menu()}${dialog()}`;
+    if (S.menu) {
+      const b = gui.querySelector(`[data-menu="${S.sel}"]`), g = gui.getBoundingClientRect(), r = b.getBoundingClientRect();
+      Object.assign($('#menu').style, { top: `${r.bottom - g.top + 3}px`, left: `${Math.max(8, Math.min(r.left - g.left, g.width - 260))}px` });
+    }
+    if (D) {
+      step();
+      $('#range').oninput = (e) => { D.clicks = toClicks(+e.target.value); step('range'); };
+      $('#clicks').oninput = (e) => { const n = parseInt(e.target.value, 10); if (n >= FEW && n <= MANY) { D.clicks = n; step('clicks'); } };
+      $('#clicks').onblur = () => step();
+      $('#name').oninput = (e) => { D.name = e.target.value; ok(); };
+    }
+    $('#handsays').textContent = D && D.wait ? 'Your hand, only for trying: a field is blue, so here it stands for Ctrl + turn and Ctrl + press.' : 'Your hand, only for trying: click for one click of the knob, hold for a button held.';
+  }
+  function edit(isNew) {
+    D = isNew ? { fresh: true, name: 'Axis', up: S.sel, down: null, reset: null, clicks: 100, wait: 'down', value: 0 } : { fresh: false, ...S.axis, wait: null, value: 0 };
+    S.menu = false;
+  }
+  function pressed(n) {
+    if (D && D.wait) {
+      D[D.wait] = n;
+      D.wait = D.wait === 'up' && !D.down ? 'down' : null;
+      draw();
+      return false;
+    }
+    const at = D || S, a = D || S.axis;
+    const r = !a ? null : n === a.up ? 'up' : n === a.down ? 'down' : n === a.reset ? 'reset' : null;
+    if (r && (D || S.on)) at.value = r === 'reset' ? 0 : Math.max(-1, Math.min(1, at.value + (r === 'up' ? 2 : -2) / a.clicks));
+    if (D) $('#try').innerHTML = bar(); else draw();
+    return true;
+  }
+  gui.addEventListener('click', (e) => {
+    const t = e.target.closest('button');
+    if (!t) { if (S.menu) { S.menu = false; draw(); } return; }
+    if (t.dataset.in) { S.sel = +t.dataset.in; S.menu = false; }
+    else if (t.dataset.menu) { const n = +t.dataset.menu; S.menu = !(S.menu && S.sel === n); S.sel = n; }
+    else if (t.dataset.field) D.wait = D.wait === t.dataset.field ? null : t.dataset.field;
+    else if (t.id === 'cancel') D = null;
+    else if (t.id === 'done') { const { fresh: isNew, wait, value, ...axis } = D; if (isNew) { S.on = true; S.value = 0; S.zone = false; } S.axis = axis; D = null; }
+    else if (t.dataset.do !== undefined) {
+      S.menu = false;
+      if (t.dataset.do === 'edit') edit(false);
+      if (t.dataset.do === 'new') edit(true);
+      if (t.dataset.do === 'switch') S.on = !S.on;
+      if (t.dataset.do === 'delete') { S.axis = null; S.value = 0; D = null; }
+    }
+    draw();
+  });
+  document.querySelectorAll('.hand [data-b]').forEach((b) => {
+    const n = +b.dataset.b; let timer = null;
+    const stop = () => { clearTimeout(timer); timer = null; if (S.lit === n) { S.lit = null; if (!D) draw(); } };
+    b.addEventListener('pointerdown', () => {
+      S.lit = n;
+      const again = () => { pressed(n); timer = setTimeout(again, EVERY); };
+      if (pressed(n)) timer = setTimeout(again, PAUSE);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((k) => b.addEventListener(k, stop));
+    b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pressed(n); } });
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (D) D = null; else S.menu = false; draw(); } });
+  function open(name) {
+    which = name; S = fresh(); D = null; CASES[name]();
+    $('#cases').innerHTML = Object.keys(CASES).map((c) => `<button class="${c === which ? 'on' : ''}">${c}</button>`).join('');
+    document.querySelectorAll('#cases button').forEach((b) => { b.onclick = () => open(b.textContent); });
+    draw();
+  }
+  open(which);
+</script>
+</body>
+</html>

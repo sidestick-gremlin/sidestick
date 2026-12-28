@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick macro editor sketch</title>
+<!-- The macro editor, centred overlay (DESIGN.md "The stack editor", point 9). Validated
+     (Stop in Record's place): kept as the LED presets (the button's own, "Load preset" /
+     "Save as preset", linked: "Edit for all N buttons" / "Detach"), "▶ Try it" a dry run. Two views: editing, then recording. Faint values follow the app's default timings; normal ones are the step's own. -->
+<style>
+:root { --surface-0: #1f1e1c; --surface-1: #262624; --surface-2: #2c2c2a; --surface-3: #3a3936;
+        --text-primary: #f1efe8; --text-secondary: #b4b2a9; --text-muted: #888780; --text-disabled: #5f5e5a;
+        --border: rgba(255, 255, 255, 0.12); --border-strong: rgba(255, 255, 255, 0.2);
+        --border-accent: #378add; --rec: #e24b4a; --radius: 8px; --font-sans: system-ui, sans-serif; color-scheme: dark; }
+body { margin: 0; padding: 24px; max-width: 760px; background: var(--surface-0); color: var(--text-primary);
+       font: 16px/1.7 var(--font-sans); }
+h3 { font-size: 13px; font-weight: 500; color: var(--text-muted); margin: 18px 0 6px; }
+.gui { position: relative; background: var(--surface-1); border-radius: 12px; padding: 14px; font-size: 13px; min-height: 470px; }
+.dim { position: absolute; inset: 0; background: rgba(0,0,0,0.45); border-radius: 12px; z-index: 1; }
+.cols { display: grid; grid-template-columns: 120px minmax(0,1fr) minmax(0,1.1fr); gap: 10px; }
+.muted { color: var(--text-muted); }
+.stack { position: relative; z-index: 2; background: var(--surface-1); border: 0.5px solid var(--border); border-top: 1px solid #7F77DD; }
+.panel { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 460px;
+         background: var(--surface-3); border: 0.5px solid var(--border-strong); border-radius: var(--radius); padding: 12px; line-height: 1.6; }
+.btn { border: 0.5px solid var(--border-strong); border-radius: var(--radius); padding: 1px 9px; font-size: 12px; white-space: nowrap; }
+.btn.quiet { color: var(--text-secondary); }
+.row { display: flex; align-items: center; gap: 6px; }
+.steps { margin: 10px 0; border-top: 0.5px solid var(--border); border-bottom: 0.5px solid var(--border); padding: 6px 0; font-size: 12.5px; }
+.step { display: flex; align-items: center; gap: 8px; padding: 2px 6px; border-radius: 4px; }
+.step:hover { background: rgba(255,255,255,0.06); }
+.step .t { margin-left: auto; font-variant-numeric: tabular-nums; }
+.faint { color: var(--text-muted); }
+.in { padding-left: 22px; border-left: 1px solid var(--border-strong); margin-left: 12px; }
+.kind { width: 16px; text-align: center; color: var(--text-muted); }
+.rec-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--rec); }
+.rec .panel { border-color: var(--rec); }
+.used { position: relative; cursor: default; border-bottom: 1px dotted var(--text-disabled); }
+.used .list { display: none; position: absolute; top: 120%; left: 0; z-index: 5; min-width: 260px; background: var(--surface-2);
+              border: 1px solid #85b7eb; border-radius: var(--radius); padding: 6px 10px; font-size: 12px;
+              color: var(--text-primary); line-height: 1.7; white-space: nowrap; }
+.used:hover .list, .used.show .list { display: block; }
+.note { font-size: 11.5px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+
+<h3>1. Editing: opened by a double-click on the macro's line in Button 5's stack (the "used by" list shown as on hover)</h3>
+<div class="gui">
+<div class="dim"></div>
+<div class="cols">
+  <div class="muted">Modes<br>Devices</div>
+  <div class="muted" style="border:0.5px solid var(--border);padding:6px">Button 4<br>Button 5<br>Button 6<br>Hat 1</div>
+  <div class="stack"><div style="padding:10px;line-height:1.7">
+    <div style="font-weight:500">Button 5</div>
+    <div style="padding-left:12px;font-size:12px;border:0.5px solid var(--border-accent);border-radius:var(--radius)">Macro · 6 steps</div>
+  </div></div>
+</div>
+<div class="panel">
+  <div class="row">
+    <span style="font-weight:500">Macro</span><span class="muted" style="font-size:12px">· Button 5's own</span>
+    <span class="btn" style="margin-left:auto">Load preset</span>
+    <span class="btn quiet">Save as preset</span>
+  </div>
+  <div class="steps">
+    <div class="step"><span class="kind">⌨</span>G<span class="t faint">90 ms</span></div>
+    <div class="step"><span class="kind">⏱</span><span class="faint">wait</span><span class="t">200 ms</span></div>
+    <div class="step"><span class="kind">⌨</span>LShift, held while:</div>
+    <div class="in">
+      <div class="step"><span class="kind">⌨</span>A<span class="t faint">90 ms</span></div>
+      <div class="step"><span class="kind">⌨</span>B<span class="t">150 ms</span></div>
+    </div>
+    <div class="step"><span class="kind">◎</span>RIGHT VPC Stick WarBRD › Button 12<span class="t faint">90 ms</span></div>
+    <div class="step"><span class="kind">▣</span>vJoy 1 button 3<span class="t faint">90 ms</span></div>
+    <div class="step faint" style="margin-top:4px">+ Step <span style="font-size:11px">(tap · held while · wait)</span></div>
+  </div>
+  <div class="row" style="font-size:12px">
+    <span class="btn"><span class="rec-dot"></span> Record</span>
+    <span class="btn quiet">Use default timings</span>
+    <span class="btn quiet">▶ Try it</span>
+    <span class="note" style="margin-left:auto">faint: the app's default</span>
+  </div>
+  <div class="row" style="margin-top:10px;font-size:12px;border-top:0.5px solid var(--border);padding-top:8px">
+    <span class="muted">On Button 5:</span><span>runs once</span><span class="faint">· repeat…</span>
+    <span class="btn" style="margin-left:auto">Done</span>
+  </div>
+</div>
+</div>
+
+<div class="note">A preset loaded: its name and "· preset, used by 2 buttons in 2 profiles" (the list on hover), the
+  steps greyed, <b>Edit for all 2 buttons</b> or <b>Detach</b>, as the LED editor. <b>▶ Try it</b>: each step lights up in
+  its own time, nothing is sent to any window.</div>
+
+<h3>2. Recording: our window in front, Off only; vJoy never recorded</h3>
+<div class="gui rec">
+<div class="dim"></div>
+<div class="cols">
+  <div class="muted">Modes<br>Devices</div>
+  <div class="muted" style="border:0.5px solid var(--border);padding:6px">Button 4<br>Button 5<br>Button 6<br>Hat 1</div>
+  <div class="stack"><div style="padding:10px;line-height:1.7">
+    <div style="font-weight:500">Button 5</div>
+    <div style="padding-left:12px;font-size:12px;border:0.5px solid var(--border-accent);border-radius:var(--radius)">Macro · 6 steps</div>
+  </div></div>
+</div>
+<div class="panel">
+  <div class="row">
+    <span class="rec-dot"></span><span style="font-weight:500">Recording</span>
+    <span class="muted" style="font-size:12px">· press keys or device buttons</span>
+  </div>
+  <div class="steps">
+    <div class="step"><span class="kind">⌨</span>G<span class="t">80 ms</span></div>
+    <div class="step"><span class="kind">⏱</span><span class="faint">wait</span><span class="t">340 ms</span></div>
+    <div class="step"><span class="kind">⌨</span>LShift, held while:</div>
+    <div class="in">
+      <div class="step"><span class="kind">⌨</span>A<span class="t">110 ms</span></div>
+      <div class="step faint">…</div>
+    </div>
+  </div>
+  <div class="row" style="font-size:12px">
+    <span class="btn" style="border-color:var(--rec)"><span class="rec-dot"></span> Stop</span>
+    <span class="btn quiet" style="color:var(--text-disabled)">Use default timings</span>
+    <span class="btn quiet" style="color:var(--text-disabled)">▶ Try it</span>
+  </div>
+  <div class="note">Record turns into Stop in the same place: one on/off button. Times rounded to 10 ms. After Stop: "Use default timings" turns them faint in one click. Esc or Stop ends it; nothing is sent to the game while recording.</div>
+</div>
+</div>
+
+<h3>3. Hint outline: C chosen, the light sky blue, for every hint</h3>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;font-size:12px">
+  <div><div class="muted" style="font-size:11px;margin-bottom:4px">A. today: grey</div>
+  <div style="background:var(--surface-2);border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:6px 10px;line-height:1.7">
+  <span class="muted">Used by</span><br>RIGHT VPC Stick WarBRD › Button 5<br>LEFT VPC Throttle › Button 22 <span class="muted">· mode Landing</span></div></div>
+  <div><div class="muted" style="font-size:11px;margin-bottom:4px">B. the zone / curve blue, softened</div>
+  <div style="background:var(--surface-2);border:1px solid color-mix(in srgb,#22b8cf 70%,transparent);border-radius:var(--radius);padding:6px 10px;line-height:1.7">
+  <span class="muted">Used by</span><br>RIGHT VPC Stick WarBRD › Button 5<br>LEFT VPC Throttle › Button 22 <span class="muted">· mode Landing</span></div></div>
+  <div><div class="muted" style="font-size:11px;margin-bottom:4px">C. a light sky blue</div>
+  <div style="background:var(--surface-2);border:1px solid #85b7eb;border-radius:var(--radius);padding:6px 10px;line-height:1.7">
+  <span class="muted">Used by</span><br>RIGHT VPC Stick WarBRD › Button 5<br>LEFT VPC Throttle › Button 22 <span class="muted">· mode Landing</span></div></div>
+  <div><div class="muted" style="font-size:11px;margin-bottom:4px">D. a warm sand</div>
+  <div style="background:var(--surface-2);border:1px solid color-mix(in srgb,#fac775 75%,transparent);border-radius:var(--radius);padding:6px 10px;line-height:1.7">
+  <span class="muted">Used by</span><br>RIGHT VPC Stick WarBRD › Button 5<br>LEFT VPC Throttle › Button 22 <span class="muted">· mode Landing</span></div></div>
+</div>
+
+</body>
+</html>

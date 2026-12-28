@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick value command in a macro step and a cycle row, sketch</title>
+<!-- A game value in a macro step and in a cycle row (IDEAS.md "Value commands", the review's point 11). Validated.
+     Pieces: the value line of value-command-editor.html (the Segmented choice, the number, "Wrap around"), in the step's
+     card and the row's card as built. Nothing new. Names are SimConnect's own. Wireframe; the real GUI is egui. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --line: #444441; --selected: #504f4b; --hint: #85b7eb; --radius: 6px; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.55 system-ui, sans-serif; }
+  .page { max-width: 900px; }
+  h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; }
+  h2 { font-size: 14px; margin: 28px 0 6px; font-weight: 600; }
+  p { color: var(--muted); margin: 4px 0 12px; max-width: 760px; }
+  button, select, input { font: inherit; color: var(--text); }
+  :focus-visible { outline: 1px solid var(--hint); outline-offset: 1px; }
+  .two { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .box { background: var(--card); border: 1px solid var(--muted); border-radius: 10px; padding: 14px 16px; max-width: 100%; }
+  .box h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; }
+  .step { width: 460px; } .cycle { width: 460px; } .card { width: 360px; }
+  .kinds { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; color: var(--muted); margin-bottom: 12px; }
+  .kinds span { padding: 1px 8px 2px; border-radius: 4px; } .kinds .on { background: var(--selected); color: var(--text); }
+  select { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 8px 3px; max-width: 100%; }
+  .value { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+  .step .pick, .step .value, .step .says { justify-content: center; text-align: center; }
+  .seg { display: inline-flex; border: 1px solid var(--muted); border-radius: 4px; overflow: hidden; }
+  .seg button { border: 0; background: none; color: var(--muted); padding: 3px 11px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--line); color: var(--text); }
+  input[type=number] { width: 78px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; text-align: right; }
+  .unit { color: var(--muted); }
+  .says { color: var(--faint); font-size: 12px; margin-top: 10px; min-height: 19px; }
+  .foot { display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 12px 4px; background: var(--card); cursor: pointer; }
+  .btn:hover { border-color: var(--muted); }
+  .list { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 3px 0; margin: 0 0 10px; }
+  .r { display: flex; width: 100%; gap: 10px; border: 0; background: none; text-align: left; padding: 3px 8px; border-radius: 4px; cursor: pointer; }
+  .r:hover { background: rgba(255,255,255,.055); } .r.on { background: var(--selected); }
+  .r .n { width: 14px; text-align: right; color: var(--faint); }
+  .r b { font-weight: 500; margin-left: auto; white-space: nowrap; }
+  .closed { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; margin-top: 12px; width: 360px; max-width: 100%; }
+  .closed div { color: var(--muted); font-size: 12px; }
+  .lab { color: var(--faint); font-size: 12px; margin-top: 14px; }
+</style>
+</head>
+<body><div class="page">
+<h1>A game value in a macro and in a cycle</h1>
+<p>The button editor's own line, "Set to" or "Step" and its number, under the command. "Hold at" stays on a button.
+  Everything works: pick another command, change the number.</p>
+
+<h2>1. A macro's step</h2>
+<div class="two">
+  <div class="box step">
+    <div class="kinds"><span>Key</span><span>Mouse</span><span>vJoy</span><span>Device</span><span class="on">Game command</span></div>
+    <div id="step"></div>
+    <div class="foot"><button class="btn">Done</button></div>
+  </div>
+  <div style="flex:1;min-width:260px">
+    <div class="lab" style="margin-top:0">In the macro's list</div>
+    <div class="list" id="steps"></div>
+  </div>
+</div>
+
+<h2>2. A cycle's rows</h2>
+<p>The flaps on one button. A click on a row opens its card. "Add row" starts from the last row's command, so only the number is left to type.</p>
+<div class="two">
+  <div>
+    <div class="box cycle">
+      <h3>Cycle</h3>
+      <div class="list" id="rows"></div>
+      <button class="btn" id="add">Add row</button>
+    </div>
+    <div class="lab">On the button's card, closed</div>
+    <div class="closed" style="margin-top:4px"><span>Cycle</span><div id="closed"></div></div>
+  </div>
+  <div class="box card">
+    <h3 id="title"></h3>
+    <div id="row"></div>
+    <div class="foot"><button class="btn">Done</button></div>
+  </div>
+</div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+// does: the choices, the first picked, each with its first number. least: the smallest step. None: a plain command.
+const V = {
+  FLAPS_SET: { unit: "%", lo: 0, hi: 100, least: 0.1, does: { set: 50 } },
+  SPOILERS_SET: { unit: "%", lo: 0, hi: 100, least: 0.1, does: { set: 100, step: 10 } },
+  ELEVATOR_TRIM_SET: { unit: "%", lo: -100, hi: 100, least: 0.1, does: { step: 0.2, set: 0 } },
+  HEADING_BUG_SET: { unit: "°", lo: 0, hi: 359, least: 1, round: true, does: { step: 5, set: 0 } },
+  AP_ALT_VAR_SET_ENGLISH: { unit: "ft", lo: 0, hi: 50000, least: 100, does: { step: 100, set: 10000 } },
+  THROTTLE_AXIS_SET_EX1: { unit: "%", lo: 0, hi: 100, least: 0.1, does: { set: 100 } },
+  LANDING_LIGHTS_SET: { bool: true, lo: 0, hi: 1, does: { set: 1 } },
+  GEAR_TOGGLE: null,
+};
+const WORD = { step: "Step", set: "Set to" };
+const fresh = name => { const v = V[name]; const pick = v && Object.keys(v.does)[0]; return { name, pick, up: true, wrap: false, ...(v ? v.does : {}) }; };
+const num = x => Number(x).toLocaleString("en-US", { maximumFractionDigits: 2 });
+const val = (c, x) => { const v = V[c.name]; return v.bool ? (x ? "On" : "Off") : num(x) + (v.unit === "°" ? "°" : " " + v.unit); };
+const words = c => !V[c.name] ? "" : c.pick === "step" ? `step ${c.up ? "up" : "down"} ${val(c, c.step)}${c.wrap ? ", wraps" : ""}` : val(c, c.set);
+const macro = [fresh("LANDING_LIGHTS_SET"), { ...fresh("FLAPS_SET"), set: 33 }, fresh("GEAR_TOGGLE")];
+const cycle = [0, 33, 67, 100].map(set => ({ ...fresh("FLAPS_SET"), set }));
+let atStep = 1, atRow = 1;
+
+const seg = (id, list, on) => `<span class="seg" data-seg="${id}">${list.map(([k, w]) => `<button data-k="${k}" class="${k === on ? "on" : ""}" aria-pressed="${k === on}">${w}</button>`).join("")}</span>`;
+function card(c, note) {
+  const v = V[c.name];
+  let line = "";
+  if (v) {
+    const does = Object.keys(v.does);
+    const amount = v.bool ? seg("bool", [["1", "On"], ["0", "Off"]], String(c.set))
+      : `<span><input type="number" aria-label="${WORD[c.pick]}" value="${c[c.pick]}" min="${c.pick === "step" ? v.least : v.lo}" max="${v.hi}" step="${c.pick === "step" ? v.least : 1}"> <span class="unit">${v.unit}</span></span>`;
+    line = `<div class="value">${does.length > 1 ? seg("pick", does.map(k => [k, WORD[k]]), c.pick) : `<span class="unit">${WORD[c.pick]}</span>`}
+      ${c.pick === "step" ? seg("up", [["1", "Up"], ["0", "Down"]], c.up ? "1" : "0") : ""}${amount}
+      ${c.pick === "step" && v.round ? `<label><input type="checkbox" ${c.wrap ? "checked" : ""}> Wrap around</label>` : ""}</div>`;
+  }
+  return `<div class="value pick" style="margin-top:0"><select aria-label="Command">${Object.keys(V).map(n => `<option value="${n}" ${n === c.name ? "selected" : ""}>MSFS · ${n}</option>`).join("")}</select></div>${line}<div class="says">${note}</div>`;
+}
+const listed = (list, at) => list.map((c, i) => `<button class="r ${i === at ? "on" : ""}" data-i="${i}"><span class="n">${i + 1}</span><span>MSFS · ${c.name}</span><b>${words(c)}</b></button>`).join("");
+// All the rows on one command: its name once, then the numbers.
+function shut() {
+  const one = cycle.every(c => c.name === cycle[0].name) && V[cycle[0].name];
+  return one ? `${cycle[0].name}: ${cycle.map(words).join(" → ")}` : cycle.map(c => `${c.name} ${words(c)}`.trim()).join(" → ");
+}
+function lists() {
+  $("#steps").innerHTML = listed(macro, atStep); $("#rows").innerHTML = listed(cycle, atRow);
+  $("#closed").textContent = shut(); $("#title").textContent = `Row ${atRow + 1} · Game command`;
+}
+function draw() {
+  $("#step").innerHTML = card(macro[atStep], "Sent once, as the step starts");
+  $("#row").innerHTML = card(cycle[atRow], "");
+  lists();
+}
+function wire(id, list, at) {
+  const el = $(id);
+  el.addEventListener("click", e => {
+    const s = e.target.closest("[data-seg]")?.dataset.seg, k = e.target.dataset.k; if (!s || k === undefined) return;
+    const c = list[at()];
+    if (s === "pick") c.pick = k; if (s === "up") c.up = k === "1"; if (s === "bool") c.set = +k;
+    draw(); el.querySelector(`[data-seg="${s}"] [data-k="${k}"]`).focus();
+  });
+  el.addEventListener("change", e => {
+    const t = e.target, c = list[at()];
+    if (t.tagName === "SELECT") { list[at()] = fresh(t.value); draw(); el.querySelector("select").focus(); }
+    if (t.type === "checkbox") { c.wrap = t.checked; lists(); }
+    if (t.type === "number") {
+      const v = V[c.name];
+      if (t.value !== "" && Number.isFinite(+t.value)) c[c.pick] = Math.min(v.hi, Math.max(+t.min, +t.value));
+      t.value = c[c.pick]; lists();
+    }
+  });
+}
+wire("#step", macro, () => atStep); wire("#row", cycle, () => atRow);
+$("#steps").addEventListener("click", e => { const r = e.target.closest(".r"); if (r) { atStep = +r.dataset.i; draw(); } });
+$("#rows").addEventListener("click", e => { const r = e.target.closest(".r"); if (r) { atRow = +r.dataset.i; draw(); } });
+$("#add").addEventListener("click", () => { cycle.push({ ...cycle[cycle.length - 1] }); atRow = cycle.length - 1; draw(); });
+draw();
+</script>
+</body>
+</html>

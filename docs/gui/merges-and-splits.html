@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick merges and splits sketch</title>
+<!-- Merges and splits, validated: DESIGN.md "Merged and split axes", "Merges in the GUI
+     and in modes", "One vJoy axis, several drivers"; EDGE_CASES T7-T10, C10. A wireframe, five views (the tabs above
+     the GUI): (1) a merged axis on its pedal, (2) creating / editing a merge, (3) "New stack" on a merged source in a
+     child mode, (4) the Split creator (works: drag the split point or the outer ends), (5) the yellow warning, short ("driven by
+     Pedals · Right brake", "Merge them?"), the tutorial explaining it. Words are drafts. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #888780; --sub: #b4b2a9;
+          --line: #444441; --device: #1d9e75; --merged: #6cc070; --curve: #22b8cf; --partb: #e8a33d; --live: #5dcaa5;
+          --yellow: #e6c84a; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.7 system-ui, sans-serif; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; max-width: 980px; }
+  .tabs button { font: inherit; color: var(--sub); background: var(--panel); border: 0.5px solid var(--line); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+  .tabs button.on { color: var(--text); border-color: var(--sub); }
+  .note { color: var(--muted); max-width: 980px; margin: 0 0 12px; font-size: 12px; }
+  .gui { position: relative; background: var(--panel); border-radius: 12px; padding: 14px; max-width: 980px; min-height: 560px; box-sizing: border-box; }
+  .view { display: none; } .view.on { display: block; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .btn { border: 0.5px solid var(--sub); border-radius: 6px; padding: 3px 12px; background: var(--panel); white-space: nowrap; cursor: default; }
+  .btn.main { border-color: var(--device); color: var(--device); }
+  .crumb { border-left: 3px solid var(--device); padding: 4px 10px; margin: 12px 0; color: var(--sub); }
+  .cols { display: grid; grid-template-columns: 150px 1fr 1.3fr; gap: 10px; }
+  @media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }
+  .label { color: var(--muted); margin: 4px 0; }
+  .dev { border: 0.5px solid var(--line); border-radius: 8px; padding: 5px 8px; color: var(--sub); margin-bottom: 6px; }
+  .dev.sel { border: 1px solid var(--device); color: var(--device); }
+  .inputs, .stack { border: 0.5px solid var(--line); border-top: 1px solid var(--device); padding: 6px 8px; }
+  .in { padding: 4px; border-radius: 6px; } .in.sel { border: 0.5px solid var(--device); }
+  .sum { display: block; font-size: 11px; color: var(--muted); }
+  .sum.m { color: var(--merged); }
+  .head { display: flex; align-items: center; gap: 6px; border-bottom: 0.5px solid var(--line); margin-bottom: 4px; }
+  .tag { font-size: 11px; color: var(--merged); border: 0.5px solid var(--merged); border-radius: 10px; padding: 0 7px; }
+  .more { margin-left: auto; color: var(--muted); padding: 0 4px; border-radius: 4px; letter-spacing: 1px; }
+  .out { font-weight: 500; color: #e6e4dc; } .act { padding-left: 10px; font-size: 12px; color: var(--muted); }
+  .warn { font-size: 12px; color: var(--yellow); padding-left: 10px; }
+  .warn .btn { color: var(--yellow); border-color: var(--yellow); padding: 0 8px; margin-left: 6px; font-size: 12px; }
+  .zonebox { margin: 6px 0 6px 4px; padding-left: 8px; border-left: 2px solid var(--line); font-size: 12px; color: var(--sub); }
+  .add { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .menu { position: absolute; z-index: 3; background: var(--pop); border: 0.5px solid var(--sub); border-radius: 6px; padding: 4px 0; width: 210px; }
+  .menu div { padding: 2px 12px; } .menu .sep { border-top: 0.5px solid var(--line); margin: 4px 0; padding: 0; }
+  .menu .hi { background: var(--panel); color: var(--merged); }
+  .dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.5); border-radius: 12px; z-index: 1; }
+  .ed { position: absolute; z-index: 3; left: 50%; top: 70px; transform: translateX(-50%); width: min(540px, 92%); box-sizing: border-box;
+        background: var(--pop); border: 0.5px solid var(--sub); border-radius: 8px; padding: 14px 16px; line-height: 1.5; }
+  .ed h3 { margin: 0 0 4px; font-size: 14px; font-weight: 500; }
+  .ctx { color: var(--sub); font-size: 12px; margin-bottom: 8px; }
+  .field { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 8px; margin: 8px 0; }
+  .val { border: 0.5px solid var(--line); border-radius: 4px; padding: 1px 8px; background: var(--panel); }
+  .hint { color: var(--muted); font-size: 12px; }
+  .choice { border: 0.5px solid var(--line); border-radius: 6px; padding: 6px 10px; margin: 6px 0; cursor: pointer; }
+  .choice.on { border-color: var(--merged); }
+  .choice b { font-weight: 500; } .choice .hint { display: block; }
+  .foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; padding-top: 10px; border-top: 0.5px solid var(--line); }
+  .foot .right { margin-left: auto; display: flex; gap: 8px; }
+  .tip { position: absolute; z-index: 3; width: 250px; background: var(--pop); border: 0.5px solid var(--sub); border-radius: 6px; padding: 10px 12px; line-height: 1.5; }
+  .bright { position: relative; z-index: 2; background: var(--panel); }
+  /* live bars */
+  .bar2 { position: relative; height: 6px; background: var(--line); border-radius: 3px; margin: 10px 4px 22px; }
+  .bar2 .fill { position: absolute; top: -2px; bottom: -2px; background: color-mix(in srgb, var(--merged) 70%, transparent); }
+  .bar2 .mid { position: absolute; left: 50%; top: -5px; bottom: -5px; width: 1px; background: var(--sub); }
+  .bar2 .cap { position: absolute; top: 12px; font-size: 11px; color: var(--muted); transform: translateX(-50%); white-space: nowrap; }
+  /* split creator */
+  .travel { position: relative; height: 8px; margin: 34px 6px 34px; background: var(--line); border-radius: 4px; touch-action: none; }
+  .part { position: absolute; top: -3px; bottom: -3px; }
+  .part.a { background: color-mix(in srgb, var(--curve) 70%, transparent); }
+  .part.b { background: color-mix(in srgb, var(--partb) 70%, transparent); }
+  .h { position: absolute; top: -4px; bottom: -10px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--text); cursor: ew-resize; }
+  .h.split { background: var(--yellow); }
+  .v { position: absolute; top: calc(100% + 12px); transform: translateX(-50%); font-size: 11px; color: var(--sub); white-space: nowrap; }
+  .rest { position: absolute; bottom: calc(100% + 6px); transform: translateX(-50%); font-size: 11px; white-space: nowrap; }
+  #v1, #ra { transform: translateX(calc(-100% - 3px)); } #v2, #rb { transform: translateX(3px); }
+  .arrow { position: absolute; top: -22px; font-size: 11px; color: var(--muted); white-space: nowrap; transform: translateX(-50%); }
+  .parts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pcard { border: 0.5px solid var(--line); border-radius: 6px; padding: 6px 10px; font-size: 12px; }
+  .pcard.a { border: 1px solid var(--curve); } .pcard.b { border: 1px solid var(--partb); }
+</style>
+</head>
+<body>
+<div class="tabs" id="tabs">
+  <button data-v="merged" class="on">1 · Merged axis on its pedal</button>
+  <button data-v="edit">2 · Create / edit a merge</button>
+  <button data-v="fresh">3 · New stack in a child mode</button>
+  <button data-v="split">4 · Split</button>
+  <button data-v="yellow">5 · Never drives (yellow)</button>
+</div>
+<p class="note" id="note"></p>
+
+<div class="gui">
+<!-- 1: the merge shown on its sources -->
+<div class="view on" id="merged">
+  <div class="row"><span class="btn">← Profile</span><span class="btn" style="margin-left:auto">Switch on</span><span class="btn">Live edit</span></div>
+  <div class="crumb">Default › <span style="color:var(--device)">Pedals</span> › Left brake</div>
+  <div class="cols">
+    <div>
+      <div class="label">⌄ Modes</div><div>Default</div><div style="padding-left:12px;color:var(--sub)">Ground</div>
+      <div class="label" style="margin-top:12px">Devices</div>
+      <div class="dev">WarBRD</div><div class="dev">VMAX throttle</div><div class="dev sel">Pedals</div>
+    </div>
+    <div>
+      <div class="label">Inputs</div>
+      <div class="inputs">
+        <div class="in sel">Left brake <span class="sum m">merged axis · Rudder → vJoy 3 Z</span></div>
+        <div class="in">Right brake <span class="sum m">merged axis · Rudder → vJoy 3 Z</span></div>
+        <div class="in">Rudder slide <span class="sum">no stack</span></div>
+      </div>
+    </div>
+    <div style="position:relative">
+      <div class="label">Stack</div>
+      <div class="stack">
+        <div class="head"><span>Left brake</span><span class="tag">merged axis · Rudder</span><span class="more">···</span></div>
+        <div class="hint" style="font-size:11px">with the right brake, one each way: the same stack shows on both</div>
+        <div class="out" style="margin-top:6px">→ vJoy 3 · Z</div>
+        <div class="act">soft centre 30 % · deadzone 2 %</div>
+        <div class="zonebox"><span style="color:var(--muted)">Zone</span> Hard left · -100 to -90 %</div>
+        <div class="add">+ Add</div>
+      </div>
+      <div class="menu" style="right:-6px;top:150px">
+        <div class="hi">Edit merge…</div>
+        <div>Copy stack</div>
+        <div class="sep"></div>
+        <div>Unmerge…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 2: create / edit a merge -->
+<div class="view" id="edit">
+  <div class="dim"></div>
+  <div class="row"><span class="btn">← Profile</span></div>
+  <div class="crumb">Default › Pedals › Left brake</div>
+  <div class="ed">
+    <h3>Merge · Rudder</h3>
+    <div class="ctx">Two axes read as one. Its stack replaces theirs, and shows on both.</div>
+    <div class="field"><span class="hint">Name</span><span class="val">Rudder</span></div>
+    <div class="field"><span class="hint">First axis</span><span class="val">Pedals · Left brake ▾</span></div>
+    <div class="field"><span class="hint">Second axis</span><span class="val">Pedals · Right brake ▾</span></div>
+    <div class="hint" style="margin-top:10px">How they combine</div>
+    <div class="choice on" data-how="split"><b>One each way</b><span class="hint">The first pushes one side, the second the other; both at once cancel out. Two toe brakes as a rudder.</span></div>
+    <div class="choice" data-how="max"><b>The one pushed furthest</b><span class="hint">Either one drives it. Two toe brakes as one brake.</span></div>
+    <div class="choice" data-how="sum"><b>Both added</b><span class="hint">The two pushes add up, capped at the end.</span></div>
+    <div class="hint" style="margin-top:10px">Live <span id="howword">(push the pedals)</span></div>
+    <div class="bar2" id="livebar"><div class="mid" id="mid"></div><div class="fill" id="fill" style="left:50%;width:18%"></div>
+      <span class="cap" style="left:0%">left</span><span class="cap" style="left:100%">right</span></div>
+    <div class="foot"><span class="btn" style="color:var(--sub)">Unmerge</span>
+      <span class="right"><span class="btn">Cancel</span><span class="btn main">Done</span></span></div>
+  </div>
+</div>
+
+<!-- 3: New stack on a merged source in a child mode -->
+<div class="view" id="fresh">
+  <div class="dim"></div>
+  <div class="row"><span class="btn">← Profile</span></div>
+  <div class="crumb">Ground › Pedals › Left brake</div>
+  <div class="ed">
+    <h3>New stack in Ground</h3>
+    <div class="ctx">The left brake is merged into <b style="color:var(--merged)">Rudder</b>, inherited from Default.</div>
+    <div class="choice on"><b>For Rudder, in Ground</b><span class="hint">A fresh stack for the merge here. Both brakes stay merged.</span></div>
+    <div class="choice"><b>For the left brake only, in Ground</b><span class="hint">Rudder won't be merged in Ground. The left brake gets a fresh stack; the right brake does nothing here until it gets one.</span></div>
+    <div class="foot"><span class="right"><span class="btn">Cancel</span><span class="btn main">New stack</span></span></div>
+  </div>
+</div>
+
+<!-- 4: the Split creator -->
+<div class="view" id="split">
+  <div class="dim"></div>
+  <div class="row"><span class="btn">← Profile</span></div>
+  <div class="crumb">Default › VMAX throttle › Throttle</div>
+  <div class="ed" style="width:min(600px,94%)">
+    <h3>Split · Throttle</h3>
+    <div class="ctx">One axis as two. Each part is a full axis of its own: at rest at the split point, full at its end.</div>
+    <div class="travel" id="travel">
+      <div class="part a" id="pa"></div><div class="part b" id="pb"></div>
+      <span class="rest" id="ra" style="color:var(--curve)">rest ▾</span><span class="rest" id="rb" style="color:var(--partb)">▾ rest</span>
+      <span class="arrow" id="aa">← full</span><span class="arrow" id="ab">full →</span>
+      <div class="h" id="h0"><span class="v" id="v0"></span></div>
+      <div class="h split" id="h1"><span class="v" id="v1"></span></div>
+      <div class="h split" id="h2"><span class="v" id="v2"></span></div>
+      <div class="h" id="h3"><span class="v" id="v3"></span></div>
+    </div>
+    <div class="hint" style="margin:0 0 10px">Drag the yellow handles, the split point (a small gap between the parts is fine). The white ends trim each part.</div>
+    <div class="parts">
+      <div class="pcard a"><b>Back part</b> <span id="ta"></span><br>→ <span class="val">vJoy 2 · Rz ▾</span><div class="hint">Reverse thrust: the further back, the more.</div></div>
+      <div class="pcard b"><b>Front part</b> <span id="tb"></span><br>→ <span class="val">vJoy 2 · Z ▾</span><div class="hint">Forward thrust.</div></div>
+    </div>
+    <div class="foot"><span class="hint">Each part becomes an axis action in the stack, with its own curve.</span>
+      <span class="right"><span class="btn">Cancel</span><span class="btn main">Split</span></span></div>
+  </div>
+</div>
+
+<!-- 5: never drives, yellow -->
+<div class="view" id="yellow">
+  <div class="dim"></div>
+  <div class="row"><span class="btn">← Profile</span></div>
+  <div class="crumb">Default › Pedals › Left brake</div>
+  <div class="cols">
+    <div></div>
+    <div style="position:relative">
+      <div class="tip" style="right:calc(100% - 150px);top:30px;width:260px">
+        <b style="font-weight:500;color:var(--yellow)">Yellow: you can fix this</b>
+        <div style="margin-top:4px">Two axes send to vJoy 3 Rz. They don't add up: the last one in the profile always wins, so this one never counts.</div>
+        <div style="margin-top:4px">"Merge them" makes the two one axis: the one pushed furthest drives it.</div>
+        <div class="row" style="margin-top:8px"><span class="btn">Got it</span></div>
+      </div>
+    </div>
+    <div class="bright" style="border-radius:6px">
+      <div class="label">Stack</div>
+      <div class="stack">
+        <div class="head"><span>Left brake</span><span class="more">···</span></div>
+        <div class="out">→ vJoy 3 · Rz</div>
+        <div class="act">straight</div>
+        <div class="warn">driven by Pedals · Right brake <span class="btn">Merge them?</span></div>
+        <div class="add">+ Add</div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+const notes = {
+  merged: "The merge's stack shows on both brakes, with the green tag and their summaries. The \"…\" menu adds Edit merge and Unmerge. No virtual device in the list.",
+  edit: "Opened from \"Edit merge…\" or when creating one. The methods in plain words (try them); the live bar follows the pedals. Unmerge gives both brakes their own empty stacks back.",
+  fresh: "Ground inherits the merge from Default. \"New stack\" on the left brake asks which one it's for (T9).",
+  split: "From \"+ Add\" → Split, on an axis. Drag the handles: each part rests at the split point (T7), shown in the axis's reading (this throttle: 0 % at idle).",
+  yellow: "Shown only where it's certain: no conditions on the later one, same mode (C10). The tutorial comes once, the first time."
+};
+const tabs = document.querySelectorAll('#tabs button');
+function show(v) {
+  tabs.forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === v));
+  document.getElementById('note').textContent = notes[v];
+}
+tabs.forEach(b => b.onclick = () => show(b.dataset.v));
+show('merged');
+
+// merge methods: the live bar changes shape
+const fill = document.getElementById('fill'), mid = document.getElementById('mid'), caps = document.querySelectorAll('#livebar .cap');
+document.querySelectorAll('#edit .choice').forEach(c => c.onclick = () => {
+  document.querySelectorAll('#edit .choice').forEach(o => o.classList.toggle('on', o === c));
+  if (c.dataset.how === 'split') { mid.style.display = ''; fill.style.left = '50%'; fill.style.width = '18%'; caps[0].textContent = 'left'; caps[1].textContent = 'right'; }
+  else { mid.style.display = 'none'; fill.style.left = '0'; fill.style.width = c.dataset.how === 'max' ? '36%' : '52%'; caps[0].textContent = 'rest'; caps[1].textContent = 'full'; }
+});
+
+// split creator: four handles, 0..100 travel, shown in the throttle's reading (0 % at idle = low stop)
+const pos = [0, 48, 52, 100];
+const travel = document.getElementById('travel');
+function draw() {
+  pos.forEach((p, i) => { const h = document.getElementById('h' + i); h.style.left = p + '%'; document.getElementById('v' + i).textContent = Math.round(p) + ' %'; });
+  const pa = document.getElementById('pa'), pb = document.getElementById('pb');
+  pa.style.left = pos[0] + '%'; pa.style.width = (pos[1] - pos[0]) + '%';
+  pb.style.left = pos[2] + '%'; pb.style.width = (pos[3] - pos[2]) + '%';
+  document.getElementById('ra').style.left = pos[1] + '%';
+  document.getElementById('rb').style.left = pos[2] + '%';
+  document.getElementById('aa').style.left = (pos[0] + pos[1]) / 2 + '%';
+  document.getElementById('ab').style.left = (pos[2] + pos[3]) / 2 + '%';
+  document.getElementById('ta').textContent = Math.round(pos[0]) + ' – ' + Math.round(pos[1]) + ' %';
+  document.getElementById('tb').textContent = Math.round(pos[2]) + ' – ' + Math.round(pos[3]) + ' %';
+}
+draw();
+let drag = null;
+[0, 1, 2, 3].forEach(i => document.getElementById('h' + i).addEventListener('pointerdown', e => { drag = i; e.target.setPointerCapture(e.pointerId); e.preventDefault(); }));
+window.addEventListener('pointermove', e => {
+  if (drag === null) return;
+  const r = travel.getBoundingClientRect();
+  let p = Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100));
+  const gap = 2;
+  if (drag === 0) p = Math.min(p, pos[1] - gap);
+  if (drag === 3) p = Math.max(p, pos[2] + gap);
+  if (drag === 1) { p = Math.max(pos[0] + gap, Math.min(p, pos[2])); }
+  if (drag === 2) { p = Math.min(pos[3] - gap, Math.max(p, pos[1])); }
+  pos[drag] = p;
+  draw();
+});
+window.addEventListener('pointerup', () => drag = null);
+</script>
+</body>
+</html>

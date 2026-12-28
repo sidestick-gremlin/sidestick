@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tell them apart</title>
+<!-- Validated. Two identical devices without a serial: the
+     user moves one, its card lights, the user says which it is. Inputs only, any brand. Pieces from the style guide
+     (docs/gui/style.html): Dialog, Dropdown, Buttons; the device card is the live output's (live-output.html),
+     the device's own color on its top bar. No new piece but the "moved" state of a card (to add to the
+     style guide once validated). DESIGN.md "Identical devices" point 1 wins. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --line: #444441; --selected: #504f4b; --hint: #85b7eb; --sky: #5ec8f2; --ok: #4cb05a; --radius: 6px; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.55 system-ui, sans-serif; }
+  .page { max-width: 820px; }
+  h1 { font-size: 18px; margin: 0 0 4px; font-weight: 600; }
+  .lede { color: var(--muted); margin: 0 0 14px; max-width: 700px; }
+  .shade { background: rgba(0,0,0,.45); border-radius: 10px; padding: 28px; }
+  .dialog { background: var(--card); border: 1px solid var(--sky); box-shadow: 0 0 0 3px rgba(94,200,242,.12), 0 10px 34px rgba(0,0,0,.5); border-radius: 10px; padding: 14px 16px; max-width: 620px; margin: 0 auto; }
+  .dialog h4 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+  .muted { color: var(--muted); } .faint { color: var(--faint); }
+  .twins { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
+  .dev { --c: var(--line); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 14%, #33322f), #33322f 60%);
+         border: 1px solid color-mix(in srgb, var(--c) 45%, var(--line)); border-radius: var(--radius); padding: 0 12px 10px;
+         overflow: hidden; transition: border-color .2s, opacity .2s, box-shadow .2s, background .3s; }
+  .dev .bar { height: 5px; margin: 0 -12px 10px; background: var(--c); transition: background .3s; }
+  .dev .track i { background: var(--c); }
+  .dev .btns span.on { background: var(--c); border-color: var(--c); }
+  .dev.moved { border-color: var(--c); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 35%, transparent), 0 0 18px color-mix(in srgb, var(--c) 30%, transparent); }
+  .dev.idle { opacity: .75; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
+  .dev .name { font-weight: 600; display: flex; align-items: center; gap: 8px; min-height: 24px; }
+  .dev .state { margin-left: auto; font-weight: 400; font-size: 11px; color: var(--faint); }
+  .dev.moved .state { color: var(--text); }
+  .axes { display: flex; flex-direction: column; gap: 5px; margin: 8px 0; }
+  .axis { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: center; font-size: 11px; color: var(--faint); }
+  .track { height: 6px; background: var(--panel); border-radius: 3px; position: relative; }
+  .track i { position: absolute; top: -2px; width: 4px; height: 10px; border-radius: 2px; left: calc(50% - 2px); transition: left .25s; }
+  .btns { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0 10px; }
+  .btns span { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--line); }
+  .btns span.on { background: var(--muted); border-color: var(--muted); }
+  .which { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+  .dd { position: relative; }
+  .ddb { border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 12px; background: var(--card); color: var(--text);
+         font: inherit; display: inline-flex; gap: 10px; align-items: center; min-width: 120px; justify-content: space-between; cursor: pointer; }
+  .ddb:disabled { color: var(--faint); cursor: default; }
+  .ddl { position: absolute; top: 30px; left: 0; background: #3a3936; border: 1px solid var(--muted); border-radius: var(--radius);
+         padding: 4px 0; min-width: 140px; z-index: 3; }
+  .ddl[hidden] { display: none; }
+  .ddl span { display: block; padding: 3px 12px; cursor: pointer; }
+  .ddl span:hover { background: rgba(255,255,255,.06); }
+  .ddl span.cur { background: var(--selected); }
+  input.field { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text);
+                font: inherit; padding: 3px 8px; width: 140px; }
+  input.field:focus { outline: none; border-color: var(--muted); }
+  .rowb { display: flex; gap: 8px; align-items: center; }
+  .sp { flex: 1; }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 12px; background: var(--card);
+         color: var(--text); font: inherit; white-space: nowrap; cursor: pointer; }
+  .btn.sug { border-color: var(--muted); background: #3a3936; }
+  .btn:disabled { color: var(--faint); border-color: var(--line); background: var(--card); cursor: default; }
+  .prompt { color: var(--muted); min-height: 21px; }
+  .play { margin-top: 18px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; color: var(--muted); }
+  .play button { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 3px 10px; cursor: pointer; font: inherit; }
+  .play button.cur { background: var(--selected); }
+  .notes { margin-top: 22px; color: var(--muted); max-width: 720px; }
+  .notes li { margin-bottom: 4px; }
+  .notes b { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Tell them apart <span class="faint" style="font-size:12px;font-weight:400">validated</span></h1>
+<p class="lede">Two identical devices without a serial: the app can't know which is which. The user moves one, its card
+  lights up, the user says which one it is; with two, the other follows. Try it with the buttons under the window.</p>
+
+<div class="shade">
+  <div class="dialog">
+    <h4 id="title">Two VPC WarBRD: which is which?</h4>
+    <div class="prompt" id="prompt">Move a stick or press a button on one of them.</div>
+    <div class="twins">
+      <div class="dev idle" id="d0">
+        <div class="bar"></div>
+        <div class="name">VPC WarBRD <span class="state" id="s0">still</span></div>
+        <div class="axes">
+          <div class="axis">X<div class="track"><i></i></div></div>
+          <div class="axis">Y<div class="track"><i></i></div></div>
+          <div class="axis">Z<div class="track"><i></i></div></div>
+        </div>
+        <div class="btns"></div>
+        <div class="which" id="w0"></div>
+      </div>
+      <div class="dev idle" id="d1">
+        <div class="bar"></div>
+        <div class="name">VPC WarBRD <span class="state" id="s1">still</span></div>
+        <div class="axes">
+          <div class="axis">X<div class="track"><i></i></div></div>
+          <div class="axis">Y<div class="track"><i></i></div></div>
+          <div class="axis">Z<div class="track"><i></i></div></div>
+        </div>
+        <div class="btns"></div>
+        <div class="which" id="w1"></div>
+      </div>
+    </div>
+    <div class="rowb"><span class="faint" id="foot"></span><span class="sp"></span>
+      <button class="btn sug" id="done" disabled>Done</button><button class="btn" id="cancel">Cancel</button></div>
+  </div>
+</div>
+
+<div class="play">
+  <span>Opened from:</span>
+  <button id="m-bound" class="cur">the twins card (already bound)</button>
+  <button id="m-new">the new-device setup (new twins)</button>
+</div>
+<div class="play">
+  <span>Your hands:</span>
+  <button id="h0">move the one on the left of the desk</button>
+  <button id="h1">move the one on the right</button>
+  <button id="reset">start again</button>
+</div>
+
+<ul class="notes">
+  <li><b>Opens from</b>: the twins card's button, the device's cog menu ("Tell them apart…", to run it again after
+    swapping cables) and the new-device setup when two identical devices arrive. Never forced.</li>
+  <li><b>Already bound</b>: each card's dropdown lists the twins' labels ("Left", "Right"); picking one for the card
+    that moved gives the other card the other label, so the profile's mappings follow the right hand. <b>New twins</b>:
+    a name field instead, prefilled with the device's name and a number.</li>
+  <li><b>The cards</b> are the live output's, each in a color of its own from the start, to give it some
+    life: already bound, the twins' own colors, in the listing's order; once named, a card takes its label's
+    color, so picking the other label swaps the two colors (the color follows the device, as everywhere). New twins:
+    the colors they'll get. The card that moves glows in its color, the other dimmed a little. <b>The window's outline:
+    sky blue</b>, a variant of the style guide's Dialog. The card's order is the listing's, never a claim about the desk.</li>
+  <li><b>Remembered by the USB port</b> (D1). Moving one twin to another port asks again; swapping both cables can't be
+    noticed, so the cog menu's entry is the fix, easy to run.</li>
+  <li><b>Three or more</b>: the same, each named in turn; Done once every card has a name.</li>
+  <li><b>LEDs</b>: paired by the USB parent with no question; the blink step only when that fails, later.</li>
+</ul>
+</div>
+
+<script>
+const colors = ['#7062eb', '#23bc9f'];
+const labels = ['Left', 'Right'];
+let mode = 'bound', named = [null, null], moving = -1, timer = null;
+const $ = id => document.getElementById(id);
+document.querySelectorAll('.btns').forEach(b => { for (let i = 0; i < 12; i++) b.appendChild(document.createElement('span')); });
+
+function render() {
+  for (const k of [0, 1]) {
+    const d = $('d' + k), w = $('w' + k);
+    d.classList.toggle('moved', moving === k);
+    d.classList.toggle('idle', moving !== k && named[k] === null);
+    d.style.setProperty('--c', colors[named[k] !== null ? named[k] : k]);
+    $('s' + k).textContent = moving === k ? 'moving' : (named[k] !== null ? '' : 'still');
+    w.innerHTML = '';
+    if (mode === 'bound') {
+      const dd = document.createElement('div'); dd.className = 'dd';
+      const b = document.createElement('button'); b.className = 'ddb';
+      b.innerHTML = (named[k] !== null ? `<span><span class="sw" style="background:${colors[named[k]]}"></span>${labels[named[k]]}</span>` : '<span class="faint">It\'s…</span>') + ' <span class="faint">⌄</span>';
+      b.disabled = moving !== k && named[k] === null;
+      const l = document.createElement('div'); l.className = 'ddl'; l.hidden = true;
+      labels.forEach((t, i) => { const s = document.createElement('span'); s.innerHTML = `<span class="sw" style="background:${colors[i]}"></span>${t}`; if (named[k] === i) s.className = 'cur';
+        s.onclick = e => { e.stopPropagation(); pick(k, i); }; l.appendChild(s); });
+      b.onclick = e => { e.stopPropagation(); document.querySelectorAll('.ddl').forEach(x => x !== l && (x.hidden = true)); l.hidden = !l.hidden; };
+      dd.append(b, l); w.appendChild(dd);
+    } else {
+      const f = document.createElement('input'); f.className = 'field';
+      f.placeholder = 'Name it'; f.value = named[k] !== null ? labels[named[k]] : '';
+      f.disabled = moving !== k && named[k] === null;
+      f.onchange = () => { if (f.value.trim()) pick(k, k, f.value.trim()); };
+      w.appendChild(f);
+      if (moving === k) setTimeout(() => f.focus(), 0);
+    }
+  }
+  const all = named.every(n => n !== null);
+  $('done').disabled = !all;
+  $('title').textContent = mode === 'bound' ? 'Two VPC WarBRD: which is which?' : 'Two new VPC WarBRD: name each one';
+  $('prompt').textContent = all ? 'Both named. Move either to check.' :
+    (moving >= 0 ? (mode === 'bound' ? 'This one moved: which is it?' : 'This one moved: name it.') :
+     (named.some(n => n !== null) ? 'Now the other one.' : 'Move a stick or press a button on one of them.'));
+  $('foot').textContent = mode === 'bound' ? 'Remembered by the USB port each is plugged into.' : '';
+}
+
+function pick(k, i, text) {
+  if (text) labels[i] = text;
+  named[k] = i;
+  if (mode === 'bound') named[1 - k] = 1 - i;
+  render();
+}
+
+function move(k) {
+  moving = k;
+  const d = $('d' + k);
+  d.querySelectorAll('.track i').forEach((h, n) => h.style.left = `calc(${50 + (n === 0 ? 35 : n === 1 ? -20 : 10)}% - 2px)`);
+  d.querySelectorAll('.btns span')[3].classList.add('on');
+  render();
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    d.querySelectorAll('.track i').forEach(h => h.style.left = 'calc(50% - 2px)');
+    d.querySelectorAll('.btns span')[3].classList.remove('on');
+    $('s' + k).textContent = moving === k && named[k] === null ? 'moved' : '';
+  }, 900);
+}
+
+$('h0').onclick = () => move(0);
+$('h1').onclick = () => move(1);
+$('reset').onclick = () => { named = [null, null]; moving = -1; labels[0] = 'Left'; labels[1] = 'Right'; render(); };
+$('m-bound').onclick = () => { mode = 'bound'; $('m-bound').className = 'cur'; $('m-new').className = ''; $('reset').onclick(); };
+$('m-new').onclick = () => { mode = 'new'; $('m-new').className = 'cur'; $('m-bound').className = ''; $('reset').onclick(); };
+$('cancel').onclick = () => $('reset').onclick();
+document.addEventListener('click', () => document.querySelectorAll('.ddl').forEach(x => x.hidden = true));
+render();
+</script>
+</body>
+</html>

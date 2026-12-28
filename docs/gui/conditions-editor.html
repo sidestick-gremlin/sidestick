@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick conditions editor sketch</title>
+<!-- The conditions editor, a second overlay (ALL / ANY, flat rows, result line). Validated. See README.md
+     for its DESIGN.md section. -->
+<style>
+/* Shared look for the first sketches (the same block in each, so each file stands alone): our dark
+   theme, close to the GUI's. Each sketch is a wireframe; the real GUI is egui. */
+:root { --surface-0: #1f1e1c; --surface-1: #262624; --surface-2: #2c2c2a; --surface-3: #3a3936;
+        --text-primary: #f1efe8; --text-secondary: #b4b2a9; --text-muted: #888780; --text-disabled: #5f5e5a;
+        --border: rgba(255, 255, 255, 0.12); --border-strong: rgba(255, 255, 255, 0.2); --border-stronger: rgba(255, 255, 255, 0.4);
+        --text-accent: #85b7eb; --border-accent: #378add; --text-success: #97c459; --border-success: #639922;
+        --bg-success: #27500a; --text-danger: #f09595; --border-danger: #e24b4a; --text-warning: #fac775;
+        --border-warning: #ba7517; --fill-ghost-hover: rgba(255, 255, 255, 0.075); --fill-ghost-selected: rgba(255, 255, 255, 0.15);
+        --radius: 8px; --font-sans: system-ui, sans-serif; color-scheme: dark; }
+body { margin: 0; padding: 24px; max-width: 760px; background: var(--surface-0); color: var(--text-primary);
+       font: 16px/1.7 var(--font-sans); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.th { fill: var(--text-primary); font-size: 14px; font-weight: 500; } .ts { fill: var(--text-secondary); font-size: 12px; }
+.c-blue > rect, rect.c-blue { fill: #0c447c; stroke: #85b7eb; } .c-blue .th { fill: #e6f1fb; } .c-blue .ts { fill: #b5d4f4; }
+.c-gray > rect, rect.c-gray { fill: #444441; stroke: #b4b2a9; } .c-gray .th { fill: #f1efe8; } .c-gray .ts { fill: #d3d1c7; }
+</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+</head>
+<body>
+<h2 class="sr-only">Conditions editor as a second centred overlay over the axis action editor: an all / any switch, three condition rows (a button held, an axis in a range with a live marker, a button not held), each showing its device colour and its live state, and an add button that can pick an input by pressing it.</h2>
+<div style="position:relative;background:var(--surface-1);border-radius:12px;padding:14px;font-size:13px;min-height:380px">
+<div style="position:absolute;inset:0;background:rgba(0,0,0,0.45);border-radius:12px;z-index:1"></div>
+<div style="position:absolute;z-index:2;left:50%;top:46%;transform:translate(-50%,-50%);width:440px;height:250px;background:var(--surface-3);border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:12px;color:var(--text-muted)">Z twist → vJoy 1 Rz<div style="margin-top:8px">(axis action editor)</div></div>
+<div style="position:absolute;z-index:3;inset:0;background:rgba(0,0,0,0.3);border-radius:12px"></div>
+<div style="position:absolute;z-index:4;left:50%;top:52%;transform:translate(-50%,-50%);width:420px;background:var(--surface-3);border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:12px;line-height:1.6">
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><span style="font-weight:500">Conditions</span><span style="color:var(--text-secondary);font-size:12px">curve "precision"</span>
+<span style="margin-left:auto;display:flex;border:0.5px solid var(--border-strong);border-radius:var(--radius);overflow:hidden;font-size:12px"><span style="padding:1px 10px;background:var(--fill-ghost-selected)">all</span><span style="padding:1px 10px;border-left:0.5px solid var(--border)">any</span></span></div>
+<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:0.5px solid var(--border)">
+<span style="width:3px;height:22px;background:#7F77DD"></span><span style="width:110px">WarBRD · button 5</span><span style="color:var(--text-secondary)">held</span><span style="margin-left:auto;color:var(--text-success);font-size:12px">true</span><i class="ti ti-dots" style="color:var(--text-muted)" aria-label="Options"></i></div>
+<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:0.5px solid var(--border)">
+<span style="width:3px;height:22px;background:#1D9E75"></span><span style="width:110px">VMAX · throttle</span><span style="color:var(--text-secondary)">in</span>
+<svg viewBox="0 0 120 14" style="width:120px;height:14px" role="img" xmlns="http://www.w3.org/2000/svg"><title>Range 20 to 60 percent</title><desc>A bar with the range from 20 to 60 percent highlighted and the live throttle position marked at 45 percent.</desc><rect x="0" y="5" width="120" height="4" rx="2" fill="var(--border)"/><rect x="24" y="5" width="48" height="4" rx="2" fill="#1D9E75"/><line x1="54" y1="0" x2="54" y2="14" stroke="var(--text-primary)" stroke-width="1.5"/></svg>
+<span style="font-size:12px;color:var(--text-secondary)">20-60 %</span><span style="margin-left:auto;color:var(--text-success);font-size:12px">true</span><i class="ti ti-dots" style="color:var(--text-muted)" aria-label="Options"></i></div>
+<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:0.5px solid var(--border)">
+<span style="width:3px;height:22px;background:#7F77DD"></span><span style="width:110px">WarBRD · button 8</span><span style="color:var(--text-secondary)">not held</span><span style="margin-left:auto;color:var(--text-muted);font-size:12px">false</span><i class="ti ti-dots" style="color:var(--text-muted)" aria-label="Options"></i></div>
+<div style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px">
+<span style="border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:2px 10px"><i class="ti ti-plus" aria-hidden="true"></i> Condition</span>
+<span style="color:var(--text-muted)">or press the input on your device</span>
+<span style="margin-left:auto;border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:2px 12px">Done</span></div>
+<div style="margin-top:8px;font-size:12px;color:var(--text-muted)">Now: false (all must be true)</div>
+</div>
+</div>
+</body>
+</html>

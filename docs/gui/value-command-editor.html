@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick value command editor sketch</title>
+<!-- A button's editor for a game value (IDEAS.md "Value commands", the second pass, points 4 to 10). Validated.
+     Pieces (style.html): the Segmented choice (its options change what's under it), the Dropdown, the editor's radios and
+     its Cancel / Done as built. Nothing new. The right side ("In the game") is only for trying: not part of the app.
+     Names are SimConnect's own. Wireframe; the real GUI is egui. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --line: #444441; --selected: #504f4b; --hint: #85b7eb; --blue: #2f8bff; --radius: 6px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.55 system-ui, sans-serif; }
+  .page { max-width: 860px; }
+  h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; }
+  h2 { font-size: 14px; margin: 26px 0 8px; font-weight: 600; }
+  p { color: var(--muted); margin: 4px 0 12px; max-width: 760px; }
+  button { font: inherit; color: var(--text); }
+  :focus-visible { outline: 1px solid var(--hint); outline-offset: 1px; }
+  .cases { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .cases button { background: none; border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 10px 3px; color: var(--muted); cursor: pointer; }
+  .cases button.on { background: var(--selected); color: var(--text); }
+  .two { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .editor { width: 400px; max-width: 100%; min-height: 352px; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--muted); border-radius: 10px; padding: 14px 16px; }
+  .editor h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+  .lab { color: var(--muted); margin: 10px 0 3px; }
+  .drop { display: inline-flex; gap: 10px; border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 10px 3px; }
+  .drop i { color: var(--faint); font-style: normal; }
+  .seg { display: inline-flex; border: 1px solid var(--muted); border-radius: 4px; overflow: hidden; }
+  .seg button { border: 0; background: none; color: var(--muted); padding: 3px 14px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--line); color: var(--text); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; min-height: 28px; }
+  input[type=number] { width: 86px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; color: var(--text); font: inherit; padding: 2px 6px; text-align: right; }
+  .unit { color: var(--muted); margin-left: -4px; }
+  label { cursor: pointer; margin-right: 10px; }
+  input[type=radio], input[type=checkbox] { accent-color: var(--muted); vertical-align: -2px; }
+  .says { color: var(--muted); margin-top: 8px; min-height: 40px; }
+  .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; padding-top: 12px; }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 12px 4px; background: var(--card); }
+  .side { width: 330px; max-width: 100%; }
+  .line { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; margin-bottom: 8px; }
+  .line b { font-weight: 500; }
+  .line div { color: var(--faint); font-size: 12px; }
+  .try { border: 1px dashed var(--line); border-radius: var(--radius); padding: 10px 14px 14px; margin-top: 16px; }
+  .try .t { color: var(--faint); font-size: 12px; }
+  .now { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bar { height: 6px; background: var(--panel); border-radius: 3px; margin: 4px 0 12px; position: relative; }
+  .bar i { position: absolute; top: -3px; width: 4px; height: 12px; border-radius: 2px; background: var(--hint); }
+  .press { width: 100%; padding: 9px; border: 1px solid var(--muted); border-radius: var(--radius); background: var(--pop); cursor: pointer; user-select: none; touch-action: none; }
+  .press.down { background: var(--selected); border-color: var(--hint); }
+  .try input[type=range] { width: 100%; accent-color: var(--hint); }
+</style>
+</head>
+<body><div class="page">
+<h1>A button and a game value</h1>
+<p>A button's action editor when its command takes a value. Pick a value, change its settings, then press the button on
+  the right (hold it too) to feel what the game would do.</p>
+<div class="cases" id="cases"></div>
+<div class="two">
+  <div class="editor" id="editor"></div>
+  <div class="side">
+    <div class="lab" style="margin-top:0">On the button's card, closed</div>
+    <div class="line" id="line"></div>
+    <div class="try">
+      <div class="t">In the game (only for trying the sketch)</div>
+      <div class="now" id="now"></div>
+      <div class="bar"><i id="mark"></i></div>
+      <button class="press" id="press">Press or hold</button>
+      <div id="pedal"></div>
+    </div>
+  </div>
+</div>
+
+<h2>A two-position switch: the landing lights</h2>
+<p>Nothing new: two actions on the switch's button, one for each way it moves.</p>
+<div class="two">
+  <div class="line" style="width:250px"><b>MSFS · LANDING_LIGHTS_SET</b><div>set to On · on press</div></div>
+  <div class="line" style="width:250px"><b>MSFS · LANDING_LIGHTS_SET</b><div>set to Off · on release</div></div>
+</div>
+
+<h2>A cycle: the flaps, four positions on one button</h2>
+<p>The same command four times, each row with its own value. Another aircraft's flaps: the same in its own game state.</p>
+<div class="line" style="width:330px;max-width:100%"><b>Cycle</b>
+  <div>1 &nbsp;MSFS · FLAPS_SET · set to 0 %</div><div>2 &nbsp;MSFS · FLAPS_SET · set to 33 %</div>
+  <div>3 &nbsp;MSFS · FLAPS_SET · set to 67 %</div><div>4 &nbsp;MSFS · FLAPS_SET · set to 100 %</div></div>
+
+<h2>An encoder: the elevator trim</h2>
+<p>One action per direction. Each click is one step.</p>
+<div class="two">
+  <div class="line" style="width:250px"><b>MSFS · ELEVATOR_TRIM_SET</b><div>step up 0.2 %</div></div>
+  <div class="line" style="width:250px"><b>MSFS · ELEVATOR_TRIM_SET</b><div>step down 0.2 %</div></div>
+</div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+// what: the choices in order, the first picked. rest: where "Hold at" lets go. axis: the sketch's own pedal or lever.
+const V = [
+  { tab: "Trim", name: "ELEVATOR_TRIM_SET", unit: "%", lo: -100, hi: 100, start: 0, what: ["step", "set"], step: 0.2, set: 0, dec: 1 },
+  { tab: "Trim with a wheel", name: "AILERON_TRIM_SET", unit: "%", lo: -100, hi: 100, start: 0, what: ["step", "set"], step: 0.5, set: 0, axis: "Trim wheel", dec: 1 },
+  { tab: "Heading", name: "HEADING_BUG_SET", unit: "°", lo: 0, hi: 359, round: true, start: 350, what: ["step", "set"], step: 5, set: 0, dec: 0 },
+  { tab: "Altitude", name: "AP_ALT_VAR_SET_ENGLISH", unit: "ft", lo: 0, hi: 50000, start: 5000, what: ["step", "set"], step: 100, set: 10000, dec: 0 },
+  { tab: "Flaps", name: "FLAPS_SET", unit: "%", lo: 0, hi: 100, start: 0, what: ["set", "step"], step: 25, set: 50, dec: 0 },
+  { tab: "Brakes", name: "AXIS_LEFT_BRAKE_SET", unit: "%", lo: 0, hi: 100, start: 0, what: ["hold", "set", "step"], step: 10, set: 100, hold: 100, rest: 0, restIs: "the brake is off", axis: "Left pedal", dec: 0 },
+  { tab: "Spoilers", name: "SPOILERS_SET", unit: "%", lo: 0, hi: 100, start: 0, what: ["hold", "set", "step"], step: 10, set: 100, hold: 100, rest: 0, restIs: "the spoilers go in", dec: 0 },
+  { tab: "Throttle", name: "THROTTLE_SET", unit: "%", lo: 0, hi: 100, start: 0, what: ["set", "hold"], set: 100, hold: 100, rest: 0, restIs: "it goes to idle", axis: "Throttle lever", dec: 0 },
+  { tab: "Lights", name: "LANDING_LIGHTS_SET", bool: true, lo: 0, hi: 1, start: 0, what: ["set"], set: 1, dec: 0 },
+];
+for (const v of V) Object.assign(v, { pick: v.what[0], up: true, wrap: false, on: "press", which: "every", now: v.start, lever: 0 });
+let v = V[0], timer = 0, down = false;
+const WORD = { step: "Step", set: "Set to", hold: "Hold at" };
+const num = x => Number(x).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const val = x => v.bool ? (x ? "On" : "Off") : num(x) + (v.unit === "°" ? "°" : " " + v.unit);
+
+function says() {
+  if (v.pick === "hold") return `Held at ${val(v.hold)} from the press to the release. Then an axis driving it takes back. With none, ${v.restIs}.`;
+  const also = v.axis ? ` ${v.axis} drives it too: it takes back when you move it.` : "";
+  if (v.pick === "set") return "Stays there until something else moves it." + also;
+  const ends = v.wrap ? `Past ${val(v.hi)} it starts again at ${val(v.lo)}.` : "It stops at the ends.";
+  return `Each press moves it from where the game has it. Hold to repeat. ${ends}${also}`;
+}
+const which = () => v.which === "every" ? "" : ` · ${v.which} press`;
+function closed() {
+  const how = v.pick === "step" ? `step ${v.up ? "up" : "down"} ${val(v.step)}${v.wrap ? " · wraps around" : ""}`
+    : v.pick === "hold" ? `hold at ${val(v.hold)}` : `set to ${val(v.set)} · on ${v.on}`;
+  return `<b>MSFS · ${v.name}</b><div>${how}${which()}</div>`;
+}
+const seg = (id, list, on) => `<span class="seg" data-seg="${id}">${list.map(([k, w]) => `<button data-k="${k}" class="${k === on ? "on" : ""}" aria-pressed="${k === on}">${w}</button>`).join("")}</span>`;
+const radio = (id, list, on) => list.map(([k, w]) => `<label><input type="radio" name="${id}" value="${k}" ${k === on ? "checked" : ""}> ${w}</label>`).join("");
+function draw() {
+  $("#cases").innerHTML = V.map((x, i) => `<button data-i="${i}" class="${x === v ? "on" : ""}">${x.tab}</button>`).join("");
+  const field = k => v.bool ? seg("bool", [["1", "On"], ["0", "Off"]], String(v.set))
+    : `<input type="number" id="amount" aria-label="${WORD[k]}" value="${v[k]}" step="${v.dec ? 0.1 : 1}" min="${k === "step" ? (v.dec ? 0.1 : 1) : v.lo}" max="${v.hi}"><span class="unit">${v.unit}</span>`;
+  $("#editor").innerHTML = `<h3>MSFS</h3>
+    <div class="row" style="margin-top:0"><span class="unit" style="margin:0">Command</span><span class="drop">${v.name} <i>⌄</i></span></div>
+    <div class="row">${v.what.length > 1 ? seg("pick", v.what.map(k => [k, WORD[k]]), v.pick) : `<span class="unit" style="margin:0">${WORD[v.pick]}</span>`}
+      ${v.pick === "step" ? seg("up", [["1", "Up"], ["0", "Down"]], v.up ? "1" : "0") : ""}${field(v.pick)}</div>
+    ${v.pick === "step" && v.round ? `<div class="row"><label><input type="checkbox" id="wrap" ${v.wrap ? "checked" : ""}> Wrap around</label></div>` : ""}
+    <div class="says" id="says">${says()}</div>
+    ${v.pick === "set" ? `<div class="lab" style="margin-top:4px">Sends</div><div>${radio("on", [["press", "On press"], ["release", "On release"]], v.on)}</div>` : ""}
+    <div class="lab">Which presses</div><div>${radio("which", [["every", "every press"], ["short", "short press"], ["long", "long press"]], v.which)}</div>
+    <div class="foot"><span class="btn">Done</span><span class="btn">Cancel</span></div>`;
+  $("#pedal").innerHTML = v.axis ? `<div class="t" style="margin-top:12px">${v.axis} (an axis on the same value)</div><input type="range" id="lever" aria-label="${v.axis}" min="${v.lo}" max="${v.hi}" value="${v.lever}">` : "";
+  light();
+}
+function light() {
+  $("#line").innerHTML = closed(); $("#says").textContent = says();
+  $("#now").textContent = val(v.now); $("#mark").style.left = `calc(${(v.now - v.lo) / (v.hi - v.lo) * 100}% - 2px)`;
+}
+function put(x) { v.now = Math.min(v.hi, Math.max(v.lo, Math.round(x * 100) / 100)); light(); }
+function step() {
+  let x = v.now + (v.up ? 1 : -1) * v.step; const span = v.hi - v.lo + (v.unit === "°" ? 1 : 0);
+  if (v.wrap) { if (x > v.hi) x -= span; if (x < v.lo) x += span; }
+  put(x);
+}
+// "Which presses" isn't played here: every press acts.
+function press() {
+  if (down) return; down = true; $("#press").classList.add("down");
+  if (v.pick === "hold") put(v.hold);
+  if (v.pick === "set" && v.on === "press") put(v.set);
+  if (v.pick === "step") { step(); timer = setTimeout(function again() { step(); timer = setTimeout(again, 100); }, 400); }
+}
+function release() {
+  if (!down) return; down = false; clearTimeout(timer); $("#press").classList.remove("down");
+  if (v.pick === "hold") put(v.axis ? v.lever : v.rest);
+  if (v.pick === "set" && v.on === "release") put(v.set);
+}
+$("#press").addEventListener("pointerdown", press);
+addEventListener("pointerup", release); addEventListener("pointercancel", release); addEventListener("blur", release);
+$("#press").addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); press(); } });
+$("#press").addEventListener("keyup", release);
+$("#cases").addEventListener("click", e => { if (e.target.dataset.i) { v = V[e.target.dataset.i]; draw(); } });
+$("#editor").addEventListener("click", e => {
+  const s = e.target.closest("[data-seg]")?.dataset.seg, k = e.target.dataset.k; if (!s || k === undefined) return;
+  if (s === "pick") v.pick = k; if (s === "up") v.up = k === "1"; if (s === "bool") v.set = +k;
+  draw(); $(`[data-seg="${s}"] [data-k="${k}"]`).focus();
+});
+$("#editor").addEventListener("input", e => {
+  const t = e.target;
+  if (t.id === "amount" && t.value !== "" && Number.isFinite(+t.value)) v[v.pick] = Math.min(+t.max, Math.max(+t.min, +t.value));
+  if (t.id === "wrap") v.wrap = t.checked;
+  if (t.name === "on") v.on = t.value; if (t.name === "which") v.which = t.value;
+  light();
+});
+$("#editor").addEventListener("change", e => { if (e.target.id === "amount") e.target.value = v[v.pick]; });
+// An axis sends when it moves; the button wins while held.
+$("#pedal").addEventListener("input", e => { v.lever = +e.target.value; if (!(down && v.pick === "hold")) put(v.lever); });
+draw();
+</script>
+</body>
+</html>

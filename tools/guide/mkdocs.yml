@@ -1,0 +1,75 @@
+# The user guide's site (DESIGN.md "The missing helpers' planning pass", "How it's made"; docs/guide/OUTLINE.md).
+# Built by tools/guide/build.py (the release script runs it on the PC), which copies this file and the sources into
+# target/guide first: the paths below are inside that folder. The site goes in the zip's `guide\` folder, opened from
+# files (the offline plugin).
+site_name: SideStick guide
+docs_dir: docs
+site_dir: site
+use_directory_urls: false
+theme:
+  name: material
+  # The system's fonts: Google's would be fetched from the web (the guide opens offline, and nothing leaves the PC).
+  font: false
+  palette:
+    - scheme: slate
+      primary: black
+      accent: light blue
+      toggle:
+        icon: material/brightness-4
+        name: Light
+    - scheme: default
+      primary: white
+      accent: light blue
+      toggle:
+        icon: material/brightness-7
+        name: Dark
+  features:
+    - navigation.sections
+    - navigation.top
+    - search.highlight
+    - toc.follow
+extra_css:
+  - stylesheets/extra.css
+plugins:
+  - search
+  - offline
+markdown_extensions:
+  - attr_list
+  - admonition
+  - toc:
+      permalink: true
+nav:
+  - Home: index.md
+  - The apps:
+      - Before you start: before-you-start.md
+      - The doctor: doctor.md
+      - vJoy: vjoy.md
+      - HidHide: hidhide.md
+  - The setup:
+      - Your devices: devices.md
+      - Virpil: virpil.md
+      - LEDs: leds.md
+      - Administrator: administrator.md
+      - The last session: last-session.md
+      - The checkup: checkup.md
+  - Add-ons:
+      - How add-ons work: addons.md
+      - Microsoft Flight Simulator: msfs.md
+  - Play:
+      - Your first profile: first-profile.md
+      - Buttons: buttons.md
+      - Macros: macros.md
+      - Cycles: cycles.md
+      - LED actions: led-actions.md
+      - Modes: modes.md
+      - Zones: zones.md
+      - Conditions: conditions.md
+      - Merge and split axes: merge-split.md
+      - Trim and saturation: trim-saturation.md
+      - An axis from buttons: buttons-axis.md
+      - The Loupedeck: loupedeck.md
+      - Brightness: brightness.md
+      - Sending a report: report.md
+      - Removing everything: remove.md
+      - For testers: testers.md
+  - Recipes: recipes.md

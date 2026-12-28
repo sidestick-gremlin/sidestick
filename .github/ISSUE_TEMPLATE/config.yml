@@ -1,0 +1,6 @@
+blank_issues_enabled: false
+contact_links:
+  # GitHub takes only web links here (a mailto: link is dropped): the guide's report page, until the guide's site.
+  - name: Prefer email? sidestick@ktall.org
+    url: https://github.com/sidestick-gremlin/sidestick/blob/main/docs/guide/report.md#report
+    about: Paste the report from SideStick in a mail to sidestick@ktall.org, any language. How, in the guide.

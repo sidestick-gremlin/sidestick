@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick spool-up waiter sketch</title>
+<!-- The start's waiter, "spooling up the engine" (DESIGN.md "The device map", point 1).
+     Validated. The launch's loading screen while the device map's look runs:
+     a turbine gauge winds up as the real steps land (each device as it's found, then vJoy, profiles, LEDs), never faked
+     time; under 0.2 s no waiter at all (loading.rs). A step still running past 5 s (today's rule) says what's slow on a
+     line under the gauge, so it never just spins. The doctor's checks are in spool-up-doctor.html.
+     Works: Replay with Star Citizen running (a 1.8 s look on a real PC), with no game (0.3 s) or with vJoy slow to answer. -->
+<style>
+body { margin: 0; padding: 24px; max-width: 720px; background: #1f1e1c; color: #f1efe8;
+       font: 13px/1.6 system-ui, sans-serif; color-scheme: dark; }
+.win { background: #1f1e1c; border: 0.5px solid rgba(255, 255, 255, 0.12); border-radius: 12px; padding: 28px 24px; }
+.row { display: flex; gap: 28px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.st { display: flex; align-items: center; gap: 8px; padding: 5px 0; color: #888780; transition: color .25s; }
+.st .mark { width: 14px; text-align: center; }
+.st.on { color: #f1efe8; }
+.st.done .mark { color: #4cb05a; }
+.chip { display: inline-block; padding: 2px 8px; margin: 3px 4px 0 0; border-radius: 6px; border: 0.5px solid #444441;
+        color: #888780; font-size: 12px; transition: all .25s; }
+.chip.lit { border-color: #24bd8d; color: #f1efe8; background: #2c2c2a; }
+button { background: transparent; color: #f1efe8; border: 0.5px solid rgba(255, 255, 255, 0.2); border-radius: 8px;
+         padding: 4px 12px; font: inherit; cursor: pointer; }
+.note { font-size: 12px; color: #888780; }
+</style>
+</head>
+<body>
+<div class="win">
+  <div class="row">
+    <svg width="190" height="190" viewBox="0 0 190 190" aria-hidden="true">
+      <path d="M 35 150 A 75 75 0 1 1 155 150" fill="none" stroke="#2c2c2a" stroke-width="12" stroke-linecap="round"/>
+      <path id="arc" d="M 35 150 A 75 75 0 1 1 155 150" fill="none" stroke="#24bd8d" stroke-width="12"
+            stroke-linecap="round" stroke-dasharray="1 999" pathLength="100"/>
+      <g id="fan" style="transform-origin: 95px 95px">
+        <line x1="95" y1="95" x2="95" y2="62" stroke="#444441" stroke-width="5" stroke-linecap="round"/>
+        <line x1="95" y1="95" x2="124" y2="112" stroke="#444441" stroke-width="5" stroke-linecap="round"/>
+        <line x1="95" y1="95" x2="66" y2="112" stroke="#444441" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="95" cy="95" r="7" fill="#888780"/>
+      </g>
+      <text id="pct" x="95" y="150" text-anchor="middle" fill="#f1efe8" font-size="22" font-weight="500">0%</text>
+      <text id="lbl" x="95" y="170" text-anchor="middle" fill="#888780" font-size="12">spooling up</text>
+    </svg>
+    <div style="min-width: 250px">
+      <div class="st" id="s0"><span class="mark">○</span><span>Devices <span id="n0" class="note"></span></span></div>
+      <div id="chips" style="margin: 0 0 6px 22px"><span class="chip">MT-50CM3</span><span class="chip">WarBRD</span><span
+        class="chip">VMAX throttle</span><span class="chip">ACE-Torq rudder</span></div>
+      <div class="st" id="s1"><span class="mark">○</span><span>vJoy 1, 2, 3</span></div>
+      <div class="st" id="s2"><span class="mark">○</span><span>Profiles</span></div>
+      <div class="st" id="s3"><span class="mark">○</span><span>LEDs</span></div>
+    </div>
+  </div>
+  <div id="slowline" class="note" style="text-align: center; min-height: 20px; margin-top: 10px"></div>
+  </div>
+</div>
+<p style="display: flex; gap: 12px; align-items: center">
+  <button id="slow">Replay, SC running (1.8 s)</button>
+  <button id="fast">Replay, no game (0.3 s)</button>
+  <button id="vjoy">Replay, vJoy slow (6 s)</button>
+  <span id="note" class="note"></span>
+</p>
+<script>
+const arc = document.getElementById('arc'), fan = document.getElementById('fan'), pct = document.getElementById('pct'),
+  lbl = document.getElementById('lbl'), chips = [...document.querySelectorAll('.chip')], note = document.getElementById('note');
+let timers = [], spin = 0, speed = 0, target = 0, shown = 0;
+function mark(i, text, cls) {
+  const s = document.getElementById('s' + i);
+  s.className = 'st' + cls;
+  s.querySelector('.mark').textContent = text;
+}
+function reset() {
+  timers.forEach(clearTimeout);
+  timers = []; target = 0; shown = 0; speed = 0;
+  chips.forEach(c => c.classList.remove('lit'));
+  for (let i = 0; i < 4; i++) mark(i, '○', '');
+  document.getElementById('n0').textContent = '';
+  lbl.textContent = 'spooling up';
+}
+function step(i, done) { mark(i, done ? '✓' : '◌', done ? ' on done' : ' on'); }
+function at(ms, f) { timers.push(setTimeout(f, ms)); }
+const slowline = document.getElementById('slowline');
+const SLOW_AFTER = 5000;
+// A step running past SLOW_AFTER says so under the gauge; gone when it lands.
+function slow(from, until, text) {
+  if (until - from > SLOW_AFTER) {
+    at(from + SLOW_AFTER, () => { slowline.textContent = text; });
+    at(until, () => { slowline.textContent = ''; });
+  }
+}
+function play(look, vjoy = 150) {
+  reset();
+  note.textContent = '';
+  slowline.textContent = '';
+  step(0, false);
+  const per = look / 4;
+  chips.forEach((c, k) => at(per * (k + 0.6), () => {
+    c.classList.add('lit');
+    document.getElementById('n0').textContent = (k + 1) + ' of 4';
+    target = 15 + k * 15;
+  }));
+  slow(0, look, 'Windows is slow to list the devices (a game is polling them)…');
+  at(look, () => { step(0, true); step(1, false); });
+  slow(look, look + vjoy, 'vJoy is slow to answer…');
+  at(look + vjoy, () => { step(1, true); step(2, false); target = 82; });
+  at(look + vjoy + 150, () => { step(2, true); step(3, false); target = 92; });
+  at(look + vjoy + 270, () => { step(3, true); target = 100; lbl.textContent = 'ready'; });
+  at(look + vjoy + 950, () => { note.textContent = 'Then the window fills. Under 0.2 s, no waiter at all.'; });
+}
+function tick() {
+  shown += (target - shown) * 0.12;
+  speed += ((target / 100) * 28 - speed) * 0.06;
+  spin += speed;
+  fan.style.transform = 'rotate(' + spin + 'deg)';
+  arc.setAttribute('stroke-dasharray', Math.max(1, shown) + ' 999');
+  pct.textContent = Math.round(shown) + '%';
+  requestAnimationFrame(tick);
+}
+document.getElementById('slow').onclick = () => play(1800);
+document.getElementById('fast').onclick = () => play(300);
+document.getElementById('vjoy').onclick = () => play(1800, 6000);
+tick();
+play(1800);
+</script>
+</body>
+</html>

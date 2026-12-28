@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick add action menu sketch</title>
+<!-- "+ Add" and its menu over the stack (the zone submenu). Validated. See README.md
+     for its DESIGN.md section. -->
+<style>
+/* Shared look for the first sketches (the same block in each, so each file stands alone): our dark
+   theme, close to the GUI's. Each sketch is a wireframe; the real GUI is egui. */
+:root { --surface-0: #1f1e1c; --surface-1: #262624; --surface-2: #2c2c2a; --surface-3: #3a3936;
+        --text-primary: #f1efe8; --text-secondary: #b4b2a9; --text-muted: #888780; --text-disabled: #5f5e5a;
+        --border: rgba(255, 255, 255, 0.12); --border-strong: rgba(255, 255, 255, 0.2); --border-stronger: rgba(255, 255, 255, 0.4);
+        --text-accent: #85b7eb; --border-accent: #378add; --text-success: #97c459; --border-success: #639922;
+        --bg-success: #27500a; --text-danger: #f09595; --border-danger: #e24b4a; --text-warning: #fac775;
+        --border-warning: #ba7517; --fill-ghost-hover: rgba(255, 255, 255, 0.075); --fill-ghost-selected: rgba(255, 255, 255, 0.15);
+        --radius: 8px; --font-sans: system-ui, sans-serif; color-scheme: dark; }
+body { margin: 0; padding: 24px; max-width: 760px; background: var(--surface-0); color: var(--text-primary);
+       font: 16px/1.7 var(--font-sans); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.th { fill: var(--text-primary); font-size: 14px; font-weight: 500; } .ts { fill: var(--text-secondary); font-size: 12px; }
+.c-blue > rect, rect.c-blue { fill: #0c447c; stroke: #85b7eb; } .c-blue .th { fill: #e6f1fb; } .c-blue .ts { fill: #b5d4f4; }
+.c-gray > rect, rect.c-gray { fill: #444441; stroke: #b4b2a9; } .c-gray .th { fill: #f1efe8; } .c-gray .ts { fill: #d3d1c7; }
+</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+</head>
+<body>
+<h2 class="sr-only">Axis stack where the Add menu opens beside the Add button but over the stack itself, and the zone submenu overlaps the first menu slightly.</h2>
+<div style="font-size:13px">
+<div style="color:var(--text-secondary);margin-bottom:6px">An axis: Z twist, "+ Add", then hover on Zone</div>
+<div style="position:relative;width:340px;background:var(--surface-1);border:0.5px solid var(--border);border-top:1px solid #7F77DD;border-radius:0"><div style="height:2px;margin-top:3px;background:#22B8CF"></div>
+<div style="padding:10px;line-height:1.7">
+<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-weight:500;color:color-mix(in srgb,var(--text-primary) 82%,transparent)">vJoy 1 Rz</span><span style="border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:0 6px;color:var(--text-secondary)"><i class="ti ti-plus" aria-hidden="true"></i></span></div>
+<div style="padding-left:12px;font-size:12px;color:var(--text-muted)">curve "default"</div>
+<div style="padding-left:12px;font-size:12px;color:var(--text-muted)">curve "precision" with conditions</div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span style="font-weight:500;color:color-mix(in srgb,var(--text-primary) 82%,transparent)">Zone 0-10 %</span><span style="border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:0 6px;color:var(--text-secondary)"><i class="ti ti-plus" aria-hidden="true"></i></span></div>
+<div style="padding-left:12px;font-size:12px;color:var(--text-muted)">vJoy 1 b10, held</div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span style="font-weight:500;color:color-mix(in srgb,var(--text-primary) 82%,transparent)">Zone 90-100 %</span><span style="border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:0 6px;color:var(--text-secondary)"><i class="ti ti-plus" aria-hidden="true"></i></span></div>
+<div style="padding-left:12px;font-size:12px;color:var(--text-muted)">vJoy 1 b11, held</div>
+<div style="margin-top:12px;border:0.5px solid var(--border-accent);color:var(--text-accent);border-radius:var(--radius);padding:4px 10px;display:inline-block"><i class="ti ti-plus" aria-hidden="true"></i> Add</div>
+</div>
+<div style="position:absolute;left:92px;bottom:10px;background:var(--surface-3);border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:6px;width:140px;line-height:1.9">
+<div style="padding:0 6px"><i class="ti ti-axis-x" aria-hidden="true"></i> Axis output</div>
+<div style="padding:0 6px;background:var(--fill-ghost-hover);border-radius:var(--radius);display:flex;justify-content:space-between"><span><i class="ti ti-section" aria-hidden="true"></i> Zone</span><i class="ti ti-chevron-right" aria-hidden="true"></i></div>
+<div style="padding:0 6px"><i class="ti ti-bulb" aria-hidden="true"></i> LED</div>
+</div>
+<div style="position:absolute;left:206px;bottom:-60px;background:var(--surface-3);border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:6px;width:140px;line-height:1.9">
+<div style="padding:0 6px"><i class="ti ti-circle-dot" aria-hidden="true"></i> vJoy button</div>
+<div style="padding:0 6px"><i class="ti ti-keyboard" aria-hidden="true"></i> Key</div>
+<div style="padding:0 6px"><i class="ti ti-mouse" aria-hidden="true"></i> Mouse</div>
+<div style="padding:0 6px"><i class="ti ti-list-numbers" aria-hidden="true"></i> Macro</div>
+<div style="padding:0 6px"><i class="ti ti-bulb" aria-hidden="true"></i> LED</div>
+<div style="padding:0 6px"><i class="ti ti-switch-horizontal" aria-hidden="true"></i> Mode switch</div>
+</div>
+</div>
+<div style="height:70px"></div>
+</div>
+</body>
+</html>

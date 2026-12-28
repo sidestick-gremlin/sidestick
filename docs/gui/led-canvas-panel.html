@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick LED canvas: header and panel sketch</title>
+<!-- The LED canvas: its header and side panel. Validated. See README.md
+     for its DESIGN.md section. -->
+<style>
+/* Shared look for the first sketches (the same block in each, so each file stands alone): our dark
+   theme, close to the GUI's. Each sketch is a wireframe; the real GUI is egui. */
+:root { --surface-0: #1f1e1c; --surface-1: #262624; --surface-2: #2c2c2a; --surface-3: #3a3936;
+        --text-primary: #f1efe8; --text-secondary: #b4b2a9; --text-muted: #888780; --text-disabled: #5f5e5a;
+        --border: rgba(255, 255, 255, 0.12); --border-strong: rgba(255, 255, 255, 0.2); --border-stronger: rgba(255, 255, 255, 0.4);
+        --text-accent: #85b7eb; --border-accent: #378add; --text-success: #97c459; --border-success: #639922;
+        --bg-success: #27500a; --text-danger: #f09595; --border-danger: #e24b4a; --text-warning: #fac775;
+        --border-warning: #ba7517; --fill-ghost-hover: rgba(255, 255, 255, 0.075); --fill-ghost-selected: rgba(255, 255, 255, 0.15);
+        --radius: 8px; --font-sans: system-ui, sans-serif; color-scheme: dark; }
+body { margin: 0; padding: 24px; max-width: 760px; background: var(--surface-0); color: var(--text-primary);
+       font: 16px/1.7 var(--font-sans); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.th { fill: var(--text-primary); font-size: 14px; font-weight: 500; } .ts { fill: var(--text-secondary); font-size: 12px; }
+.c-blue > rect, rect.c-blue { fill: #0c447c; stroke: #85b7eb; } .c-blue .th { fill: #e6f1fb; } .c-blue .ts { fill: #b5d4f4; }
+.c-gray > rect, rect.c-gray { fill: #444441; stroke: #b4b2a9; } .c-gray .th { fill: #f1efe8; } .c-gray .ts { fill: #d3d1c7; }
+</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+</head>
+<body>
+<h2 class="sr-only">LED canvas header with a Home button and a Find my LEDs button, and the side panel with the colour square inline beside its name and a tight smaller subtext.</h2>
+<div style="background:var(--surface-1);border-radius:12px;padding:14px;font-size:13px">
+<div style="display:flex;align-items:center;gap:8px">
+<span style="border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:4px 10px"><i class="ti ti-arrow-left" aria-hidden="true"></i> Home</span>
+<span style="margin-left:auto;border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:4px 10px"><i class="ti ti-bulb" aria-hidden="true"></i> Find my LEDs</span>
+<span style="border:0.5px solid var(--border-strong);border-radius:var(--radius);padding:4px 10px"><i class="ti ti-plus" aria-hidden="true"></i> Group</span>
+</div>
+<div style="display:flex;gap:14px;margin-top:14px">
+<div style="width:170px;background:var(--surface-2);border:0.5px solid var(--border);border-radius:var(--radius);padding:10px;line-height:1.8">
+<div style="font-weight:500">onboard:7</div>
+<div style="color:var(--text-secondary)">Grp: Weapons</div>
+<div style="margin-top:10px;display:flex;align-items:center;gap:10px">
+<span style="width:28px;height:28px;border-radius:7px;background:#E24B4A;flex:none"></span>
+<div style="line-height:1.25"><div>red</div><div style="font-size:12px;color:var(--text-muted)">set here</div></div>
+</div>
+</div>
+<div style="width:170px;background:var(--surface-2);border:0.5px solid var(--border);border-radius:var(--radius);padding:10px;line-height:1.8">
+<div style="font-weight:500">onboard:12</div>
+<div style="color:var(--text-secondary)">Grp: Gear</div>
+<div style="margin-top:10px;display:flex;align-items:center;gap:10px">
+<span style="width:28px;height:28px;border-radius:7px;background:color-mix(in srgb,#EF9F27 35%,var(--surface-2));flex:none"></span>
+<div style="line-height:1.25"><div>amber</div><div style="font-size:12px;color:var(--text-muted)">from Default</div></div>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

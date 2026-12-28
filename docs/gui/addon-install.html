@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick add or update an add-on sketch</title>
+<!-- Adding and updating an add-on from its own zip. Validated: one button,
+     the user points at the downloaded zip, its version checked, then put in place.
+     Pieces (style.html): Dialog, Buttons, Settings' category card, the add-on's stripes, a tooltip. Nothing new.
+     Versions are examples. Wireframe; the real GUI is egui. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --line: #444441; --selected: #504f4b; --hint: #85b7eb; --orange: #e0923c; --green: #4cb05a; --addon: #e08a3c; --radius: 6px;
+          --stripes: repeating-linear-gradient(135deg, transparent 0 5px, rgba(255,255,255,.055) 5px 7px); }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); font: 13px/1.55 system-ui, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; font-weight: 600; }
+  p { color: var(--muted); margin: 0 0 12px; max-width: 760px; }
+  button { font: inherit; color: var(--text); }
+  :focus-visible { outline: 1px solid var(--hint); outline-offset: 1px; }
+  .cases { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 12px 3px; background: var(--card); cursor: pointer; }
+  .btn:hover:not(:disabled) { border-color: var(--text); } .btn.on { background: var(--selected); border-color: var(--muted); }
+  .btn.sug { background: var(--pop); border-color: var(--muted); } .btn:disabled { color: var(--faint); cursor: default; }
+  .gui { position: relative; width: 640px; max-width: 100%; min-height: 430px; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow: hidden; }
+  .set { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px 14px; }
+  .set h2 { color: var(--hint); font-size: 14px; margin: 0 0 8px; font-weight: 600; }
+  .rowb { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .sp { flex: 1; }
+  .k { color: var(--faint); font-size: 12px; }
+  .hc { width: 270px; max-width: 100%; height: 104px; margin-top: 14px; background: var(--stripes), var(--card); border: 1px solid var(--addon); border-radius: var(--radius); padding: 10px 14px; }
+  .hc b { color: var(--addon); font-size: 15px; } .hc.none { border-style: dashed; border-color: var(--line); background: none; color: var(--faint); }
+  .shade { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+  .dialog { position: absolute; left: 50%; top: 110px; transform: translateX(-50%); width: 410px; max-width: calc(100% - 24px); background: var(--card); border: 1px solid var(--muted); border-radius: 10px; padding: 14px 16px; }
+  .dialog h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; } .dialog div.m { color: var(--muted); }
+  .dialog .file { color: var(--faint); font-size: 12px; margin: 8px 0 12px; overflow-wrap: anywhere; }
+  .toast { position: absolute; right: 14px; bottom: 14px; background: var(--pop); border: 1px solid var(--green); border-radius: var(--radius); padding: 6px 12px; }
+</style>
+</head>
+<body>
+<h1>Add or update an add-on <span class="k">validated</span></h1>
+<p>Pick what the user downloaded, then use the dialog. The button opens Windows' own file picker first; here each case stands for the file picked.</p>
+<div class="cases" id="cases"></div>
+<div class="gui" id="gui"></div>
+<script>
+// The add-on's version shows here in Settings, never on its card (the game's is there).
+// have: the version in place ("" none, "old" one from before versions). ask: the dialog, its suggested button last.
+const C = [
+  ["A first add-on", { have: "", file: "sidestick-msfs-1.0.zip", t: "Add MSFS 1.0?", m: "Add-on for MSFS 2020.", go: "Add", to: "1.0", done: "MSFS 1.0 added" }],
+  ["An update", { have: "1.0", file: "sidestick-msfs-1.1.zip", t: "Update MSFS to 1.1?", m: "You have 1.0. It goes to the Recycle Bin. Your own controls and names stay.", go: "Update", to: "1.1", done: "MSFS updated to 1.1" }],
+  ["A tester's old one", { have: "old", file: "sidestick-msfs-1.0.zip", t: "Update MSFS to 1.0?", m: "Yours is from before add-ons had a version. It goes to the Recycle Bin. Your own controls and names stay.", go: "Update", to: "1.0", done: "MSFS updated to 1.0" }],
+  ["The same one", { have: "1.1", file: "sidestick-msfs-1.1.zip", t: "You already have MSFS 1.1", m: "Replace it if it doesn't start.", go: "Replace it", weak: true, to: "1.1", done: "MSFS 1.1 replaced" }],
+  ["An older one", { have: "1.1", file: "sidestick-msfs-1.0.zip", t: "Go back to MSFS 1.0?", m: "You have 1.1, which is newer. It goes to the Recycle Bin. Your own controls and names stay.", go: "Go back to 1.0", weak: true, to: "1.0", done: "MSFS is back to 1.0" }],
+  ["Needs a newer SideStick", { have: "1.1", file: "sidestick-msfs-2.0.zip", t: "MSFS 2.0 needs a newer SideStick", m: "It needs SideStick 0.6. You have 0.4. Nothing was changed.", link: "Get SideStick…" }],
+  ["Too old for this SideStick", { have: "1.1", file: "sidestick-msfs-0.9.zip", t: "MSFS 0.9 is too old for this SideStick", m: "Nothing was changed.", link: "Get add-ons…" }],
+  ["Not an add-on", { have: "1.1", file: "holiday-pictures.zip", t: "This isn't a SideStick add-on", m: "SideStick only takes its own add-ons. Nothing was changed.", link: "Get add-ons…" }],
+  ["While On", { have: "1.1", on: true }],
+];
+let n = 0, have = "", open = false, toast = "";
+const $ = id => document.getElementById(id);
+function load(k) { n = k; have = C[k][1].have; open = !C[k][1].on; toast = ""; draw(); }
+function draw() {
+  const c = C[n][1];
+  $("cases").innerHTML = C.map(([w], k) => `<button class="btn ${k === n ? "on" : ""}" data-case="${k}">${w}</button>`).join("");
+  $("gui").innerHTML = `<div class="set"><h2>Add-ons</h2><div class="rowb"><button class="btn" id="add" ${c.on ? "disabled" : ""}>Add or update an add-on…</button>
+      <button class="btn">Get add-ons…</button><button class="btn">Add-ons folder</button></div>${have ? `<div style="margin-top:8px">MSFS <span class="k">${have === "old" ? "no version" : have}</span></div>` : ""}${c.on ? `<div class="k" style="margin-top:6px">Switch off first: an add-on may be running.</div>` : ""}</div>
+    ${have ? `<div class="hc"><b>MSFS</b><div>Add-on for MSFS 2020</div></div>` : `<div class="hc none">No add-on on home yet</div>`}
+    ${toast ? `<div class="toast">${toast}</div>` : ""}
+    ${open ? `<div class="shade"></div><div class="dialog" role="dialog" aria-label="${c.t}"><h3>${c.t}</h3><div class="m">${c.m}</div><div class="file">${c.file}</div>
+      <div class="rowb"><span class="sp"></span>${c.go ? (c.weak ? `<button class="btn" id="go">${c.go}</button><button class="btn sug" id="no">Cancel</button>` : `<button class="btn sug" id="go">${c.go}</button><button class="btn" id="no">Cancel</button>`)
+        : `<button class="btn">${c.link}</button><button class="btn sug" id="no">Close</button>`}</div></div>` : ""}`;
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"), c = C[n][1]; if (!t) return;
+  if (t.dataset.case) return load(+t.dataset.case);
+  if (t.id === "add") { open = true; toast = ""; have = c.have; } else if (t.id === "no") open = false;
+  else if (t.id === "go") { open = false; have = c.to; toast = c.done; } else return;
+  draw();
+});
+load(0);
+</script>
+</body>
+</html>

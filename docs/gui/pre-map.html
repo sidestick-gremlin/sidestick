@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick pre-map sketch</title>
+<!-- The pre-map dialog (DESIGN.md "Pre-map"). Validated.
+     A wireframe: the real GUI is egui. Works: the two scenarios, each device's vJoy choice, Not now, the room,
+     the red line and the greyed Do it, the warning on moving a mapped device, Propose again. -->
+<style>
+:root { --bg: #1E1E1E; --panel: #262626; --line: #3A3A3A; --text: #E8E6E1; --muted: #B4B2A9; --faint: #888780;
+        --green: #4CAF50; --red: #FF2D2D; --orange: #E8892B; --accent: #85b7eb; color-scheme: dark; }
+body { margin: 0; padding: 24px; max-width: 820px; background: #1f1e1c; color: var(--text);
+       font: 13px/1.6 'Segoe UI', system-ui, sans-serif; }
+h1 { font-size: 15px; font-weight: 500; margin: 0 0 4px; } p.note { color: var(--faint); margin: 0 0 14px; }
+.tabs button { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 4px; padding: 2px 10px;
+               margin-right: 6px; cursor: pointer; font: inherit; }
+.tabs button.on { color: var(--text); border-color: var(--accent); }
+.app { position: relative; background: var(--bg); border-radius: 12px; padding: 16px; margin-top: 12px; min-height: 470px; }
+.home { opacity: .25; }
+.home .row { display: flex; gap: 8px; align-items: center; }
+.btn { border: 1px solid var(--line); border-radius: 4px; padding: 1px 9px; color: var(--muted); background: none; font: inherit; }
+.btn.lit { color: var(--text); border-color: var(--accent); }
+.cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 14px; }
+.card { border: 1px solid var(--line); border-radius: 6px; padding: 10px; color: var(--muted); }
+.dialog { position: absolute; left: 50%; top: 26px; transform: translateX(-50%); width: 640px; background: var(--panel);
+          border: 1px solid #555; border-radius: 8px; padding: 14px 16px; box-shadow: 0 8px 30px #000a; }
+.dialog h2 { font-size: 14px; font-weight: 500; margin: 0 0 2px; } .sub { color: var(--faint); margin-bottom: 10px; }
+table { width: 100%; border-collapse: collapse; } td { padding: 5px 4px; border-top: 1px solid #333; vertical-align: top; }
+td.dev { width: 44%; } .size { color: var(--faint); font-size: 12px; }
+.tag { font-size: 11px; border-radius: 3px; padding: 0 5px; margin-left: 6px; }
+.tag.new { color: var(--accent); border: 1px solid var(--accent); } .tag.mapped { color: var(--faint); border: 1px solid #555; }
+select { background: #1E1E1E; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px; font: inherit; }
+select.bad { border-color: var(--red); color: var(--red); }
+.why { font-size: 12px; } .why.red { color: var(--red); } .why.orange { color: var(--orange); }
+.room { display: flex; gap: 10px; margin: 12px 0 4px; }
+.vj { flex: 1; border: 1px solid #333; border-radius: 6px; padding: 6px 8px; font-size: 12px; }
+.vj b { font-weight: 500; } .vj .over { color: var(--red); } .vj .who { color: var(--faint); }
+.foot { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+.foot .left { color: var(--faint); font-size: 12px; margin-right: auto; }
+.go { border: 1px solid var(--green); color: var(--green); border-radius: 4px; padding: 2px 14px; background: none; font: inherit; cursor: pointer; }
+.go:disabled { border-color: #444; color: #5f5e5a; cursor: default; }
+.done { margin-top: 10px; color: var(--green); font-size: 12px; min-height: 18px; }
+</style>
+</head>
+<body>
+<h1>Pre-map (working name)</h1>
+<p class="note">DESIGN.md "Pre-map". Home's button, lit when the profile has a new device; nothing is mapped until Do it.
+Pick a scenario, then change the vJoy devices.</p>
+<div class="tabs"><button id="t1" class="on">A new profile, four devices</button><button id="t2">Later: the rudder added</button></div>
+
+<div class="app">
+  <div class="home">
+    <div class="row"><span>Profile</span><span class="btn">Star Citizen ▾</span><span class="btn">+ New</span>
+      <span class="btn lit">Pre-map</span><span style="margin-left:auto;color:var(--faint)">Off</span></div>
+    <div class="cards"><div class="card">LEFT VPC Stick MT-50CM3</div><div class="card">VPC VMAX Prime Throttle</div>
+      <div class="card">RIGHT VPC Stick WarBRD</div><div class="card">VPC ACE-Torq Rudder</div></div>
+  </div>
+  <div class="dialog">
+    <h2>Pre-map</h2>
+    <div class="sub">Each device's axes to axes, buttons to buttons, hats to hats, on one vJoy device. A mapped device keeps its mappings when it moves to another vJoy device.</div>
+    <table id="rows"></table>
+    <div class="room" id="room"></div>
+    <div class="foot"><span class="left" id="left"></span>
+      <button class="btn" id="again" style="cursor:pointer">Propose again</button>
+      <button class="btn" style="cursor:pointer">Cancel</button>
+      <button class="go" id="go">Do it</button></div>
+    <div class="done" id="done"></div>
+  </div>
+</div>
+
+<script>
+// The vJoy devices as set up on this PC (button counts differ: EDGE_CASES V1's workaround).
+const VJOY = [ {id:1, axes:8, buttons:125, hats:4}, {id:2, axes:8, buttons:126, hats:4}, {id:3, axes:8, buttons:127, hats:4} ];
+const DEVICES = [
+  {name:'LEFT VPC Stick MT-50CM3', axes:6, buttons:35, hats:1},
+  {name:'VPC VMAX Prime Throttle', axes:7, buttons:55, hats:0},
+  {name:'RIGHT VPC Stick WarBRD', axes:5, buttons:30, hats:1},
+  {name:'VPC ACE-Torq Rudder', axes:1, buttons:1, hats:0},
+];
+const SCENARIOS = {
+  // null: new to the profile; a number: mapped, on that vJoy device.
+  t1: [null, null, null, null],
+  t2: [1, 2, 3, null],
+};
+let mapped, choice;
+
+function used(except) {
+  const u = Object.fromEntries(VJOY.map(v => [v.id, {axes:0, buttons:0, hats:0, who:[]}]));
+  DEVICES.forEach((d, i) => { const v = choice[i]; if (v && i !== except) {
+    u[v].axes += d.axes; u[v].buttons += d.buttons; u[v].hats += d.hats; u[v].who.push(d.name.split(' ').slice(-1)[0]); } });
+  return u;
+}
+function fits(i, v, u) { const d = DEVICES[i], r = VJOY.find(x => x.id === v), w = u[v];
+  return w.axes + d.axes <= r.axes && w.buttons + d.buttons <= r.buttons && w.hats + d.hats <= r.hats; }
+
+// The proposal: mapped devices stay; new ones biggest first, each on the first vJoy device where all its inputs fit.
+function propose() {
+  choice = mapped.slice();
+  const fresh = DEVICES.map((d, i) => i).filter(i => mapped[i] === null)
+    .sort((a, b) => (DEVICES[b].axes - DEVICES[a].axes) || (DEVICES[b].buttons - DEVICES[a].buttons));
+  for (const i of fresh) { const u = used(); const v = VJOY.find(x => fits(i, x.id, u)); choice[i] = v ? v.id : 0; }
+  draw();
+}
+
+function draw() {
+  const rows = document.getElementById('rows'); rows.innerHTML = '';
+  let bad = false;
+  DEVICES.forEach((d, i) => {
+    const tr = document.createElement('tr');
+    const isNew = mapped[i] === null;
+    let why = '', cls = '';
+    if (choice[i]) {
+      if (!fits(i, choice[i], used(i))) { why = "Doesn't fit on vJoy " + choice[i] + ': pick another one.'; cls = 'red'; bad = true; }
+      else if (!isNew && choice[i] !== mapped[i]) { why = 'Moves its outputs from vJoy ' + mapped[i] + ' to vJoy ' + choice[i] + ': redo its bindings in game.'; cls = 'orange'; }
+    } else if (isNew) { why = 'Stays in the profile, nothing mapped.'; }
+    const opts = VJOY.map(v => `<option value="${v.id}" ${choice[i] === v.id ? 'selected' : ''}>vJoy ${v.id}</option>`).join('')
+      + (isNew ? `<option value="0" ${choice[i] === 0 ? 'selected' : ''}>Not now</option>` : '');
+    tr.innerHTML = `<td class="dev">${d.name}<span class="tag ${isNew ? 'new' : 'mapped'}">${isNew ? 'new' : 'mapped'}</span>
+      <div class="size">${d.axes} axes · ${d.buttons} buttons · ${d.hats} hats</div></td>
+      <td style="width:90px"><select class="${cls === 'red' ? 'bad' : ''}">${opts}</select></td>
+      <td><span class="why ${cls}">${why}</span></td>`;
+    tr.querySelector('select').onchange = e => { choice[i] = +e.target.value; document.getElementById('done').textContent = ''; draw(); };
+    rows.appendChild(tr);
+  });
+  const u = used(), room = document.getElementById('room'); room.innerHTML = '';
+  VJOY.forEach(v => { const w = u[v.id], el = document.createElement('div'); el.className = 'vj';
+    const n = (a, b) => a > b ? `<span class="over">${a}/${b}</span>` : `${a}/${b}`;
+    el.innerHTML = `<b>vJoy ${v.id}</b> <span class="who">${w.who.join(', ') || 'empty'}</span><br>axes ${n(w.axes, v.axes)} · buttons ${n(w.buttons, v.buttons)} · hats ${n(w.hats, v.hats)}`;
+    room.appendChild(el); });
+  const todo = DEVICES.filter((d, i) => mapped[i] === null && choice[i]).length
+             + DEVICES.filter((d, i) => mapped[i] !== null && choice[i] !== mapped[i]).length;
+  document.getElementById('left').textContent = bad ? '' : (todo ? todo + (todo > 1 ? ' devices' : ' device') + ' to map or move. Ctrl+Z undoes it all.' : 'Nothing to do.');
+  document.getElementById('go').disabled = bad || !todo;
+}
+
+function scenario(k) { mapped = SCENARIOS[k].slice(); ['t1', 't2'].forEach(t => document.getElementById(t).classList.toggle('on', t === k));
+  document.getElementById('done').textContent = ''; propose(); }
+document.getElementById('t1').onclick = () => scenario('t1');
+document.getElementById('t2').onclick = () => scenario('t2');
+document.getElementById('again').onclick = () => { document.getElementById('done').textContent = ''; propose(); };
+document.getElementById('go').onclick = () => { document.getElementById('done').textContent = 'Mapped (sketch only): the dialog closes, home shows each device on its vJoy device.'; };
+scenario('t1');
+</script>
+</body>
+</html>

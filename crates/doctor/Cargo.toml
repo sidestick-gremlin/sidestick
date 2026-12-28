@@ -1,0 +1,22 @@
+[package]
+name = "sidestick-doctor"
+description = "The doctor: the setup's checks (vJoy, HidHide, devices, LEDs, last session), their order, dependencies and typed results."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sidestick-core.workspace = true
+serde = { version = "1.0.229", features = ["derive"] }
+toml = "1.1.8"
+uuid = "1.29.0"
+
+[target."cfg(windows)".dependencies]
+sidestick-game-detect.workspace = true
+sidestick-input.workspace = true
+sidestick-output.workspace = true

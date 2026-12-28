@@ -1,0 +1,11 @@
+# The add-ons told to the SideSticks that don't know them yet (docs/IDEAS.md "The add-ons list in Settings", point 12): each shows
+# last in Settings › Add-ons after a check, with "Get SideStick…". tools/release.ps1 puts them in the signed list.
+#
+# One goes in once the SideStick that runs it is published, never "coming soon". The name: 40 characters at the most; the
+# line: 120, English at least.
+#
+# [[new]]
+# signature = "star-citizen"
+# name = "Star Citizen"
+# what.en = "Your controllers react to your ship."
+# what.fr = "Vos contrôleurs réagissent à votre vaisseau."

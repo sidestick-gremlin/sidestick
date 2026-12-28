@@ -1,0 +1,53 @@
+# The public repo's checks: every push to main and every pull request, on GitHub's own machines.
+#
+# No path filter on purpose: `main` requires both jobs, and a job skipped by a filter would leave a docs-only pull
+# request waiting for ever.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Reads the code, nothing else.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # A newer push to a pull request replaces the older run; main's always end.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    name: Windows (fmt, clippy, test)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+
+  # core, doctor, game-detect's, input's and output's pure parts and the GUI's view-model must stay platform-independent: tested off
+  # Windows. Then every dependency: a GPL-3.0-compatible licence, no known security advisory, crates.io only (deny.toml).
+  portable:
+    name: core, game-detect, doctor, GUI model and licences (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test -p sidestick-core -p sidestick-game-detect -p sidestick-doctor -p sidestick-gui -p sidestick-msfs -p sidestick-input -p sidestick-output
+      # The evaluation benchmark, in release: fails only on a blow-up, one test at a time.
+      - run: cargo test --release -p sidestick-core --test benchmark -- --ignored --nocapture --test-threads=1
+      - uses: EmbarkStudios/cargo-deny-action@v2

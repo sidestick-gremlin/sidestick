@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick brightness sketch</title>
+<!-- The cockpit's brightness in our own title bar: a sun beside the cog, its slider on a click. Validated
+     (a slider always in the bar was the other choice). Pieces (style.html): the title strip, a plain icon beside the cog and "?". New: the slider. It works: drag, scroll over
+     the sun, or use the knob, which stands for a Loupedeck's. The device is only there to show what follows. Wireframe; the real GUI is egui. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --line: #444441; --hint: #85b7eb; --strip: #181716; --radius: 6px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.5 system-ui, sans-serif; }
+  .page { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0 0 2px; font-weight: 600; }
+  h2 { font-size: 15px; margin: 26px 0 2px; font-weight: 600; }
+  p { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; }
+  .win { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); height: 118px; position: relative; }
+  .strip { display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 12px; background: var(--strip);
+           border-radius: 7px 7px 0 0; white-space: nowrap; }
+  .strip .sp { flex: 1; }
+  .strip .m { color: var(--muted); }
+  .pill { background: var(--card); border-radius: 12px; padding: 1px 10px; color: var(--hint); }
+  .body { padding: 14px; color: var(--faint); font-size: 12px; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .sun { width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--radius); color: var(--muted); }
+  .sun:hover, .sun.open { color: var(--text); background: var(--card); }
+  .sun svg { width: 16px; height: 16px; display: block; }
+  :focus-visible { outline: 1px solid var(--hint); outline-offset: 2px; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100px; height: 16px; margin: 0; background: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px;
+    background: linear-gradient(to right, var(--muted) var(--f), var(--line) var(--f)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--text); }
+  input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--muted) var(--f), var(--line) var(--f)); }
+  input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--text); }
+  .n { width: 16px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .pop { position: absolute; top: 36px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--card);
+         border: 1px solid var(--faint); border-radius: var(--radius); }
+  .pop[hidden] { display: none; }
+  .pop input { width: 140px; }
+  .rig { display: flex; gap: 28px; align-items: center; margin-top: 10px; padding: 16px; background: var(--panel); border: 1px solid var(--line);
+         border-radius: var(--radius); flex-wrap: wrap; }
+  .screen { display: grid; grid-template-columns: repeat(4, 34px); gap: 4px; padding: 6px; background: #000; border-radius: 4px; }
+  .screen i { font-style: normal; height: 28px; display: grid; place-items: center; border: 1px solid #333; border-radius: 3px; color: #fff; }
+  .leds { display: flex; gap: 8px; margin-top: 10px; }
+  .leds i { width: 14px; height: 14px; border-radius: 50%; }
+  .bar { width: 120px; height: 10px; border-radius: 5px; }
+  .lab { color: var(--faint); font-size: 11px; margin-bottom: 6px; }
+  .knob { display: flex; gap: 6px; }
+  .knob button { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); padding: 4px 12px; }
+  .knob button:hover { border-color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Brightness in the title bar</h1>
+<p>Click the sun and drag, scroll over it or turn the knob below: one level for all.</p>
+
+<div class="win"><div class="strip"><span>SideStick</span><span class="sp"></span>
+  <button class="sun" id="open" aria-label="Brightness" aria-expanded="false"></button>
+  <span class="m">⚙</span><span class="m">?</span><span class="pill">Report</span><span class="m">v0.4.0</span><span class="m">–</span><span class="m">▢</span><span class="m">✕</span></div>
+  <div class="pop" id="pop" hidden><input type="range" min="1" max="10" aria-label="Brightness"><span class="n"></span></div>
+  <div class="body"></div></div>
+
+<h2>What follows</h2>
+<div class="rig">
+  <div><div class="lab">Loupedeck</div><div class="screen" id="screen"></div><div class="leds" id="leds"></div></div>
+  <div><div class="lab">DualSense's lightbar</div><div class="bar" id="bar"></div></div>
+  <div><div class="lab">A knob with the "Brightness" action</div><div class="knob"><button id="down">Down</button><button id="up">Up</button></div></div>
+</div>
+</div>
+<script>
+  const SUN = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1"/></svg>';
+  const $ = (id) => document.getElementById(id);
+  const ranges = [...document.querySelectorAll('input[type=range]')];
+  $('open').innerHTML = SUN;
+  $('screen').innerHTML = Array.from({ length: 12 }, (_, i) => `<i>${i + 9}</i>`).join('');
+  // Full red, dim red (relative: it stays dimmer), green, blue.
+  const COLORS = [[255, 0, 0], [85, 0, 0], [0, 255, 0], [0, 90, 255]];
+  $('leds').innerHTML = COLORS.map(() => '<i></i>').join('');
+  let level = 7;
+  const at = (c) => `rgb(${c.map((v) => Math.round(v * (0.15 + 0.85 * (level - 1) / 9))).join(',')})`;
+  function set(n) {
+    level = Math.min(10, Math.max(1, n));
+    ranges.forEach((r) => { r.value = level; r.style.setProperty('--f', `${(level - 1) / 9 * 100}%`); });
+    document.querySelectorAll('.n').forEach((e) => { e.textContent = level; });
+    $('screen').querySelectorAll('i').forEach((e) => { e.style.color = at([255, 255, 255]); });
+    [...$('leds').children].forEach((e, i) => { e.style.background = at(COLORS[i]); });
+    $('bar').style.background = at([0, 90, 255]);
+  }
+  function show(open) {
+    $('pop').hidden = !open;
+    $('open').classList.toggle('open', open);
+    $('open').setAttribute('aria-expanded', open);
+    if (open) $('pop').style.left = `${Math.max(8, $('open').offsetLeft + 12 - $('pop').offsetWidth / 2)}px`;
+  }
+  ranges.forEach((r) => r.addEventListener('input', () => set(+r.value)));
+  [$('open'), ...ranges].forEach((e) => e.addEventListener('wheel', (w) => { w.preventDefault(); set(level + (w.deltaY < 0 ? 1 : -1)); }, { passive: false }));
+  $('open').addEventListener('click', () => show($('pop').hidden));
+  document.addEventListener('pointerdown', (e) => { if (!$('pop').contains(e.target) && !$('open').contains(e.target)) show(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') show(false); });
+  $('up').addEventListener('click', () => set(level + 1));
+  $('down').addEventListener('click', () => set(level - 1));
+  set(level);
+  show(true);
+</script>
+</body>
+</html>

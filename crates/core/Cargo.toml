@@ -1,0 +1,25 @@
+[package]
+name = "sidestick-core"
+description = "Mapping model, curves, deadzones and config parsing. Pure Rust, no platform dependencies."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Test builds only (sidestick-app's `practice`): the practice server on this PC, over plain http.
+practice = []
+
+[dependencies]
+minisign-verify = "0.3.2"
+serde = { version = "1.0.229", features = ["derive"] }
+sha2 = "0.11.3"
+toml = "1.1.8"
+uuid = { version = "1.29.0", features = ["serde", "v4", "v5"] }
+
+[dev-dependencies]
+minisign = "0.11.0"

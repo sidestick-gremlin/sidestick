@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick spool-up with the doctor sketch</title>
+<!-- Validated (a 2.1 s hold once all landed, the doctor already open on the first issue). The start's waiter
+     (spool-up.html, validated) with the doctor's light check shown in it: the launch's steps and the
+     doctor's groups merged into one list of compact status rows (doctor-rows.html, the style guide's row and signs in
+     shape), so nothing is said twice. Each row starts as a spinner and turns into its level's sign as its check lands;
+     the gauge winds up with them, never faked time. Then home comes up with the doctor's results there: red opens the
+     doctor's window over home (as at the first run), orange only colors the footer. Timing: always shown,
+     a step past 5 s says what's slow.
+     Checked against style.html. Built: DESIGN.md "Loading at launch", as built, wins over this sketch. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --line: #444441; --red: #ff2d2d; --orange: #ff9500; --green: #22c55e; --gray: #b4b2a9; --dev: #24bd8d; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.55 system-ui, sans-serif; color-scheme: dark; }
+  .note { color: var(--faint); margin: 0 0 10px; max-width: 760px; font-size: 12.5px; }
+  .bar { display: flex; gap: 6px; margin: 0 0 12px; flex-wrap: wrap; max-width: 760px; }
+  .bar button { border: 1px solid var(--line); border-radius: 14px; padding: 3px 12px; background: none; color: var(--muted);
+                font: inherit; cursor: pointer; }
+  .bar button:hover { color: var(--text); border-color: var(--muted); }
+  .win { position: relative; background: var(--bg); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px;
+         max-width: 760px; height: 470px; overflow: hidden; }
+  .waiter { position: absolute; inset: 0; display: flex; gap: 30px; align-items: center; justify-content: center;
+            flex-wrap: wrap; padding: 20px; transition: opacity .3s; }
+  .rows { width: 330px; display: flex; flex-direction: column; gap: 5px; }
+  .srow { display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line);
+          border-radius: 6px; padding: 4px 10px 4px 6px; color: var(--faint); transition: color .25s, border-color .25s; }
+  .srow.on { color: var(--text); }
+  .srow .n { font-weight: 600; width: 104px; }
+  .srow .r { flex: 1; text-align: right; color: var(--faint); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sg { width: 18px; height: 18px; flex: none; display: grid; place-items: center; }
+  .wait { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); }
+  .wait.run { border-top-color: var(--text); animation: spin .9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .chips { margin: -1px 0 2px 34px; }
+  .chip { display: inline-block; padding: 0 7px; margin: 2px 4px 0 0; border-radius: 6px; border: 1px solid var(--line);
+          color: var(--faint); font-size: 11px; transition: all .25s; }
+  .chip.lit { border-color: var(--dev); color: var(--text); background: var(--card); }
+  .slowline { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; color: var(--muted); font-size: 12px; }
+  /* then: home */
+  .home { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .home.show { opacity: 1; pointer-events: auto; }
+  .home .cards { padding: 16px 18px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .home .card { border: 1px solid var(--line); border-radius: 6px; height: 92px; background: var(--card); padding: 8px 10px; color: var(--muted); }
+  .footer { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; border-top: 1px solid var(--line);
+            display: flex; align-items: center; gap: 8px; padding: 0 16px; color: var(--muted); }
+  .footer .sp { flex: 1; }
+  .shade { position: absolute; inset: 0; background: rgba(0,0,0,.5); }
+  .doctor { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 76%; background: var(--card);
+            border: 1px solid var(--faint); border-radius: 10px; padding: 12px 14px; }
+  .doctor h4 { margin: 0 0 8px; font-size: 15px; display: flex; justify-content: space-between; }
+  .doctor .srow { color: var(--text); background: var(--panel); }
+  .doctor .card2 { margin: 2px 0 4px 30px; border: 1px solid var(--line); border-left: 3px solid var(--red); border-radius: 6px; padding: 7px 10px; }
+  .doctor .card2 p { margin: 2px 0 6px; color: var(--muted); }
+  .btn { border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; background: var(--card); color: var(--text); font: inherit; }
+  .btn.sug { border-color: var(--muted); background: #3a3936; }
+  .acts { display: flex; justify-content: flex-end; gap: 8px; }
+  .why { max-width: 760px; color: var(--muted); margin-top: 14px; padding-left: 18px; }
+  .why li { margin: 3px 0; }
+  @media (max-width: 640px) { body { padding: 12px; } .win { height: 640px; } .rows { width: 100%; } }
+</style>
+</head>
+<body>
+<p class="note">The start's waiter with the doctor in it. Pick a launch: the rows fill in as each check lands, then home
+  comes up with the doctor's verdict already there.</p>
+<div class="bar">
+  <button data-p="sc">Star Citizen running (1.8 s)</button>
+  <button data-p="fast">No game (0.3 s)</button>
+  <button data-p="vjoy">vJoy slow (6 s)</button>
+  <button data-p="red">HidHide doesn't know us (red)</button>
+  <button data-p="orange">An unknown LED device (orange)</button>
+</div>
+
+<div class="win" id="win">
+  <div class="waiter" id="waiter">
+    <svg width="180" height="180" viewBox="0 0 190 190" aria-hidden="true">
+      <path d="M 35 150 A 75 75 0 1 1 155 150" fill="none" stroke="#2c2c2a" stroke-width="12" stroke-linecap="round"/>
+      <path id="arc" d="M 35 150 A 75 75 0 1 1 155 150" fill="none" stroke="#24bd8d" stroke-width="12"
+            stroke-linecap="round" stroke-dasharray="1 999" pathLength="100"/>
+      <g id="fan" style="transform-origin: 95px 95px">
+        <line x1="95" y1="95" x2="95" y2="62" stroke="#444441" stroke-width="5" stroke-linecap="round"/>
+        <line x1="95" y1="95" x2="124" y2="112" stroke="#444441" stroke-width="5" stroke-linecap="round"/>
+        <line x1="95" y1="95" x2="66" y2="112" stroke="#444441" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="95" cy="95" r="7" fill="#888780"/>
+      </g>
+      <text id="pct" x="95" y="150" text-anchor="middle" fill="#f1efe8" font-size="22" font-weight="500">0%</text>
+      <text id="lbl" x="95" y="170" text-anchor="middle" fill="#888780" font-size="12">spooling up</text>
+    </svg>
+    <div class="rows" id="rows"></div>
+  </div>
+  <div class="slowline" id="slowline"></div>
+  <div class="home" id="home">
+    <div class="cards"><div class="card">MT-50CM3</div><div class="card">WarBRD</div><div class="card">VMAX throttle</div><div class="card">ACE-Torq rudder</div></div>
+    <div class="footer"><span id="foot"></span><span class="sp"></span><span>🔔 0</span></div>
+    <div id="docLayer"></div>
+  </div>
+</div>
+
+<ul class="why">
+  <li><b>One list, not two</b>: the launch's steps and the doctor's groups merged (Devices, vJoy, HidHide, Profile, LEDs,
+    Administrator, Last session): a step is said once, with its result on the right.</li>
+  <li><b>Each row</b>: gray while waiting, a spinner while its check runs, then its level's sign in shape (the style
+    guide). The gauge follows the rows that landed, never a clock.</li>
+  <li><b>Then home</b>: all green, nothing more; <b>red</b>: the doctor's window opens over home with the red group open
+    (as the first run does); <b>orange</b>: the footer says it, the doctor waits for a click.</li>
+  <li><b>Then 2.1 s to look</b> (people are slow to read and it's a show to enjoy): once every row landed,
+    the waiter stays 2.1 s, "Click to go on" under the gauge; a click or a key goes on at once. Display only: the engine
+    never waits for it (switched on as it starts, it is On meanwhile).</li>
+  <li><b>Timing</b>: always shown, the hold always at its end; a step past 5 s says what's slow
+    under the gauge.</li>
+</ul>
+
+<script>
+const COL = { red: "#ff2d2d", orange: "#ff9500", green: "#22c55e", gray: "#b4b2a9" };
+const INK = "#1f1e1c";
+function sign(level, size) {
+  const c = COL[level], line = d => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const base = level === "orange"
+    ? `<path d="M12 2.2 L22.6 20.6 Q23.2 21.8 21.8 21.8 L2.2 21.8 Q0.8 21.8 1.4 20.6 Z" fill="${c}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round"/>`
+    : `<circle cx="12" cy="12" r="11" fill="${c}"/>`;
+  const mark = { red: line("M8 8 L16 16 M16 8 L8 16"), orange: line("M12 9 L12 14.5") + `<circle cx="12" cy="18" r="1.5" fill="${INK}"/>`,
+    gray: line("M12 11 L12 17") + `<circle cx="12" cy="7.4" r="1.5" fill="${INK}"/>`, green: line("M7 12.5 L10.5 16 L17 8.5") }[level];
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24">${base}${mark}</svg>`;
+}
+const DEVICES = ["MT-50CM3", "WarBRD", "VMAX throttle", "ACE-Torq rudder"];
+const ROWS = ["Devices", "vJoy", "HidHide", "Profile", "LEDs", "Administrator", "Last session"];
+const rowsEl = document.getElementById("rows");
+function build() {
+  rowsEl.innerHTML = ROWS.map((n, i) => `<div class="srow" id="r${i}"><span class="sg"><span class="wait"></span></span><span class="n">${n}</span><span class="r"></span></div>` +
+    (i === 0 ? `<div class="chips">${DEVICES.map(d => `<span class="chip">${d}</span>`).join("")}</div>` : "")).join("");
+}
+function run(i) { const r = document.getElementById("r" + i); r.classList.add("on"); r.querySelector(".sg").innerHTML = '<span class="wait run"></span>'; }
+function land(i, level, text) {
+  const r = document.getElementById("r" + i); r.classList.add("on");
+  r.querySelector(".sg").innerHTML = sign(level, 18); r.querySelector(".r").textContent = text;
+  if (level !== "green") r.style.borderColor = COL[level];
+}
+
+const arc = document.getElementById("arc"), fan = document.getElementById("fan"), pct = document.getElementById("pct"), lbl = document.getElementById("lbl");
+const slowline = document.getElementById("slowline"), home = document.getElementById("home"), waiter = document.getElementById("waiter");
+let timers = [], target = 0, shown = 0, speed = 0, spin = 0;
+const at = (ms, f) => timers.push(setTimeout(f, ms));
+function slow(from, until, text) { if (until - from > 5000) { at(from + 5000, () => slowline.textContent = text); at(until, () => slowline.textContent = ""); } }
+
+const SCEN = {
+  sc:     { look: 1800, vjoy: 150 },
+  fast:   { look: 300,  vjoy: 40 },
+  vjoy:   { look: 1800, vjoy: 6000 },
+  red:    { look: 1800, vjoy: 150, red: true },
+  orange: { look: 1800, vjoy: 150, orange: true },
+};
+function play(key) {
+  const s = SCEN[key];
+  timers.forEach(clearTimeout); timers = []; target = 0; shown = 0; speed = 0;
+  build(); home.classList.remove("show"); waiter.style.opacity = 1; slowline.textContent = ""; lbl.textContent = "spooling up";
+  document.getElementById("docLayer").innerHTML = "";
+  const chips = [...document.querySelectorAll(".chip")];
+  // Devices: each found lights its chip.
+  run(0);
+  const per = s.look / 4;
+  chips.forEach((c, k) => at(per * (k + 0.6), () => { c.classList.add("lit"); document.querySelector("#r0 .r").textContent = `${k + 1} of 4`; target = 8 + k * 9; }));
+  slow(0, s.look, "Windows is slow to list the devices (a game is polling them)…");
+  // HidHide and Administrator run beside the listing (read-only probes).
+  at(60, () => run(2)); at(60, () => run(5));
+  at(Math.min(s.look * 0.5, 400), () => { land(5, "green", "nothing runs as admin"); });
+  at(Math.min(s.look * 0.6, 500), () => s.red ? land(2, "red", "not on its whitelist") : land(2, "green", "on, whitelisted"));
+  at(s.look, () => { land(0, "green", "4 online"); target = 50; run(1); });
+  slow(s.look, s.look + s.vjoy, "vJoy is slow to answer…");
+  const t1 = s.look + s.vjoy;
+  at(t1, () => { land(1, "green", "3 devices, maintained"); target = 66; run(3); });
+  at(t1 + 120, () => { land(3, "green", "Star Citizen"); target = 76; run(4); });
+  at(t1 + 260, () => { s.orange ? land(4, "orange", "1 device we don't know") : land(4, "green", "nothing in the way"); target = 88; run(6); });
+  at(t1 + 340, () => { land(6, "green", "ended normally"); target = 100; lbl.textContent = s.red ? "needs a fix" : "ready";
+    slowline.textContent = "Click to go on"; });
+  // Then home: 2.1 s after everything landed (people are slow to read, let the user enjoy it),
+  // or at once on a click or a key. The engine never waits for it.
+  const toHome = () => {
+    if (home.classList.contains("show")) return;
+    slowline.textContent = "";
+    waiter.style.opacity = 0; home.classList.add("show");
+    const foot = document.getElementById("foot");
+    if (s.red) {
+      foot.innerHTML = `<span style="display:inline-flex;gap:6px;align-items:center">${sign("red", 13)} setup broken: needs a fix · ${sign("green", 13)} profile OK</span>`;
+      document.getElementById("docLayer").innerHTML = `<div class="shade"></div><div class="doctor"><h4><span>The doctor</span><span style="color:var(--muted);font-weight:400;font-size:12.5px">1 thing to fix</span></h4>
+        ${["vJoy|green|3 devices", "HidHide|red|not on its whitelist", "Devices|green|4 online", "LEDs|green|nothing in the way"].map(x => { const [n, l, t] = x.split("|");
+          return `<div class="srow" style="margin-bottom:4px${l === "red" ? ";border-color:#ff2d2d" : ""}"><span class="sg">${sign(l, 18)}</span><span class="n">${n}</span><span class="r">${t}</span></div>` +
+            (l === "red" ? `<div class="card2"><b>SideStick isn't on HidHide's whitelist</b><p>HidHide hides your devices from games, and from us too until we're on its list.</p><div class="acts"><button class="btn sug">Copy path and open HidHide</button></div></div>` : ""); }).join("")}
+        <div class="acts" style="margin-top:6px"><button class="btn">Done</button></div></div>`;
+    } else if (s.orange) {
+      foot.innerHTML = `<span style="display:inline-flex;gap:6px;align-items:center">${sign("orange", 13)} setup: 1 note · ${sign("green", 13)} profile OK</span>`;
+    } else {
+      foot.innerHTML = `<span style="display:inline-flex;gap:6px;align-items:center">${sign("green", 13)} setup OK · ${sign("green", 13)} profile OK</span>`;
+    }
+  };
+  at(t1 + 340 + 2100, toHome);
+  skip = () => { if (target >= 100) toHome(); };
+}
+let skip = () => {};
+document.getElementById("win").addEventListener("click", () => skip());
+document.addEventListener("keydown", () => skip());
+function tick() {
+  shown += (target - shown) * 0.12; speed += ((target / 100) * 28 - speed) * 0.06; spin += speed;
+  fan.style.transform = "rotate(" + spin + "deg)"; arc.setAttribute("stroke-dasharray", Math.max(1, shown) + " 999");
+  pct.textContent = Math.round(shown) + "%"; requestAnimationFrame(tick);
+}
+document.querySelectorAll("[data-p]").forEach(b => b.onclick = () => play(b.dataset.p));
+tick(); play("sc");
+</script>
+</body>
+</html>

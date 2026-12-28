@@ -1,0 +1,253 @@
+//! Where a screen's words go and how big (DESIGN.md "The Screen action"): the same on the device and in the window's preview. Pure:
+//! the caller measures its own font.
+
+use super::{Face, LINES, digits};
+
+/// Every screen's height, in its pixels: a key is as wide.
+pub const HEIGHT: f32 = 90.0;
+/// A new key's number, and the biggest a text gets.
+const BIG: f32 = 44.0;
+/// Under this a text is cut.
+const SMALL: f32 = 15.0;
+/// What a device's cover may hide on each edge of a key (the Loupedeck's plastic borders): no word goes
+/// there, only the background. Not on a strip's part, narrower: it needs none, and every pixel counts there.
+const COVERED: f32 = 3.0;
+/// The room left on each side, beside the cover's.
+const SIDE: f32 = 4.0;
+
+/// One line of words, its middle at (`x`, `y`), `size` high (the font's em).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Words {
+    pub text: String,
+    pub x: f32,
+    pub y: f32,
+    pub size: f32,
+}
+
+/// `face` on a screen this wide. `measure`: how wide a text is at a size.
+pub fn layout(face: &Face, width: f32, mut measure: impl FnMut(&str, f32) -> f32) -> Vec<Words> {
+    let covered = if width < HEIGHT { 0.0 } else { COVERED };
+    let (middle, room) = (width / 2.0, width - 2.0 * (SIDE + covered));
+    match face {
+        Face::Text(text) => {
+            let (size, lines) = fit(text, room, HEIGHT - 6.0 - 2.0 * covered, &mut measure);
+            let first = (lines.len() as f32 - 1.0) / 2.0;
+            (lines.into_iter().enumerate())
+                .map(|(i, text)| Words {
+                    text,
+                    x: middle,
+                    y: HEIGHT / 2.0 + (i as f32 - first) * size * 1.12,
+                    size,
+                })
+                .collect()
+        }
+        Face::Value {
+            name,
+            unit,
+            number,
+            decimals,
+            widest: (low, high),
+        } => {
+            // Sized once for the widest it can be, the minus's place kept when it can be under zero.
+            let signed = *low < 0;
+            let widest = [*low, *high].map(|n| {
+                let minus = if signed { "−" } else { "" };
+                format!("{minus}{}", digits(n, *decimals))
+            });
+            let mut size = if name.is_empty() { 46.0 } else { 40.0 };
+            while size > 13.0 && widest.iter().any(|w| measure(w, size) > room) {
+                size -= 1.0;
+            }
+            let y = if name.is_empty() { 39.0 } else { 45.0 };
+            let (text, x) = match number {
+                None => ("—".to_string(), middle),
+                Some(n) if *n < 0 => (format!("−{}", digits(*n, *decimals)), middle),
+                // Beside the place of a minus: where it is when there's one.
+                Some(n) if signed => {
+                    let shift = measure("−", size) / 2.0;
+                    (digits(*n, *decimals), middle + shift)
+                }
+                Some(n) => (digits(*n, *decimals), middle),
+            };
+            let small = if width < HEIGHT { 13.0 } else { SMALL };
+            let mut words = vec![Words { text, x, y, size }];
+            for (text, y) in [(name, 13.0 + covered), (unit, 76.0 - covered)] {
+                if !text.is_empty() {
+                    words.push(Words {
+                        text: cut(text, small, room, &mut measure),
+                        x: middle,
+                        y,
+                        size: small,
+                    });
+                }
+            }
+            words
+        }
+    }
+}
+
+/// A text over [`LINES`] lines at most, as big as it fits: its own lines, a long one broken between its words.
+fn fit(
+    text: &str,
+    room: f32,
+    high: f32,
+    measure: &mut impl FnMut(&str, f32) -> f32,
+) -> (f32, Vec<String>) {
+    let mut size = BIG;
+    loop {
+        let mut lines = broken(text, size, room, measure);
+        let fits = lines.len() <= LINES
+            && lines.len() as f32 * size * 1.15 <= high
+            && lines.iter().all(|l| measure(l, size) <= room);
+        if fits {
+            return (size, lines);
+        }
+        if size <= SMALL {
+            // The last line takes what's left, cut.
+            if lines.len() > LINES {
+                let rest = lines.split_off(LINES - 1).join(" ");
+                lines.push(rest);
+            }
+            let lines = (lines.iter())
+                .map(|l| cut(l, size, room, measure))
+                .collect();
+            return (size, lines);
+        }
+        size -= 1.0;
+    }
+}
+
+fn broken(
+    text: &str,
+    size: f32,
+    room: f32,
+    measure: &mut impl FnMut(&str, f32) -> f32,
+) -> Vec<String> {
+    let mut lines = Vec::new();
+    for own in text.lines() {
+        let mut line = String::new();
+        for word in own.split_whitespace() {
+            if line.is_empty() {
+                line = word.to_string();
+                continue;
+            }
+            let longer = format!("{line} {word}");
+            if measure(&longer, size) > room {
+                lines.push(std::mem::replace(&mut line, word.to_string()));
+            } else {
+                line = longer;
+            }
+        }
+        lines.push(line);
+    }
+    lines
+}
+
+/// `text`, its end replaced by "…" when it's too wide.
+fn cut(text: &str, size: f32, room: f32, measure: &mut impl FnMut(&str, f32) -> f32) -> String {
+    if measure(text, size) <= room {
+        return text.to_string();
+    }
+    let mut kept: Vec<char> = text.chars().collect();
+    loop {
+        let short: String = kept.iter().collect::<String>().trim_end().to_string() + "…";
+        if kept.pop().is_none() || measure(&short, size) <= room {
+            return short;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A font whose every character is half as wide as it's high.
+    fn half(text: &str, size: f32) -> f32 {
+        text.chars().count() as f32 * size / 2.0
+    }
+
+    fn texts(words: &[Words]) -> Vec<&str> {
+        words.iter().map(|w| w.text.as_str()).collect()
+    }
+
+    fn text(t: &str) -> Vec<Words> {
+        layout(&Face::Text(t.into()), 90.0, half)
+    }
+
+    #[test]
+    fn a_text_is_as_big_as_it_fits_on_three_lines() {
+        let nine = text("9");
+        assert_eq!((nine[0].size, nine[0].x, nine[0].y), (44.0, 45.0, 45.0));
+        assert_eq!(texts(&text("Trim\noff")), ["Trim", "off"]);
+        assert_eq!(text("Trim\noff").len(), 2);
+        assert_eq!(texts(&text("Landing lights")), ["Landing", "lights"]);
+        for t in [
+            "Gear",
+            "Landing lights",
+            "Master arm on",
+            "a b c d e f g h i",
+        ] {
+            let words = text(t);
+            assert!(words.len() <= LINES, "{t}: {words:?}");
+            for w in &words {
+                assert!(half(&w.text, w.size) <= 76.0, "{t}: {w:?}");
+                let (top, bottom) = (w.y - w.size / 2.0, w.y + w.size / 2.0);
+                assert!(top >= COVERED && bottom <= HEIGHT - COVERED, "{t}: {w:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_text_too_long_is_cut_never_smaller() {
+        let words = text("Supercalifragilistic expialidocious even though the sound of it");
+        assert_eq!(words.len(), LINES);
+        assert!(
+            words
+                .iter()
+                .all(|w| w.size == SMALL && half(&w.text, w.size) <= 76.0)
+        );
+        assert!(
+            words[0].text.ends_with('…') && words[2].text.ends_with('…'),
+            "{words:?}"
+        );
+    }
+
+    fn value(number: Option<i64>, widest: (i64, i64)) -> Vec<Words> {
+        let face = Face::Value {
+            name: "Trim".into(),
+            unit: "%".into(),
+            number,
+            decimals: 0,
+            widest,
+        };
+        layout(&face, 90.0, half)
+    }
+
+    /// The number never changes size, the minus always keeps its place.
+    #[test]
+    fn a_number_keeps_its_size_and_the_minus_its_place() {
+        let all = [-100, -12, -1, 0, 7, 100].map(|n| value(Some(n), (-100, 100)));
+        assert!(all.iter().all(|w| w[0].size == all[0][0].size));
+        assert!(half("−100", all[0][0].size) <= 76.0);
+        // The digits of 12 and of -12 at the same spot: only the minus comes and goes.
+        let (plus, minus) = (&value(Some(12), (-100, 100))[0], &all[1][0]);
+        assert_eq!(texts(&all[1]), ["−12", "Trim", "%"]);
+        let right = |w: &Words| w.x + half(&w.text, w.size) / 2.0;
+        assert_eq!(right(plus), right(minus));
+        // Never under zero: in the middle.
+        assert_eq!(value(Some(12), (0, 100))[0].x, 45.0);
+        assert_eq!(value(None, (0, 100))[0].text, "—");
+    }
+
+    #[test]
+    fn no_name_no_empty_words() {
+        let face = Face::Value {
+            name: "".into(),
+            unit: "".into(),
+            number: Some(5),
+            decimals: 0,
+            widest: (0, 100),
+        };
+        assert_eq!(texts(&layout(&face, 60.0, half)), ["5"]);
+    }
+}

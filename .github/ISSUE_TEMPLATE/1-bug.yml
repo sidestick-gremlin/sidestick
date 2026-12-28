@@ -1,0 +1,35 @@
+# The app's "Open a GitHub issue" links here: ?template=1-bug.yml&version=<version>&cause=<cause>
+# (DESIGN.md "Testers and reporting", point 7). Keep the field IDs: the app's link uses them.
+name: Bug report
+description: Something went wrong or didn't do what you expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for telling us. One sentence is plenty and any language is fine: we translate.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what you saw. Empty is fine too.
+  - type: textarea
+    id: report
+    attributes:
+      label: The report from SideStick
+      description: |
+        "Send a report…" put it on your clipboard: paste it here (Ctrl+V).
+        Your name, your PC's name and your folders are left out. You saw all of it in the app before copying.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SideStick version
+      description: Filled in by the app. Otherwise it's in About.
+  - type: input
+    id: cause
+    attributes:
+      label: Kind
+      description: Filled in by the app (a crash, a problem…). Leave it as it is.

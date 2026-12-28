@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick toast stack sketch</title>
+<!-- Validated (the idea from Sonner, a React toast library): our toasts, bottom
+     left as built, stacked. The newest in front, at most 3 shown, the older ones tucked behind it (smaller, their
+     top edge peeking out); the mouse over them spreads them into a list, away folds them back. A toast's clock runs
+     only while it can be seen (the window in front, the mouse not over the stack, the toast among the 3 shown). One
+     toast that changes as things happen ("Looking for your devices…" → "4 online"). Today's rules stay: red stays
+     until clicked, a click dismisses, a timed-out toast joins the bell. The movement itself (point 4) is a tryout
+     of its own: here it's only CSS's. DESIGN.md "GUI", views and navigation, point 7 ("Toasts that stack"); point 4 in IDEAS.md. No icon font (plain signs). -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #2c2c2a; --pop: #3a3936; --card: #33322f; --text: #f1efe8; --muted: #888780;
+          --sub: #b4b2a9; --line: #444441; --red: #ff2d2d; --orange: #ff9500; --yellow: #f5d90a; --green: #22c55e;
+          --gray: #888780; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.5 system-ui, sans-serif; }
+  .note { color: var(--muted); margin: 0 0 10px; max-width: 980px; }
+  .bar { display: flex; gap: 6px; margin: 0 0 12px; flex-wrap: wrap; align-items: center; max-width: 980px; }
+  .bar button { border: 0.5px solid var(--line); border-radius: 14px; padding: 3px 12px; background: none; color: var(--sub);
+                font: inherit; cursor: pointer; }
+  .bar button:hover { color: var(--text); border-color: var(--sub); }
+  .bar button.on { color: var(--text); border-color: var(--orange); }
+  .bar .sp { width: 12px; }
+  .gui { position: relative; background: var(--panel); border-radius: 12px; max-width: 980px; height: 560px; overflow: hidden; }
+  .gui.behind::after { content: "The window is behind the game: every toast's clock waits"; position: absolute; inset: 0;
+                       background: rgba(0,0,0,0.45); display: grid; place-items: center; color: var(--sub); pointer-events: none; }
+  .home { padding: 16px 18px; opacity: 0.3; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .home .card { border: 0.5px solid var(--line); border-radius: 8px; height: 110px; }
+  .footer { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; border-top: 0.5px solid var(--line);
+            display: flex; align-items: center; padding: 0 18px; color: var(--sub); gap: 8px; }
+  .footer .sp { flex: 1; }
+  .bell { border: 1px solid var(--line); border-radius: 12px; padding: 0 10px; color: var(--sub); transition: border-color 0.2s; }
+  .bell.has { border-color: var(--orange); color: var(--text); }
+
+  /* the stack: bottom left, above the footer */
+  .stack { position: absolute; left: 16px; bottom: 46px; width: 300px; transition: height 0.25s; }
+  .toast { position: absolute; left: 0; bottom: 0; width: 300px; box-sizing: border-box; background: var(--card);
+           border: 1px solid var(--c); border-radius: 8px; padding: 9px 12px 10px; cursor: pointer;
+           transform-origin: 50% 0; box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+           transition: transform 0.3s cubic-bezier(.2,.8,.2,1), opacity 0.3s, border-color 0.3s; }
+  .toast .t { display: flex; gap: 8px; align-items: baseline; font-weight: 600; color: var(--c); }
+  .toast .t .grow { flex: 1; }
+  .toast .t .x { color: var(--muted); font-weight: 400; }
+  .toast .d { color: var(--sub); }
+  .toast .clock { position: absolute; left: 12px; right: 12px; bottom: 3px; height: 2px; border-radius: 1px;
+                  background: var(--line); overflow: hidden; }
+  .toast .clock i { display: block; height: 100%; background: var(--muted); }
+  .toast.folded-behind .t, .toast.folded-behind .d, .toast.folded-behind .clock { opacity: 0; transition: opacity 0.2s; }
+  .spin { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--line); border-top-color: var(--text);
+          border-radius: 50%; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .why { max-width: 980px; color: var(--sub); margin-top: 14px; }
+  .why li { margin: 2px 0; }
+  .why .aid { color: var(--muted); }
+</style>
+</head>
+<body>
+<p class="note">Our toasts, stacked the Sonner way. Fire a few, then <b>put the mouse over the stack</b> to spread it
+  and move away to fold it. Click a toast to dismiss it. "Window behind the game" stops every clock.</p>
+<div class="bar">
+  <button id="one">A device offline</button>
+  <button id="hub">USB hub hiccup (5 at once)</button>
+  <button id="red">vJoy stopped answering (red)</button>
+  <button id="look">Looking for your devices…</button>
+  <span class="sp"></span>
+  <button id="behind">Window behind the game</button>
+  <button id="clear">Clear</button>
+</div>
+
+<div class="gui" id="gui">
+  <div class="home"><div class="card"></div><div class="card"></div><div class="card"></div>
+    <div class="card"></div><div class="card"></div></div>
+  <div class="stack" id="stack"></div>
+  <div class="footer"><span>✓ setup OK · ✓ profile OK</span><span class="sp"></span>
+    <span class="bell" id="bell">🔔 0</span></div>
+</div>
+
+<ul class="why">
+  <li><b>Folded</b>: the newest in front; up to 2 more tucked behind it, smaller, their top edge peeking out. More
+    than 3 wait their turn behind (their clocks too): a hub's hiccup never fills the corner.</li>
+  <li><b>Spread</b> (the mouse over it): a list of the 3, the newest at the bottom, each readable; the clocks wait.</li>
+  <li><b>The clock</b> runs only while a toast can be seen: shown (among the 3), the window in front, the mouse away.
+    Red waits for a click, as today. A timed-out toast joins the bell.</li>
+  <li><b>One toast that changes</b>: "Looking for your devices…" turns into "4 online" in place, no second toast.</li>
+  <li class="aid">Sketch aids, not in the app: the thin clock line under each toast. The movement's feel (speed,
+    easing) is point 4's.</li>
+</ul>
+
+<script>
+const LEVEL = { red: "var(--red)", orange: "var(--orange)", yellow: "var(--yellow)", green: "var(--green)", gray: "var(--gray)" };
+const LIFE = 5; // seconds a timed toast stays (sketch value)
+const stackEl = document.getElementById("stack"), gui = document.getElementById("gui"), bellEl = document.getElementById("bell");
+let toasts = [], nextId = 1, hover = false, behind = false, bell = 0;
+
+function add(t) { toasts.push({ id: nextId++, left: LIFE, ...t }); render(); return toasts[toasts.length - 1]; }
+function remove(id, toBell) {
+  const t = toasts.find(x => x.id === id); if (!t) return;
+  toasts = toasts.filter(x => x.id !== id);
+  if (toBell) { bell++; bellEl.textContent = "🔔 " + bell; bellEl.classList.add("has"); }
+  render();
+}
+
+function render() {
+  // Newest first; at most 3 shown.
+  const order = [...toasts].reverse();
+  const shown = order.slice(0, 3);
+  // Keep elements by id.
+  const seen = new Set();
+  order.forEach(t => {
+    seen.add(t.id);
+    let el = stackEl.querySelector(`[data-id="${t.id}"]`);
+    if (!el) {
+      el = document.createElement("div"); el.className = "toast"; el.dataset.id = t.id;
+      el.style.transform = "translateY(30px) scale(0.96)"; el.style.opacity = "0";
+      el.onclick = () => remove(t.id, true);
+      stackEl.appendChild(el);
+    }
+    el.style.setProperty("--c", LEVEL[t.level]);
+    const sign = t.wait ? '<span class="spin"></span>' : { red: "ⓧ", orange: "⚠", yellow: "➜", green: "✓", gray: "i" }[t.level];
+    el.innerHTML = `<div class="t"><span>${sign}</span><span class="grow">${t.title}</span>${t.sticky ? '<span class="x">✕</span>' : ""}</div>
+      ${t.detail ? `<div class="d">${t.detail}</div>` : ""}
+      ${t.sticky || t.wait ? "" : `<div class="clock"><i style="width:${Math.max(0, t.left / LIFE * 100)}%"></i></div>`}`;
+  });
+  stackEl.querySelectorAll(".toast").forEach(el => { if (!seen.has(+el.dataset.id)) el.remove(); });
+
+  // Place them.
+  let y = 0, spreadHeight = 0;
+  const front = shown[0] && stackEl.querySelector(`[data-id="${shown[0].id}"]`);
+  const frontH = front ? front.offsetHeight : 0;
+  order.forEach((t, i) => {
+    const el = stackEl.querySelector(`[data-id="${t.id}"]`);
+    el.style.zIndex = 100 - i;
+    if (i >= 3) { el.style.opacity = "0"; el.style.pointerEvents = "none"; el.style.transform = "translateY(-20px) scale(0.85)"; el.classList.add("folded-behind"); return; }
+    el.style.pointerEvents = "auto"; el.style.opacity = "1";
+    if (hover) {
+      el.classList.remove("folded-behind");
+      el.style.transform = `translateY(${-y}px) scale(1)`;
+      y += el.offsetHeight + 8;
+    } else {
+      // Folded: behind the front one, its top edge peeking out by 9 px per step, a little smaller.
+      const h = el.offsetHeight, s = 1 - i * 0.05;
+      const lift = i === 0 ? 0 : (frontH - h * s) + i * 9;
+      el.style.transform = `translateY(${-lift}px) scale(${s})`;
+      el.style.transformOrigin = "50% 0";
+      el.classList.toggle("folded-behind", i > 0);
+    }
+  });
+  spreadHeight = Math.max(0, y - 8);
+  stackEl.style.height = (hover ? spreadHeight : frontH + (shown.length - 1) * 9) + "px";
+}
+
+// The clock: only the shown ones, only while seen.
+setInterval(() => {
+  if (behind || hover) return;
+  const shown = [...toasts].reverse().slice(0, 3);
+  let changed = false;
+  shown.forEach(t => { if (!t.sticky && !t.wait) { t.left -= 0.1; changed = true; } });
+  toasts.filter(t => !t.sticky && !t.wait && t.left <= 0).forEach(t => remove(t.id, true));
+  if (changed) render();
+}, 100);
+
+stackEl.onmouseenter = () => { hover = true; render(); };
+stackEl.onmouseleave = () => { hover = false; render(); };
+
+const DEVICES = ["Rudder", "WarBRD", "TWCS Throttle", "Button box", "MFD left"];
+let d = 0;
+document.getElementById("one").onclick = () => add({ level: "orange", title: `${DEVICES[d++ % 5]} offline`, detail: "Its inputs are released." });
+document.getElementById("hub").onclick = () => DEVICES.forEach((n, i) => setTimeout(() => add({ level: "orange", title: `${n} offline`, detail: "Its inputs are released." }), i * 120));
+document.getElementById("red").onclick = () => add({ level: "red", sticky: true, title: "Stopped by itself", detail: "vJoy stopped answering: outputs back to neutral." });
+document.getElementById("look").onclick = () => {
+  const t = add({ level: "gray", wait: true, title: "Looking for your devices…", detail: "" });
+  setTimeout(() => { Object.assign(t, { level: "green", wait: false, title: "4 online", detail: "Rudder, WarBRD, TWCS Throttle, Button box", left: LIFE }); render(); }, 2200);
+};
+document.getElementById("behind").onclick = e => { behind = !behind; e.target.classList.toggle("on", behind); gui.classList.toggle("behind", behind); };
+document.getElementById("clear").onclick = () => { toasts = []; bell = 0; bellEl.textContent = "🔔 0"; bellEl.classList.remove("has"); render(); };
+// Start with something to look at.
+add({ level: "yellow", title: "Profile Star Citizen", detail: "StarCitizen.exe in front." });
+setTimeout(() => add({ level: "orange", title: "Rudder offline", detail: "Its inputs are released." }), 300);
+setTimeout(() => add({ level: "red", sticky: true, title: "Stopped by itself", detail: "vJoy stopped answering: outputs back to neutral." }), 600);
+</script>
+</body>
+</html>

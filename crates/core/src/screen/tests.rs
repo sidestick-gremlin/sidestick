@@ -1,0 +1,145 @@
+use super::*;
+
+const WHITE: Color = Color::rgb(255, 255, 255);
+const BLUE: Color = Color::rgb(0, 0, 170);
+const YELLOW: Color = Color::rgb(255, 255, 0);
+
+#[test]
+fn a_number_is_written_with_its_decimals_and_no_sign() {
+    assert_eq!(digits(12, 0), "12");
+    assert_eq!(digits(-12, 0), "12");
+    assert_eq!(digits(125, 1), "12.5");
+    assert_eq!(digits(5, 2), "0.05");
+    assert_eq!(digits(-1200, 3), "1.200");
+    assert_eq!(digits(i64::MIN, 0), "9223372036854775808");
+}
+
+/// The display's margin: 12 stays from 11.1 to 12.9, then the value rounded.
+#[test]
+fn a_number_stays_until_the_value_is_well_away() {
+    assert_eq!(steady(None, 12.4), 12);
+    for v in [11.11, 11.6, 12.0, 12.5, 12.89] {
+        assert_eq!(steady(Some(12), v), 12, "{v}");
+    }
+    assert_eq!(steady(Some(12), 12.95), 13);
+    assert_eq!(steady(Some(12), 11.05), 11);
+    assert_eq!(steady(Some(12), 40.2), 40);
+    // A click of one always shows, and both ends.
+    for n in -100..100i64 {
+        assert_eq!(steady(Some(n), (n + 1) as f64), n + 1);
+        assert_eq!(steady(Some(n + 1), n as f64), n);
+    }
+}
+
+/// A slow sweep shows every number once, going up and coming back; trembling round a half shows one.
+#[test]
+fn a_sweep_shows_every_number_and_a_tremble_one() {
+    let mut drawn = None;
+    let mut seen = Vec::new();
+    for i in (0..=10_000).chain((0..=10_000).rev()) {
+        let n = steady(drawn, f64::from(i) / 100.0);
+        if drawn != Some(n) {
+            seen.push(n);
+        }
+        drawn = Some(n);
+    }
+    let all: Vec<i64> = (0..=100).chain((0..100).rev()).collect();
+    assert_eq!(seen, all);
+    let mut drawn = Some(steady(None, 12.5));
+    let first = drawn;
+    for i in 0..1000 {
+        drawn = Some(steady(drawn, if i % 2 == 0 { 12.2 } else { 12.8 }));
+        assert_eq!(drawn, first);
+    }
+}
+
+#[test]
+fn a_text_with_no_color_reads_on_its_background() {
+    let on = |name: &str| readable_on(name.parse().unwrap());
+    for light in ["white", "yellow", "cyan", "green", "orange"] {
+        assert_eq!(on(light), Color::OFF, "{light}");
+    }
+    for dark in [
+        "off",
+        "blue",
+        "medium blue",
+        "purple",
+        "dim red",
+        "dim green",
+    ] {
+        assert_eq!(on(dark), WHITE, "{dark}");
+    }
+}
+
+#[test]
+fn a_color_not_set_is_the_keys_never_against_its_own_background() {
+    let of = |list: &[(Option<Color>, Option<Color>)]| colors(list.iter().copied());
+    assert_eq!(of(&[]), (WHITE, Color::OFF));
+    assert_eq!(of(&[(None, None)]), (WHITE, Color::OFF));
+    // The trim on its key's blue, and in its text's color.
+    assert_eq!(of(&[(None, None), (None, Some(BLUE))]), (WHITE, BLUE));
+    let key = (Some(YELLOW), Some(BLUE));
+    assert_eq!(of(&[(None, None), key]), (YELLOW, BLUE));
+    assert_eq!(of(&[(Some(WHITE), None), key]), (WHITE, BLUE));
+    // Its own yellow background under the key's yellow text: black on it.
+    assert_eq!(of(&[(None, Some(YELLOW)), key]), (Color::OFF, YELLOW));
+}
+
+/// A strip's part comes back for what the user sees change, not for the size its number is made for.
+#[test]
+fn a_change_is_what_the_user_sees() {
+    let show = |number, high, color| ScreenShow {
+        face: Face::Value {
+            name: "Zoom".into(),
+            unit: "%".into(),
+            number: Some(number),
+            decimals: 0,
+            widest: (0, high),
+        },
+        color,
+        background: BLUE,
+        blink: None,
+        stays: Some(Duration::from_millis(1500)),
+    };
+    let was = show(12, 100, WHITE);
+    assert!(show(12, 1423, WHITE).says_as(&was));
+    assert!(!show(13, 100, WHITE).says_as(&was));
+    assert!(!show(12, 100, YELLOW).says_as(&was));
+    let text = ScreenShow {
+        face: Face::Text("Zoom".into()),
+        ..was.clone()
+    };
+    assert!(!text.says_as(&was) && text.says_as(&text));
+}
+
+#[test]
+fn a_new_one_starts_as_its_input_does() {
+    let device = DeviceId(uuid::Uuid::from_u128(1));
+    let input = |control| InputRef { device, control };
+    let key = DeviceScreen {
+        device,
+        screen: ScreenId::Button(12),
+    };
+    let own = Screen::new(input(Control::Button(12)), Some(key));
+    assert!(!own.held && !own.shows.is_value(), "always, on its own key");
+    assert!(Screen::new(input(Control::Button(3)), None).held);
+    assert!(Screen::new(input(Control::Button(3)), Some(key)).held);
+    assert!(Screen::new(input(Control::Hat(1)), None).held);
+    // A strip has no stack of its own: a button's text there comes and goes with the press.
+    let strip = DeviceScreen {
+        device,
+        screen: ScreenId::Strip(Side::Left, Third::Top),
+    };
+    assert!(strip.input().is_none() && Screen::new(input(Control::Button(12)), Some(strip)).held);
+    let axis = Screen::new(input(Control::Axis(crate::input::Axis::Rz)), None);
+    assert!(axis.shows.is_value() && !axis.held);
+    assert!(
+        Screen::new(input(Control::Number(1)), None)
+            .shows
+            .is_value()
+    );
+    for c in [Control::Button(12), Control::Hat(1), Control::Value(1)] {
+        assert!(Screen::new(input(c), None).fits(input(c)));
+    }
+    assert!(!axis.fits(input(Control::Button(1))), "no value there");
+}

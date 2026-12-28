@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick game output menu sketch</title>
+<!-- The output line's menu with a game's add-on as a category beside vJoy's (IDEAS.md "Output to the game: the planning
+     pass", points 1 and 5). Validated. Pieces (style.html): the Menu ("›" opens a list beside it),
+     grayed entries as vJoy's outputs already driven, the tip on hover. Nothing new. Wireframe; the real GUI is egui. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --popup: #3a3936; --text: #f1efe8; --muted: #b4b2a9;
+          --faint: #888780; --disabled: #5f5e5a; --line: #444441; --hover: rgba(255,255,255,0.075); --radius: 6px; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.55 system-ui, sans-serif; }
+  .page { max-width: 900px; }
+  h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; }
+  h2 { font-size: 14px; margin: 28px 0 8px; font-weight: 600; }
+  p { color: var(--muted); margin: 4px 0 10px; max-width: 760px; }
+  .scene { position: relative; height: 250px; }
+  .card { position: absolute; left: 0; top: 0; width: 230px; background: var(--card); border: 1px solid var(--line);
+          border-radius: var(--radius); padding: 10px; }
+  .out { font-weight: 500; padding: 1px 6px; border-radius: var(--radius); background: var(--hover); display: inline-block; }
+  .how { color: var(--faint); font-size: 12px; padding-left: 12px; }
+  .menu { position: absolute; background: var(--popup); border: 1px solid var(--line); border-radius: var(--radius);
+          padding: 5px; width: 160px; }
+  .menu div { padding: 1px 8px; border-radius: var(--radius); display: flex; justify-content: space-between; }
+  .menu .on { background: var(--hover); }
+  .menu .gray { color: var(--disabled); }
+  .menu .head { color: var(--faint); font-size: 11px; }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+  .tip { position: absolute; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+         padding: 6px 10px; width: 250px; color: var(--muted); font-size: 12px; }
+  .note { color: var(--faint); font-size: 12px; }
+</style>
+</head>
+<body><div class="page">
+<h1>The game output menu</h1>
+<p>A click on the output line opens its menu (DESIGN.md "GUI", the stack editor). Each add-on that can send to its game
+  is a category under its short name, beside the vJoy devices. A button sees only commands, an axis only values with a
+  range. An axis or a value the profile already drives is grayed but can be picked, as vJoy's; a command never
+  (the gear on two buttons is normal).</p>
+
+<h2>A button: Joystick b4, its output picked</h2>
+<div class="scene">
+  <div class="card"><span class="out">MSFS · Gear toggle</span><div class="how">on press and release</div></div>
+  <div class="menu" style="left:90px;top:34px">
+    <div>vJoy 1 <span>›</span></div>
+    <div>vJoy 2 <span>›</span></div>
+    <div class="on">MSFS <span>›</span></div>
+  </div>
+  <div class="menu" style="left:256px;top:72px">
+    <div class="on">Gear <span>›</span></div>
+    <div>Flaps <span>›</span></div>
+    <div>Lights <span>›</span></div>
+    <div>Autopilot <span>›</span></div>
+    <div>Radios <span>›</span></div>
+    <hr>
+    <div>Your names <span>›</span></div>
+    <div>Type a name…</div>
+  </div>
+  <div class="menu" style="left:422px;top:72px">
+    <div class="on">Gear toggle</div>
+    <div>Gear up</div>
+    <div>Gear down</div>
+  </div>
+</div>
+<p class="note">The add-on's list by category (its own commands, in our words; no "Most used"), then the user's own names A to Z, then
+  "Type a name…": the catalogue's field (IDEAS.md "The add-on's catalogue", point 3), categories when empty, a search
+  when typing.</p>
+
+<h2>An axis: the throttle lever, its output picked</h2>
+<div class="scene" style="height:190px">
+  <div class="card"><span class="out">MSFS · Throttle 1</span><div class="how">curve "default"</div></div>
+  <div class="menu" style="left:90px;top:34px">
+    <div>vJoy 1 <span>›</span></div>
+    <div>vJoy 2 <span>›</span></div>
+    <div class="on">MSFS <span>›</span></div>
+  </div>
+  <div class="menu" style="left:256px;top:72px">
+    <div class="on">Engines <span>›</span></div>
+    <div>Flight controls <span>›</span></div>
+    <hr>
+    <div>Your names <span>›</span></div>
+    <div>Type a name…</div>
+  </div>
+  <div class="menu" style="left:422px;top:72px">
+    <div class="on">Throttle 1</div>
+    <div class="gray">Throttle 2</div>
+    <div>Mixture 1</div>
+  </div>
+</div>
+<p class="note">Only values with a range: no gear toggle here. "Throttle 2" is grayed: another axis of this profile
+  already drives it (two writers fight). Our curve applies before the send; the sim's own
+  sensitivity doesn't.</p>
+
+<h2>A maker's limit: Star Citizen, a macro step after a wait on the game</h2>
+<div class="scene" style="height:180px">
+  <div class="card"><div class="how" style="padding:0">Macro "Landing"</div><div>1. Wait until gear down</div>
+    <div><span class="out">2. Star Citizen · ?</span></div></div>
+  <div class="menu" style="left:110px;top:64px">
+    <div>vJoy 1 <span>›</span></div>
+    <div class="on">Star Citizen <span>›</span></div>
+  </div>
+  <div class="menu" style="left:276px;top:84px">
+    <div class="gray on">Landing lights on</div>
+    <div class="gray">Landing lights off</div>
+  </div>
+  <div class="tip" style="left:446px;top:84px">Star Citizen allows its commands only from your own press: not after a
+    wait on the game. Use a vJoy button for this.</div>
+</div>
+<p class="note">Grayed with the reason on hover, never hidden. The same on a repeat or an
+  auto-fire ("Star Citizen allows no repeats from its add-on: use a vJoy button for this"), on an input of the game's
+  own, from a condition with no press. Wording to go through the wording pass.</p>
+</div></body>
+</html>

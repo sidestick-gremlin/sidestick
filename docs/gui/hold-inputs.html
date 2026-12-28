@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick hold inputs sketch</title>
+<!-- Validated: Hold inputs (DESIGN.md "Hold inputs: tuning by feel"). A wireframe: a real
+     case, the left stick's X with a zone on each side for "lean left / right" in Star Citizen, the zone
+     panel open on "Lean right". Works: "your hand" (the slider: where the real stick is), H or the Hold button
+     (every axis held where it is, the orange line in the header), the zone's edges (drag them), "Edge here" (the
+     whole zone moves, keeping its length, its nearest edge on the held position), letting go (eased back to the hand, the axis handover's ease). -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #252422; --card: #302f2c; --text: #f1efe8; --muted: #b4b2a9; --faint: #6f6d66;
+          --line: #444441; --outline: rgba(255,255,255,.10); --green: #22c55e; --orange: #ff9500;
+          --dev: #9b7bff; --zone: #3cc8c8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 16px; background: var(--bg); color: var(--text); font: 13px/1.5 system-ui, sans-serif; }
+  .main { background: var(--panel); border: 0.5px solid var(--line); border-radius: 8px; padding: 12px 14px; max-width: 820px;
+          position: relative; min-height: 380px; }
+  .header { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; white-space: nowrap; }
+  .switch { width: 46px; height: 24px; border-radius: 12px; background: var(--green); position: relative; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 25px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+  .air { width: 30px; height: 26px; border-radius: 6px; display: grid; place-items: center; }
+  .air svg { stroke: var(--green); }
+  .held { display: none; color: var(--orange); border: 1px solid var(--orange); border-radius: 6px; padding: 1px 10px; }
+  .held.on { display: inline-block; }
+  .crumb { border-left: 3px solid var(--dev); padding: 2px 10px; color: var(--muted); margin: 12px 0; }
+  .behind { color: var(--faint); border: 0.5px dashed var(--line); border-radius: 6px; height: 260px; display: grid; place-items: center; }
+  .zp { position: absolute; left: 50%; top: 110px; transform: translateX(-50%); width: min(520px, calc(100% - 24px));
+        background: var(--card); border: 0.5px solid var(--outline); border-radius: 8px; box-shadow: 0 8px 30px rgba(0,0,0,.5); padding: 12px 14px; }
+  .zp h4 { margin: 0; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+  .lamp { width: 10px; height: 10px; border-radius: 50%; background: #3a3936; border: 1px solid var(--faint); }
+  .lamp.on { background: var(--zone); border-color: var(--zone); box-shadow: 0 0 8px var(--zone); }
+  .sub { color: var(--faint); font-size: 12px; }
+  .barwrap { position: relative; height: 48px; margin: 18px 6px 6px; }
+  .track { position: absolute; top: 18px; left: 0; right: 0; height: 10px; background: #3a3936; border-radius: 5px; }
+  .zone { position: absolute; top: 14px; height: 18px; border-radius: 4px; }
+  .zone.this { background: color-mix(in srgb, var(--zone) 35%, transparent); border: 1px solid var(--zone); cursor: grab; }
+  .zone.other { background: rgba(255,255,255,.07); border: 0.5px dashed var(--faint); }
+  .handle { position: absolute; top: -4px; width: 8px; height: 26px; margin-left: -4px; background: var(--zone); border-radius: 3px; cursor: ew-resize; }
+  .stick { position: absolute; top: 6px; width: 2px; height: 34px; margin-left: -1px; background: var(--text); }
+  .stick::after { content: attr(data-v); position: absolute; top: -18px; left: -14px; width: 30px; text-align: center; color: var(--muted); font-size: 11px; }
+  .stick.frozen { background: var(--orange); }
+  .stick.frozen::after { color: var(--orange); }
+  .scale { display: flex; justify-content: space-between; color: var(--faint); font-size: 11px; margin: 0 6px; }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  button { background: #3d3c39; color: var(--text); border: 0.5px solid var(--line); border-radius: 5px; padding: 3px 10px; cursor: pointer; font: inherit; }
+  button:disabled { opacity: .4; cursor: default; }
+  .range { color: var(--muted); }
+  .hand { max-width: 820px; margin-top: 16px; display: flex; gap: 10px; align-items: center; color: var(--muted); flex-wrap: wrap; }
+  .hand input { width: 260px; }
+  .note { max-width: 820px; color: var(--muted); margin-top: 12px; }
+  kbd { border: 0.5px solid var(--line); border-radius: 3px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<div class="main" tabindex="0" id="main">
+  <div class="header">
+    <div class="switch"></div>
+    <div class="air"><svg width="22" height="16" viewBox="0 0 22 16" fill="none" stroke-width="1.6" stroke-linecap="round">
+      <circle cx="11" cy="8" r="1.8" fill="currentColor"/><path d="M7 4.5a5 5 0 0 0 0 7M15 4.5a5 5 0 0 1 0 7M4 2a9 9 0 0 0 0 12M18 2a9 9 0 0 1 0 12"/></svg></div>
+    <span style="color:var(--green)">On</span>
+    <span class="held" id="heldline">Inputs held: Alt to let go</span>
+    <span style="margin-left:auto;color:var(--muted)">Star Citizen</span>
+  </div>
+  <div class="crumb"><span style="color:#de52b4">FPS</span> › <span style="color:var(--dev)">Left stick</span> › X axis</div>
+  <div class="behind">the device view, behind the panel</div>
+
+  <div class="zp">
+    <h4><span class="lamp" id="lamp"></span>Lean right <span class="sub">· used by 0 conditions</span></h4>
+    <div class="sub">X axis · centred, -100 … 100 %</div>
+    <div class="barwrap" id="bar">
+      <div class="track"></div>
+      <div class="zone other" id="zl"></div>
+      <div class="zone this" id="zr"><div class="handle" id="h1" style="left:0"></div><div class="handle" id="h2" style="left:100%"></div></div>
+      <div class="stick" id="stick"></div>
+    </div>
+    <div class="scale"><span>-100</span><span>0</span><span>100</span></div>
+    <div class="row">
+      <span class="range" id="range"></span>
+      <button id="edge" disabled title="Hold the inputs first (Alt)">Edge here</button>
+      <span style="margin-left:auto"></span>
+      <button>Conditions (0)</button><button>Advanced</button><button>Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="hand">Try: <button id="case1">Lean right, 60 … 100</button><button id="case2">A zone in the middle, 20 … 50</button></div>
+<div class="hand">Your hand on the stick:
+  <input type="range" id="hand" min="-100" max="100" value="38">
+  <button id="holdbtn">Hold (Alt)</button>
+</div>
+<p class="note">Playing, the stick where "it should trigger here": alt-tab, <kbd>H</kbd>. Every axis stays where it was
+(orange marker, the orange line in the header); buttons stay live. Let go of the stick and edit: drag an edge and
+watch the zone's light, or "Edge here" to put the nearest edge on the held position. <kbd>H</kbd> again: the axes
+ease back to your hand. Switching off, a profile switch or the window to the tray let go by themselves.</p>
+
+<script>
+let hand = 38, shown = 38, held = null, lo = 60, hi = 100, easing = null;
+const zl = { lo: -100, hi: -60 };
+const bar = document.getElementById("bar"), stick = document.getElementById("stick");
+const pos = v => (v + 100) / 2; // -100 … 100 to 0 … 100 %
+function draw() {
+  const L = document.getElementById("zl"), R = document.getElementById("zr");
+  L.style.left = pos(zl.lo) + "%"; L.style.width = (pos(zl.hi) - pos(zl.lo)) + "%";
+  R.style.left = pos(lo) + "%"; R.style.width = (pos(hi) - pos(lo)) + "%";
+  stick.style.left = pos(shown) + "%";
+  stick.dataset.v = Math.round(shown);
+  stick.classList.toggle("frozen", held !== null);
+  document.getElementById("lamp").classList.toggle("on", shown >= lo && shown <= hi);
+  document.getElementById("range").textContent = Math.round(lo) + " … " + Math.round(hi) + " %";
+  document.getElementById("heldline").classList.toggle("on", held !== null);
+  const e = document.getElementById("edge");
+  e.disabled = held === null;
+  e.title = held === null ? "Hold the inputs first (Alt)" : "The nearest edge to " + Math.round(held) + " %";
+  document.getElementById("holdbtn").textContent = held === null ? "Hold (Alt)" : "Let go (Alt)";
+}
+function toggle() {
+  if (held === null) { held = shown; if (easing) cancelAnimationFrame(easing); }
+  else { // the axis handover's ease, back to the hand
+    held = null;
+    const from = shown, t0 = performance.now(), dur = 250;
+    const step = now => {
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      shown = from + (hand - from) * e; draw();
+      if (k < 1 && held === null) easing = requestAnimationFrame(step); else easing = null;
+    };
+    easing = requestAnimationFrame(step);
+  }
+  draw();
+}
+document.getElementById("hand").oninput = ev => { hand = +ev.target.value; if (held === null && !easing) shown = hand; draw(); };
+document.getElementById("holdbtn").onclick = toggle;
+document.addEventListener("keydown", ev => { if (ev.key === "h" || ev.key === "H") toggle(); });
+document.getElementById("edge").onclick = () => {
+  if (held === null) return;
+  // The whole zone moves, keeping its length, its nearest edge on the held position (one
+  // behaviour, predictable); kept inside the travel.
+  const len = hi - lo, nearLo = Math.abs(held - lo) <= Math.abs(held - hi);
+  if (nearLo) { lo = held; hi = held + len; } else { hi = held; lo = held - len; }
+  if (hi > 100) { lo -= hi - 100; hi = 100; }
+  if (lo < -100) { hi += -100 - lo; lo = -100; }
+  draw();
+};
+function drag(which) {
+  return ev => {
+    ev.preventDefault(); ev.stopPropagation();
+    const r = bar.getBoundingClientRect();
+    const move = e => {
+      const x = (e.touches ? e.touches[0].clientX : e.clientX);
+      const v = Math.max(-100, Math.min(100, ((x - r.left) / r.width) * 200 - 100));
+      if (which === 1) lo = Math.min(v, hi - 1); else hi = Math.max(v, lo + 1);
+      draw();
+    };
+    const up = () => { removeEventListener("mousemove", move); removeEventListener("mouseup", up); removeEventListener("touchmove", move); removeEventListener("touchend", up); };
+    addEventListener("mousemove", move); addEventListener("mouseup", up);
+    addEventListener("touchmove", move); addEventListener("touchend", up);
+  };
+}
+document.getElementById("h1").onmousedown = document.getElementById("h1").ontouchstart = drag(1);
+document.getElementById("h2").onmousedown = document.getElementById("h2").ontouchstart = drag(2);
+document.getElementById("case1").onclick = () => { lo = 60; hi = 100; draw(); };
+document.getElementById("case2").onclick = () => { lo = 20; hi = 50; draw(); };
+draw();
+</script>
+</body>
+</html>

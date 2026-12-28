@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick own values sketch</title>
+<!-- The user's own values (a game value we haven't measured), set up in the controls catalogue. Validated, built.
+     "A button" or "An axis" comes first; no "Advanced" (an axis value always works on
+     a button too), "Try it" on the add-on's stripes, all grayed while Off. Pieces (style.html): Segmented
+     choice, the catalogue's row and its settings under it (controls-catalogue.html), the add-on's stripes,
+     the value command editor's line (value-command-editor.html), Buttons. New: "then" and its number beside "Hold at". The right side is only for trying: not part of the app. Wireframe; the real GUI is egui. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --line: #444441; --selected: #504f4b; --hint: #85b7eb; --orange: #e0923c; --radius: 6px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); font: 13px/1.55 system-ui, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; font-weight: 600; }
+  p { color: var(--muted); margin: 0 0 12px; max-width: 760px; }
+  button, input { font: inherit; color: var(--text); }
+  :focus-visible { outline: 1px solid var(--hint); outline-offset: 1px; }
+  .cases { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 12px 3px; background: var(--card); cursor: pointer; }
+  .btn:hover:not(:disabled) { border-color: var(--text); } .btn.on { background: var(--selected); border-color: var(--muted); }
+  .btn:disabled { color: var(--faint); cursor: default; }
+  .two { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .win { width: 440px; max-width: 100%; background: var(--card); border: 1px solid var(--muted); border-radius: var(--radius); padding: 12px 14px 14px; }
+  .win h2 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
+  .cat { font-weight: 600; padding: 4px 6px 2px; }
+  .row { display: flex; gap: 8px; padding: 2px 8px 3px 20px; border-radius: var(--radius); cursor: pointer; }
+  .row:hover { background: rgba(255,255,255,.055); } .row.cur { background: var(--selected); }
+  .row .mk { margin-left: auto; color: var(--faint); font-size: 11.5px; } .row .mk.todo { color: var(--orange); }
+  .set { margin: 3px 0 8px 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 10px 12px; }
+  .seg { display: inline-flex; border: 1px solid var(--muted); border-radius: 4px; overflow: hidden; }
+  .seg button { border: 0; background: none; color: var(--muted); padding: 2px 16px 3px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); } .seg button.on { background: var(--line); color: var(--text); }
+  .f { display: grid; grid-template-columns: 70px 84px 1fr; gap: 6px 10px; align-items: center; margin-top: 10px; }
+  .f span { color: var(--muted); } .f small, .k { color: var(--faint); font-size: 12px; }
+  input[type=number] { width: 84px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; text-align: right; }
+  input.bad { border-color: var(--orange); }
+  .tryit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid var(--line); margin: 12px -12px -10px; padding: 10px 12px;
+           background: repeating-linear-gradient(135deg, transparent 0 5px, rgba(255,255,255,.055) 5px 7px); }
+  .tryit.off > * { opacity: .45; } .tryit.off .why { opacity: 1; }
+  .ed { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; }
+  .ed .l { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); } .ed input[type=number] { width: 70px; }
+  .warn { color: var(--orange); font-size: 12px; margin-top: 6px; }
+  .side { width: 320px; max-width: 100%; border: 1px dashed var(--line); border-radius: var(--radius); padding: 10px 14px 14px; }
+  .side .now { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .side h3 { font-size: 12px; font-weight: 400; color: var(--faint); margin: 12px 0 2px; } .side h3:first-child { margin-top: 0; }
+</style>
+</head>
+<body>
+<h1>The user's own values <span class="k">validated</span></h1>
+<p>A game value we haven't measured, set up in the catalogue. Click a row, say what it's for, then try it.</p>
+<div class="cases" id="cases"></div>
+<div class="two"><div class="win" id="win"></div><div class="side" id="side"></div></div>
+<script>
+// Kept per value: switching the type loses no number. rest "" = ours (0 when in the range, else the lowest).
+const make = (cat, name, o) => Object.assign({ cat, name, type: "", lo: "", hi: "", rest: "", tryN: "", now: 0, how: "set", send: "1", then: "" }, o);
+let S;
+const START = () => ({ on: true, open: null, items: [
+  make("Brakes", "AXIS_LEFT_BRAKE_SET", { ours: "0 to 100 %" }), make("Engine", "COWLFLAP1_SET"),
+  make("Lights", "PANEL_LIGHTS_SET"), make("Other", "L:INI_HEADING_DIAL") ] });
+const CASES = [["Just added", s => { s.open = 1; }],
+  ["A button", s => { s.open = 2; Object.assign(s.items[2], { type: "button", tryN: "1" }); }],
+  ["An axis", s => { s.open = 1; Object.assign(s.items[1], { type: "axis", lo: "0", hi: "16383", tryN: "8000" }); }],
+  ["An end missing", s => { s.open = 1; Object.assign(s.items[1], { type: "axis", lo: "0" }); }],
+  ["While Off", s => { s.on = false; s.open = 2; Object.assign(s.items[2], { type: "button", tryN: "1" }); }],
+  ["One of ours", s => { s.open = 0; }]];
+let caseN = 0;
+const $ = id => document.getElementById(id), full = x => x !== "" && Number.isFinite(+x);
+const onAxis = i => i.type === "axis", onButton = i => !!i.type;   // an axis value works on a button too
+const ends = i => full(i.lo) && full(i.hi) && +i.lo < +i.hi;
+const ready = i => i.ours || i.type && (!onAxis(i) || ends(i));
+const rest = i => full(i.rest) ? +i.rest : onAxis(i) && ends(i) && (+i.lo > 0 || +i.hi < 0) ? +i.lo : 0;
+const mark = i => i.ours ? "" : !i.type ? "to set up" : !ready(i) ? "an end missing" : i.type;
+const num = (id, i, ph) => `<input type="number" id="${id}" value="${i[id]}" placeholder="${ph}" class="${(id === "lo" || id === "hi") && !ends(i) && (!full(i[id]) || full(i.lo) && full(i.hi)) ? "bad" : ""}">`;
+const endRows = i => `<span>Lowest</span>${num("lo", i, "")}<small>the axis at its low end</small><span>Highest</span>${num("hi", i, "")}<small>the axis at its high end</small>`;
+function settings(i) {
+  if (i.ours) return `<div class="set k">Measured by us: takes ${i.ours}. Nothing to set.</div>`;
+  let h = `<div class="set"><div class="k" style="margin-bottom:5px">What is it for?</div><span class="seg">${["button", "axis"].map(t => `<button data-type="${t}" class="${i.type === t ? "on" : ""}" aria-pressed="${i.type === t}">${t === "button" ? "A button" : "An axis"}</button>`).join("")}</span>`;
+  if (!i.type) return h + `</div>`;
+  h += onAxis(i) ? `<div class="f">${endRows(i)}<span>At rest</span>${num("rest", i, rest(i))}<small>sent when you switch off, change profile or lose the lever</small></div>`
+    : `<div class="k" style="margin-top:8px">Nothing to set here: each button has its own number.</div>`;
+  if (onAxis(i) && full(i.lo) && full(i.hi) && !ends(i)) h += `<div class="warn">The lowest must be under the highest.</div>`;
+  return h + `<div class="tryit ${S.on ? "" : "off"}"><span>Try it</span><input type="number" id="tryN" value="${i.tryN}" ${S.on ? "" : "disabled"}><button class="btn" id="sendit" ${S.on && full(i.tryN) ? "" : "disabled"}>Send</button>
+    <span class="k why">${S.on ? "watch the plane" : "Switch on with a flight loaded to try it"}</span></div></div>`;
+}
+const editor = i => `<div class="ed"><b>MSFS · ${i.name}</b><div class="l"><span class="seg">${[["set", "Set to"], ["hold", "Hold at"]].map(([k, w]) => `<button data-how="${k}" class="${i.how === k ? "on" : ""}">${w}</button>`).join("")}</span>
+    <input type="number" id="send" aria-label="Number to send" value="${i.send}"></div>${i.how === "hold" ? `<div class="l">Let go, then <input type="number" id="then" aria-label="Number when let go" value="${i.then}" placeholder="${rest(i)}"></div>` : ""}</div>`;
+function draw() {
+  const at = document.activeElement?.id;
+  $("cases").innerHTML = CASES.map(([n], k) => `<button class="btn ${k === caseN ? "on" : ""}" data-case="${k}">${n}</button>`).join("");
+  $("win").innerHTML = `<h2>MSFS controls</h2>` + S.items.map((i, k) => `<div class="cat">${i.cat}</div><div class="row ${S.open === k ? "cur" : ""}" data-row="${k}">${i.name}<span class="mk ${ready(i) ? "" : "todo"}">${mark(i)}</span></div>${S.open === k ? settings(i) : ""}`).join("");
+  const i = S.items[S.open], menu = f => S.items.filter(x => ready(x) && (x.ours || f(x))).map(x => x.name).join("<br>") || "nothing";
+  $("side").innerHTML = `<h3>Only for trying the sketch</h3><button class="btn ${S.on ? "on" : ""}" id="on">${S.on ? "On, a flight loaded" : "Off"}</button>
+    <h3>In the plane: ${i ? i.name : "nothing picked"}</h3><div class="now">${i ? i.now : ""}</div>
+    ${i && !i.ours && ready(i) ? `<h3>Then on a button, its action editor</h3>${editor(i)}` : ""}
+    <h3>"+ Add › MSFS" on a button offers</h3>${menu(onButton)}<h3>"+ Add › MSFS" on an axis offers</h3>${menu(onAxis)}`;
+  if (at && $(at)) $(at).focus();
+}
+function load(k) { caseN = k; S = START(); CASES[k][1](S); draw(); }
+document.addEventListener("click", e => {
+  const t = e.target.closest("button, .row"); if (!t) return; const d = t.dataset, i = S.items[S.open];
+  if (d.case) return load(+d.case);
+  if (d.row) S.open = S.open === +d.row ? null : +d.row; else if (d.type) i.type = d.type; else if (d.how) i.how = d.how;
+  else if (t.id === "on") S.on = !S.on; else if (t.id === "sendit") i.now = +i.tryN; else return;
+  draw();
+});
+// Drawn again on "change" (Enter or leaving the field), so typing is never cut; "Send" follows each key.
+document.addEventListener("input", e => { const i = S.items[S.open]; if (e.target.type === "number") { i[e.target.id] = e.target.value; if (e.target.id === "tryN") $("sendit").disabled = !full(i.tryN); } });
+document.addEventListener("change", e => { const i = S.items[S.open]; if (e.target.id !== "tryN") { if (down) late = true; else draw(); } });
+// A click that leaves a field: drawn after it, or the button under the mouse would be replaced before its click lands.
+let down = false, late = false;
+document.addEventListener("pointerdown", () => { down = true; }, true);
+document.addEventListener("pointerup", () => { down = false; if (late) { late = false; setTimeout(draw, 0); } }, true);
+load(0);
+</script>
+</body>
+</html>

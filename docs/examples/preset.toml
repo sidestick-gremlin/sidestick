@@ -1,0 +1,19 @@
+# An axis preset: a named axis setup, in its own file, in %APPDATA%\SideStick\profiles\presets\curves\.
+# Profiles use it by its `id` (a UUID, fixed for life: a rename changes only this file), on an axis action:
+# `preset = { id = "…", name = "Soft pitch" }`, the name beside it for a reader, with nothing else about the axis next
+# to it. A file with no `id` gets one the first time the app reads it; a link by name alone (`preset = "Soft pitch"`)
+# is found by name once and written with the ID at the next save. The preset is used as a whole: to change it for one profile only, copy it into that profile
+# (`sidestick preset copy "Soft pitch" <profile>`). Editing this file changes every axis using it
+# (`sidestick presets` lists them).
+#
+# Any axis setting of an action can go here (see profile.toml): range, deadzone, curve, invert, limit,
+# smoothing.
+format = 1
+
+[preset]
+id = "9b8c7d6e-5f4a-4b3c-8d2e-1f0a9b8c7d6e"
+name = "Soft pitch"
+deadzone = { center = 0.03 }
+curve = { low = { expo = 0.5 }, high = { expo = 0.3 } }
+smoothing = true
+smoothing_ms = 40

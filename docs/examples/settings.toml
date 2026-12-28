@@ -1,0 +1,91 @@
+# SideStick settings: %APPDATA%\SideStick\settings.toml (app-wide, every game). Everything here is optional:
+# a missing file, section or line means the default. A test reads this file.
+format = 1
+
+[notifications]
+# Sounds for red flags (a device dropping out or back, gone, another profile, a crash, vJoy failing), only while
+# the game is in front. Windows' own sounds: "Device Disconnect", "Device Connect", "Critical Stop",
+# "Notification" (change them in Windows' sound settings). `false` turns every sound off.
+sound = true
+
+[notifications.sounds]
+# One kind on or off. The kinds with a sound: device_offline, device_online, device_gone, stuck_in_mode,
+# profile_switched, helper_crashed, run_stopped (vJoy failing, a helper crashing twice), app_crashed (said by
+# the notifier), device_missing, device_to_confirm, hidden_by_hidhide, keys_blocked.
+profile_switched = true
+hidden_by_hidhide = true
+
+[gui]
+# The window's scale in percent (50 to 300): Ctrl + / Ctrl - in the window change it, and it's saved here.
+scale = 100
+# The tips already seen (the app adds them), so they aren't shown again. `[]` shows them all again.
+tips_seen = []
+# The last version whose opening words were read (the app writes it): none shows them at the next launch, the
+# disclaimer first; another version, what's new first.
+# last_version_seen = "0.4.0"
+# Switching on hides the window to the tray, by the clock (click its dot to open it again). Off for now.
+tray = false
+# The app starts in the tray, switched on (no window). Off for now. The doctor's Startup line sets it.
+start_in_tray = false
+# The app switches on as it starts, with the last used profile (Off by default). The doctor's Startup line sets it.
+start_on = false
+# Where the live output window was when it last closed (the app writes it; delete the line for the default).
+# live_window = { x = 100, y = 80, width = 460, height = 520 }
+# Hold inputs (every axis held where it is, to tune a zone or a curve by feel), in game and in the window, only
+# while On. A letter or digit is the key at that place on a QWERTY keyboard (A is Q on AZERTY). Needs Ctrl, Alt or Win.
+hold_key = "Ctrl+Shift+A"
+
+# How new actions start, per kind (vjoy_button, key, mouse, switch): "Set as default" in a new action's editor
+# writes it here. A kind not listed opens its editor when added. Delete a section to be asked again.
+# how: held, toggle, click_press, click_release, click_both (a switch: hard, temporary, toggle, parent)
+# presses: any, short, long
+[gui.new_actions.vjoy_button]
+how = "held"
+inverted = false
+presses = "any"
+
+[vjoy]
+# vJoy devices the pre-map leaves alone, by number: never made bigger, no device proposed on them, in any profile.
+# Ticked on the pre-map's vJoy cards.
+leave_alone = [1]
+
+[lights]
+# The brightness of the devices that can follow (a Loupedeck's screen and round buttons, a DualSense's lightbar), 1 to 10.
+# The app writes it: the sun in the title bar and the "Brightness" action move it.
+brightness = 10
+
+[times]
+# This PC's default times, in milliseconds: every action left at its default follows them, in any profile. One you set on an
+# action stays its own.
+# Buttons: a pulse, a short press's click and the gap before the next; when a press is long; a cycle's hold back to row 1.
+button_press_ms = 90
+long_press_ms = 300
+cycle_reset_ms = 600
+# Macros: a tap and the release after it, a wait, a repeat (from start to start).
+macro_tap_ms = 90
+macro_wait_ms = 200
+macro_repeat_ms = 500
+# LEDs and screens: a wait, one blink (on and off), how long a Loupedeck strip's part stays after a change.
+led_wait_ms = 1000
+slow_blink_ms = 1000
+fast_blink_ms = 400
+strip_ms = 1500
+# Axes: smoothing switched on; an output going from one mapping to the next.
+smoothing_ms = 150
+axis_handover_ms = 150
+# A "Step" held down: before it repeats (a "Brightness" too), then between two; between two levels of a "Brightness".
+step_pause_ms = 400
+step_every_ms = 100
+brightness_every_ms = 200
+# The start screen: how long it stays once its checks are done. 0: straight to home.
+start_screen_ms = 2100
+
+[doctor]
+# The app writes these. First run is over (the doctor no longer opens by itself at launch): delete the line to see
+# first run again.
+first_run_done = true
+# The checkup (the deep probes and baselines): "never", "later" (put off) or "done". Was `full_check`.
+checkup = "later"
+# The LED models already asked "help us add it?" (answered either way), by USB vendor and product ID: never asked
+# again on this PC. Delete one to be asked again.
+led_asked = ["044F:B687"]

@@ -1,0 +1,368 @@
+//! What a step needs that only depends on the profile, built once per profile, and the inputs as a step reads them: the
+//! devices' plus the merges' and zones' virtual inputs.
+
+use std::collections::BTreeMap;
+
+use super::{AxisKey, Evaluator, InputState, Outputs, SaturationSlot};
+use crate::axis::AxisRange;
+use crate::game::value::{Act, play};
+use crate::input::{HatValue, InputRef, InputValue};
+use crate::led::DeviceLed;
+use crate::macros::{Macro, Target};
+use crate::profile::{ActionKind, AxisTarget, Profile};
+
+impl Evaluator {
+    /// Once per profile: the neutral outputs, how each axis output rests, and one place per stack and per
+    /// action in the lists that keep their state.
+    pub(super) fn prepare(&mut self, profile: &Profile) {
+        let mut neutral = Outputs::default();
+        let mut one_sided_only: BTreeMap<_, bool> = BTreeMap::new();
+        self.first.clear();
+        let mut slots = 0;
+        for stack in &profile.stacks {
+            self.first.push(slots);
+            slots += stack.actions.len();
+        }
+        self.first.push(slots);
+        // The add-ons sent to or read without being in the profile (P22, as a device not in it): nothing goes to them,
+        // nothing comes from them. Worked out here, never per step.
+        self.addons_away = profile.addons_away().into_iter().collect();
+        self.merge_rests = (0..profile.merges.len())
+            .map(|i| profile.merge_rest(i))
+            .collect();
+        let saturates = profile.saturations().next().is_some();
+        self.rests.clear();
+        // Neutral for every target, so whatever nothing drives is released.
+        self.axis_key.clear();
+        for action in profile.stacks.iter().flat_map(|s| &s.actions) {
+            let key = match &action.kind {
+                // A game axis to an add-on away, or on a value that's a button's only, drives nothing.
+                ActionKind::Axis {
+                    target: AxisTarget::Game(g),
+                    ..
+                } if profile.axis_refused(g)
+                    || (self.addons_away).contains(&crate::input::DeviceId::game(&g.game)) =>
+                {
+                    None
+                }
+                ActionKind::Axis { target, .. } => Some(self.axis_key_of(profile, target)),
+                _ => None,
+            };
+            self.axis_key.push(key);
+            if saturates {
+                let rest = match &action.kind {
+                    ActionKind::Axis { setup, target } => {
+                        profile.rest_of(setup, action.part, target)
+                    }
+                    _ => Default::default(),
+                };
+                self.rests.push(rest);
+            }
+            match &action.kind {
+                // One that drives nothing (P22): no place, no rest.
+                ActionKind::Axis { .. } if key.is_none() => {}
+                ActionKind::Axis { setup, target } => {
+                    // A part of an axis (a split, T1) is one-sided: it rests at the low end (a vJoy axis; a game axis
+                    // rests where its add-on says).
+                    let one_sided = setup.range == AxisRange::OneSided || action.part.is_some();
+                    *one_sided_only
+                        .entry(self.axis_key_of(profile, target))
+                        .or_insert(true) &= one_sided;
+                }
+                ActionKind::Button { target, .. } => {
+                    neutral.buttons.insert(*target, false);
+                }
+                ActionKind::Hat { target } => {
+                    neutral.hats.insert(*target, HatValue::Centered);
+                }
+                ActionKind::Key { keys, .. } => {
+                    neutral.keys.insert(keys.clone(), false);
+                }
+                ActionKind::Mouse { button, .. } if !button.is_wheel() => {
+                    neutral.mouse.insert(*button, false);
+                }
+                ActionKind::Led { .. } => {
+                    for led in profile.list_leds(action.kind.led_targets()) {
+                        neutral.leds.insert(led, None);
+                    }
+                }
+                ActionKind::Switch(_)
+                | ActionKind::Zone(_)
+                | ActionKind::Mouse { .. }
+                | ActionKind::Game { .. }
+                | ActionKind::Macro { .. }
+                | ActionKind::Brightness { .. }
+                | ActionKind::Saturation(_)
+                | ActionKind::Screen(_)
+                | ActionKind::Cycle { .. } => {}
+            }
+        }
+        // The lights' LEDs (DESIGN.md "A condition's light").
+        for line in profile
+            .stacks
+            .iter()
+            .flat_map(crate::profile::Stack::lights)
+            .flatten()
+        {
+            for led in profile.list_leds(line.targets()) {
+                neutral.leds.insert(led, None);
+            }
+        }
+        // The LEDs the modes paint.
+        for m in &profile.mode_leds {
+            let Some((device, leds)) = profile.target_leds(&m.target) else {
+                continue;
+            };
+            for &led in leds {
+                neutral
+                    .leds
+                    .entry(DeviceLed { device, led })
+                    .or_insert(None);
+            }
+        }
+        // And everything a macro can press.
+        for target in profile.macros().flat_map(Macro::targets) {
+            match target {
+                Target::VJoy(b) => {
+                    neutral.buttons.entry(*b).or_insert(false);
+                }
+                Target::Key(k) => {
+                    neutral.keys.entry(k.clone()).or_insert(false);
+                }
+                Target::Mouse(m) if !m.is_wheel() => {
+                    neutral.mouse.entry(*m).or_insert(false);
+                }
+                Target::Mouse(_) | Target::Device(_) | Target::Game(..) => {}
+            }
+        }
+        self.prepare_screens(profile, &mut neutral);
+        // The saturations, on outputs that have a key by now: their stack's axis actions gave it.
+        self.saturations.clear();
+        if saturates {
+            for action in profile.stacks.iter().flat_map(|s| &s.actions) {
+                let slot = crate::saturation::Saturation::of(action).map(|s| SaturationSlot {
+                    key: Some(self.axis_key_of(profile, &s.target))
+                        .filter(|k| one_sided_only.contains_key(k)),
+                    held: None,
+                });
+                self.saturations.push(slot);
+            }
+        }
+        self.neutral = neutral;
+        self.one_sided_only = one_sided_only;
+        self.prepared += 1;
+        // The number zones' margins (and Z13's wrong unit): a load, a switch or an edit, never a step.
+        self.number_margins = (profile.stacks.iter())
+            .flat_map(|s| s.actions.iter().map(move |a| (s.input, a)))
+            .map(|(input, a)| match &a.kind {
+                ActionKind::Zone(zone) => profile.number_margin(input, zone),
+                _ => None,
+            })
+            .collect();
+        let stacks = profile.stacks.len();
+        self.was_active.clear();
+        self.was_active.resize(stacks, false);
+        self.trackers.clear();
+        self.trackers.resize_with(slots, || None);
+        self.pulses.clear();
+        self.pulses.resize_with(slots, || None);
+        self.smoothers.clear();
+        self.smoothers.resize_with(slots, || None);
+        self.led_shown.clear();
+        self.led_shown.resize_with(slots, || None);
+        self.prepare_cycles(profile, slots);
+        // The game commands: each once, an action pointing at its place (no name copied on a step).
+        // By the control it is: an old key and its event are one, sent and held once (the profile keeps what it says).
+        self.commands.clear();
+        self.command_places.clear();
+        let mut place = |command: &crate::game::command::GameCommand| {
+            if let Some(at) = super::place_of(&self.command_places, command) {
+                return at;
+            }
+            let one = profile.one_control(command);
+            let at = match self.commands.iter().position(|c| *c == one) {
+                Some(at) => at,
+                None => {
+                    self.commands.push(one);
+                    self.commands.len() - 1
+                }
+            };
+            self.command_places.push((command.clone(), at));
+            at
+        };
+        self.game_command = (profile.stacks.iter().flat_map(|s| &s.actions))
+            .map(|a| match &a.kind {
+                // To an add-on away: sends nothing (P22).
+                ActionKind::Game { command, .. }
+                    if self
+                        .addons_away
+                        .contains(&crate::input::DeviceId::game(&command.game)) =>
+                {
+                    None
+                }
+                ActionKind::Game { command, .. } => Some(place(command) as u32),
+                _ => None,
+            })
+            .collect();
+        // The commands macros and cycles send (each once too: a step finds its place by a look through this short list).
+        for target in profile.macros().flat_map(Macro::targets) {
+            if let Target::Game(command, _) = target
+                && !self
+                    .addons_away
+                    .contains(&crate::input::DeviceId::game(&command.game))
+            {
+                place(command);
+            }
+        }
+        self.command_held = (self.commands.iter())
+            .map(|c| profile.mark_of(c).is_held())
+            .collect();
+        self.command_value = (self.commands.iter())
+            .map(|c| profile.value_of(c).cloned())
+            .collect();
+        // What each game action plays, its number fitted; one that can't (a value with no number, a choice its add-on
+        // doesn't offer: [`Profile::value_problems`]) has no place, so it sends nothing.
+        self.game_act.clear();
+        for (slot, a) in (profile.stacks.iter().flat_map(|s| &s.actions)).enumerate() {
+            let mut plays = Act::default();
+            if let ActionKind::Game { act, .. } = &a.kind
+                && let Some(at) = self.game_command[slot]
+            {
+                match play(self.command_value[at as usize].as_ref(), *act) {
+                    Ok(act) => plays = act,
+                    Err(_) => self.game_command[slot] = None,
+                }
+            }
+            self.game_act.push(plays);
+        }
+        self.stepped.clear();
+        (self.stepped).resize_with(profile.stepped.len(), Default::default);
+        self.cycle_pressed.clear();
+        self.cycle_pressed.resize(slots, None);
+        let brightness: Vec<bool> = (profile.stacks.iter().flat_map(|s| &s.actions))
+            .map(|a| matches!(a.kind, ActionKind::Brightness { .. }))
+            .collect();
+        self.held_slots = (self.game_command.iter().enumerate())
+            .filter(|&(slot, c)| {
+                brightness[slot]
+                    || c.is_some_and(|c| self.command_held[c as usize])
+                    || (c.is_some()
+                        && matches!(self.game_act[slot], Act::Hold(_) | Act::Step { .. }))
+            })
+            .map(|(slot, _)| slot)
+            .collect();
+        self.held_since.clear();
+        self.held_since.resize(slots, 0);
+        self.step_next.clear();
+        self.step_next.resize(slots, None);
+        self.game_seen.clear();
+        self.game_seen.resize(slots, false);
+        self.game_was.clear();
+        self.game_was.resize(slots, None);
+        self.game_on.clear();
+        self.game_on.resize(slots, false);
+        // The LED actions' lines, per LED (DESIGN.md "The LED canvas", point 16): groups resolved here too.
+        let timed = |lines: &[crate::profile::LedLine]| -> Vec<crate::profile::LedLine> {
+            lines.iter().map(|l| l.timed(&self.times)).collect()
+        };
+        self.led_plans = (profile.stacks.iter().flat_map(|s| &s.actions))
+            .map(|a| match &a.kind {
+                ActionKind::Led { lines, off, .. } => Some(super::led_plan::LedPlan::new(
+                    profile,
+                    &timed(lines),
+                    &timed(off),
+                )),
+                _ => None,
+            })
+            .collect();
+        // The lights, per LED as the LED actions' lines.
+        let light_plan = |lines: &[crate::profile::LedLine]| {
+            (!lines.is_empty()).then(|| super::led_plan::LedPlan::plain(profile, &timed(lines)))
+        };
+        self.light_plans = (profile.stacks.iter().flat_map(|s| &s.actions))
+            .map(|a| light_plan(&a.when.light))
+            .collect();
+        self.stack_light_plans = (profile.stacks.iter())
+            .map(|s| light_plan(&s.when.light))
+            .collect();
+        self.lights.clear();
+        self.lights.resize_with(slots, Default::default);
+        self.stack_lights.clear();
+        self.stack_lights.resize_with(stacks, Default::default);
+        self.led_wake = None;
+        for list in [
+            &mut self.pressed,
+            &mut self.toggled,
+            &mut self.zone_in,
+            &mut self.led_was_on,
+        ] {
+            list.clear();
+            list.resize(slots, false);
+        }
+    }
+}
+
+/// The inputs as a step reads them: the devices' table, untouched, and the merges' and zones' virtual inputs
+/// on the side (no copy of the whole table per step).
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Inputs<'a> {
+    pub real: &'a InputState,
+    /// Only virtual inputs (merges, stepped axes, zones).
+    pub extra: &'a InputState,
+}
+
+impl<'a> Inputs<'a> {
+    pub fn get(self, input: &InputRef) -> Option<&'a InputValue> {
+        if input.device.is_virtual()
+            && let Some(v) = self.extra.get(input)
+        {
+            return Some(v);
+        }
+        self.real.get(input)
+    }
+
+    /// Every input, a virtual one in `extra` replacing the same one in `real`.
+    pub fn iter(self) -> impl Iterator<Item = (&'a InputRef, &'a InputValue)> {
+        let extra = self.extra;
+        self.real
+            .iter()
+            .filter(move |(k, _)| !(k.device.is_virtual() && extra.contains_key(k)))
+            .chain(extra.iter())
+    }
+}
+
+impl Evaluator {
+    /// An axis output's key: a game axis gets its place in [`Self::game_axes`] the first time any profile drives it, kept
+    /// for good (an axis an earlier profile drove eases to its rest).
+    pub(super) fn axis_key_of(&mut self, profile: &Profile, target: &AxisTarget) -> AxisKey {
+        match target {
+            AxisTarget::VJoy(a) => AxisKey::VJoy(*a),
+            AxisTarget::Game(g) => {
+                // By the add-on's key, whatever this profile calls it (a value's event).
+                let g = &profile.one_axis(g);
+                // One of the user's own rests where the user says, as set up now.
+                let own =
+                    (profile.axis_value(g).filter(|v| v.own.is_some())).map(|v| v.axis_rest());
+                if let Some(rest) = own {
+                    self.own_rests.insert(g.clone(), rest);
+                }
+                let at = match self.game_axes.iter().position(|x| x == g) {
+                    Some(at) => {
+                        if let Some(rest) = own {
+                            self.game_rests[at] = rest;
+                        }
+                        at
+                    }
+                    None => {
+                        self.game_axes.push(g.clone());
+                        let rest = own.or(self.declared_rests.get(g).copied()).unwrap_or(0.0);
+                        self.game_rests.push(rest);
+                        self.pair_game_axes();
+                        self.game_axes.len() - 1
+                    }
+                };
+                AxisKey::Game(at as u32)
+            }
+        }
+    }
+}

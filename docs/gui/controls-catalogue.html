@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick controls catalogue sketch</title>
+<!-- The controls catalogue ("Manage catalogue…"), validated; the book on the add-on's card added after, validated too.
+     IDEAS.md "The controls catalogue". Pieces from style.html: the floating panel (gray outline, over a shade), List row,
+     Menu, Segmented choice, Dialog, Buttons; new: "Select multiple" (a list's mode) and collapsible categories. The
+     stripes are theme::addon_stripes, here "added since this window opened". Names are the SDK's event names (facts);
+     the sim's own names are never written here. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #b4b2a9;
+          --faint: #888780; --line: #444441; --selected: #504f4b; --hint: #85b7eb; --addon: #e08a3c; --zone: #22b8cf;
+          --radius: 6px; --stripes: repeating-linear-gradient(135deg, transparent 0 5px, rgba(255,255,255,.055) 5px 7px); }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); font: 12.5px/1.6 system-ui, sans-serif; }
+  .page { max-width: 1000px; }
+  h1 { font-size: 18px; margin: 0 0 4px; font-weight: 600; }
+  .lede { color: var(--muted); margin: 0 0 12px; }
+  .cases { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  button { font: inherit; color: inherit; }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 12px 3px; background: var(--card);
+         color: var(--text); cursor: pointer; white-space: nowrap; }
+  .btn:hover:not(:disabled) { border-color: var(--text); }
+  .btn.sug { border-color: var(--muted); background: var(--pop); }
+  .btn.on { background: var(--selected); border-color: var(--muted); }
+  .btn:disabled { color: var(--faint); cursor: default; }
+  .sp { flex: 1; } .faint { color: var(--faint); } .muted { color: var(--muted); }
+  .gui { position: relative; min-width: 920px; border: 1px solid var(--line); border-radius: 10px; height: 640px; overflow: hidden; padding: 12px; }
+  .crumb { border-left: 3px solid #7062eb; padding: 3px 10px; margin-bottom: 10px; color: var(--muted); }
+  .stack { width: 330px; border: 1px solid var(--line); border-top: 2px solid #7062eb; border-radius: var(--radius);
+           background: var(--panel); padding: 8px 10px; }
+  .menu { position: absolute; background: var(--pop); border: .5px solid var(--muted); border-radius: var(--radius); padding: 4px 0; min-width: 150px; z-index: 2; }
+  .menu.tall { display: flex; flex-direction: column; } .menu.tall .in { max-height: 430px; overflow: auto; }
+  .mi { display: flex; align-items: center; gap: 8px; padding: 2px 12px 3px; cursor: pointer; white-space: nowrap; }
+  .mi:hover, .mi.open { background: var(--selected); }
+  .mi.dead { cursor: default; } .mi.dead:hover { background: none; }
+  .mh { color: var(--faint); font-size: 11px; padding: 6px 12px 0; }
+  .msep { border-top: 1px solid var(--line); margin: 5px 0; }
+  .shade { position: absolute; inset: 0; background: rgba(0,0,0,.55); z-index: 3; }
+  .win { position: absolute; z-index: 4; top: 22px; bottom: 22px; left: 50%; transform: translateX(-50%); display: flex;
+         background: var(--card); border: 1px solid var(--muted); border-radius: var(--radius); overflow: hidden; max-width: calc(100% - 24px); }
+  .side { width: 450px; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .side.pick { border-left: 1px solid var(--line); background: var(--panel); width: 430px; }
+  .top { padding: 12px 14px 8px; }
+  .top h4 { margin: 0 0 8px; font-size: 15px; font-weight: 600; display: flex; align-items: baseline; gap: 8px; }
+  .top h4 span { font-size: 11px; font-weight: 400; color: var(--faint); }
+  .rowb { display: flex; gap: 8px; align-items: center; }
+  input[type=text] { width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); font: inherit; padding: 2px 8px 3px; }
+  .pick input[type=text] { background: var(--bg); }
+  input[type=text]:focus { outline: none; border-color: var(--hint); }
+  .list { flex: 1; overflow: auto; padding: 0 8px 8px; min-height: 0; }
+  .foot { border-top: 1px solid var(--line); padding: 9px 14px; display: flex; gap: 8px; align-items: center; }
+  .cat { display: flex; align-items: center; gap: 7px; padding: 5px 6px 3px; cursor: pointer; font-weight: 600; margin-top: 3px; border-radius: var(--radius); }
+  .cat:hover { background: rgba(255,255,255,.055); }
+  .cat .n { color: var(--faint); font-weight: 400; font-size: 11px; }
+  .cat .chev { color: var(--faint); width: 10px; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 2px 8px 3px 20px; border-radius: var(--radius); cursor: pointer; min-height: 25px; }
+  .row:hover { background-color: rgba(255,255,255,.055); }
+  .row.new { background-image: var(--stripes); }
+  .row.sel, .row.cur { background-color: var(--selected); }
+  .row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .mk { color: var(--faint); font-size: 11px; margin-left: auto; white-space: nowrap; }
+  .row.have { cursor: default; color: var(--faint); }
+  .tools { margin-left: auto; visibility: hidden; display: flex; gap: 2px; }
+  .cat:hover .tools { visibility: visible; }
+  .ic { border: 0; background: none; padding: 0 4px; color: var(--muted); cursor: pointer; }
+  .ic:hover { color: var(--hint); }
+  .box { width: 14px; height: 14px; border: 1px solid var(--muted); border-radius: 3px; display: inline-grid; place-items: center; flex: none; font-size: 11px; line-height: 1; }
+  .box.on { background: var(--hint); border-color: var(--hint); color: var(--bg); font-weight: 700; }
+  .box.some { background: var(--selected); }
+  .set { margin: 2px 6px 6px 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 8px 10px; }
+  .set .k { color: var(--faint); margin-bottom: 4px; }
+  .seg { display: inline-flex; border: 1px solid var(--muted); border-radius: 4px; overflow: hidden; }
+  .seg button { border: 0; border-left: 1px solid var(--line); background: none; color: var(--muted); padding: 2px 11px 3px; cursor: pointer; }
+  .seg button:first-child { border-left: 0; } .seg button.on { background: var(--line); color: var(--text); }
+  .later { border: 1px dashed var(--line); border-radius: var(--radius); padding: 5px 9px; color: var(--faint); }
+  .dialog { position: absolute; z-index: 7; left: 50%; top: 150px; transform: translateX(-50%); width: 400px; background: var(--card); border: 1px solid var(--muted); border-radius: 10px; padding: 14px 16px; }
+  .dialog h4 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+  .dialog ul { margin: 6px 0 8px; padding-left: 18px; color: var(--muted); }
+  .shade.top2 { z-index: 6; }
+  .drop { position: relative; } .drop .menu { top: 28px; left: 0; z-index: 5; max-height: 330px; overflow: auto; }
+  svg { flex: none; }
+  .hc { position: relative; flex: none; width: 300px; height: 150px; background: var(--card); border: 1px solid var(--c); border-radius: var(--radius); padding: 14px 16px; overflow: hidden; }
+  .hc.addon { background-image: var(--stripes); }
+  .hc .nm2 { font-weight: 600; font-size: 16px; color: var(--c); }
+  .hc .corner { position: absolute; right: 12px; bottom: 10px; display: flex; gap: 8px; }
+  .ico { border: 0; background: none; padding: 0; line-height: 0; color: var(--faint); cursor: pointer; }
+  .ico:hover { color: var(--hint); }
+  .notes { color: var(--muted); padding-left: 18px; } .notes li { margin: 4px 0; } .notes b { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="page">
+<h1>The controls catalogue <span class="faint" style="font-size:12px;font-weight:400">validated</span></h1>
+<p class="lede">Everything works: pick a case or just use it. "Start over" brings our starting few back.</p>
+<div class="cases" id="cases"></div>
+<div style="overflow-x:auto"><div class="gui" id="gui"></div></div>
+<ul class="notes">
+  <li><b>The menu</b>: "+ Add › MSFS" opens on the categories only, each opening its controls: commands on a button, axis values on
+    an axis, a category with nothing for this input left out. "Manage catalogue…" last, always in sight: a long list scrolls above it. The same in a macro step's list and a cycle row's.</li>
+  <li><b>The book</b> on the add-on's card on home, where a device has its stethoscope: a click opens this same
+    window. Only on an add-on that takes controls (none on one that only reads its game).</li>
+  <li><b>Adding</b>: "Add a control…" opens the add-on's list beside yours and it stays open. A click adds, the control
+    lands in its category, which opens. One you have already is ticked. A name the list doesn't have is added from the
+    same search field.</li>
+  <li><b>The stripes</b>: added since the window opened. Gone at the next opening.</li>
+  <li><b>A click on a control</b> opens its settings under it: how a command acts; an axis value's range later, with value
+    commands (dashed here).</li>
+  <li><b>Select multiple</b>: boxes on the rows, a category's box takes all of it, then "Move to…" or "Remove".</li>
+  <li><b>Remove</b> asks only when a profile uses one of them, once for the whole selection. They keep working there: the
+    profile has its own copy.</li>
+  <li><b>Categories</b>: under the mouse, a pen (its label only) and a bin. Its controls go back to the category their
+    name gives them, or to "Other" when that's the one binned.</li>
+</ul>
+</div>
+<script>
+// [name, category by the rule, is an axis value, how it acts, used by]
+const START = [
+  ["GEAR_TOGGLE","Gear",0,"once",["A320 · Throttle, button 12"]], ["GEAR_UP","Gear",0,"once",[]], ["GEAR_DOWN","Gear",0,"once",[]],
+  ["FLAPS_INCR","Flaps",0,"once",["A320 · Throttle, button 20"]], ["FLAPS_DECR","Flaps",0,"once",["A320 · Throttle, button 21"]],
+  ["PARKING_BRAKES","Brakes",0,"once",["Cessna · Stick, button 4"]], ["LANDING_LIGHTS_TOGGLE","Lights",0,"once",[]],
+  ["TOGGLE_TAXI_LIGHTS","Lights",0,"once",[]], ["TOGGLE_NAV_LIGHTS","Lights",0,"once",[]], ["TOGGLE_BEACON_LIGHTS","Lights",0,"once",[]],
+  ["STROBES_TOGGLE","Lights",0,"once",[]], ["AP_MASTER","Autopilot",0,"once",[]],
+  ["ELEV_TRIM_UP","Trim",0,"repeat",["Cessna · Stick, hat up"]], ["ELEV_TRIM_DN","Trim",0,"repeat",["Cessna · Stick, hat down"]],
+  ["AXIS_THROTTLE_SET","Engine",1,"",["A320 · Throttle, axis Z"]], ["AXIS_FLAPS_SET","Flaps",1,"",[]], ["AXIS_SPOILER_SET","Spoilers",1,"",[]],
+];
+// The add-on's list, a sample: [the SDK's page, name, category by the rule, is an axis value]
+const SDK = [
+  ["Autopilot/Flight Assistance","AP_ALT_HOLD","Autopilot",0],["Autopilot/Flight Assistance","AP_APR_HOLD","Autopilot",0],["Autopilot/Flight Assistance","AP_HDG_HOLD","Autopilot",0],
+  ["Autopilot/Flight Assistance","AP_LOC_HOLD","Autopilot",0],["Autopilot/Flight Assistance","AP_MASTER","Autopilot",0],["Autopilot/Flight Assistance","AP_NAV1_HOLD","Autopilot",0],
+  ["Autopilot/Flight Assistance","AP_SPD_VAR_INC","Autopilot",0],["Autopilot/Flight Assistance","AP_SPD_VAR_DEC","Autopilot",0],["Autopilot/Flight Assistance","AP_VS_HOLD","Autopilot",0],["Autopilot/Flight Assistance","AP_VS_VAR_INC","Autopilot",0],["Autopilot/Flight Assistance","AP_VS_VAR_DEC","Autopilot",0],
+  ["Engine","AXIS_MIXTURE_SET","Engine",1],["Engine","AXIS_PROPELLER_SET","Engine",1],["Engine","AXIS_THROTTLE_SET","Engine",1],["Engine","AXIS_THROTTLE1_SET","Engine",1],["Engine","AXIS_THROTTLE2_SET","Engine",1],["Engine","ENGINE_AUTO_START","Engine",0],["Engine","ENGINE_AUTO_SHUTDOWN","Engine",0],["Engine","TOGGLE_STARTER1","Engine",0],["Engine","TOGGLE_STARTER2","Engine",0],
+  ["Flight Controls","AUTOBRAKE_HI_SET","Brakes",0],["Flight Controls","AUTOBRAKE_LO_SET","Brakes",0],["Flight Controls","AUTOBRAKE_MED_SET","Brakes",0],
+  ["Flight Controls","AXIS_FLAPS_SET","Flaps",1],["Flight Controls","AXIS_LEFT_BRAKE_SET","Brakes",1],["Flight Controls","AXIS_RIGHT_BRAKE_SET","Brakes",1],["Flight Controls","AXIS_SPOILER_SET","Spoilers",1],
+  ["Flight Controls","ELEV_TRIM_DN","Trim",0],["Flight Controls","ELEV_TRIM_UP","Trim",0],["Flight Controls","FLAPS_DECR","Flaps",0],["Flight Controls","FLAPS_INCR","Flaps",0],["Flight Controls","FLAPS_DOWN","Flaps",0],["Flight Controls","FLAPS_UP","Flaps",0],
+  ["Flight Controls","GEAR_TOGGLE","Gear",0],["Flight Controls","SPOILERS_ARM_TOGGLE","Spoilers",0],["Flight Controls","SPOILERS_TOGGLE","Spoilers",0],["Flight Controls","YAW_DAMPER_TOGGLE","Flight Controls",0],
+  ["Lights","LANDING_LIGHTS_TOGGLE","Lights",0],["Lights","PANEL_LIGHTS_TOGGLE","Lights",0],["Lights","STROBES_TOGGLE","Lights",0],["Lights","TOGGLE_CABIN_LIGHTS","Lights",0],["Lights","TOGGLE_LOGO_LIGHTS","Lights",0],["Lights","TOGGLE_WING_LIGHTS","Lights",0],
+  ["Radio Navigation","COM_STBY_RADIO_SWAP","Radios",0],["Radio Navigation","NAV1_RADIO_SWAP","Radios",0],["Radio Navigation","XPNDR_IDENT_ON","Radios",0],
+  ["Aircraft Misc.","ANTI_ICE_TOGGLE","Aircraft Misc.",0],["Aircraft Misc.","PITOT_HEAT_TOGGLE","Aircraft Misc.",0],["Aircraft Misc.","TOGGLE_AIRCRAFT_EXIT","Aircraft Misc.",0],
+];
+const ACTS = { once: "Once per press", held: "Held", repeat: "Repeated while held" };
+let S;
+const mk = ([name, rule, axis, act, used]) => ({ name, rule, cat: rule, axis: !!axis, act: act || "once", used: used || [], fresh: false });
+function reset() {
+  const items = START.map(mk);
+  S = { items, cats: [...new Set(items.map(i => i.cat))], closed: new Set(), view: "under", home: false, mcat: null, side: "button", picking: false, q: "", pq: "",
+        page: null, multi: false, sel: new Set(), open: null, moving: false, ask: null, naming: null, caseId: S ? S.caseId : "" };
+}
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const has = n => S.items.find(i => i.name === n);
+const icon = axis => axis
+  ? `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#22b8cf" stroke-width="1.7" stroke-linecap="round"><title>For an axis</title><path d="M2 13.5C8 13.5 8 2.5 14 2.5"/></svg>`
+  : `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#b4b2a9" stroke-width="1.5"><title>For a button</title><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.6" fill="#b4b2a9" stroke="none"/></svg>`;
+const words = s => s.toLowerCase().replace(/_/g, " ").split(/\s+/).filter(Boolean);
+const match = (name, q) => words(q).every(w => name.toLowerCase().replace(/_/g, " ").includes(w));
+const cats = () => [...S.cats].sort((a, b) => a === "Other" ? 1 : b === "Other" ? -1 : a.localeCompare(b));
+const inCat = c => S.items.filter(i => i.cat === c && match(i.name, S.q)).sort((a, b) => a.name.localeCompare(b.name));
+const ensure = c => { if (!S.cats.includes(c)) S.cats.push(c); };
+function add(name, rule, axis) {
+  if (has(name)) return;
+  const it = mk([name, rule, axis]); it.fresh = true;
+  S.items.push(it); ensure(rule); S.closed.delete(rule); S.q = "";
+  render(); const el = document.querySelector(`[data-row="${CSS.escape(name)}"]`); if (el) el.scrollIntoView({ block: "nearest" });
+}
+function openWindow() { S.items.forEach(i => i.fresh = false); Object.assign(S, { view: "window", picking: false, multi: false, sel: new Set(), open: null, q: "", pq: "", page: null, moving: false }); }
+
+const draw = (d, c) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${c || "currentColor"}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const BOOK = `<path d="M12 6.5C10.2 5 7.6 4.5 3.5 4.5v13.2c4.1 0 6.7 .6 8.5 2.1c1.8 -1.5 4.4 -2.1 8.5 -2.1V4.5c-4.1 0 -6.7 .5 -8.5 2z"/><path d="M12 6.5v13.3"/>`;
+const COG = `<path d="M10.3 4.3c.4 -1.8 3 -1.8 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5 -.9 3.3 .8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8 .4 1.8 3 0 3.4a1.7 1.7 0 0 0 -1 2.6c.9 1.5 -.9 3.3 -2.4 2.4a1.7 1.7 0 0 0 -2.6 1c-.4 1.8 -3 1.8 -3.4 0a1.7 1.7 0 0 0 -2.6 -1c-1.5 .9 -3.3 -.9 -2.4 -2.4a1.7 1.7 0 0 0 -1 -2.6c-1.8 -.4 -1.8 -3 0 -3.4a1.7 1.7 0 0 0 1 -2.6c-.9 -1.5 .9 -3.3 2.4 -2.4c1 .6 2.3 .1 2.6 -1.1z"/><circle cx="12" cy="12" r="3"/>`;
+const STE = `<path d="M6 4h-1a2 2 0 0 0 -2 2v3.5a5.5 5.5 0 0 0 11 0v-3.5a2 2 0 0 0 -2 -2h-1"/><path d="M8 15a6 6 0 1 0 12 0v-3"/><path d="M11 3v2"/><path d="M6 3v2"/><circle cx="20" cy="10" r="2"/>`;
+function homeView() {
+  const card = (c, cls, name, sub, st, counts, corner) => `<div class="hc ${cls}" style="--c:${c}"><div class="nm2">${name}</div><div class="muted" style="font-size:11.5px">${sub}</div>
+    <div style="margin-top:6px"><span style="color:#4cb05a">${st}</span> · used</div><div class="muted">${counts}</div><div class="corner">${corner}</div></div>`;
+  return `<div class="muted" style="margin-bottom:10px">Home</div><div class="rowb" style="gap:14px">`
+    + card("#e08a3c", "addon", "MSFS", "Add-on for MSFS 2020", "connected", "4 values · 3 states", `<button class="ico" id="book" data-do="manage" title="Your MSFS controls">${draw(BOOK)}</button><button class="ico" title="Its setup">${draw(COG)}</button>`)
+    + card("#7062eb", "", "VPC Throttle", "Virpil", "online", "8 axes · 60 buttons", `<button class="ico" title="Its health">${draw(STE, "#22c55e")}</button><button class="ico" title="Its setup">${draw(COG)}</button>`)
+    + `</div>`;
+}
+function menuView() {
+  const axis = S.side === "axis", first = axis ? ["vJoy axis", "Zone"] : ["vJoy button", "Key", "Mouse", "Mode switch", "LED", "Macro"];
+  const of = c => S.items.filter(i => i.cat === c && i.axis === axis).sort((a, b) => a.name.localeCompare(b.name));
+  const shown = cats().filter(c => of(c).length), open = shown.includes(S.mcat) ? S.mcat : null;
+  const list = shown.map(c => `<div class="mi${c === open ? " open" : ""}" data-mcat="${esc(c)}">${esc(c)}<span class="sp"></span><span class="faint">›</span></div>`).join("");
+  return `<div class="crumb">Actions · <b style="color:var(--text)">Throttle</b> · Default</div>
+   <div class="stack"><div class="rowb"><b>${axis ? "Axis Z" : "Button 12"}</b><span class="sp"></span>
+     <span class="seg"><button data-side="button" class="${axis ? "" : "on"}">a button</button><button data-side="axis" class="${axis ? "on" : ""}">an axis</button></span></div>
+     <div class="faint" style="margin:8px 0">Nothing yet</div><button class="btn on">+ Add</button></div>
+   <div class="menu" style="left:24px;top:150px">${first.map(f => `<div class="mi">${f}</div>`).join("")}<div class="msep"></div><div class="mi open">MSFS<span class="sp"></span><span class="faint">›</span></div></div>
+   <div class="menu tall" style="left:180px;top:100px;min-width:170px"><div class="in">${list}</div><div class="msep"></div><div class="mi" data-do="manage">Manage catalogue…</div></div>`
+   + (open ? `<div class="menu tall" style="left:356px;top:${100 + 28 * shown.indexOf(open)}px;min-width:200px"><div class="in">${of(open).map(i => `<div class="mi">${esc(i.name)}</div>`).join("")}</div></div>` : "");
+}
+function settings(i) {
+  if (i.axis) return `<div class="set"><div class="later">Its range and its positions: with value commands</div></div>`;
+  return `<div class="set"><div class="k">How it acts</div><span class="seg">${Object.entries(ACTS).map(([k, w]) => `<button data-act="${k}" class="${i.act === k ? "on" : ""}">${w}</button>`).join("")}</span></div>`;
+}
+const box = st => `<span class="box ${st}">${st === "on" ? "✓" : st === "some" ? "–" : ""}</span>`;
+function listView() {
+  let h = "";
+  cats().forEach(c => {
+    const l = inCat(c); if (S.q && !l.length) return;
+    const shut = S.closed.has(c) && !S.q, n = l.filter(i => S.sel.has(i.name)).length;
+    const naming = S.naming === c;
+    h += `<div class="cat" data-cat="${esc(c)}">${S.multi ? `<span data-catbox="${esc(c)}">${box(l.length && n === l.length ? "on" : n ? "some" : "")}</span>` : ""}<span class="chev">${shut ? "▸" : "▾"}</span>`
+      + (naming ? `<input type="text" id="rename" value="${esc(c)}" style="width:200px">` : `${esc(c)} <span class="n">${l.length}</span>`)
+      + (S.multi || naming ? "" : `<span class="tools"><button class="ic" title="Rename" data-ren="${esc(c)}">✎</button><button class="ic" title="Remove this category: its controls go back to their own" data-delcat="${esc(c)}">🗑</button></span>`) + `</div>`;
+    if (!shut) { if (!l.length) h += `<div class="row faint" style="cursor:default">Empty</div>`;
+      l.forEach(i => { const sel = S.multi && S.sel.has(i.name), cur = !S.multi && S.open === i.name;
+        h += `<div class="row${i.fresh ? " new" : ""}${sel ? " sel" : ""}${cur ? " cur" : ""}" data-row="${esc(i.name)}">${S.multi ? box(sel ? "on" : "") : ""}${icon(i.axis)}<span class="nm">${esc(i.name)}</span><span class="mk">${!i.axis && i.act !== "once" ? ACTS[i.act].toLowerCase() : ""}</span></div>`;
+        if (cur) h += settings(i); }); }
+  });
+  return h || `<div class="faint" style="padding:10px">Nothing by that name in your catalogue</div>`;
+}
+function pickView() {
+  const pages = [...new Set(SDK.map(s => s[0]))];
+  const row = ([, n, r, a]) => has(n) ? `<div class="row have" title="Already in your catalogue">${icon(a)}<span class="nm">${n}</span><span class="mk">✓</span></div>`
+    : `<div class="row" data-add="${n}">${icon(a)}<span class="nm">${n}</span><span class="mk">${S.pq ? esc(SDK.find(s => s[1] === n)[0]) : ""}</span></div>`;
+  let h = "";
+  if (S.pq.trim()) {
+    h = SDK.filter(s => match(s[1], S.pq)).map(row).join("");
+    const t = S.pq.trim().replace(/\s+/g, " ");
+    if (!SDK.some(s => s[1] === t.toUpperCase()) && !has(t)) h += `<div class="msep"></div><div class="row" data-typed="${esc(t)}">+ Add "${esc(t)}" as typed</div>`;
+  } else pages.forEach(p => { const l = SDK.filter(s => s[0] === p), o = S.page === p;
+    h += `<div class="cat" data-page="${esc(p)}"><span class="chev">${o ? "▾" : "▸"}</span>${esc(p)}</div>` + (o ? l.map(row).join("") : ""); });
+  return `<div class="side pick"><div class="top"><h4>Add a control <span>a click adds it</span></h4><input type="text" id="pq" placeholder="Search MSFS's controls, or type a name" value="${esc(S.pq)}"></div>
+    <div class="list" id="plist">${h}</div><div class="foot"><span class="faint">a sample of the 1,838 here</span><span class="sp"></span><button class="btn" data-do="pickclose">Close the list</button></div></div>`;
+}
+function windowView() {
+  const n = S.sel.size;
+  const tools = S.multi
+    ? `<span class="muted">${n} selected</span><span class="sp"></span><span class="drop"><button class="btn" data-do="move" ${n ? "" : "disabled"}>Move to… <span class="faint">⌄</span></button>${S.moving ? `<div class="menu">${cats().map(c => `<div class="mi" data-moveto="${esc(c)}">${esc(c)}</div>`).join("")}<div class="msep"></div><div class="mi" data-moveto="">New category…</div></div>` : ""}</span>
+       <button class="btn" data-do="remove" ${n ? "" : "disabled"}>🗑 Remove</button><button class="btn sug" data-do="multi">Done</button>`
+    : `<button class="btn${S.picking ? " on" : ""}" data-do="pick">Add a control…</button><button class="btn" data-do="newcat">New category</button><span class="sp"></span><button class="btn" data-do="multi">Select multiple</button>`;
+  return `<div class="shade"></div><div class="win"><div class="side"><div class="top"><h4>MSFS controls <span>${S.items.length} in your catalogue</span></h4>
+    <div class="rowb" style="margin-bottom:8px">${tools}</div><input type="text" id="q" placeholder="Search your catalogue" value="${esc(S.q)}"></div>
+    <div class="list" id="mine">${listView()}</div><div class="foot"><span class="sp"></span><button class="btn sug" data-do="close">Close</button></div></div>${S.picking ? pickView() : ""}</div>`;
+}
+function askView() {
+  const sel = S.items.filter(i => S.sel.has(i.name)), used = sel.filter(i => i.used.length);
+  return `<div class="shade top2"></div><div class="dialog"><h4>Remove ${sel.length === 1 ? "this control" : `these ${sel.length} controls`}?</h4>
+   <div class="muted">${used.length} of them ${used.length === 1 ? "is" : "are"} in use:</div><ul>${used.map(i => `<li><span style="color:var(--text)">${i.name}</span>: ${i.used.map(esc).join(", ")}</li>`).join("")}</ul>
+   <div class="muted" style="margin-bottom:12px">They keep working there. They only leave your catalogue.</div>
+   <div class="rowb"><span class="sp"></span><button class="btn" data-do="remyes">Remove</button><button class="btn sug" data-do="remno">Cancel</button></div></div>`;
+}
+const CASES = [["card","The add-on's card"],["button","The menu on a button"],["axis","The menu on an axis"],["window","The catalogue"],["adding","Three added in a row"],["again","Opened again"],["settings","A control's settings"],["multi","Select multiple"],["bin","Remove, some in use"]];
+function load(id) {
+  reset(); S.caseId = id;
+  const added = () => [["AP_ALT_HOLD","Autopilot",0],["AP_HDG_HOLD","Autopilot",0],["AUTOBRAKE_LO_SET","Brakes",0]].forEach(([n, r, a]) => { const i = mk([n, r, a]); i.fresh = true; S.items.push(i); });
+  if (id === "card") S.home = true;
+  else if (id === "button" || id === "axis") { S.side = id; S.mcat = id === "axis" ? "Flaps" : "Lights"; }
+  else openWindow();
+  if (id === "adding") { added(); S.picking = true; S.page = "Autopilot/Flight Assistance"; }
+  if (id === "again") { added(); openWindow(); }
+  if (id === "settings") S.open = "ELEV_TRIM_UP";
+  if (id === "multi") { S.multi = true; S.sel = new Set(["LANDING_LIGHTS_TOGGLE","STROBES_TOGGLE"]); S.moving = true; }
+  if (id === "bin") { S.multi = true; S.sel = new Set(["GEAR_TOGGLE","GEAR_UP","GEAR_DOWN","FLAPS_INCR"]); S.ask = true; }
+  render();
+}
+function newCat() { let n = "New category", k = 2; while (S.cats.includes(n)) n = `New category ${k++}`; S.cats.push(n); S.naming = n; return n; }
+function remove() { S.items = S.items.filter(i => !S.sel.has(i.name)); S.sel.clear(); S.ask = null; }
+function rename(from, to) { to = to.trim(); S.naming = null; if (!to || to === from || S.cats.includes(to)) return render();
+  S.cats[S.cats.indexOf(from)] = to; S.items.forEach(i => { if (i.cat === from) i.cat = to; if (i.rule === from) i.rule = to; }); render(); }
+const DO = {
+  manage: openWindow, close() { S.view = "under"; }, pick() { S.picking = !S.picking; }, pickclose() { S.picking = false; },
+  newcat() { S.q = ""; newCat(); }, multi() { S.multi = !S.multi; S.sel.clear(); S.moving = false; S.open = null; if (S.multi) S.picking = false; },
+  move() { S.moving = !S.moving; }, remove() { S.moving = false; if (S.items.some(i => S.sel.has(i.name) && i.used.length)) S.ask = true; else remove(); }, remyes: remove, remno() { S.ask = null; },
+};
+function render() {
+  const keep = ["mine", "plist"].map(i => $(i) ? $(i).scrollTop : 0);
+  $("cases").innerHTML = CASES.map(([i, w]) => `<button class="btn${S.caseId === i ? " on" : ""}" data-case="${i}">${w}</button>`).join("") + `<button class="btn" data-case="window">Start over</button>`;
+  $("gui").innerHTML = (S.home ? homeView() : menuView()) + (S.view === "window" ? windowView() : "") + (S.ask ? askView() : "");
+  ["mine", "plist"].forEach((i, k) => { if ($(i)) $(i).scrollTop = keep[k]; });
+  const r = $("rename"); if (r) { r.focus(); r.select(); r.scrollIntoView({ block: "nearest" }); r.onclick = e => e.stopPropagation();
+    const from = S.naming; r.onkeydown = e => { if (e.key === "Enter") r.blur(); if (e.key === "Escape") { r.value = from; r.blur(); } }; r.onblur = () => { setTimeout(() => { if (S.naming === from) rename(from, r.value); }, 180); }; }
+  ["q", "pq"].forEach(i => { if ($(i)) $(i).oninput = e => { S[i] = e.target.value; const p = e.target.selectionStart; render(); $(i).focus(); $(i).setSelectionRange(p, p); }; });
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-case],[data-mcat],[data-side],[data-do],[data-catbox],[data-ren],[data-delcat],[data-cat],[data-act],[data-row],[data-add],[data-typed],[data-page],[data-moveto]");
+  if (!t || t.disabled) return; const d = t.dataset;
+  if ("case" in d) return load(d.case);
+  if ("mcat" in d) S.mcat = S.mcat === d.mcat ? null : d.mcat;
+  else if ("side" in d) S.side = d.side;
+  else if ("do" in d) DO[d.do]();
+  else if ("catbox" in d) { const l = inCat(d.catbox), all = l.every(i => S.sel.has(i.name)); l.forEach(i => all ? S.sel.delete(i.name) : S.sel.add(i.name)); }
+  else if ("ren" in d) S.naming = d.ren;
+  else if ("delcat" in d) { S.cats = S.cats.filter(c => c !== d.delcat); S.items.forEach(i => { if (i.cat === d.delcat) { i.cat = i.rule === d.delcat ? "Other" : i.rule; ensure(i.cat); } }); }
+  else if ("cat" in d) S.closed.has(d.cat) ? S.closed.delete(d.cat) : S.closed.add(d.cat);
+  else if ("act" in d) has(S.open).act = d.act;
+  else if ("row" in d) { if (S.multi) S.sel.has(d.row) ? S.sel.delete(d.row) : S.sel.add(d.row); else S.open = S.open === d.row ? null : d.row; }
+  else if ("add" in d) { const s = SDK.find(x => x[1] === d.add); return add(s[1], s[2], s[3]); }
+  else if ("typed" in d) return add(d.typed, "Other", 0);
+  else if ("page" in d) S.page = S.page === d.page ? null : d.page;
+  else if ("moveto" in d) { const c = d.moveto || newCat(); S.items.forEach(i => { if (S.sel.has(i.name)) i.cat = c; }); S.closed.delete(c); S.sel.clear(); S.moving = false; }
+  render();
+});
+load("window");
+</script>
+</body>
+</html>

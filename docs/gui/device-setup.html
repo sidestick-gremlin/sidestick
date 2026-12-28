@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick device setup sketch</title>
+<!-- Validated: the general idea holds; the zoomed strip must be made clear
+     for the user and the look may get prettier, tuned in the build. One device's setup (DESIGN.md "The doctor" point 9, step 4):
+     the axes section (intro slides, the four capture moves, the device's axes view) then the LEDs section (the LED
+     canvas trimmed, only hinted here). Fake device: LEFT VPC Stick MT-50CM3, six axes chosen to show every finding:
+     X an off-center band, Y a jump (a vendor deadzone), Rz noise, Slider one-sided, the mini-stick's two axes not
+     moved during the capture ("not measured"). The capture runs on fake data; the findings' colors are a proposal
+     (apart from the levels: the warning sign is the yellow level). Same style block as health-report.html. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+  :root { --bg: #1f1e1c; --panel: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #888780; --sub: #b4b2a9;
+          --line: #444441; --red: #ff2d2d; --orange: #ff9500; --yellow: #f5d90a; --green: #22c55e; --blue: #2f8bff;
+          --sky: #5ec8f2; --left: #7f77dd;
+          /* the findings' own colors, apart from the levels (proposal) */
+          --f-band: #9fd8c8; --f-jump: #c77dff; --f-noise: #ff8fb1; --f-short: #8aa1ff; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.6 system-ui, sans-serif; }
+  .gui { position: relative; background: var(--panel); border-radius: 12px; padding: 16px 18px; max-width: 980px; min-height: 620px;
+         display: flex; flex-direction: column; }
+  .note { color: var(--muted); margin: 0 0 10px; max-width: 980px; }
+  .btn { border: 0.5px solid var(--sub); border-radius: 6px; padding: 3px 12px; background: var(--panel); color: var(--text);
+         white-space: nowrap; cursor: pointer; font: inherit; }
+  .btn.quiet { border-color: var(--line); color: var(--sub); }
+  .btn.main { border-color: var(--green); color: var(--green); }
+  .btn.hint { border-color: var(--sky); color: var(--sky); }
+  .btn:disabled { opacity: 0.35; cursor: default; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .muted { color: var(--muted); } .sub { color: var(--sub); }
+
+  /* the whole setup's title (no location bar inside the sections) */
+  .title { display: flex; align-items: baseline; gap: 12px; }
+  .title b { font-size: 17px; color: var(--left); font-weight: 600; }
+  .steps { display: flex; gap: 4px; margin-left: auto; }
+  .steps span { padding: 2px 12px; border-radius: 12px; color: var(--muted); border: 0.5px solid var(--line); }
+  .steps span.on { color: var(--text); border-color: var(--sub); }
+  .steps span.done { color: var(--green); border-color: var(--line); }
+  .body { flex: 1; margin-top: 18px; }
+  .foot { display: flex; gap: 8px; align-items: center; border-top: 0.5px solid var(--line); padding-top: 10px; margin-top: 14px; }
+  .foot .right { margin-left: auto; display: flex; gap: 8px; }
+
+  /* slides */
+  .slide { max-width: 560px; margin: 30px auto 0; text-align: center; }
+  .slide .ic { font-size: 40px; color: var(--sub); }
+  .slide h2 { font-size: 18px; font-weight: 600; margin: 10px 0; }
+  .slide p { color: var(--sub); margin: 0 0 10px; }
+  .slide .tipbox { text-align: left; border: 0.5px solid var(--sky); border-radius: 8px; padding: 10px 14px; color: var(--text); margin-top: 16px; }
+  .dots { display: flex; gap: 6px; justify-content: center; margin-top: 24px; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+  .dots i.on { background: var(--sub); }
+
+  /* capture */
+  .moves { display: flex; gap: 6px; margin-bottom: 14px; }
+  .moves div { flex: 1; border-top: 3px solid var(--line); padding-top: 6px; color: var(--muted); font-size: 12px; }
+  .moves div.on { border-color: var(--sky); color: var(--text); }
+  .moves div.done { border-color: var(--green); color: var(--sub); }
+  .say { font-size: 16px; margin: 4px 0 2px; } .say + .sub { margin-bottom: 14px; }
+  .clock { font-variant-numeric: tabular-nums; color: var(--sky); }
+  .axes { display: grid; grid-template-columns: 90px 1fr 120px; gap: 8px 14px; align-items: center; }
+  .axes .n { color: var(--sub); }
+  .track { position: relative; height: 16px; border-radius: 4px; background: #232321; border: 0.5px solid var(--line); }
+  .track .seen { position: absolute; top: 0; bottom: 0; background: rgba(255,255,255,0.10); border-radius: 3px; }
+  .track .dot { position: absolute; top: -3px; width: 3px; height: 22px; background: var(--text); border-radius: 2px; transform: translateX(-1px); }
+  .track .mid { position: absolute; top: 0; bottom: 0; left: 50%; border-left: 0.5px dashed var(--line); }
+  .state { font-size: 12px; color: var(--muted); } .state.ok { color: var(--green); }
+
+  /* the device's axes view */
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--sub); font-size: 12px; margin-bottom: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 14px; height: 10px; border-radius: 2px; display: inline-block; }
+  .ax { border: 0.5px solid var(--line); border-radius: 6px; background: var(--pop); margin-bottom: 8px; }
+  .ax .h { display: grid; grid-template-columns: 22px 80px 1fr 150px; gap: 10px; align-items: center; padding: 8px 10px; cursor: pointer; }
+  .ax .h .nm { font-weight: 600; }
+  .ax .b { display: none; padding: 0 10px 10px 42px; color: var(--sub); }
+  .ax.open .b { display: block; }
+  .ax .kind { font-size: 12px; color: var(--muted); text-align: right; }
+  .range { position: relative; height: 22px; border-radius: 4px; background: #232321; border: 0.5px solid var(--line); }
+  .range .reach { position: absolute; top: 0; bottom: 0; background: rgba(255,255,255,0.08); }
+  .range .band { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--f-band) 35%, transparent);
+                 border-left: 2px solid var(--f-band); border-right: 2px solid var(--f-band); }
+  .range .band .hd { position: absolute; top: -4px; bottom: -4px; width: 10px; cursor: ew-resize; }
+  .range .band .hd.l { left: -6px; } .range .band .hd.r { right: -6px; }
+  .range .jump { position: absolute; top: 0; bottom: 0;
+                 background: repeating-linear-gradient(45deg, var(--f-jump) 0 3px, transparent 3px 7px); opacity: 0.85; }
+  .range .noise { position: absolute; top: 2px; bottom: 2px; border-radius: 3px;
+                  background: repeating-linear-gradient(90deg, var(--f-noise) 0 1px, transparent 1px 4px); opacity: 0.9; }
+  .range .short { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(-45deg, var(--f-short) 0 2px, transparent 2px 6px); opacity: 0.55; }
+  .range .mid { position: absolute; top: 0; bottom: 0; left: 50%; border-left: 0.5px dashed var(--muted); }
+  .range .lbl { position: absolute; top: 24px; font-size: 11px; color: var(--muted); transform: translateX(-50%); white-space: nowrap; }
+  .tick { color: var(--green); font-size: 16px; } .warnsign { color: var(--yellow); font-size: 16px; }
+  .finding { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 0; }
+  .finding .sw { margin-top: 5px; flex: none; }
+  .finding .t { color: var(--text); }
+  .finding .acts { margin-left: auto; display: flex; gap: 6px; flex: none; }
+  .chip { font-size: 12px; padding: 1px 10px; }
+  .chip.applied { border-color: var(--green); color: var(--green); }
+  .seg { display: inline-flex; border: 0.5px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg span { padding: 1px 10px; font-size: 12px; cursor: pointer; color: var(--muted); }
+  .seg span.on { background: rgba(255,255,255,0.09); color: var(--text); }
+  .graph { margin-top: 10px; }
+  .why { font-size: 12px; color: var(--muted); }
+  .summary { margin: 0 0 12px; color: var(--sub); }
+
+  /* LEDs, the canvas trimmed (only hinted) */
+  .ledhead { display: flex; gap: 8px; margin-bottom: 10px; }
+  .ledwrap { display: grid; grid-template-columns: 1fr 210px; gap: 12px; }
+  .canvas { position: relative; height: 330px; border: 0.5px solid var(--line); border-radius: 6px;
+            background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 18px 18px; }
+  .led { position: absolute; width: 30px; height: 30px; border-radius: 7px; border: 1px solid var(--sub); background: #2f2f2d; }
+  .side { border: 0.5px solid var(--line); border-radius: 6px; padding: 10px; background: var(--pop); }
+  .side .k { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .tray { margin-top: 8px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<p class="note">Sketch: one device's setup, opened from its card's "···" › Setup (or from the doctor's "Need setup" card). Click through with Next; the capture runs on fake data. In the axes view, click an axis to open it, drag its rest zone's edges in the zoomed strip.</p>
+<div class="gui">
+  <div class="title"><b>LEFT VPC Stick MT-50CM3</b><span class="muted">Setup</span>
+    <div class="steps"><span id="st-axes" class="on">Axes</span><span id="st-leds">LEDs</span></div></div>
+  <div class="body" id="body"></div>
+  <div class="foot" id="foot"></div>
+</div>
+
+<script>
+const AX = [
+  { n: 'X',      kind: 'centered', rest: [48.5, 51.0], noise: 0.3 },
+  { n: 'Y',      kind: 'centered', rest: [49.6, 50.4], noise: 0.2, jump: [46.0, 54.0] },
+  { n: 'Rz',     kind: 'centered', rest: [49.0, 51.0], noise: 2.4, noisy: true },
+  { n: 'Slider', kind: 'one-sided', rest: [0, 0.4], noise: 0.2, ends: [0, 97] },
+  { n: 'Mini X', kind: 'centered', missing: true },
+  { n: 'Mini Y', kind: 'centered', missing: true },
+];
+const SLIDES = [
+  { ic: 'ti-adjustments', h: 'Let\'s set up your stick', p: ['We\'ll measure each axis once: where it rests, how far it really goes and how steady it is.', 'It takes about a minute. It belongs to this device, so every profile gets it.'] },
+  { ic: 'ti-hand-move', h: 'Four short moves', p: ['1. Hands off. 2. Every axis to its limits. 3. Let the stick go from each side. 4. Small slow moves around the center.', 'Then you\'ll see what we found and what we suggest. You choose what to apply.'] },
+  { ic: 'ti-tool', h: 'Your vendor\'s app does less, we do the rest', p: ['A deadzone or a curve set in the vendor\'s app hides part of the stick\'s travel from us, and we can\'t get it back.'], tip: 'We recommend: deadzones at 0 and curves linear in the vendor\'s app. Keep it for firmware updates.' },
+];
+const MOVES = [
+  { t: 'Hands off', say: 'Let go of the stick and don\'t touch it.', sub: 'We measure where each axis rests and how steady it is.', secs: 3 },
+  { t: 'To the limits', say: 'Move every axis to its limits, all the way, a few times.', sub: 'Each bar fills as its ends are reached. The twist, the slider and the mini-stick too.', secs: 0 },
+  { t: 'Let go from each side', say: 'Push the stick to one side and let it go, three times on each side.', sub: 'Only the axes that rest in the middle. Where it settles from each side makes its rest zone.', secs: 0 },
+  { t: 'Around the center', say: 'Make small slow moves around the center.', sub: 'A few seconds, so we can spot a jump near the center.', secs: 5 },
+];
+let view = { sec: 'axes', page: 'slide', i: 0 };
+let timer = null, anim = null;
+const $ = id => document.getElementById(id);
+const pct = v => v.toFixed(1).replace('.0', '') + ' %';
+
+function foot(back, next, extra) {
+  $('foot').innerHTML = `<button class="btn quiet" id="close">Close</button>${extra || ''}<div class="right">
+    ${back ? '<button class="btn quiet" id="back">Back</button>' : ''}<button class="btn main" id="next" ${next.dis ? 'disabled' : ''}>${next.t}</button></div>`;
+  $('close').onclick = () => alert('Closes the setup. What was applied stays; the card shows what\'s left (yellow).');
+  if (back) $('back').onclick = back;
+  $('next').onclick = next.f;
+}
+function stop() { clearInterval(timer); cancelAnimationFrame(anim); timer = anim = null; }
+function steps() { $('st-axes').className = view.sec === 'axes' ? 'on' : 'done'; $('st-leds').className = view.sec === 'leds' ? 'on' : ''; }
+
+/* --- slides --- */
+function slide() {
+  const s = SLIDES[view.i];
+  $('body').innerHTML = `<div class="slide"><i class="ti ${s.ic} ic"></i><h2>${s.h}</h2>${s.p.map(x => `<p>${x}</p>`).join('')}
+    ${s.tip ? `<div class="tipbox">${s.tip}</div>` : ''}<div class="dots">${SLIDES.map((_, k) => `<i class="${k === view.i ? 'on' : ''}"></i>`).join('')}</div></div>`;
+  foot(view.i ? () => { view.i--; slide(); } : null,
+       { t: view.i < SLIDES.length - 1 ? 'Next' : 'Start', f: () => { if (view.i < SLIDES.length - 1) { view.i++; slide(); } else { view.page = 'cap'; view.i = 0; capture(); } } },
+       '<button class="btn quiet" id="skip">Skip the axes</button>');
+  $('skip').onclick = () => { view.sec = 'leds'; leds(); };
+}
+
+/* --- capture, fake data --- */
+let seen;
+function capture() {
+  stop(); steps();
+  const m = MOVES[view.i];
+  if (view.i === 0) seen = AX.map(a => ({ lo: 50, hi: 50, l: 0, r: 0 }));
+  const rows = AX.filter(a => view.i !== 2 || (a.kind === 'centered' && !a.missing) );
+  $('body').innerHTML = `<div class="moves">${MOVES.map((x, k) => `<div class="${k < view.i ? 'done' : k === view.i ? 'on' : ''}">${k + 1}. ${x.t}</div>`).join('')}</div>
+    <div class="say">${m.say} ${m.secs ? `<span class="clock" id="clock">${m.secs}</span>` : ''}</div><div class="sub">${m.sub}</div>
+    <div class="axes">${rows.map(a => { const k = AX.indexOf(a); return `<div class="n">${a.n}</div>
+      <div class="track"><div class="mid"></div><div class="seen" id="s${k}"></div><div class="dot" id="d${k}"></div></div>
+      <div class="state" id="t${k}"></div>`; }).join('')}</div>`;
+  let left = m.secs, t0 = performance.now(), ready = m.secs === 0 ? false : false;
+  const nextBtn = { t: view.i < 3 ? 'Next' : 'See the results', dis: true, f: () => { stop(); if (view.i < 3) { view.i++; capture(); } else { view.page = 'res'; results(); } } };
+  foot(null, nextBtn, '<button class="btn quiet" id="stop">Stop</button>');
+  $('stop').onclick = () => { stop(); view.page = 'res'; view.stopped = view.i; results(); };
+  if (m.secs) timer = setInterval(() => { left--; $('clock').textContent = left; if (left <= 0) { clearInterval(timer); $('clock').textContent = '✓'; $('next').disabled = false; } }, 1000);
+  const frame = now => {
+    const t = (now - t0) / 1000; let all = true;
+    rows.forEach(a => {
+      const k = AX.indexOf(a), s = seen[k]; let v;
+      const rest = a.missing ? 50 : (a.kind === 'one-sided' ? 0.2 : (a.rest[0] + a.rest[1]) / 2);
+      const jit = a.missing ? 0.1 : a.noise * (Math.random() - 0.5) * 2;
+      if (view.i === 0) v = rest + jit;
+      else if (view.i === 1) {
+        if (a.missing) v = 50 + jit;
+        else { const top = a.ends ? a.ends[1] : 100, amp = Math.min(1, t / 3.5); v = a.kind === 'one-sided' ? top * amp * (0.5 + 0.5 * Math.sin(t * 2.2 + k)) : 50 + 50 * amp * Math.sin(t * 2.4 + k); v = Math.max(0, Math.min(top, v)); }
+        s.lo = Math.min(s.lo, v); s.hi = Math.max(s.hi, v);
+        const done = a.missing ? false : (s.lo < 1 && s.hi > (a.ends ? a.ends[1] - 1 : 99)) || (a.kind === 'one-sided' && s.hi > 96);
+        $('t' + k).textContent = a.missing ? 'not moved yet' : done ? '✓ ends reached' : 'move it…'; $('t' + k).className = 'state' + (done ? ' ok' : '');
+        if (!a.missing && !done) all = false;
+      } else if (view.i === 2) {
+        const c = Math.floor(t / 1.1), side = c % 2, ph = (t % 1.1) / 1.1;
+        const target = side ? a.rest[1] : a.rest[0], from = side ? 85 : 15;
+        v = ph < 0.25 ? from : target + (from - target) * Math.exp(-(ph - 0.25) * 9) + jit;
+        s.l = Math.min(3, Math.ceil(c / 2)); s.r = Math.min(3, Math.floor(c / 2)); /* a let-go counts once it settled */
+        const done = s.l >= 3 && s.r >= 3;
+        $('t' + k).textContent = `left ${s.l}/3 · right ${s.r}/3`; $('t' + k).className = 'state' + (done ? ' ok' : '');
+        if (!done) all = false;
+      } else {
+        v = a.missing ? 50 + jit : 50 + 9 * Math.sin(t * 1.3 + k) + jit;
+        if (a.kind === 'one-sided' && !a.missing) v = rest + jit;
+        if (a.jump && Math.abs(v - 50) < 4) v = v < 50 ? 50 - 0.1 : 50 + 0.1;
+      }
+      $('d' + k).style.left = v + '%';
+      if (view.i === 1) { const e = $('s' + k); e.style.left = s.lo + '%'; e.style.width = (s.hi - s.lo) + '%'; }
+    });
+    if (view.i === 1 || view.i === 2) $('next').disabled = !all;
+    anim = requestAnimationFrame(frame);
+  };
+  anim = requestAnimationFrame(frame);
+}
+
+/* --- the device's axes view --- */
+const st = AX.map(a => ({ kind: a.kind, band: a.rest ? suggestedBand(a) : null, applied: {}, skip: false }));
+function suggestedBand(a) {
+  if (a.kind === 'one-sided') return [0, Math.min(2, a.rest[1] + a.noise + 0.5)];
+  const w = a.rest[1] - a.rest[0], lo = a.rest[0] - a.noise, hi = a.rest[1] + a.noise, m = (hi - lo) / 4;
+  return [+(lo - m).toFixed(1), +(hi + m).toFixed(1)];
+}
+function measured(k) { const a = AX[k]; if (a.missing) return false; return view.stopped === undefined || view.stopped >= 3 || (view.stopped >= 2 && a.kind !== 'centered'); }
+function axisDone(k) { return st[k].skip || (measured(k) && Object.keys(findings(k)).every(f => st[k].applied[f] !== undefined)); }
+function findings(k) {
+  const a = AX[k], f = {};
+  if (!measured(k)) return f;
+  f.band = a.kind === 'one-sided'
+    ? `Rests at its low end. Rest zone ${pct(st[k].band[0])} to ${pct(st[k].band[1])}, read as 0 %.`
+    : `Rests between ${pct(a.rest[0])} and ${pct(a.rest[1])}${a.rest[0] + a.rest[1] !== 100 ? ', a bit off center' : ''}. Suggested rest zone: ${pct(st[k].band[0])} to ${pct(st[k].band[1])}, its middle read as the true center, each side scaled on its own.`;
+  if (a.jump) f.jump = `Jumps from ${pct(a.jump[0])} to ${pct(a.jump[1])}: a deadzone set in the vendor's app. We can close the gap (the first value after the jump becomes 0 %, a straight line to the end) but the travel inside it is lost. We recommend setting it to 0 in the vendor's app.`;
+  if (a.noisy) f.noise = `Noisy: it shakes by ±${a.noise} % at rest, ten times more than your other axes. It may not behave as you expect. Suggested: ignore changes smaller than ${a.noise} % (a little less precision, no lag).`;
+  if (a.ends) f.short = `Never goes past ${pct(a.ends[1])}. We'll read ${pct(a.ends[1])} as 100 %.`;
+  return f;
+}
+const FCOL = { band: '--f-band', jump: '--f-jump', noise: '--f-noise', short: '--f-short' };
+const FNAME = { band: 'Rest zone', jump: 'Jump', noise: 'Noise', short: 'Ends not reached' };
+function bar(k, z) {
+  const a = AX[k], s = st[k];
+  if (!measured(k)) return `<div class="range"><div class="mid"></div></div>`;
+  /* z: the zoom around the rest zone, [from, to] in % of travel; none = the whole travel */
+  const [f0, f1] = z || (a.kind === 'one-sided' ? [0, 100] : [0, 100]);
+  const X = v => (Math.max(f0, Math.min(f1, v)) - f0) / (f1 - f0) * 100;
+  const span = (lo, hi) => `left:${X(lo)}%;width:${X(hi) - X(lo)}%`;
+  const end = a.ends ? a.ends[1] : 100;
+  return `<div class="range" data-k="${k}" data-f0="${f0}" data-f1="${f1}" ${z ? 'style="height:34px"' : ''}>
+    <div class="reach" style="${span(0, end)}"></div>
+    ${a.kind === 'centered' && f0 < 50 && f1 > 50 ? `<div class="mid" style="left:${X(50)}%"></div>` : ''}
+    ${a.ends ? `<div class="short" style="${span(end, 100)}"></div>` : ''}
+    ${a.jump ? `<div class="jump" style="${span(a.jump[0], a.jump[1])}"></div>` : ''}
+    <div class="band" style="left:${X(s.band[0])}%;width:${Math.max(0.6, X(s.band[1]) - X(s.band[0]))}%">${z ? '<div class="hd l"></div><div class="hd r"></div>' : ''}</div>
+    ${a.noisy ? `<div class="noise" style="${span(50 - a.noise * 2, 50 + a.noise * 2)}"></div>` : ''}
+    ${z ? `<span class="lbl" style="left:0;transform:none">${f0} %</span><span class="lbl" style="left:auto;right:0;transform:none">${f1} %</span>` : ''}
+  </div>`;
+}
+function zoomOf(k) { const a = AX[k]; return a.kind === 'one-sided' || st[k].kind === 'one-sided' ? [0, 10] : [40, 60]; }
+function results() {
+  stop(); steps();
+  const left = AX.filter((_, k) => !axisDone(k)).length;
+  $('body').innerHTML = `
+    <p class="summary">${view.stopped !== undefined ? 'Stopped early: the axes without full data read "not measured". ' : ''}Here's what we found. Apply what you want, drag a rest zone's edges, or skip an axis.</p>
+    <div class="legend">${Object.keys(FNAME).map(f => `<span><i class="sw" style="background:var(${FCOL[f]})"></i>${FNAME[f]}</span>`).join('')}
+      <span><i class="ti ti-circle-check tick"></i>calibrated</span><span><i class="ti ti-alert-triangle warnsign"></i>needs your look</span></div>
+    ${AX.map((a, k) => { const f = findings(k), done = axisDone(k);
+      return `<div class="ax ${view.openAx === k ? 'open' : ''}" id="ax${k}">
+        <div class="h" data-k="${k}"><i class="ti ${done ? 'ti-circle-check tick' : 'ti-alert-triangle warnsign'}"></i><span class="nm">${a.n}</span>${bar(k)}
+          <span class="kind">${st[k].skip ? 'skipped' : !measured(k) ? 'not measured' : (st[k].kind === 'centered' ? 'rests in the middle' : 'rests at one end')}</span></div>
+        <div class="b">
+          ${measured(k) ? `<div class="row"><span>This axis</span><span class="seg" data-k="${k}"><span data-v="centered" class="${st[k].kind === 'centered' ? 'on' : ''}">rests in the middle</span><span data-v="one-sided" class="${st[k].kind === 'one-sided' ? 'on' : ''}">rests at one end</span></span><span class="why">our guess, change it if we're wrong</span></div>` : `<div>${a.n} didn't move during the capture: we couldn't measure it.</div>`}
+          ${measured(k) ? `<div class="graph"><div class="why" style="margin-bottom:4px">Around the rest zone, zoomed: drag its edges</div>${bar(k, zoomOf(k))}<div style="height:18px"></div></div>` : ''}
+          ${Object.keys(f).map(x => `<div class="finding"><i class="sw" style="background:var(${FCOL[x]})"></i><div class="t">${f[x]}</div>
+            <div class="acts"><button class="btn chip ${st[k].applied[x] === true ? 'applied' : ''}" data-k="${k}" data-f="${x}" data-a="1">${st[k].applied[x] === true ? '✓ Applied' : 'Apply'}</button>
+            <button class="btn quiet chip ${st[k].applied[x] === false ? 'applied' : ''}" data-k="${k}" data-f="${x}" data-a="0">${st[k].applied[x] === false ? '✓ Leave it' : 'Leave it'}</button></div></div>`).join('')}
+          <div class="row" style="margin-top:10px">
+            ${!measured(k) ? '<button class="btn hint" data-redo="1">Measure it again</button>' : '<button class="btn quiet" data-redo="1">Measure it again</button>'}
+            <button class="btn quiet" data-skip="${k}">${st[k].skip ? 'Don\'t skip' : 'Skip this axis'}</button>
+            <span class="why">${st[k].skip ? 'A skipped axis keeps the card yellow, as a reminder.' : ''}</span></div>
+        </div></div>`; }).join('')}`;
+  foot(() => { view.page = 'cap'; view.i = 0; view.stopped = undefined; capture(); },
+       { t: left ? `Next: LEDs (${left} ${left > 1 ? 'axes' : 'axis'} left)` : 'Next: LEDs', f: () => { view.sec = 'leds'; leds(); } },
+       '<button class="btn quiet" id="all">Apply all suggestions</button>');
+  $('back').textContent = 'Capture again';
+  $('all').onclick = () => { AX.forEach((_, k) => Object.keys(findings(k)).forEach(f => st[k].applied[f] = true)); results(); };
+  document.querySelectorAll('.ax .h').forEach(h => h.onclick = e => { if (e.target.closest('.hd')) return; const k = +h.dataset.k; view.openAx = view.openAx === k ? null : k; results(); });
+  document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { st[b.dataset.k].applied[b.dataset.f] = b.dataset.a === '1'; results(); });
+  document.querySelectorAll('.seg span').forEach(b => b.onclick = () => { const k = +b.parentNode.dataset.k; st[k].kind = b.dataset.v; results(); });
+  document.querySelectorAll('[data-skip]').forEach(b => b.onclick = () => { const k = +b.dataset.skip; st[k].skip = !st[k].skip; results(); });
+  document.querySelectorAll('[data-redo]').forEach(b => b.onclick = () => alert('Runs the capture again for this axis only.'));
+  document.querySelectorAll('.hd').forEach(hd => hd.onmousedown = e => {
+    e.preventDefault(); e.stopPropagation();
+    const r = hd.closest('.range'), k = +r.dataset.k, box = r.getBoundingClientRect(), side = hd.classList.contains('l') ? 0 : 1;
+    const f0 = +r.dataset.f0, f1 = +r.dataset.f1;
+    const mv = ev => { let v = f0 + Math.max(0, Math.min(1, (ev.clientX - box.left) / box.width)) * (f1 - f0);
+      const b = st[k].band; if (side === 0) b[0] = Math.min(v, b[1] - 0.3); else b[1] = Math.max(v, b[0] + 0.3);
+      const el = r.querySelector('.band'), X = v => (v - f0) / (f1 - f0) * 100; el.style.left = X(b[0]) + '%'; el.style.width = (X(b[1]) - X(b[0])) + '%'; };
+    const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); st[k].applied.band = true; results(); };
+    addEventListener('mousemove', mv); addEventListener('mouseup', up);
+  });
+}
+
+/* --- LEDs: the canvas trimmed, hinted only --- */
+function leds() {
+  stop(); steps();
+  const pos = [[40, 40], [80, 40], [120, 40], [160, 40]];
+  $('body').innerHTML = `<div class="ledhead"><button class="btn hint">Find my LEDs</button><button class="btn quiet">Find all addresses</button>
+      <button class="btn quiet" style="margin-left:auto">This device has no LEDs</button></div>
+    <div class="ledwrap"><div class="canvas">${pos.map(p => `<div class="led" style="left:${p[0]}px;top:${p[1]}px"></div>`).join('')}
+      <div class="muted" style="position:absolute;left:40px;top:84px;font-size:12px">A known model: its real LEDs already in a line. Find my LEDs plays only those; you place and group them.</div></div>
+      <div class="side"><b>LED 1</b><div class="k">Name</div><div class="btn quiet" style="display:block">Trigger guard</div>
+        <div class="k">Group</div><div class="btn quiet" style="display:block">none ⌄</div>
+        <div class="k">Color (this device's baseline)</div><div class="row"><span class="sw" style="width:18px;height:18px;background:#22c55e"></span>green<span class="muted" style="font-size:12px">set here</span></div>
+        <div class="tray">Not placed (50) ›</div></div></div>
+    <p class="muted" style="margin-top:10px">As the LED canvas today, trimmed: no devices column, no location bar (the device's name is the setup's title), no app signals.</p>`;
+  foot(() => { view.sec = 'axes'; view.page = 'res'; results(); }, { t: 'Done', f: () => alert('Back to where the setup was opened (home, or the doctor\'s next device).') });
+}
+slide();
+</script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick add-ons list sketch</title>
+<!-- Settings > Add-ons as a list: every add-on this SideStick can run, "Add" when it isn't there, "Update" and "Remove" when it is.
+     Validated. The version opens the add-on's change log.
+     An add-on this SideStick doesn't know yet, last in the list after a check (validated). Pieces (style.html): Settings' category card, Buttons, Dialog, the toast. New: the row, its
+     download bar. The overlay's row is only there to show two states at once: it isn't built. Versions are examples. Wireframe; the
+     real GUI is egui. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --line: #444441; --selected: #504f4b; --hint: #85b7eb; --orange: #e0923c; --green: #4cb05a; --addon: #e08a3c; --radius: 6px;
+          --stripes: repeating-linear-gradient(135deg, transparent 0 5px, rgba(255,255,255,.055) 5px 7px); }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); font: 13px/1.55 system-ui, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; font-weight: 600; }
+  p { color: var(--muted); margin: 0 0 12px; max-width: 760px; }
+  button { font: inherit; color: var(--text); }
+  :focus-visible { outline: 1px solid var(--hint); outline-offset: 1px; }
+  .cases { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 12px 3px; background: var(--card); cursor: pointer; }
+  .btn:hover:not(:disabled) { border-color: var(--text); } .btn.on { background: var(--selected); border-color: var(--muted); }
+  .btn.sug { background: var(--pop); border-color: var(--muted); } .btn:disabled { color: var(--faint); cursor: default; }
+  .gui { position: relative; width: 500px; max-width: 100%; min-height: 400px; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow: hidden; }
+  .set { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px 14px; }
+  .set h2 { color: var(--hint); font-size: 14px; margin: 0 0 8px; font-weight: 600; }
+  .rowb { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .sp { flex: 1; }
+  .k { color: var(--faint); font-size: 12px; }
+  .shade { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+  .dialog { position: absolute; left: 50%; top: 90px; transform: translateX(-50%); width: 410px; max-width: calc(100% - 24px); background: var(--card); border: 1px solid var(--muted); border-radius: 10px; padding: 14px 16px; }
+  .dialog h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; } .dialog div.m { color: var(--muted); }
+  .toast { position: absolute; right: 14px; bottom: 14px; background: var(--pop); border: 1px solid var(--green); border-radius: var(--radius); padding: 6px 12px; }
+  .set h2 { margin: 0; } .head { margin-bottom: 6px; min-height: 28px; }
+  .it { border-top: 1px solid var(--line); padding: 10px 0; } .it b { font-weight: 600; }
+  .it .btn { min-width: 74px; } .d { color: var(--muted); font-size: 12px; }
+  .fresh { color: var(--hint); font-size: 12px; }
+  .bad { color: var(--orange); margin-top: 4px; } .ok { color: var(--green); }
+  .bar { height: 4px; background: var(--panel); border-radius: 2px; margin-top: 8px; } .bar i { display: block; height: 4px; border-radius: 2px; background: var(--hint); }
+  .ver { background: none; border: 0; padding: 0; color: var(--faint); font-size: 12px; cursor: pointer; } .ver:hover { color: var(--text); text-decoration: underline; }
+  .log { max-height: 150px; overflow: auto; margin-top: 8px; } .log h4 { margin: 10px 0 2px; font-size: 13px; font-weight: 600; } .log h4:first-child { margin-top: 0; }
+  .log h5 { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: var(--hint); } .log ul { margin: 2px 0 0; padding-left: 18px; color: var(--muted); }
+  .links { border-top: 1px solid var(--line); padding-top: 10px; display: flex; gap: 18px; }
+  .lk { background: none; border: 0; padding: 0; color: var(--hint); cursor: pointer; } .lk:disabled { color: var(--faint); cursor: default; }
+</style>
+</head>
+<body>
+<h1>The add-ons in Settings</h1>
+<p>Each case opens as the user would see it. The buttons work too.</p>
+<div class="cases" id="cases"></div>
+<div class="gui" id="gui"></div>
+<script>
+// Each case opens on its own state. have: the version in place, by add-on. seen: a check was made. fail: the download is refused.
+const A = [
+  { id: "msfs", name: "MSFS", what: "Connects SideStick and Flight Simulator both ways, via SimConnect.", last: "1.1", used: 2,
+    log: [["1.1", "New", "An example: what's new in 1.1, in plain words."], ["1.0", "New", "An example: what was new in 1.0."], ["0.9", "New", "An axis or a button sends a number to the sim."]] },
+  { id: "overlay", name: "Overlay", what: "SideStick's state over your game. (An example: not built yet.)", last: "1.0", used: 0, log: [["1.0", "New", "The first version."]] },
+];
+// Add-ons this SideStick doesn't know: only their name and line come from the list, nothing to download.
+const FRESH = [{ name: "Star Citizen", what: "Your controllers react to your ship. (An example: not built yet.)" }];
+const UPTODATE = `<span class="ok">✓</span> All up to date`, NOT_OURS = "What came back isn't what we published. Nothing was changed.";
+const NEWER = "1.1 needs a newer SideStick.";
+const C = [
+  ["Nothing installed", {}],
+  ["Downloading", { busy: { id: "msfs", p: 40 } }],
+  ["An update exists", { have: { msfs: "1.0" }, seen: true }],
+  ["All up to date", { have: { msfs: "1.1", overlay: "1.0" }, seen: true, line: UPTODATE }],
+  ["No internet", { have: { msfs: "1.0" }, offline: true }],
+  ["A file that isn't ours", { bad: { msfs: NOT_OURS }, fail: true }],
+  ["Needs a newer SideStick", { have: { msfs: "1.0" }, seen: true, newer: true }],
+  ["A new add-on exists", { have: { msfs: "1.1", overlay: "1.0" }, seen: true, line: UPTODATE, fresh: true }],
+  ["While On", { have: { msfs: "1.0" }, seen: true, on: true }],
+];
+let n = 0, s, timer = 0;
+const $ = id => document.getElementById(id);
+function load(k) { clearInterval(timer); n = k; const c = C[k][1]; s = { have: { ...c.have }, seen: !!c.seen, busy: c.busy ? { ...c.busy } : null, bad: { ...c.bad }, line: c.line || "", ask: null, log: null, toast: "" }; draw(); }
+function row(a) {
+  const c = C[n][1], have = s.have[a.id], off = c.on || s.busy ? "disabled" : "", net = off || c.offline ? "disabled" : "";
+  const old = have && s.seen && have !== a.last, stuck = old && c.newer && a.id === "msfs";
+  const right = s.busy?.id === a.id ? `<button class="btn" data-do="stop">Cancel</button>`
+    : have ? `${stuck ? `<button class="btn">Get SideStick…</button>` : old ? `<button class="btn sug" data-do="get" data-id="${a.id}" title="Your ${have} goes to the Recycle Bin. Your own controls and names stay." ${net}>Update</button>` : ""}<button class="btn" data-do="remove" data-id="${a.id}" ${off}>Remove</button>`
+    : `<button class="btn" data-do="get" data-id="${a.id}" ${net}>Add</button>`;
+  // The version is the button: yours opens the change log that came with it, "is out" what's new since yours (from the check).
+  const ver = (words, up, tip) => `<button class="ver" data-do="log" data-id="${a.id}" data-up="${up}" title="${tip}">${words}</button>`;
+  const v = have ? ver(have, "", "What's new") + (old ? ` · ${ver(`${a.last} is out`, 1, "What's new in it")}` : "") : "not installed";
+  return `<div class="it"><div class="rowb"><div><b>${a.name}</b> <span class="k">${v}</span></div><span class="sp"></span>${right}</div><div class="d">${a.what}</div>
+    ${s.busy?.id === a.id ? `<div class="bar"><i style="width:${s.busy.p}%"></i></div>` : ""}${stuck ? `<div class="bad">⚠ ${NEWER}</div>` : s.bad[a.id] ? `<div class="bad">⚠ ${s.bad[a.id]}</div>` : ""}</div>`;
+}
+// News, nothing wrong: no orange. Its button only opens our page, so it works while On too.
+function fresh(a) {
+  return `<div class="it"><div class="rowb"><div><b>${a.name}</b> <span class="fresh">new</span></div><span class="sp"></span><button class="btn">Get SideStick…</button></div>
+    <div class="d">${a.what}</div><div class="d">Needs a newer SideStick.</div></div>`;
+}
+function draw() {
+  const c = C[n][1], q = s.ask, l = s.log;
+  $("cases").innerHTML = C.map(([w], k) => `<button class="btn ${k === n ? "on" : ""}" data-case="${k}">${w}</button>`).join("");
+  $("gui").innerHTML = `<div class="set"><div class="rowb head"><h2>Add-ons</h2><span class="sp"></span><span class="k">${c.offline ? "No internet" : s.line}</span><button class="btn" data-do="check" ${s.busy || c.offline ? "disabled" : ""}>Check for updates</button></div>
+      ${c.on ? `<div class="k" style="margin-bottom:6px">Switch off to add, update or remove: an add-on may be running.</div>` : ""}
+      ${A.map(row).join("")}${c.fresh && s.seen ? FRESH.map(fresh).join("") : ""}
+      <div class="links"><button class="lk" ${c.on || s.busy ? "disabled" : ""}>Add from a zip…</button><button class="lk">Add-ons folder</button></div></div>
+    ${s.toast ? `<div class="toast">${s.toast}</div>` : ""}
+    ${l ? `<div class="shade"></div><div class="dialog" role="dialog" aria-label="What's new in ${l.name}"><h3>What's new in ${l.name}</h3>
+      <div class="log" tabindex="0">${l.rows.map(([v, h, t]) => `<h4>${v}</h4><h5>${h}</h5><ul><li>${t}</li></ul>`).join("")}</div>
+      <div class="rowb" style="margin-top:12px"><span class="sp"></span><button class="btn" data-do="close">Close</button></div></div>` : ""}
+    ${q ? `<div class="shade"></div><div class="dialog" role="dialog" aria-label="Remove ${q.name}?"><h3>Remove ${q.name}?</h3>
+      <div class="m">It goes to the Recycle Bin. Your own controls and names stay.${q.used ? `<br>${q.used} profiles use it: the parts that need it are off until you add it again.` : ""}</div>
+      <div class="rowb" style="margin-top:12px"><span class="sp"></span><button class="btn" data-do="gone">Remove</button><button class="btn sug" data-do="no">Cancel</button></div></div>` : ""}`;
+}
+function get(a) {
+  const c = C[n][1], was = s.have[a.id]; s.toast = ""; s.bad = {};
+  s.busy = { id: a.id, p: 0 }; draw();
+  timer = setInterval(() => {
+    s.busy.p += 10;
+    if (s.busy.p > 100) {
+      clearInterval(timer); s.busy = null;
+      if (c.fail) s.bad[a.id] = NOT_OURS;
+      else { s.have[a.id] = a.last; s.toast = was ? `${a.name} updated to ${a.last} &nbsp;<button class="lk" data-do="log" data-id="${a.id}">What's new</button>` : `${a.name} ${a.last} added`; s.line = ""; }
+    }
+    draw();
+  }, 110);
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("button"), c = C[n][1]; if (!t) return;
+  if (t.dataset.case) return load(+t.dataset.case);
+  const a = A.find(x => x.id === t.dataset.id);
+  switch (t.dataset.do) {
+    case "check": s.toast = ""; s.bad = {};
+      s.seen = true; s.line = A.some(x => s.have[x.id] && s.have[x.id] !== x.last) ? "" : Object.keys(s.have).length ? UPTODATE : "Nothing to update";
+      break;
+    case "get": return get(a);
+    case "stop": clearInterval(timer); s.busy = null; break;
+    case "remove": s.toast = ""; s.ask = a; break;
+    case "gone": delete s.have[s.ask.id]; s.toast = `${s.ask.name} removed`; s.ask = null; break;
+    case "no": s.ask = null; break;
+    case "log": {
+      const at = a.log.findIndex(([v]) => v === s.have[a.id]);
+      s.toast = ""; s.log = { name: a.name, rows: t.dataset.up ? a.log.slice(0, at) : a.log.slice(at) }; break;
+    }
+    case "close": s.log = null; break;
+    default: return;
+  }
+  draw();
+});
+load(0);
+</script>
+</body>
+</html>

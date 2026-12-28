@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick cycle synced to the game sketch</title>
+<!-- Validated (DESIGN.md "The cycle" wins). The cycle's step 5, its editor: three points (the input picked at the
+     cycle's level, the values given 1 for 1 in order, the editor saying when the counts don't match) and the four
+     answers (a dragged row takes its new place's value; fewer rows than values a yellow line, still saved; more rows
+     than values orange on the rows past the last value, Done waits; the values' order the add-on's entries table).
+     Builds on cycle-editor.html (validated). Pieces from style.html: Dropdown, Menu (an entry with ›),
+     Steps list, the levels (yellow ➜, orange ⚠). Works: pick the input, add, delete and drag rows, the switch for a
+     word removed from your name. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --line: #444441; --selected: #504f4b; --popup: #3a3936; --hint: #85b7eb; --orange: #ff9500; --yellow: #f5d547;
+          --radius: 6px; color-scheme: dark; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.55 system-ui, sans-serif; }
+  .page { max-width: 960px; }
+  h3 { font-size: 13px; font-weight: 500; color: var(--faint); margin: 26px 0 8px; }
+  .muted { color: var(--muted); } .faint { color: var(--faint); }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 12px 4px; background: var(--card);
+         color: var(--text); font: inherit; white-space: nowrap; cursor: pointer; }
+  .btn:hover { border-color: var(--muted); }
+  .btn.sug { border-color: var(--muted); background: #3a3936; }
+  .btn.off, .btn.off:hover { color: var(--faint); border-color: var(--line); background: var(--card); cursor: default; }
+  .chip { padding: 1px 9px 2px; }
+  .rowb { display: flex; gap: 8px; align-items: center; }
+  .rowb .sp { flex: 1; }
+  .dialog { background: var(--card); border: 1px solid var(--faint); border-radius: 10px; padding: 14px 16px; width: 460px; }
+  .dialog h4 { margin: 0; font-size: 15px; font-weight: 600; }
+  .follows { margin-top: 10px; position: relative; }
+  .dd { display: inline-flex; gap: 8px; align-items: center; }
+  .list { border-top: 0.5px solid var(--line); border-bottom: 0.5px solid var(--line); padding: 3px 0; margin: 10px 0 8px; }
+  .r { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 4px; cursor: grab; user-select: none; }
+  .r:hover { background: rgba(255,255,255,.055); }
+  .r .n { width: 16px; text-align: right; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .r .k { width: 16px; text-align: center; color: var(--faint); }
+  .r .val { min-width: 110px; color: var(--muted); }
+  .r .val .ar { color: var(--faint); margin-right: 6px; }
+  .r .val.bad { color: var(--orange); }
+  .r .del { margin-left: auto; visibility: hidden; color: var(--muted); cursor: pointer; }
+  .r:hover .del { visibility: visible; }
+  .r .del.off { color: var(--line); cursor: default; }
+  .r.drag { opacity: .4; }
+  .r.armed .n { color: var(--hint); }
+  .note { font-size: 11.5px; color: var(--muted); margin: 6px 0 0; }
+  .note b { color: var(--text); font-weight: 500; }
+  .lvl { font-size: 12px; margin: 6px 0 0; display: flex; gap: 6px; align-items: baseline; }
+  .lvl .s { font-size: 16px; line-height: 1; }
+  .lvl.orange .s { color: var(--orange); } .lvl.yellow .s { color: var(--yellow); }
+  .tip { position: absolute; background: var(--popup); border: 1px solid var(--hint); border-radius: var(--radius);
+         padding: 4px 9px; font-size: 11.5px; color: var(--text); pointer-events: none; display: none; max-width: 260px; z-index: 5; }
+  .menu { display: none; position: absolute; background: var(--popup); border: 0.5px solid var(--muted); border-radius: var(--radius);
+          padding: 4px 0; min-width: 170px; z-index: 3; }
+  .menu > div { white-space: nowrap; padding: 3px 12px; cursor: pointer; display: flex; gap: 10px; position: relative; }
+  .menu > div:hover { background: var(--selected); }
+  .menu > div.cur { background: var(--selected); }
+  .menu .more { margin-left: auto; color: var(--faint); }
+  .menu .sub { top: -5px; left: 100%; }
+  .menu > div:hover > .sub { display: block; }
+  .menu .vals { color: var(--faint); font-size: 11.5px; margin-left: auto; padding-left: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; width: 250px; }
+  .card .sep { border-top: 0.5px solid var(--line); margin-top: 8px; padding-top: 6px; }
+  .switches { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--orange);
+              border-radius: var(--radius); padding: 8px 12px; display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
+  .switches label { margin-right: 12px; cursor: pointer; }
+  .q { color: var(--orange); font-weight: 600; margin-right: 6px; }
+  .cards { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+  .cap { font-size: 11px; color: var(--faint); margin-top: 4px; max-width: 700px; }
+</style>
+</head>
+<body><div class="page">
+
+<div class="switches">
+  <div><span class="q">?</span>A word removed from your name "Gear lever" (Off), after the cycle was set up:
+    <label><input type="radio" name="gone" value="no" checked> no</label>
+    <label><input type="radio" name="gone" value="yes"> yes</label></div>
+</div>
+
+<h3>1. The editor: Button 5's cycle. Pick what it follows at the top; each row takes a value in order</h3>
+<div class="dialog" id="ed">
+  <div class="rowb"><h4>Cycle</h4><span class="faint">· Button 5</span></div>
+  <div class="follows rowb"><span class="muted">Follows</span>
+    <button class="btn dd" id="dd"><span id="ddv">Nothing</span><span class="faint">⌄</span></button>
+    <div class="menu" id="menu" style="top:28px;left:58px">
+      <div data-v="none">Nothing <span class="vals">counts the presses</span></div>
+      <div>MSFS <span class="more">›</span>
+        <div class="menu sub">
+          <div data-v="handle">Gear handle <span class="vals">Up, Down</span></div>
+          <div data-v="flaps">Flaps handle <span class="vals">5 values</span></div>
+          <div class="faint" style="cursor:default;font-size:11.5px">Your names</div>
+          <div data-v="lever">Gear lever <span class="vals">Up, Off, Down</span></div>
+        </div></div>
+    </div>
+  </div>
+  <div class="list" id="list"></div>
+  <div class="rowb"><button class="btn" id="add">Add row ›</button></div>
+  <div id="levels"></div>
+  <p class="note" id="n1"></p>
+  <p class="note" id="n2">Held 0.6 s or more: back to row 1, nothing sent.</p>
+  <div class="rowb" style="margin-top:12px"><span class="sp"></span><button class="btn">Cancel</button>
+    <button class="btn sug" id="done">Done</button></div>
+</div>
+<p class="cap">"Follows" lists the add-ons' inputs that have values (a game state, one of your names with words), by
+  add-on; a number's zones join it later. <b>Shown only when an add-on with such inputs is installed</b> (not only while the
+  game runs; an overlay add-on brings none); none: no "Follows" line, the editor as before. A cycle already following an
+  input whose add-on isn't on this PC: the line stays, the name orange, "⚠ MSFS isn't on this PC: counts the presses",
+  the rows keep their values (the cycle works, without the sync). Each row shows the value it leaves the game in, in the add-on's order: drag a
+  row and it takes its new place's value (the values stay, the rows move). Hover the grayed Done for its reason.</p>
+<div class="tip" id="tip"></div>
+
+<h3>2. Closed, in Button 5's stack</h3>
+<div class="cards">
+  <div><div class="card"><div style="font-weight:500">Button 5</div>
+    <div class="sep"><div id="ct">Cycle</div><div class="muted" style="padding-left:12px;font-size:12px" id="c1"></div></div></div>
+    <div class="cap">followed: the input's name after "Cycle"; a problem: the card's sign, its line on hover</div></div>
+</div>
+
+</div>
+<script>
+const INPUTS = {
+  none: null,
+  handle: { name: 'Gear handle', values: ['Up', 'Down'] },
+  flaps: { name: 'Flaps handle', values: ['0', '1', '2', '3', 'Full'] },
+  lever: { name: 'Gear lever', values: ['Up', 'Off', 'Down'] },
+};
+let follows = 'lever';
+let rows = ['21', '22', '23'];
+let nextBtn = 24, dragFrom = null;
+const $ = id => document.getElementById(id);
+const gone = () => document.querySelector('input[name=gone]:checked').value === 'yes';
+
+function values() {
+  const i = INPUTS[follows];
+  if (!i) return null;
+  return i.values;
+}
+function tip(el, text) {
+  el.onmouseenter = e => { if (!text()) return; const t = $('tip'); t.textContent = text(); t.style.display = 'block';
+    t.style.left = (e.pageX + 10) + 'px'; t.style.top = (e.pageY + 10) + 'px'; };
+  el.onmouseleave = () => $('tip').style.display = 'none';
+}
+
+function draw() {
+  const v = values(), inp = INPUTS[follows];
+  $('ddv').textContent = inp ? `MSFS · ${inp.name}` : 'Nothing';
+  $('list').innerHTML = '';
+  rows.forEach((b, i) => {
+    const d = document.createElement('div');
+    d.className = 'r' + (i === 0 && !v ? ' armed' : ''); d.draggable = true;
+    let val = '';
+    if (v) {
+      const word = v[i];
+      const missing = follows === 'lever' && gone() && word === 'Off';
+      val = word === undefined
+        ? `<span class="val bad"><span class="ar">→</span>⚠ no value</span>`
+        : missing
+          ? `<span class="val bad"><span class="ar">→</span>⚠ Off, gone</span>`
+          : `<span class="val"><span class="ar">→</span>${word}</span>`;
+    }
+    d.innerHTML = `<span class="n">${i+1}</span><span class="k">◎</span><button class="btn chip">vJoy 1 · ${b}</button>` +
+      val + `<span class="del${rows.length <= 2 ? ' off' : ''}">🗑</span>`;
+    d.ondragstart = () => { dragFrom = i; d.classList.add('drag'); };
+    d.ondragend = () => d.classList.remove('drag');
+    d.ondragover = e => e.preventDefault();
+    d.ondrop = () => { const [m] = rows.splice(dragFrom, 1); rows.splice(i, 0, m); draw(); };
+    const del = d.querySelector('.del');
+    del.onclick = () => { if (rows.length > 2) { rows.splice(i, 1); draw(); } };
+    tip(del, () => rows.length <= 2 ? 'A cycle needs two rows at least.' : '');
+    $('list').appendChild(d);
+  });
+
+  // The levels under the list: the worst first.
+  let lv = '', block = '';
+  if (v) {
+    const extra = rows.length - v.length;
+    if (extra > 0) {
+      lv += `<p class="lvl orange"><span class="s">⚠</span><span>${inp.name} has ${v.length} values, the cycle ${rows.length} rows: remove ${extra === 1 ? 'a row' : extra + ' rows'}, or follow nothing.</span></p>`;
+      block = `Remove ${extra === 1 ? 'a row' : extra + ' rows'} first: ${inp.name} has ${v.length} values.`;
+    }
+    if (follows === 'lever' && gone() && rows.length >= 2) {
+      lv += `<p class="lvl orange"><span class="s">⚠</span><span>Off is no longer one of Gear lever's values: row 2 never follows the game. Add it back in MSFS's "Your names", or pick Gear lever again in Follows: the values are given in order again.</span></p>`;
+    }
+    if (extra < 0) {
+      const left = v.slice(rows.length).join(', ');
+      lv += `<p class="lvl yellow"><span class="s">➜</span><span>${left} ${-extra === 1 ? 'has' : 'have'} no row: when the game is there, the cycle can't tell where it is and counts the presses.</span></p>`;
+    }
+  }
+  $('levels').innerHTML = lv;
+  $('n1').innerHTML = v
+    ? `Each press sends <b>the row after the game's value</b>, when you let go. When you move it in the game, the cycle follows.`
+    : `Each press sends the next row, <b>when you let go</b>; after the last, row 1 again.`;
+  const done = $('done');
+  done.className = 'btn sug' + (block ? ' off' : '');
+  tip(done, () => block);
+
+  // The card in the stack.
+  $('ct').innerHTML = inp ? `Cycle <span class="muted">· follows ${inp.name}</span>${lv.includes('orange') ? ' <span style="color:var(--orange)">⚠</span>' : ''}` : 'Cycle';
+  $('c1').textContent = rows.join(' → ');
+}
+
+$('add').onclick = () => { rows.push(String(nextBtn++)); draw(); };
+$('dd').onclick = e => { e.stopPropagation(); $('menu').style.display = $('menu').style.display === 'block' ? 'none' : 'block'; };
+document.querySelectorAll('#menu [data-v]').forEach(s => s.onclick = e => {
+  e.stopPropagation(); follows = s.dataset.v; $('menu').style.display = 'none'; draw(); });
+document.addEventListener('click', () => $('menu').style.display = 'none');
+document.querySelectorAll('.switches input').forEach(i => i.onchange = draw);
+draw();
+</script>
+</body>
+</html>

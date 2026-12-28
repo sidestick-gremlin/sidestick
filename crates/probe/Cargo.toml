@@ -1,0 +1,18 @@
+[package]
+name = "sidestick-probe"
+description = "The probe: one game controller's raw readings, step by step, to a file a tester sends us (DESIGN.md \"Device health\", the probe)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "sidestick-probe"
+path = "src/main.rs"
+
+[target.'cfg(windows)'.dependencies]
+sidestick-input.workspace = true
+
+[lints]
+workspace = true
