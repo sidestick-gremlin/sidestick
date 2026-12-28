@@ -5,7 +5,7 @@ use super::*;
 
 /// MSFS's own values, as shipped in its `addon.toml`.
 fn values() -> Vec<ValueCommand> {
-    let text = include_str!("../../../../addons/msfs/addon.toml");
+    let text = include_str!("../../../../crates/core/fixtures/msfs/addon.toml");
     AddonFile::parse(text).unwrap().value_commands
 }
 

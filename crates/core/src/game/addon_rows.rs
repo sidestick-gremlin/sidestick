@@ -368,10 +368,10 @@ mod tests {
         assert_eq!(last_versions(log, 2), whats_new(log, Some("0.9")));
     }
 
-    /// The MSFS add-on's own change log has the headings this reads.
+    /// A real add-on's change log has the headings this reads.
     #[test]
     fn the_real_change_log_reads() {
-        let log = include_str!("../../../../addons/msfs/CHANGELOG.md");
+        let log = include_str!("../../fixtures/msfs/CHANGELOG.md");
         assert!(whats_new(log, None).contains("## MSFS add-on 0.9"));
         assert!(!whats_new(log, Some("0.9")).contains("## MSFS add-on 0.9 "));
     }

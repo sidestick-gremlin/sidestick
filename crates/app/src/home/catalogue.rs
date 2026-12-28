@@ -619,7 +619,7 @@ mod tests {
                 "name = \"AXIS_FLAPS_SET\", set = 33",
             ],
         );
-        let msfs = include_str!("../../../../addons/msfs/addon.toml")
+        let msfs = include_str!("../../../../crates/core/fixtures/msfs/addon.toml")
             .replace("signature = \"msfs\"", "signature = \"fake\"");
         t.home.addons_found.addons[0].file =
             sidestick_core::game::addon::AddonFile::parse(&msfs).unwrap();

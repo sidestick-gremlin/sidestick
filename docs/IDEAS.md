@@ -1691,11 +1691,8 @@ stops a mistake, not a forged zip: the same trust as copying the folder by hand 
    the exe its `addon.toml` names must be in it. SideStick's own zip picked by mistake: "This is SideStick itself, not an add-on."
 7. **(d) Two folders of the same add-on** (built): neither runs today. **Agreed**: both go to the Recycle Bin, the new one takes their
    place, the dialog says it ("You have it twice: both go to the Recycle Bin"). A folder that doesn't read is replaced the same way.
-8. **(e) The release**: `release.ps1` makes `sidestick-msfs-<its version>.zip` beside SideStick's, with its own number. Testers have **two
-   downloads** from the next build on: its change log and the guide's two pages (the MSFS add-on's, "Add-ons") say it. **Each add-on
-   has a GitHub release of its own**: "MSFS add-on 0.9", tag `msfs-v0.9`,
-   its zip and its own change log. A tester build's notes link to the add-on's release and name the version that goes with it.
-   "Get add-ons…" opens the releases page there, builds and add-ons together.
+8. **(e) The release**: each add-on has a repo of its own, which makes its zip, `sidestick-msfs-<its version>.zip`, with its own number and its own
+   change log, in a GitHub release of its own (tag `v<its version>`).
 9. **Going back to an older add-on** can leave a profile sending what it doesn't list: orange as today ("not in its list"), nothing to add.
 10. The add-on's version goes in the session log's "found" line and the report too.
 
@@ -1769,7 +1766,7 @@ none), the browser asks too and any site could open it.
 - **The zips as releases of each add-on's own repo**, not files in it: every version would stay in its history for good. To check: whether a tester
   sees any difference (none expected).
 - **The download on a thread of its own**, never the window's; Cancel, closing Settings or a Switch on stops it with nothing changed.
-- **`release.ps1`** makes the list and signs it; publishing stays a step of its own.
+- **`tools/addons-list.ps1`** makes the list and signs it; publishing stays a step of its own.
 - **A new add-on's entry** (point 12): a kind of its own in the signed list, `[[new]]`, with its `signature`, its
   `name` and a line per language (`what.en`, `what.fr`); no zip, size or address. Shown only when this SideStick doesn't know the signature.
   A wrong one is left out, never refusing the list. Plain text, the name cut at 40 characters, the line at 120, all counted in the 64 KB. The page
@@ -1850,10 +1847,10 @@ download, the guide and the release script.
 agreed, green to build**, the core first. Where nothing is added, "agreed" is all:
 1. **Agreed.** Two things with it. The list's file must keep its exact bytes: `-text` for it in the site repo's `.gitattributes`, or a checkout
    on Windows may change its line endings and break the signature. And **the zip's release goes out first, the list after**, or a click in
-   between finds nothing. Once published, `release.ps1` (or a step of its own) downloads both and checks them as SideStick would.
+   between finds nothing. Once published, `tools/addons-list.ps1 -Check` downloads both and checks them as SideStick would.
 2. **Agreed, each add-on's own repo**: the list on our site, the zips from the releases of the add-on's repo, GitHub's redirect to its download address
-   followed, that one only and https only. **Built already**: the place the zips may come from is one value beside the list's address, checked:
-   with a repo per add-on it becomes one per add-on. The download stops at the signed size.
+   followed, that one only and https only. **Built**: the place the zips may come from is checked,
+   one per add-on. The download stops at the signed size.
 3. **Agreed**, the older signature kind refused (`allow_legacy` false). **What the list is and its format are inside the signed text too**
    (`what = "addons"`, `format = 1`), checked: the same key will sign SideStick's own updates one day, and one signed file must never pass
    for another.
@@ -1884,7 +1881,8 @@ and the button is **"Add from a zip…"** on that row: the same dialog as today,
 - **One wrong entry refuses the whole list**, rather than leaving a row out in silence. The signing tool reads its own list with this same code
   before it's published, so a mistake of ours stops there. A field or an add-on this SideStick doesn't know is ignored.
 - **Where the zips may come from** is `Source::zips`, beside the list's address and the two public keys: `https` only, the rest of the address plain names
-  (no `..`, no `?`). The real values come with the second PR, with `http` on `127.0.0.1` for test builds.
+  (no `..`, no `?`). Each add-on has a place of its own, worked out from its signature: the releases of the repo `sidestick-<signature>`
+  (`addon_list::ZIPS`). So a repo keeps its name for good. An entry that leads to SideStick's repo or to another add-on's is refused. In test builds: `http` on `127.0.0.1`.
 - **The rows**, `crates/core/src/game/addon_rows.rs`: for each add-on its state, what a click gets and the newer one that needs a newer
   SideStick. Two cases the design didn't name:
   - **"In place"**, no list read yet: the version with nothing said of an update. "Up to date" only shows after a check.
@@ -1910,8 +1908,9 @@ and the button is **"Add from a zip…"** on that row: the same dialog as today,
 - **One at a time**, on a thread that ends with it (`addon_store.rs`). Cancel, closing Settings or Switch on throws its answer away at once.
 - **The signing tool**, `crates/sign`, never shipped: `key`, `spare`, `list`, `check`. It refuses to put a key in a repo or in SideStick's folder and reads
   its own list back with SideStick's code before writing it.
-- **`release.ps1`** makes the signed list by itself once `PUBLISHED` is filled, keeping the published one's entries for older SideSticks (it stops
-  when that one can't be read; `-FirstList` for the very first) and refuses an exe with the practice key in it.
+- **`tools/addons-list.ps1`** makes the signed list once an add-on's zip is out. It downloads the published zip and compares it with the one that was tried on the
+  PC before signing anything: a zip swapped on GitHub by someone who took our account never gets our signature. It keeps the published list's other entries (it
+  stops when that one can't be read; `-FirstList` for the very first). `release.ps1` is SideStick's alone and refuses an exe with the practice key in it.
 - **Practice**: a build with `--features practice` reads the server `SIDESTICK_ADDONS` names (COMMANDS.md).
 - **A new add-on** (point 12; the design reviewed, it holds): `[[new]]` as designed, read by `Fresh` in `addon_list.rs`. Three things added: ten at the most; when
   the 64 KB are full a new one is left out, the change logs first; ours sit in `addons/new.toml`, which the signing tool refuses if one wouldn't show whole on a
