@@ -3,6 +3,25 @@
 Each version in a few lines: what's new, what's fixed, the bugs we already know about and the ones we're hunting. No
 need to report a known bug again, unless you have something new on it.
 
+## SideStick 0.9.2 (not released yet)
+
+**The first add-on is out, for Microsoft Flight Simulator.** Your controllers' LEDs show the aircraft as it is and your controls fly it, with
+nothing to bind in the sim.
+
+### New
+
+- **Add-ons, from inside SideStick**: Settings (the cog) › Add-ons › **Add**. Updating or removing one is there too. Nothing is
+  installed by itself.
+- **"Check for updates"** looks for your add-ons too. An add-on made for a newer SideStick says so.
+- **A Loupedeck that another app holds** says so on its card, with what to do about it.
+
+### Fixed
+
+- **An update or a restore with SideStick's window minimized**: SideStick closed and didn't open again. If you update from 0.9.1 with the
+  window minimized, it comes back to the front for a moment, then the update goes on.
+
+What 0.9.0 says below about known bugs still holds, except that there's an add-on to download now.
+
 ## SideStick 0.9.1 (2026-12-28)
 
 **SideStick can now update itself.** This version is the last one to download by hand.

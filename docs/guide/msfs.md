@@ -7,21 +7,20 @@ work the same (not checked yet).
 
 ## Installing it { #install }
 
-!!! note "Coming soon"
-    This add-on isn't out yet: it comes out a little after SideStick 0.9.
-
-The add-on is a download of its own, beside SideStick's: `sidestick-msfs-` and its version. Don't unzip it: switch off, then
-**Settings** (the cog at the top right) › **Add-ons** › **Add from a zip…** and pick it. Its card shows on home,
+Switch off, then **Settings** (the cog at the top right) › **Add-ons** › **Add** beside MSFS. Its card shows on home,
 "Microsoft Flight Simulator telemetry", like a device's. Click its green **+** to add it to your profile.
 
 The add-on starts when you switch On and waits for the sim: the doctor's Add-ons line says "Waits for …" until the
 sim runs (see [Add-ons](addons.md)).
 
-**When a new one comes**, pick its zip the same way: SideStick updates it and keeps the controls you added
-([Add-ons](addons.md#add)).
+**When a new one comes**, [update it](addons.md#update) in the same place. A PC without internet: [from its zip](addons.md#zip).
 
 **"Can't find SimConnect"**: the add-on talks to the sim through SimConnect, a file the sim installs. If it isn't where
 the add-on looks, click **Find it…** and point at `SimConnect.dll`. SideStick keeps that place.
+
+**If something's wrong**, tell us with [a report](report.md). The add-on also writes down what the sim tells it and what it sends:
+`msfs.log` and `msfs-before.log`, its last two runs, in `%APPDATA%\SideStick\logs`. Your name is left out. They stay on your PC unless you
+attach them, which helps a lot on MSFS 2024: nobody has checked it yet.
 
 ## Reading more of the sim { #more }
 

@@ -1900,7 +1900,7 @@ and the button is **"Add from a zip…"** on that row: the same dialog as today,
 **As built, the window**:
 - **The list** is the sketch's (`addon_list_words.rs` says what a row shows, `addon_list_ui.rs` draws it). "Get SideStick…" sits beside the orange line that
   asks for it, so an Update that fits keeps its own button.
-- **No build goes online yet**: `addon_list::PUBLISHED` (the address, the zips' place, the two public keys) is None until launch. One value to fill.
+- **Where the list is**: `addon_list::PUBLISHED`, the address on our site, the zips' place and the two public keys, in one value.
 - **The download** (`fetch.rs`, WinHTTP): one redirect followed, GitHub's own to its download servers (the zips come from the add-ons' releases), any other refused; no cookie, no login. A download cut on the way says "didn't
   work", never "not ours". The zip's own name, version and format must be the list's, or it isn't put in place.
 - **What was said goes once an add-on changed**: put in place or removed, by a click or a zip picked by hand. A Remove that
@@ -1918,7 +1918,7 @@ and the button is **"Add from a zip…"** on that row: the same dialog as today,
   once the list was read: by "Check for updates", also by an Add or an Update, which read the same list.
 - *The three questions*: (1) nothing on each update. (2) One thread, from a click to its end; nobody waits for it. While Settings is open Windows is asked every 2 s
   whether a network is connected, on the window's controller, never the engine. (3) The budget unchanged.
-- **The keys are made** (`addon_list::KEYS`, for SideStick's own update too). **With the first add-on out**: `PUBLISHED` filled, the guide's Add and Update written, Defender tried on the release exe.
+- **The keys are made** (`addon_list::KEYS`, for SideStick's own update too).
 
 **For the review**: the first version is points 1 to 11, on top of the catalogue's core and
 window. To settle there: the file's shape (an action's choice and its number, a value's unit, rest and "goes round" in

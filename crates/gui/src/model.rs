@@ -1946,7 +1946,7 @@ pub struct AddonsView {
     pub rows: Vec<AddonRow>,
     /// Add-ons this SideStick doesn't know yet, last in the list.
     pub fresh: Vec<FreshAddon>,
-    /// This build downloads add-ons. False (every build before launch): no Add, Update nor "Check for updates".
+    /// This build has the add-ons' list. False: no Add, Update nor "Check for updates".
     pub online: bool,
     /// No network is connected at all: what needs it is grayed.
     pub no_network: bool,

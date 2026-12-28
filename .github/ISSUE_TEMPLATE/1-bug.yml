@@ -13,6 +13,14 @@ body:
     attributes:
       label: What happened?
       description: What you did, what you expected and what you saw. Empty is fine too.
+  - type: checkboxes
+    id: about
+    attributes:
+      label: What is it about?
+      description: Tick both if it's both. Not sure? Leave them empty.
+      options:
+        - label: SideStick
+        - label: The Microsoft Flight Simulator add-on
   - type: textarea
     id: report
     attributes:
