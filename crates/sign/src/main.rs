@@ -68,6 +68,8 @@ enum Does {
     },
     /// Prints the published list's address.
     Address,
+    /// Prints where these add-ons' zips are published, a line each: what the release script compares them with before it signs.
+    ZipAddresses { zips: Vec<PathBuf> },
     /// Checks a published list and its zips, downloaded, as SideStick does.
     Check { list: PathBuf, zips: Vec<PathBuf> },
     /// Makes and signs the file of SideStick's own newest version from its release zip, then reads it back as SideStick does.
@@ -170,7 +172,7 @@ fn run(does: Does) -> Result<String, String> {
                 Some(file) => announced(file)?,
                 None => Vec::new(),
             };
-            let text = list(&zips, keep.as_deref(), &new, &source)?;
+            let text = list(&zips, keep.as_deref(), &new, &source, practice.is_some())?;
             let file = sign(&text, &key, "SideStick's add-ons")?;
             let read = verified(&file, &source, &zips)?;
             // The practice server also serves a wrong one, on purpose.
@@ -184,6 +186,17 @@ fn run(does: Does) -> Result<String, String> {
             .ok_or("SideStick has no address for the add-ons yet (before launch)")?
             .list
             .to_string()),
+        Does::ZipAddresses { zips } => {
+            let source =
+                PUBLISHED.ok_or("SideStick has no address for the add-ons yet (before launch)")?;
+            let each: Result<Vec<String>, String> = (zips.iter())
+                .map(|path| {
+                    let (header, _) = look(path, &read(path)?)?;
+                    zip_address(path, &header, &source, false)
+                })
+                .collect();
+            Ok(each?.join("\n"))
+        }
         Does::Check { list, zips } => {
             let source =
                 PUBLISHED.ok_or("SideStick has no address for the add-ons yet (before launch)")?;
@@ -277,11 +290,7 @@ fn app(zip: &Zip, source: &Source, practice: bool) -> Result<String, String> {
             zip.name
         ));
     }
-    // A GitHub release's file sits under its tag.
-    let folder = match practice {
-        true => String::new(),
-        false => format!("v{version}/"),
-    };
+    let folder = release_folder(version, practice);
     let mut file = toml::Table::new();
     file.insert("what".into(), "sidestick".into());
     file.insert("format".into(), 1.into());
@@ -292,6 +301,34 @@ fn app(zip: &Zip, source: &Source, practice: bool) -> Result<String, String> {
     file.insert("sha256".into(), sha256(&zip.bytes).into());
     file.insert("changes".into(), changes.into());
     toml::to_string(&file).map_err(|e| e.to_string())
+}
+
+/// A GitHub release's file sits under its tag, the practice server's beside the list.
+fn release_folder(version: &str, practice: bool) -> String {
+    match practice {
+        true => String::new(),
+        false => format!("v{version}/"),
+    }
+}
+
+/// Where an add-on's zip is published. Its name says the add-on and its version, as the add-on's release script writes it: a
+/// draft's, or one renamed, is refused.
+fn zip_address(
+    path: &Path,
+    header: &Header,
+    source: &Source,
+    practice: bool,
+) -> Result<String, String> {
+    let version = (header.version.as_deref()).ok_or("an add-on without a version")?;
+    let ours = format!("sidestick-{}-{version}.zip", header.signature);
+    if path.file_name().is_none_or(|n| n != ours.as_str()) {
+        return Err(format!("{}: it should be {ours}", path.display()));
+    }
+    let folder = release_folder(version, practice);
+    Ok(format!(
+        "{}{folder}{ours}",
+        source.zips_of(&header.signature)
+    ))
 }
 
 /// SideStick's own file read back as SideStick reads it, its zip against it.
@@ -470,6 +507,7 @@ fn list(
     before: Option<&[u8]>,
     new: &[toml::Value],
     source: &Source,
+    practice: bool,
 ) -> Result<String, String> {
     let mut addons: Vec<toml::Table> = Vec::new();
     for path in zips {
@@ -478,6 +516,7 @@ fn list(
             return Err(format!("{}: too big", path.display()));
         }
         let (header, log) = look(path, &bytes)?;
+        let url = zip_address(path, &header, source, practice)?;
         let version = header.version.ok_or("an add-on without a version")?;
         let changes = last_versions(&log, VERSIONS);
         if !changes
@@ -490,10 +529,6 @@ fn list(
                 path.display()
             ));
         }
-        let name = path
-            .file_name()
-            .map(|n| n.to_string_lossy())
-            .unwrap_or_default();
         let mut one = toml::Table::new();
         one.insert("signature".into(), header.signature.into());
         one.insert("version".into(), version.into());
@@ -504,7 +539,7 @@ fn list(
         if let Some(needs) = header.needs_sidestick {
             one.insert("needs_sidestick".into(), needs.into());
         }
-        one.insert("url".into(), format!("{}{name}", source.zips).into());
+        one.insert("url".into(), url.into());
         one.insert("size".into(), (bytes.len() as i64).into());
         one.insert("sha256".into(), sha256(&bytes).into());
         one.insert("changes".into(), changes.into());
@@ -578,12 +613,12 @@ fn verified(file: &[u8], source: &Source, zips: &[PathBuf]) -> Result<List, Stri
 mod tests {
     use std::io::Write;
 
-    use sidestick_core::game::addon_list::MAX_TEXTS;
+    use sidestick_core::game::addon_list::{MAX_TEXTS, ZIPS};
 
     use super::*;
 
     fn zip(dir: &Path, version: &str, format: u32, log: &str) -> PathBuf {
-        let path = dir.join(format!("a-{version}.zip"));
+        let path = dir.join(format!("sidestick-msfs-{version}.zip"));
         let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
         let list = format!(
             "format = {format}\nsignature = \"msfs\"\nversion = \"{version}\"\ngame = \"Flight\"\nshort = \"MSFS\"\n\
@@ -611,7 +646,7 @@ mod tests {
         let keys = [public.as_str()];
         let source = Source {
             list: "",
-            zips: "https://example.org/a/",
+            zips: ZIPS,
             keys: &keys,
         };
         let secret = secret(&k).unwrap();
@@ -621,7 +656,7 @@ mod tests {
             11,
             "# X\n\n## MSFS add-on 1.0 (2027-01-01)\n\n- \"One\".\n",
         );
-        let first = list(std::slice::from_ref(&old), None, &[], &source).unwrap();
+        let first = list(std::slice::from_ref(&old), None, &[], &source, false).unwrap();
         let first = sign(&first, &Key::read(secret.as_bytes()).unwrap(), "a test").unwrap();
         let read = verified(&first, &source, std::slice::from_ref(&old)).unwrap();
         assert_eq!(
@@ -629,6 +664,21 @@ mod tests {
             Some("tester build 14")
         );
         assert!(read.addons[0].changes.contains("- \"One\"."));
+        // In its own repo's release, under its tag; the practice server has none.
+        let there = "https://github.com/sidestick-gremlin/sidestick-msfs/releases/download/v1.0/sidestick-msfs-1.0.zip";
+        assert_eq!(read.addons[0].url, there);
+        let near = list(std::slice::from_ref(&old), None, &[], &source, true).unwrap();
+        assert!(near.contains("/download/sidestick-msfs-1.0.zip"));
+        // Named as another version, another add-on or a draft.
+        for name in [
+            "sidestick-msfs-1.1.zip",
+            "sidestick-1.0.zip",
+            "sidestick-msfs-1.0-draft.zip",
+        ] {
+            let wrong = dir.join(name);
+            std::fs::copy(&old, &wrong).unwrap();
+            assert!(list(&[wrong], None, &[], &source, false).is_err(), "{name}");
+        }
         // The next one, of a newer format: the older stays for the SideStick that runs only it.
         let text = body(&first).unwrap().replace("format = 11", "format = 10");
         let first = sign(&text, &Key::read(secret.as_bytes()).unwrap(), "a test").unwrap();
@@ -638,7 +688,14 @@ mod tests {
             11,
             "## MSFS add-on 1.1 (2027-02-01)\n\n- Two.\n",
         );
-        let next = list(std::slice::from_ref(&new), Some(&first), &[], &source).unwrap();
+        let next = list(
+            std::slice::from_ref(&new),
+            Some(&first),
+            &[],
+            &source,
+            false,
+        )
+        .unwrap();
         let next = sign(&next, &Key::read(secret.as_bytes()).unwrap(), "a test").unwrap();
         let read = verified(&next, &source, std::slice::from_ref(&new)).unwrap();
         assert_eq!(said(&read), "msfs 1.1 (format 11), msfs 1.0 (format 10)");
@@ -650,13 +707,13 @@ mod tests {
             11,
             "## MSFS add-on 1.1 (2027-02-01)\n\n- Two.\n",
         );
-        assert!(list(&[forgot], None, &[], &source).is_err());
+        assert!(list(&[forgot], None, &[], &source, false).is_err());
         // New add-ons: ours show whole; one too long, or without English, is said here, not left out in silence.
         let file = dir.join("new.toml");
         let make = |text: &str| {
             std::fs::write(&file, text).unwrap();
             let entries = announced(&file)?;
-            let text = list(std::slice::from_ref(&new), None, &entries, &source)?;
+            let text = list(std::slice::from_ref(&new), None, &entries, &source, false)?;
             let signed = sign(&text, &Key::read(secret.as_bytes()).unwrap(), "a test")?;
             all_shown(&signed, &source, &entries)?;
             verified(&signed, &source, std::slice::from_ref(&new))
@@ -761,7 +818,7 @@ mod tests {
             let log = "a".repeat(log);
             let log = format!("## MSFS add-on 1.0 (2027-01-01)\n\n- {log}.\n");
             let zip = zip(&dir, "1.0", 11, &log);
-            let text = list(std::slice::from_ref(&zip), None, &entries, &source).unwrap();
+            let text = list(std::slice::from_ref(&zip), None, &entries, &source, false).unwrap();
             let signed = sign(
                 &text,
                 &Key::read(secret(&k).unwrap().as_bytes()).unwrap(),

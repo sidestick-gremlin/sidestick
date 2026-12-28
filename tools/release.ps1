@@ -4,8 +4,8 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\release.ps1 -Tester 1          (a tester build of it)
 #   ... -Draft   (any branch, for trying it)
 #
-# -Public only builds from the public repo: a draft warns instead. The MSFS add-on comes out with the signed list of add-ons:
-# while the exe has no address for it (`PUBLISHED`), -Public leaves the add-on out, its zip and its checks.
+# -Public only builds from the public repo: a draft warns instead. The add-ons aren't in it: each is built and released from its
+# own repo, then tools\addons-list.ps1 signs the list that says so.
 #
 # A real build comes from `main`, clean and up to date with GitHub: the commit written into the exe must be one that
 # exists there (a squash merge gives a new one). -Draft skips that and names the zip "...-draft.zip": never shipped.
@@ -15,15 +15,11 @@
 # 3.12 in a venv under target\), the third-party licences (cargo-about), then target\dist\SideStick-<version>-t<n>.zip:
 # SideStick.exe, guide\, CHANGELOG.md, LICENSE and THIRD_PARTY_LICENSES.html at its root (Windows' "Extract All" makes the
 # folder). A version for everyone gets its signed file too, sidestick-1, which tells the SideSticks out there it's out: goes on our
-# site after the release. Beside it, the MSFS add-on's own zip, with its own version (addon.toml's): sidestick-msfs-<version>.zip, its exe,
-# addon.toml, catalogue.toml, CHANGELOG.md and LICENSE at its root, for "Add or update an add-on..." (IDEAS.md "Adding and updating an
-# add-on"). Publishing them as a GitHub release is a separate step, by hand.
+# site after the release. Publishing it as a GitHub release is a separate step, by hand.
 param(
     [switch] $Public,
     [int] $Tester,
-    [switch] $Draft,
-    # The very first signed list of add-ons (launch): none is published yet to keep entries from.
-    [switch] $FirstList
+    [switch] $Draft
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
@@ -88,21 +84,6 @@ if ($why) { Stop-Unless-Draft $why ': write it first.' }
 # A version's is read by people who never had a tester build.
 if ($Public -and $log -match '(?m)^## Tester build') { Stop-Unless-Draft 'CHANGELOG.md still has tester builds' ': out of it first.' }
 
-# Whether the add-on goes with it.
-$unlisted = Select-String -Path crates\core\src\game\addon_list.rs -Pattern '^pub const PUBLISHED: .* = None;' -Quiet
-$withAddon = -not ($Public -and $unlisted)
-if (-not $withAddon) { Write-Host 'release: no list of add-ons yet (PUBLISHED), so SideStick alone, no add-on.' -ForegroundColor Yellow }
-
-# The MSFS add-on's own, the same: a section for the version its addon.toml says.
-$addonLog = Get-Content addons\msfs\CHANGELOG.md -Raw -Encoding UTF8
-$addonSays = Select-String -Path addons\msfs\addon.toml -Pattern '^version = "([0-9.]+)"' | Select-Object -First 1
-if (-not $addonSays) { Stop-Release 'addons\msfs\addon.toml says no version.' }
-$addonNumber = $addonSays.Matches[0].Groups[1].Value
-$section = [regex]::Match($addonLog, "(?ms)^## MSFS add-on $([regex]::Escape($addonNumber)) (.*?)(?=^## |\z)")
-if ($withAddon -and (-not $section.Success -or $section.Value -match 'not released yet')) {
-    Stop-Unless-Draft "addons\msfs\CHANGELOG.md has no released section for $addonNumber" ': write it first.'
-}
-
 # 3. The exe, in a target folder of its own (its flags differ: dev builds aren't rebuilt for it).
 $env:SIDESTICK_TESTER = $tag
 $env:SIDESTICK_BUILD_DATE = $date
@@ -119,16 +100,8 @@ $targetDir = Join-Path $root 'target\release-zip'
 # `windowed`: the zip's exe only is a windowed program, no console on a double-click.
 cargo build --release -p sidestick-app --features windowed --target-dir $targetDir
 if ($LASTEXITCODE -ne 0) { Stop-Release 'cargo build failed.' }
-# The MSFS add-on (a zip of its own), its paths cut the same way. A console
-# program: SideStick starts it with no window.
-if ($withAddon) {
-    cargo build --release -p sidestick-msfs --target-dir $targetDir
-    if ($LASTEXITCODE -ne 0) { Stop-Release 'cargo build of the MSFS add-on failed.' }
-}
 Remove-Item Env:\CARGO_ENCODED_RUSTFLAGS, Env:\SIDESTICK_TESTER, Env:\SIDESTICK_BUILD_DATE, Env:\SIDESTICK_COMMIT -ErrorAction SilentlyContinue
 $exe = Join-Path $targetDir 'release\SideStick.exe'
-$addonExe = Join-Path $targetDir 'release\msfs-telemetry.exe'
-$exes = if ($withAddon) { @($exe, $addonExe) } else { @($exe) }
 
 # 4. No personal path inside: the user's folder (`Users\<name>`, `Users/<name>`), in either text form Windows uses. Not
 # the bare name: a short one turns up in any big exe.
@@ -137,14 +110,12 @@ function Find-Personal([string] $text) {
         if ($text.IndexOf($word, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { return $word }
     }
 }
-foreach ($file in $exes) {
-    $bytes = [System.IO.File]::ReadAllBytes($file)
-    foreach ($encoding in @([System.Text.Encoding]::ASCII, [System.Text.Encoding]::Unicode)) {
-        $found = Find-Personal $encoding.GetString($bytes)
-        if ($found) { Stop-Release "$(Split-Path -Leaf $file) holds `"$found`": a path wasn't cut (--remap-path-prefix)." }
-    }
+$bytes = [System.IO.File]::ReadAllBytes($exe)
+foreach ($encoding in @([System.Text.Encoding]::ASCII, [System.Text.Encoding]::Unicode)) {
+    $found = Find-Personal $encoding.GetString($bytes)
+    if ($found) { Stop-Release "the exe holds `"$found`": a path wasn't cut (--remap-path-prefix)." }
 }
-Write-Host 'release: no personal path in the exes'
+Write-Host 'release: no personal path in the exe'
 
 # 4, its links. Nothing leads to the private repo: a stranger would get "not found".
 if ($Public -and [System.Text.Encoding]::UTF8.GetString([System.IO.File]::ReadAllBytes($exe)).Contains('ktall/gremlin-rs')) {
@@ -195,33 +166,20 @@ $zensicalLicence = if ($zensical) { Join-Path $zensical.FullName 'licenses\LICEN
 if (-not $zensicalLicence -or -not (Test-Path $zensicalLicence)) { Stop-Release 'Zensical''s licence file isn''t in the venv.' }
 Copy-Item $zensicalLicence (Join-Path $stage 'guide\assets\zensical-LICENSE')
 Copy-Item CHANGELOG.md, LICENSE, $licences $stage
-# The MSFS add-on's zip: its exe, its list files and its own LICENSE (the SimConnect permission). Never SimConnect itself:
-# the sim's.
-$addonDir = Join-Path $root 'addons\msfs'
-$addonName = "sidestick-msfs-$addonNumber" + $(if ($Draft) { '-draft' } else { '' })
-$addonStage = Join-Path $dist $addonName
-if ($withAddon) {
-    if (Test-Path $addonStage) { Remove-Item -Recurse -Force $addonStage }
-    New-Item -ItemType Directory -Force $addonStage | Out-Null
-    Copy-Item $addonExe, (Join-Path $addonDir 'addon.toml'), (Join-Path $addonDir 'catalogue.toml'), (Join-Path $addonDir 'CHANGELOG.md'), (Join-Path $addonDir 'LICENSE') $addonStage
-}
-$stages = if ($withAddon) { @($stage, $addonStage) } else { @($stage) }
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-foreach ($folder in $stages) {
-    $zip = "$folder.zip"
-    if (Test-Path $zip) { Remove-Item -Force $zip }
-    # Names with "/", as the zip format says: Compress-Archive writes "\", which other tools warn about.
-    $archive = [System.IO.Compression.ZipFile]::Open($zip, 'Create')
-    try {
-        foreach ($file in Get-ChildItem $folder -Recurse -File) {
-            $inside = $file.FullName.Substring($folder.Length + 1).Replace('\', '/')
-            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $inside, 'Optimal')
-        }
+$zip = "$stage.zip"
+if (Test-Path $zip) { Remove-Item -Force $zip }
+# Names with "/", as the zip format says: Compress-Archive writes "\", which other tools warn about.
+$archive = [System.IO.Compression.ZipFile]::Open($zip, 'Create')
+try {
+    foreach ($file in Get-ChildItem $stage -Recurse -File) {
+        $inside = $file.FullName.Substring($stage.Length + 1).Replace('\', '/')
+        [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $inside, 'Optimal')
     }
-    finally { $archive.Dispose() }
-    $size = [math]::Round((Get-Item $zip).Length / 1MB, 1)
-    Write-Host "release: $zip ($size MB)" -ForegroundColor Green
 }
+finally { $archive.Dispose() }
+$size = [math]::Round((Get-Item $zip).Length / 1MB, 1)
+Write-Host "release: $zip ($size MB)" -ForegroundColor Green
 # 7. SideStick's own signed file (DESIGN.md "Settings", Updates), read back as SideStick does. On our site after the release is up: it
 # names the zip's address there.
 if ($signs) {
@@ -230,28 +188,4 @@ if ($signs) {
     if ($LASTEXITCODE -ne 0) { Stop-Release 'the signed file wasn''t made.' }
     Write-Host "release: $file, signed" -ForegroundColor Green
 }
-
-# 8. The signed list of add-ons (IDEAS.md "The add-ons list in Settings"), once SideStick has an address for it (launch). Nothing to type:
-# the key is locked to this Windows account, in the folder SIDESTICK_KEY names (outside the repos). Published after the zips.
-if ($unlisted) {
-    Write-Host 'release: no signed list of add-ons before launch.'
-}
-elseif (-not $Draft) {
-    if (-not $env:SIDESTICK_KEY) { Stop-Release 'SIDESTICK_KEY doesn''t name the signing key''s folder.' }
-    $list = Join-Path $dist 'addons-1'
-    $arguments = @('list', '--key', $env:SIDESTICK_KEY, '--out', $list, '--new', 'addons\new.toml')
-    # The published list, never a copy on this disk: its entries for older SideSticks stay (the tool checks its signature).
-    if (-not $FirstList) {
-        $address = cargo run -q --release -p sidestick-sign -- address
-        if ($LASTEXITCODE -ne 0) { Stop-Release 'no address for the published list.' }
-        $before = "$list.before"
-        try { Invoke-WebRequest -UseBasicParsing -Uri $address -OutFile $before }
-        catch { Stop-Release "the published list can't be read ($address). The very first one: -FirstList." }
-        $arguments += @('--keep', $before)
-    }
-    $arguments += "$addonStage.zip"
-    cargo run -q --release -p sidestick-sign -- @arguments
-    if ($LASTEXITCODE -ne 0) { Stop-Release 'the signed list wasn''t made.' }
-    Write-Host 'release: publish the zip first, the list after; then download both and run "sidestick-sign check".'
-}
-Write-Host 'release: try them before publishing: the app unzipped outside the repo, APPDATA on an empty folder, the add-on added from Settings.'
+Write-Host 'release: try it before publishing: unzipped outside the repo, APPDATA on an empty folder.'

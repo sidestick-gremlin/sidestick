@@ -35,21 +35,29 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\release.ps1 -Tester 1
 ```
 
 `-Public` makes the version `Cargo.toml` says, for everyone (`SideStick-0.9.0.zip`): only from the public repo, with its section
-in `CHANGELOG.md` (`## SideStick 0.9.0`) dated, no tester build left there, no link to a private repo and the add-ons' list's address
+in `CHANGELOG.md` (`## SideStick 0.9.0`) dated, no tester build left there and no link to a private repo
 in the exe. `-Tester <n>` makes a tester build of it.
 
 It builds the release exe in `target\release-zip` with the version, tester build, date and commit written in (About
-says "Version 0.4.0-t1 (2026-11-30, b132b7d)") and the MSFS add-on's `msfs-telemetry.exe`, checks
-that no personal path is inside either, builds the guide (Python
+says "Version 0.4.0-t1 (2026-11-30, b132b7d)"), checks
+that no personal path is inside, builds the guide (Python
 3.12, a venv in `target\guide-venv`), then writes `target\dist\SideStick-0.4.0-t1.zip`: `SideStick.exe`, `guide\`,
 `CHANGELOG.md`, `LICENSE` and `THIRD_PARTY_LICENSES.html` (every crate's notice and license, by cargo-about; a
-license it can't place stops the build). Beside it `sidestick-msfs-0.9.zip`, the MSFS add-on's own zip with its own version
-(`addon.toml`'s): its exe, `addon.toml`, `catalogue.toml`, `CHANGELOG.md` and `LICENSE`, for "Add from a zip…". Ends with a
-`release: …zip (… MB)` in green for each; any stop is one red `release:` line saying
+license it can't place stops the build). Ends with a
+`release: …zip (… MB)` in green; any stop is one red `release:` line saying
 why. `-Draft` builds from any branch, changes included, as `…-t1-draft.zip`: for trying it, never shipped. Then try
 the zip unzipped outside the repo with `APPDATA` on an empty folder; publishing is a step of
-its own: SideStick's zip as the tester build's GitHub release, the add-on's as a release of its own (tag `msfs-v0.9`,
-"MSFS add-on 0.9", its notes from `addons/msfs/CHANGELOG.md`), only when its version changed. The tester build's notes link to it.
+its own. An add-on is built and released from its own repo.
+
+**The signed list of add-ons**, once an add-on's zip is published (its repo's release `v1.0`, `sidestick-msfs-1.0.zip`), on the PC that has the key:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\addons-list.ps1 -Zips <the zip, as it was tried on this PC>
+```
+
+It downloads the published zip and compares it with that one: a difference stops it, nothing is signed. Then it takes the published list, replaces that
+add-on's entry and writes `target\dist\addons-1` (`-FirstList` for the very first one). On our site as it is; then the same command with `-Check` downloads both
+again and checks them as SideStick does. Before the first add-on is out it stops at once: "SideStick has no address for the add-ons yet".
 
 `cargo run -p sidestick-app -- <command>` builds the app if needed, then runs it. Everything after `--` goes to
 the app. `cargo run -p sidestick-app -- --help` lists the app's commands. **No command opens the window**, as `gui`
@@ -935,7 +943,7 @@ server's folder): the blue pill, its window, Update. The zip holds a test build 
 (`key <folder>` makes a throwaway key first: only the one in `addon_store.rs` is taken, `PRACTICE_KEY`: put your key's public half there). All of it at once, no window:
 `cargo test -p sidestick-app --features practice practice_server -- --ignored`, with `SIDESTICK_ADDONS` set and the server up.
 **Add from a zip…** (Settings › Add-ons, Off; sketch `docs/gui/addon-install.html`), on an APPDATA copy: pick an
-add-on's zip (`tools\release.ps1` makes one; its `addon.toml` at the zip's root or in one folder). The dialog says Add,
+add-on's zip (the add-on's own repo makes it; its `addon.toml` at the zip's root or in one folder). The dialog says Add,
 Update, "You already have", "Go back to" or why not; once clicked the folder is in `addons\msfs`, the old one in the
 Recycle Bin, a green notification, the version on its row (in the session log's "found" line and the report too).
 A copy of the folder beside it: "You have it twice". `SideStick`'s own zip: "This is SideStick itself". On: grayed.

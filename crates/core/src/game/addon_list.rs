@@ -64,11 +64,22 @@ const MAX_LINE: usize = 120;
 pub struct Source<'a> {
     /// The list's own address.
     pub list: &'a str,
-    /// How every zip's address starts: `https`, down to a `/`.
+    /// How every zip's address starts: `https`, down to a `/`. `{addon}` in it is the add-on's signature: each has a place of its own.
     pub zips: &'a str,
     /// The public keys a list may be signed with (minisign's base64): the one in use and its spare.
     pub keys: &'a [&'a str],
 }
+
+impl Source<'_> {
+    /// Where this add-on's zips are.
+    pub fn zips_of(&self, signature: &str) -> String {
+        self.zips.replace("{addon}", signature)
+    }
+}
+
+/// Where the add-ons' zips are: each in the GitHub releases of its own repo, so none can come from another's. A repo keeps its
+/// name for good: GitHub sends the old address to the new one, a redirect SideStick refuses.
+pub const ZIPS: &str = "https://github.com/sidestick-gremlin/sidestick-{addon}/releases/download/";
 
 /// The public halves of the two keys that sign what we publish, SideStick's versions and the add-ons: the one in use, then its
 /// spare, kept off the PC. The first one lost or stolen, the spare signs in its place and the next SideStick carries a new one.
@@ -171,11 +182,11 @@ impl List {
     /// The downloaded file checked and read. `known`: the signatures this SideStick runs.
     pub fn open(file: &[u8], source: &Source, known: &[&str]) -> Result<Self, Refused> {
         let file = signed_text(file, source.keys, WHAT, LIST_FORMAT)?;
-        Self::read(&file, source.zips, known)
+        Self::read(&file, source, known)
     }
 
     /// The signed text read. Private: only ever after its signature.
-    fn read(file: &toml::Table, zips: &str, known: &[&str]) -> Result<Self, Refused> {
+    fn read(file: &toml::Table, source: &Source, known: &[&str]) -> Result<Self, Refused> {
         let damaged = |why: &str| Refused::Damaged(why.to_string());
         let entries = match file.get("addon") {
             None => &[][..],
@@ -195,7 +206,7 @@ impl List {
                 newer.extend(Newer::read(signature, entry));
                 continue;
             }
-            let one = Published::read(signature, entry, zips)?;
+            let one = Published::read(signature, entry, source)?;
             if (addons.iter()).any(|a| a.signature == signature && a.format == one.format) {
                 return Err(Refused::Damaged(format!(
                     "{signature}: format {} is there twice",
@@ -275,14 +286,18 @@ impl Newer {
 }
 
 impl Published {
-    fn read(signature: &str, entry: &toml::Value, zips: &str) -> Result<Self, Refused> {
+    fn read(signature: &str, entry: &toml::Value, source: &Source) -> Result<Self, Refused> {
         let damaged = |why: &str| Refused::Damaged(format!("{signature}: {why}"));
+        // It goes in the address.
+        if super::link::key(signature).is_err() {
+            return Err(damaged("its signature isn't a plain name"));
+        }
         let raw: Raw = (entry.clone().try_into())
             .map_err(|e: toml::de::Error| damaged(&e.message().replace('\n', " ")))?;
         if !is_version(&raw.version) {
             return Err(damaged("its version isn't numbers and dots"));
         }
-        if !is_under(&raw.url, zips) {
+        if !is_under(&raw.url, &source.zips_of(signature)) {
             return Err(Refused::Elsewhere(raw.url));
         }
         if raw.size == 0 || raw.size > MAX_ZIP {
@@ -398,7 +413,7 @@ mod tests {
 
     use super::*;
 
-    const ZIPS: &str = "https://example.org/addons/";
+    const HERE: &str = "https://example.org/addons/";
     const ZIP: &[u8] = b"a zip's bytes";
 
     /// A throwaway key, made for the test.
@@ -412,14 +427,23 @@ mod tests {
     }
 
     fn open_with(file: &[u8], keys: &[&KeyPair]) -> Result<List, Refused> {
+        open_at(file, keys, HERE, &["msfs"])
+    }
+
+    fn open_at(
+        file: &[u8],
+        keys: &[&KeyPair],
+        zips: &str,
+        known: &[&str],
+    ) -> Result<List, Refused> {
         let keys: Vec<String> = keys.iter().map(|k| k.pk.to_base64()).collect();
         let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
         let source = Source {
             list: "https://example.org/addons-1",
-            zips: ZIPS,
+            zips,
             keys: &keys,
         };
-        List::open(file, &source, &["msfs"])
+        List::open(file, &source, known)
     }
 
     /// Signed by the right key: what the text itself gives.
@@ -438,7 +462,7 @@ mod tests {
     fn list() -> String {
         format!(
             "what = \"addons\"\nformat = 1\n\n[[addon]]\nsignature = \"msfs\"\nversion = \"1.1\"\nformat = 11\n\
-             needs_sidestick = \"tester build 13\"\nurl = \"{ZIPS}sidestick-msfs-1.1.zip\"\nsize = {}\n\
+             needs_sidestick = \"tester build 13\"\nurl = \"{HERE}sidestick-msfs-1.1.zip\"\nsize = {}\n\
              sha256 = \"{}\"\nchanges = \"## MSFS add-on 1.1 (2027-01-10)\"\n",
             ZIP.len(),
             sha(ZIP)
@@ -477,7 +501,7 @@ mod tests {
         let one = open(&list()).unwrap().addons.remove(0);
         assert_eq!((one.version.as_str(), one.format), ("1.1", 11));
         assert_eq!(one.needs_sidestick.as_deref(), Some("tester build 13"));
-        assert_eq!(one.url, format!("{ZIPS}sidestick-msfs-1.1.zip"));
+        assert_eq!(one.url, format!("{HERE}sidestick-msfs-1.1.zip"));
         assert_eq!(one.changes, "## MSFS add-on 1.1 (2027-01-10)");
         assert_eq!(one.check_zip(ZIP), Ok(()));
         // None published yet.
@@ -637,9 +661,30 @@ mod tests {
         assert_eq!((l.addons.len(), l.fresh.len()), (1, 0));
     }
 
+    /// The real place: each add-on's zips come from its own repo, never from SideStick's nor from another add-on's.
+    #[test]
+    fn an_add_on_comes_from_its_own_repo_only() {
+        let k = key();
+        let org = "https://github.com/sidestick-gremlin/";
+        let from = |signature: &str, place: &str| {
+            let url = format!("{org}{place}/releases/download/v1.1/a-1.1.zip");
+            let text = with(&format!("{HERE}sidestick-msfs-1.1.zip"), &url)
+                .replace("\"msfs\"", &format!("\"{signature}\""));
+            open_at(&sign(&k, &text), &[&k], ZIPS, &[signature])
+        };
+        assert!(from("msfs", "sidestick-msfs").is_ok());
+        assert!(from("star-citizen", "sidestick-star-citizen").is_ok());
+        for elsewhere in ["sidestick", "sidestick-star-citizen", "sidestick-msfs-2"] {
+            let got = from("msfs", elsewhere);
+            assert!(matches!(got, Err(Refused::Elsewhere(_))), "{elsewhere}");
+        }
+        // A signature that would lead out of it.
+        assert!(is_damaged(from("msfs/../sidestick", "sidestick")));
+    }
+
     #[test]
     fn a_zip_from_elsewhere_is_refused() {
-        let at = format!("{ZIPS}sidestick-msfs-1.1.zip");
+        let at = format!("{HERE}sidestick-msfs-1.1.zip");
         for url in [
             "http://example.org/addons/a.zip",
             "https://example.org/a.zip",
@@ -657,7 +702,7 @@ mod tests {
             let got = open(&with(&at, url));
             assert_eq!(got, Err(Refused::Elsewhere(url.into())), "{url}");
         }
-        assert!(open(&with(&at, &format!("{ZIPS}msfs-v1.1/a.zip"))).is_ok());
+        assert!(open(&with(&at, &format!("{HERE}msfs-v1.1/a.zip"))).is_ok());
         // Our own place written wrong lets nothing through.
         assert!(!is_under("https://example.org.evil", "https://example.org"));
         assert!(!is_under("http://example.org/a", "http://example.org/"));

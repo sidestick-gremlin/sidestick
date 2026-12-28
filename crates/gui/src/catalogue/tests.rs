@@ -630,8 +630,14 @@ value_command = [
 fn a_value_in_the_menus() {
     use sidestick_core::game::value::{Act, Amount, StepAct};
     let mut pc = Pc::new();
-    pc.file = AddonFile::parse(include_str!("../../../../addons/msfs/addon.toml")).unwrap();
-    pc.list = Catalogue::parse(include_str!("../../../../addons/msfs/catalogue.toml")).unwrap();
+    pc.file = AddonFile::parse(include_str!(
+        "../../../../crates/core/fixtures/msfs/addon.toml"
+    ))
+    .unwrap();
+    pc.list = Catalogue::parse(include_str!(
+        "../../../../crates/core/fixtures/msfs/catalogue.toml"
+    ))
+    .unwrap();
     for name in ["FLAPS_SET", "HEADING_BUG_SET", "LANDING_LIGHTS_SET"] {
         pc.b.add_control(&pc.file, Some(&pc.list), name).unwrap();
     }
@@ -697,7 +703,10 @@ fn what_sends_nothing_says_so() {
     use crate::model::LineWarning;
     use sidestick_core::game::value::ValueProblem;
     let mut pc = Pc::new();
-    pc.file = AddonFile::parse(include_str!("../../../../addons/msfs/addon.toml")).unwrap();
+    pc.file = AddonFile::parse(include_str!(
+        "../../../../crates/core/fixtures/msfs/addon.toml"
+    ))
+    .unwrap();
     let addons = [AddonCommands::from_catalogue(&pc.view()).unwrap()];
     let to = |what: &str| {
         let what = match what.starts_with("rows") {
@@ -746,8 +755,14 @@ fn a_value_of_the_users_own_is_set_up_here() {
     use sidestick_core::game::command::GameAxis;
     use sidestick_core::game::value::{Act, Amount, HoldAt};
     let mut pc = Pc::new();
-    pc.file = AddonFile::parse(include_str!("../../../../addons/msfs/addon.toml")).unwrap();
-    pc.list = Catalogue::parse(include_str!("../../../../addons/msfs/catalogue.toml")).unwrap();
+    pc.file = AddonFile::parse(include_str!(
+        "../../../../crates/core/fixtures/msfs/addon.toml"
+    ))
+    .unwrap();
+    pc.list = Catalogue::parse(include_str!(
+        "../../../../crates/core/fixtures/msfs/catalogue.toml"
+    ))
+    .unwrap();
     let mut win = Window::new(&pc.view());
     win.pick_search = "COWLFLAP1_SET".into();
     assert_eq!(picks(&mut win, &pc.view()), ["COWLFLAP1_SET"]);
