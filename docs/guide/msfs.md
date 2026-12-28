@@ -71,6 +71,11 @@ its card on home. Then **+ Add** lists it:
 the sim's binding wins and SideStick's axis seems to do nothing. In **Controls**, clear that binding: one or the other,
 never both.
 
+**Which throttle?** The sim has three kinds: `THROTTLE_AXIS_SET_EX1`, `AXIS_THROTTLE_SET` and `THROTTLE_SET`, each with a 1 to 4 for a single engine. What
+moves depends on the aircraft. Start with the first, in your menus already: on the A320neo it's the one that moves the levers too. The others are in **Add a control…**.
+On some aircraft (the TBM 930) all three change the power but the lever in the cockpit stays still: it only follows an axis bound in the
+sim. If you want to see it move there, send the throttle to vJoy and bind that axis in MSFS instead.
+
 ## Waiting for the sim { #waits }
 
 A macro or an LED's list can wait for the sim: in its editor, the **link** at the end of a wait row picks what to wait for

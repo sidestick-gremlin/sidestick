@@ -2177,6 +2177,8 @@ and its `--write`):
   engine by engine only when one follows something else.
 - **The ranges the design left open**: speed 0 to 400 kt, vertical speed ±5,000 ft/min, the baro 950 to 1,050 hPa (all as measured), the altitude 0 to 50,000 ft (the
   sketch's). First numbers not in the design: speed 1 and 100 kt, vertical speed 100 and 0, the baro 1 and 1,013, trims 0.2 % and 0.
+- **The throttles are out of `same`**: `AXIS_THROTTLE_SET` and `THROTTLE_SET` (and 1 to 4) are values of their own, as what each moves depends on the aircraft (the A320neo's table above; on the TBM 930 all
+  three move the power alone: COMMUNITY.md).
 - **`same` has the design's twins only**, plus the plain `AILERON_SET`, `ELEVATOR_SET` and `RUDDER_SET` (measured). The `…_METRIC` ones are not twins: another unit, they'd be sent as feet.
 - **What "goes to its rest" gives an axis on the autopilot or the baro** (point 1's rule): 0°, 0 ft, 0 kt, 950 hPa at Off. Nobody is likely to put these on an axis.
 - **A new flight told apart from a menu**: `SimStart` comes for both. After a flight or an aircraft loaded, every axis takes back and is told again (point 19); else only what

@@ -691,8 +691,36 @@ fn a_value_in_the_menus() {
     // An axis is written by its event, an old key read as the same.
     let entry = a.axes.iter().find(|x| x.key == "throttle").unwrap();
     assert_eq!(a.axis_target(entry).unwrap().name, "THROTTLE_AXIS_SET_EX1");
-    for old in ["throttle", "AXIS_THROTTLE_SET", "THROTTLE_AXIS_SET_EX1"] {
+    for old in ["throttle", "THROTTLE_AXIS_SET_EX1"] {
         assert_eq!(a.axis_label(old), "THROTTLE_AXIS_SET_EX1");
+    }
+}
+
+/// MSFS's three kinds of throttles don't move the same things on every aircraft: each can be added, none is "the same as" another.
+#[test]
+fn each_kind_of_throttle_can_be_added() {
+    let mut pc = Pc::new();
+    pc.file = AddonFile::parse(include_str!(
+        "../../../../crates/core/fixtures/msfs/addon.toml"
+    ))
+    .unwrap();
+    pc.list = Catalogue::parse(include_str!(
+        "../../../../crates/core/fixtures/msfs/catalogue.toml"
+    ))
+    .unwrap();
+    for name in [
+        "AXIS_THROTTLE_SET",
+        "THROTTLE_SET",
+        "AXIS_THROTTLE1_SET",
+        "THROTTLE1_SET",
+    ] {
+        let twin = pc.file.value_named(name).is_some_and(|v| v.is_twin(name));
+        assert!(!twin, "{name}");
+        pc.b.add_control(&pc.file, Some(&pc.list), name).unwrap();
+        assert!(
+            pc.view().named(name).is_some_and(|c| c.name == name),
+            "{name}"
+        );
     }
 }
 
