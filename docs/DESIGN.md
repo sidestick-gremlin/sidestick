@@ -3756,7 +3756,7 @@ above the header, which keeps its lines (the profile, the switch,
 the on-air button; Modes and Games).
 - **The strip**: the app's name on the left. On the right, plain icons **the sun** (the brightness, only when a device can follow, ["Brightness"](#brightness-one-level-for-the-cockpit)), **the cog** and **"?"**, a soft pill
   **"Report"** with the bug's icon and word in sky blue (reports are about more than bugs), **the version** in plain
-  text, **a blue pill "Update to x.y.z"** only when one is found (at release), then minimize, maximize and close,
+  text, **a blue pill "Update to x.y.z"** only when one is found (["Settings"](#settings-in-the-cogs-overlay-or-where-theyre-used), Updates), then minimize, maximize and close,
   **smaller than Windows' own**, close turning red on hover. SolidCraft's feedback icon is left out (Report covers
   it). There is **no "to tray" button**: the close's question offers "Go to the tray" already.
 - **What it opens**: the cog opens the big overlay on Settings, "?" on Tutorials, Report the report dialog, **the version What's new** (the opening words' About on its What's new tab). The window's footer keeps only the language (for now) and the bell; the doctor's footer only its bug.
@@ -5254,12 +5254,20 @@ footer, the zoom with Ctrl + / Ctrl -). `settings.toml` stores them all.
   big overlay too, not in the doctor's footer (it only has the first-run lines).
 - **Tutorials**: in the big overlay's Tutorials tab, "?" or F1 (the "column" above is this tab). "Show tutorials" next to "Reset all tutorials" in the Tutorials tab, or a note on the related
   tutorial cards; to try.
-- **Updates**: a button in the header, "Check for updates", with a checkbox **"Auto check on launch"**, off by
-  default (nothing sent unless asked, above). Its icon changes when an update is found (by a click or at launch). **Nothing is installed by itself**
-  (it's the user's decision to modify their system). At first it only checks and the user downloads;
-  later it lists what's new, SideStick first, then the add-ons the user has, and installs each on a click
-  (IDEAS.md "Adding and updating an add-on").
-  Even a check shows the user's IP address to GitHub: hence "without asking".
+- **Updates** (designed, not built; sketch: [app-update.html](gui/app-update.html)): one check for SideStick and the add-ons, a category of its own in the
+  big overlay's Settings: **"Check for updates"** and a box **"Check when SideStick starts"**, off by default (nothing sent unless asked, above): even a
+  check shows the user's IP address to GitHub. **Nothing is installed by itself**: it's the user's decision to modify their system.
+  - **SideStick's own**: when a check finds a newer version, the title bar gets a blue pill, "Update to x.y.z", beside the version. A click opens
+    **what's new since the user's version**, every version they skipped included, to read before updating. Under it: a link to download it from
+    GitHub by hand, "Skip this version" (the pill stays away until a newer one), "Later" and "Update".
+  - **"Update"** saves the profiles and settings first (as "Back up everything"), downloads the zip, checks it, then closes SideStick and opens the new one. A toast
+    says "SideStick is now x.y.z", with a "What's new" link.
+  - **While On**, the window opens and reads; Update is grayed: "Switch off to update." An update never cuts the controls in flight.
+  - **When it can't**: a file that isn't what we published, no internet, a cancel: said in the window, nothing changed. A folder SideStick can't write
+    in: said too, with the download by hand.
+  - **The add-ons** keep their rows, their Update and their change logs in Settings › Add-ons (IDEAS.md "The add-ons list in Settings").
+  - **Where it comes from**: a small signed list on our site says what's out; each zip comes from its own repo's releases on GitHub, SideStick's
+    from SideStick's, an add-on's from the add-on's. The signed fingerprint decides whether a file is ours.
 - **Problem report**: a button in the header (it shows the report in full before anything is sent).
 - **The rest, in context**: sounds on the notices' bell (all muted, or one kind off on a notice); UI scale with
   Ctrl + / Ctrl -; new actions' defaults with "Set as default" in the editor; "ask once per layer change", if it

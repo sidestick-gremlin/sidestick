@@ -1723,7 +1723,7 @@ The app is open there already, so it does the download, a first step toward the 
 1. **Settings › Add-ons lists every add-on this SideStick can run**, installed or not, from what it knows itself: the list opens without
    internet. Not installed: **Add**. Installed: its version and **Remove**, with **Update** beside it when a check found a newer one. In
    place but broken (its exe gone, a folder that doesn't read, there twice): an orange line and **Add again**.
-2. **It goes online on a click only**: Add, Update, "Check for updates". The auto check at launch, a box to tick, comes later (DESIGN.md
+2. **It goes online on a click only**: Add, Update, "Check for updates". The check when SideStick starts, a box to tick, comes with SideStick's own update (DESIGN.md
    "Updates").
 3. **No question on Add and Update**: the click said it. The mouse over Update says that the old one goes to the Recycle Bin and that the
    user's own controls and names stay. A bar under the line while it downloads, with Cancel; a toast once it's in place.
@@ -1737,7 +1737,7 @@ The app is open there already, so it does the download, a first step toward the 
 7. **While On**, all grayed but "Check for updates".
 8. **"Add from a zip…"** stays as a small link, with the dialog of "Adding and updating an add-on": a PC without internet, going back to an
    older one. "Add-ons folder" beside it. "Get add-ons…" and "Refresh" go: the folder is read again each time Settings opens.
-9. **The zips are public, on our site**: its add-ons page shows what exists, SideStick downloads from there and nowhere else.
+9. **The zips are public, on each add-on's own repo**, as its releases: our site's add-ons page shows what exists, SideStick downloads from those releases and nowhere else.
 **This rule is for going public**: before that, the practice zips come from a small server of ours (real https), no login and
    no code to throw away. Only a test build knows its address.
 10. **A download is signed**, checked before anything is downloaded (a key in the file's name could be copied by
@@ -1765,8 +1765,8 @@ none), the browser asks too and any site could open it.
   Lost or stolen, only a new SideStick changes it. Room for a second public key from the start, so a new key can come before the old goes.
 - **An old list served again** can't take anyone back: Update only shows for a version newer than the one in place.
 - **The signature**: Ed25519 over the list's exact bytes, SHA-256 for the zip, both from known crates (`cargo deny` passes). The list's
-  addresses can't lead out of our site. The size is said before and capped, the zip read whole into memory, then today's checks.
-- **The zips as releases of the public repo**, not files in it: every version would stay in its history for good. To check: whether a tester
+  addresses can't lead out of our repos' releases. The size is said before and capped, the zip read whole into memory, then today's checks.
+- **The zips as releases of each add-on's own repo**, not files in it: every version would stay in its history for good. To check: whether a tester
   sees any difference (none expected).
 - **The download on a thread of its own**, never the window's; Cancel, closing Settings or a Switch on stops it with nothing changed.
 - **`release.ps1`** makes the list and signs it; publishing stays a step of its own.
@@ -1851,10 +1851,9 @@ agreed, green to build**, the core first. Where nothing is added, "agreed" is al
 1. **Agreed.** Two things with it. The list's file must keep its exact bytes: `-text` for it in the site repo's `.gitattributes`, or a checkout
    on Windows may change its line endings and break the signature. And **the zip's release goes out first, the list after**, or a click in
    between finds nothing. Once published, `release.ps1` (or a step of its own) downloads both and checks them as SideStick would.
-2. **The rule stays for launch**: the zips from our site and nowhere else. So the redirect to GitHub's releases isn't
-   agreed: `open`, settled at launch. The site can hold the zips itself (0.3 MB each today; every version then stays in the
-   site repo's history). **To build now**: the place the zips may come from is one value beside the list's address, checked, so
-   either answer is a change of that value. The download stops at the signed size.
+2. **Agreed, each add-on's own repo**: the list on our site, the zips from the releases of the add-on's repo, GitHub's redirect to its download address
+   followed, that one only and https only. **Built already**: the place the zips may come from is one value beside the list's address, checked:
+   with a repo per add-on it becomes one per add-on. The download stops at the signed size.
 3. **Agreed**, the older signature kind refused (`allow_legacy` false). **What the list is and its format are inside the signed text too**
    (`what = "addons"`, `format = 1`), checked: the same key will sign SideStick's own updates one day, and one signed file must never pass
    for another.
@@ -1904,7 +1903,7 @@ and the button is **"Add from a zip…"** on that row: the same dialog as today,
 - **The list** is the sketch's (`addon_list_words.rs` says what a row shows, `addon_list_ui.rs` draws it). "Get SideStick…" sits beside the orange line that
   asks for it, so an Update that fits keeps its own button.
 - **No build goes online yet**: `addon_list::PUBLISHED` (the address, the zips' place, the two public keys) is None until launch. One value to fill.
-- **The download** (`fetch.rs`, WinHTTP): no redirect followed, as the zips come from our site alone; no cookie, no login. A download cut on the way says "didn't
+- **The download** (`fetch.rs`, WinHTTP): no redirect followed yet (GitHub's own, to a release's file, is to add: the zips come from the add-ons' releases); no cookie, no login. A download cut on the way says "didn't
   work", never "not ours". The zip's own name, version and format must be the list's, or it isn't put in place.
 - **What was said goes once an add-on changed**: put in place or removed, by a click or a zip picked by hand. A Remove that
   fails says what's in the Recycle Bin and what stays.

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick update sketch</title>
+<!-- Validated. SideStick's own update: the title bar's pill and the window it opens. Pieces (style.html): Title strip, Dialog, Buttons, the
+     add-ons list's download bar and change log. New: the pill, the window. Versions and changes are examples. Wireframe; the real GUI is egui. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --line: #444441; --selected: #504f4b; --hint: #85b7eb; --orange: #e0923c; --green: #4cb05a; --radius: 6px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); font: 13px/1.55 system-ui, sans-serif; }
+  h1 { font-size: 18px; margin: 0 0 4px; font-weight: 600; } p { color: var(--muted); margin: 0 0 12px; max-width: 760px; }
+  button { font: inherit; color: var(--text); } :focus-visible { outline: 1px solid var(--hint); outline-offset: 1px; }
+  .cases { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 12px 3px; background: var(--card); cursor: pointer; }
+  .btn:hover:not(:disabled) { border-color: var(--text); } .btn.on { background: var(--selected); border-color: var(--muted); }
+  .btn.sug { background: var(--pop); border-color: var(--muted); } .btn:disabled { color: var(--faint); cursor: default; }
+  .gui { position: relative; width: 760px; max-width: 100%; height: 520px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .strip { display: flex; align-items: center; gap: 12px; padding: 5px 12px; background: #191816; color: var(--muted); }
+  .sp { flex: 1; } .rep { background: var(--card); border-radius: 12px; padding: 1px 10px; color: var(--hint); }
+  .upd { border: 0; border-radius: 12px; padding: 1px 12px 2px; background: var(--hint); color: #16202a; font-weight: 600; cursor: pointer; }
+  .upd:hover { background: #a3caf2; }
+  .body { padding: 14px 16px; color: var(--faint); }
+  .shade { position: absolute; inset: 34px 0 0; background: rgba(0,0,0,.55); }
+  .dialog { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); width: 480px; max-width: calc(100% - 24px); background: var(--card); border: 1px solid var(--muted); border-radius: 10px; padding: 14px 16px; }
+  .dialog h3 { margin: 0; font-size: 15px; font-weight: 600; } .have { color: var(--muted); margin-bottom: 10px; }
+  .log { height: 210px; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; }
+  .log h4 { margin: 12px 0 2px; font-size: 13px; font-weight: 600; } .log h4:first-child { margin-top: 0; }
+  .log h5 { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: var(--hint); } .log ul { margin: 2px 0 0; padding-left: 18px; color: var(--muted); }
+  .note { color: var(--muted); font-size: 12px; margin-top: 10px; min-height: 20px; } .bad { color: var(--orange); }
+  .bar { height: 4px; background: var(--panel); border-radius: 2px; margin-top: 6px; } .bar i { display: block; height: 4px; border-radius: 2px; background: var(--hint); }
+  .rowb { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  .lk { background: none; border: 0; padding: 0; color: var(--hint); cursor: pointer; }
+  .toast { position: absolute; right: 14px; bottom: 14px; background: var(--pop); border: 1px solid var(--green); border-radius: var(--radius); padding: 6px 12px; }
+  .set { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px 12px; width: 440px; color: var(--text); }
+  .set h2 { color: var(--hint); font-size: 14px; margin: 0 0 8px; font-weight: 600; } .ok { color: var(--green); }
+</style>
+</head>
+<body>
+<h1>SideStick's own update</h1>
+<p>Each case opens as the user would see it. The buttons work too.</p>
+<div class="cases" id="cases"></div>
+<div class="gui" id="gui"></div>
+<script>
+const C = [["The pill", { pill: 1 }], ["What's new in it", { pill: 1, win: 1 }], ["Downloading", { pill: 1, win: 1, p: 45 }], ["Updated", { v: "0.9.2", toast: 1 }],
+  ["While On", { pill: 1, win: 1, on: 1 }], ["A file that isn't ours", { pill: 1, win: 1, bad: "What came back isn't what we published. Nothing was changed." }],
+  ["A folder it can't write in", { pill: 1, win: 1, ro: 1 }], ["In Settings", { pill: 1, set: 1 }]];
+let n = 1, s, timer = 0; const $ = id => document.getElementById(id);
+const LOG = `<h4>0.9.2</h4><h5>New</h5><ul><li>An example: a picture on a Loupedeck's key.</li><li>An example: copy what an input does to another one.</li></ul><h5>Fixed</h5><ul><li>An example: the window's inside no longer shakes while you resize it.</li></ul>
+<h4>0.9.1</h4><h5>New</h5><ul><li>An example: add-ons are added, updated and removed from Settings.</li><li>An example: SideStick tells you when a new version is out, if you want it to.</li></ul>`;
+function go(i) { n = i; clearInterval(timer); s = { v: "0.9.0", ...C[i][1] }; draw(); }
+function act(a) {
+  if (a === "open") s.win = 1, s.bad = 0;
+  if (a === "later") s.win = 0, s.p = undefined, clearInterval(timer);
+  if (a === "skip") s.win = 0, s.pill = 0;
+  if (a === "go") { s.p = 0; s.bad = 0; timer = setInterval(() => { s.p += 5; if (s.p >= 100) { clearInterval(timer); s = { v: "0.9.2", toast: 1 }; } draw(); }, 90); }
+  if (a === "auto") s.auto = !s.auto;
+  draw();
+}
+function draw() {
+  $("cases").innerHTML = C.map((c, i) => `<button class="btn ${i === n ? "on" : ""}" onclick="go(${i})">${c[0]}</button>`).join("");
+  const busy = s.p !== undefined;
+  const note = s.bad ? `<span class="bad">${s.bad}</span>` : s.on ? "Switch off to update." : s.ro ? "SideStick can't write in its own folder. Download the zip and unzip it over this one."
+    : busy ? `Downloading and checking… ${s.p} %<div class="bar"><i style="width:${s.p}%"></i></div>` : "SideStick closes and opens again. Your profiles and settings are saved first.";
+  $("gui").innerHTML = `<div class="strip"><span>SideStick</span><span class="sp"></span><span>☀</span><span>⚙</span><span>?</span><span class="rep">Report</span><span>v${s.v}</span>
+    ${s.pill ? `<button class="upd" onclick="act('open')">Update to 0.9.2</button>` : ""}<span>–</span><span>▢</span><span>✕</span></div>
+  <div class="body">${s.set ? `<div class="set"><h2>Updates</h2><div class="rowb" style="margin-top:0"><button class="btn">Check for updates</button><span>SideStick 0.9.2 is out.</span><button class="lk" onclick="act('open')">What's new in it</button></div>
+    <label class="rowb"><input type="checkbox" ${s.auto ? "checked" : ""} onchange="act('auto')"> Check when SideStick starts</label><div class="note" style="margin-top:4px">For SideStick and your add-ons. Nothing is installed by itself.</div></div>` : "(the window)"}</div>
+  ${s.win ? `<div class="shade"></div><div class="dialog"><h3>SideStick 0.9.2 is out</h3><div class="have">You have ${s.v}. What's new since:</div><div class="log">${LOG}</div>
+    <div class="note">${note}</div><div class="rowb">${busy ? `<span class="sp"></span><button class="btn" onclick="act('later')">Cancel</button>` : `<button class="lk" >Download it from GitHub</button><span class="sp"></span>
+    <button class="btn" onclick="act('skip')">Skip this version</button><button class="btn" onclick="act('later')">Later</button><button class="btn sug" ${s.on || s.ro ? "disabled" : ""} onclick="act('go')">Update</button>`}</div></div>` : ""}
+  ${s.toast ? `<div class="toast"><span class="ok">✓</span> SideStick is now 0.9.2. <button class="lk">What's new</button></div>` : ""}`;
+}
+go(1);
+</script>
+</body>
+</html>
