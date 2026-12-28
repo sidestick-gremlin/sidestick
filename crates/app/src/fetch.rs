@@ -1,8 +1,11 @@
 //! One file read from the web into memory, by Windows' own WinHTTP (IDEAS.md "The review of the add-ons list",
 //! point 5): the PC's proxy settings and Windows' certificates. All the `unsafe` of the downloads is here.
 //!
-//! No redirect is followed, no cookie or login kept, nothing sent but the request itself, from "SideStick" (no version). The
-//! waits are short and `cancel` is looked at between two reads; whoever asked never waits for this thread.
+//! No cookie or login kept, nothing sent but the request itself, from "SideStick" (no version). The waits are short and `cancel`
+//! is looked at between two reads; whoever asked never waits for this thread.
+//!
+//! One redirect is followed, GitHub's own: a release's file is asked at `github.com`, which answers with its address on
+//! GitHub's download servers ([`hop`]). Any other is a refusal.
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -14,6 +17,13 @@ const CONNECT_MS: i32 = 5_000;
 const READ_MS: i32 = 10_000;
 /// Read at a time: `cancel` and the bar follow.
 const CHUNK: usize = 16 * 1024;
+
+/// Where a release's file is asked, and the servers it may send to. Every name of theirs, not today's one alone: GitHub
+/// changing it would leave a SideStick unable to update for good. What comes is checked against a signed fingerprint anyway.
+const GITHUB: &str = "github.com";
+const ITS_SERVERS: &str = ".githubusercontent.com";
+/// The longest address a redirect may give (about 900 today).
+const MAX_HOP: usize = 4096;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failed {
@@ -66,8 +76,19 @@ fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
 }
 
-/// The address in parts: https or not, the host, the port, the path.
-fn parts(url: &str) -> Option<(bool, &str, u16, &str)> {
+/// An address in parts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct At<'a> {
+    /// https.
+    secure: bool,
+    host: &'a str,
+    port: u16,
+    /// From its first `/`.
+    path: &'a str,
+}
+
+/// The parts of an address of ours: plain names only.
+fn parts(url: &str) -> Option<At<'_>> {
     let (secure, rest) = match url.strip_prefix("https://") {
         Some(rest) => (true, rest),
         // The practice server on this PC, in a test build alone.
@@ -84,8 +105,39 @@ fn parts(url: &str) -> Option<(bool, &str, u16, &str)> {
             && (t.chars())
                 .all(|c| c.is_ascii_alphanumeric() || "-._".contains(c) || more.contains(c))
     };
-    (plain(name, "") && plain(path, "/") && (secure || name == "127.0.0.1"))
-        .then_some((secure, name, port, path))
+    (plain(name, "") && plain(path, "/") && (secure || name == HERE)).then_some(At {
+        secure,
+        host: name,
+        port,
+        path,
+    })
+}
+
+/// The practice server's machine: this one.
+const HERE: &str = "127.0.0.1";
+
+/// Where a redirect from `from` leads, when it's one to follow: `github.com` to its own download servers, by https. Its address
+/// is long and signed by GitHub (`?`, `&`, `%`), so only its host is ours to judge. In a test build, the practice server to itself.
+fn hop<'a>(from: &At, to: &'a str) -> Option<At<'a>> {
+    if to.len() > MAX_HOP || !to.bytes().all(|b| b.is_ascii_graphic()) || to.contains(['#', '\\']) {
+        return None;
+    }
+    if cfg!(feature = "practice") && from.host == HERE {
+        return parts(to);
+    }
+    let rest = to.strip_prefix("https://")?;
+    let (host, path) = rest.split_at(rest.find('/')?);
+    let name = host.strip_suffix(ITS_SERVERS)?;
+    let plain = |label: &str| {
+        !label.is_empty()
+            && (label.bytes()).all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    };
+    (from.secure && from.host == GITHUB && name.split('.').all(plain)).then_some(At {
+        secure: true,
+        host,
+        port: 443,
+        path,
+    })
 }
 
 /// The file at `url`, `most` bytes at the most.
@@ -100,8 +152,31 @@ pub fn get_showing(
     watch: &Watch,
     read: impl Fn(u64),
 ) -> Result<Vec<u8>, Failed> {
-    let (secure, host, port, path) = parts(url).ok_or(Failed::Address)?;
-    let (agent, host, path, verb) = (wide("SideStick"), wide(host), wide(path), wide("GET"));
+    let at = parts(url).ok_or(Failed::Address)?;
+    let (status, to) = match ask(&at, most, watch, &read)? {
+        Answer::File(file) => return Ok(file),
+        Answer::Moved(status, to) => (status, to),
+    };
+    let next = hop(&at, &to).ok_or(Failed::Status(status))?;
+    match ask(&next, most, watch, &read)? {
+        Answer::File(file) => Ok(file),
+        // One, never a chain.
+        Answer::Moved(status, _) => Err(Failed::Status(status)),
+    }
+}
+
+/// What a server answers.
+enum Answer {
+    File(Vec<u8>),
+    /// Elsewhere: its status, the address it gives.
+    Moved(u32, String),
+}
+
+/// One request.
+fn ask(at: &At, most: u64, watch: &Watch, read: &impl Fn(u64)) -> Result<Answer, Failed> {
+    let (secure, port) = (at.secure, at.port);
+    let (agent, host) = (wide("SideStick"), wide(at.host));
+    let (path, verb) = (wide(at.path), wide("GET"));
     let stopped = || match watch.cancel.load(Ordering::Relaxed) {
         true => Err(Failed::Cancelled),
         false => Ok(()),
@@ -185,6 +260,9 @@ pub fn get_showing(
         )
     };
     ok(asked, "status")?;
+    if matches!(status, 301 | 302 | 303 | 307 | 308) {
+        return Ok(Answer::Moved(status, location(&request)));
+    }
     if status != 200 {
         return Err(Failed::Status(status));
     }
@@ -198,13 +276,34 @@ pub fn get_showing(
             unsafe { WinHttpReadData(request.0, chunk.as_mut_ptr().cast(), CHUNK as u32, &mut n) };
         ok(done, "read")?;
         if n == 0 {
-            return Ok(out);
+            return Ok(Answer::File(out));
         }
         out.extend_from_slice(&chunk[..n as usize]);
         if out.len() as u64 > most {
             return Err(Failed::TooBig);
         }
         read(out.len() as u64);
+    }
+}
+
+/// The address a redirect gives; empty when it gives none that reads, which leads nowhere.
+fn location(request: &Handle) -> String {
+    let mut text = vec![0u16; MAX_HOP + 1];
+    let mut size = (text.len() * size_of::<u16>()) as u32;
+    // SAFETY: `text` holds the `size` bytes said; a longer address fails and leaves it alone.
+    let got = unsafe {
+        WinHttpQueryHeaders(
+            request.0,
+            WINHTTP_QUERY_LOCATION,
+            std::ptr::null(),
+            text.as_mut_ptr().cast(),
+            &mut size,
+            std::ptr::null_mut(),
+        )
+    };
+    match got {
+        0 => String::new(),
+        _ => String::from_utf16(&text[..size as usize / size_of::<u16>()]).unwrap_or_default(),
     }
 }
 
@@ -255,7 +354,12 @@ mod tests {
     fn only_plain_https_addresses() {
         assert_eq!(
             parts("https://example.org/a/b-1.zip"),
-            Some((true, "example.org", 443, "/a/b-1.zip"))
+            Some(At {
+                secure: true,
+                host: "example.org",
+                port: 443,
+                path: "/a/b-1.zip"
+            })
         );
         for bad in [
             "ftp://example.org/a",
@@ -277,12 +381,77 @@ mod tests {
         );
     }
 
+    #[test]
+    fn only_githubs_own_redirect_is_followed() {
+        let github = parts("https://github.com/a/b/releases/download/v1/a.zip").unwrap();
+        let file = "https://release-assets.githubusercontent.com/x/1?sp=r&se=2026-12-28T14%3A13%3A44Z&sig=a%2Bb%3D";
+        let to = hop(&github, file).unwrap();
+        assert_eq!(
+            (to.secure, to.host, to.port),
+            (true, "release-assets.githubusercontent.com", 443)
+        );
+        assert!(to.path.starts_with("/x/1?sp=r&") && to.path.ends_with("sig=a%2Bb%3D"));
+        assert!(hop(&github, "https://objects.githubusercontent.com/a").is_some());
+        for bad in [
+            "",
+            "/a.zip",
+            "http://release-assets.githubusercontent.com/a",
+            "https://release-assets.githubusercontent.com",
+            "https://githubusercontent.com/a",
+            "https://.githubusercontent.com/a",
+            "https://evil.com/a",
+            "https://evil.com/release-assets.githubusercontent.com/a",
+            "https://evilgithubusercontent.com/a",
+            "https://a.githubusercontent.com.evil.com/a",
+            "https://me@a.githubusercontent.com/a",
+            "https://evil.com?.githubusercontent.com/a",
+            "https://evil.com\\.githubusercontent.com/a",
+            "https://a.githubusercontent.com:8443/a",
+            "https://a.githubusercontent.com/a b",
+            "https://a.githubusercontent.com/a\r\nHost: evil.com",
+            "https://a.githubusercontent.com/é",
+            "https://github.com/a",
+        ] {
+            assert_eq!(hop(&github, bad), None, "{bad:?}");
+        }
+        let long = format!("https://a.githubusercontent.com/{}", "a".repeat(MAX_HOP));
+        assert_eq!(hop(&github, &long), None);
+        // Anybody else's leads nowhere, GitHub's servers included.
+        for from in ["https://example.org/a", "https://www.github.com/a"] {
+            assert_eq!(hop(&parts(from).unwrap(), file), None, "{from}");
+        }
+    }
+
+    /// The real thing, by hand: a published release's zip, asked as SideStick will.
+    #[test]
+    #[ignore = "goes online"]
+    fn a_github_release_downloads() {
+        let url = "https://github.com/sidestick-gremlin/sidestick/releases/download/v0.9.0/SideStick-0.9.0.zip";
+        let seen = std::cell::Cell::new(0);
+        let zip = get_showing(url, 13_936_959, &Watch::default(), |n| seen.set(n)).unwrap();
+        assert_eq!((zip.len(), seen.get()), (13_936_959, 13_936_959));
+        assert!(zip.starts_with(b"PK"));
+        let out = std::env::temp_dir().join("sidestick-release-test.zip");
+        std::fs::write(&out, &zip).unwrap();
+        println!("{}", out.display());
+        assert_eq!(get(url, 99, &Watch::default()), Err(Failed::TooBig));
+        assert_eq!(
+            get(
+                &url.replace("0.9.0.zip", "0.0.0.zip"),
+                99,
+                &Watch::default()
+            ),
+            Err(Failed::Status(404))
+        );
+    }
+
     /// The real download, from a server of the test's own on this PC (a test build reads plain http there).
     #[test]
     #[cfg_attr(not(feature = "practice"), ignore = "needs --features practice")]
     fn a_file_a_refusal_a_redirect_one_too_big_and_a_cancel() {
         let server = TcpListener::bind("127.0.0.1:0").unwrap();
         let at = format!("http://{}/", server.local_addr().unwrap());
+        let root = at.clone();
         std::thread::spawn(move || {
             for mut s in server.incoming().flatten() {
                 let mut asked = [0u8; 2048];
@@ -298,8 +467,15 @@ mod tests {
                         let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n{body}");
                         continue;
                     }
-                    "/moved" => {
-                        b"HTTP/1.1 302 Found\r\nLocation: /file\r\nContent-Length: 0\r\n\r\n"
+                    path @ ("/moved" | "/twice" | "/away" | "/nowhere") => {
+                        let to = match path {
+                            "/moved" => format!("Location: {root}file\r\n"),
+                            "/twice" => format!("Location: {root}moved\r\n"),
+                            "/away" => "Location: http://example.org/file\r\n".to_string(),
+                            _ => String::new(),
+                        };
+                        let _ = write!(s, "HTTP/1.1 302 Found\r\n{to}Content-Length: 0\r\n\r\n");
+                        continue;
                     }
                     "/cut" => {
                         b"HTTP/1.1 200 OK\r\nContent-Length: 50\r\nConnection: close\r\n\r\nhello"
@@ -314,7 +490,10 @@ mod tests {
         assert_eq!(ask("who", 5), Ok(b"yes".to_vec()));
         assert_eq!(ask("file", 4), Err(Failed::TooBig));
         assert_eq!(ask("gone", 5), Err(Failed::Status(404)));
-        assert_eq!(ask("moved", 5), Err(Failed::Status(302)));
+        assert_eq!(ask("moved", 5), Ok(b"hello".to_vec()));
+        for path in ["twice", "away", "nowhere"] {
+            assert_eq!(ask(path, 5), Err(Failed::Status(302)), "{path}");
+        }
         // Cut on the way: WinHTTP may say so or give what came; whoever knows the size sees it's short.
         assert!(ask("cut", 50).is_ok_and(|b| b.len() < 50) || ask("cut", 50).is_err());
         let watch = Watch::default();
