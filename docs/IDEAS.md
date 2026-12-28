@@ -1919,7 +1919,7 @@ and the button is **"Add from a zip…"** on that row: the same dialog as today,
   once the list was read: by "Check for updates", also by an Add or an Update, which read the same list.
 - *The three questions*: (1) nothing on each update. (2) One thread, from a click to its end; nobody waits for it. While Settings is open Windows is asked every 2 s
   whether a network is connected, on the window's controller, never the engine. (3) The budget unchanged.
-- **At launch**: the real key and its spare made, `PUBLISHED` filled, the guide's Add and Update written, Defender tried on the release exe.
+- **The keys are made** (`addon_list::KEYS`, for SideStick's own update too). **With the first add-on out**: `PUBLISHED` filled, the guide's Add and Update written, Defender tried on the release exe.
 
 **For the review**: the first version is points 1 to 11, on top of the catalogue's core and
 window. To settle there: the file's shape (an action's choice and its number, a value's unit, rest and "goes round" in

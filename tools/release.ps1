@@ -14,7 +14,8 @@
 # its source paths cut to short names (no user name inside the exe), the guide's site (tools\guide\build.py, Python
 # 3.12 in a venv under target\), the third-party licences (cargo-about), then target\dist\SideStick-<version>-t<n>.zip:
 # SideStick.exe, guide\, CHANGELOG.md, LICENSE and THIRD_PARTY_LICENSES.html at its root (Windows' "Extract All" makes the
-# folder). Beside it, the MSFS add-on's own zip, with its own version (addon.toml's): sidestick-msfs-<version>.zip, its exe,
+# folder). A version for everyone gets its signed file too, sidestick-1, which tells the SideSticks out there it's out: goes on our
+# site after the release. Beside it, the MSFS add-on's own zip, with its own version (addon.toml's): sidestick-msfs-<version>.zip, its exe,
 # addon.toml, catalogue.toml, CHANGELOG.md and LICENSE at its root, for "Add or update an add-on..." (IDEAS.md "Adding and updating an
 # add-on"). Publishing them as a GitHub release is a separate step, by hand.
 param(
@@ -57,6 +58,14 @@ if (-not $Draft) {
     if ((git rev-parse HEAD).Trim() -ne (git rev-parse origin/main).Trim()) {
         Stop-Release 'main differs from GitHub''s: pull (or push) first (or -Draft).'
     }
+}
+
+# The key that signs it, looked at before the long build. The PC's folder, or the spare's file.
+$signs = $Public -and -not $Draft
+if ($signs) {
+    if (-not $env:SIDESTICK_KEY) { Stop-Release 'SIDESTICK_KEY doesn''t name the signing key''s folder.' }
+    cargo run -q --release -p sidestick-sign -- prove $env:SIDESTICK_KEY
+    if ($LASTEXITCODE -ne 0) { Stop-Release 'the signing key doesn''t open.' }
 }
 
 # 2. What it is.
@@ -197,14 +206,32 @@ if ($withAddon) {
     Copy-Item $addonExe, (Join-Path $addonDir 'addon.toml'), (Join-Path $addonDir 'catalogue.toml'), (Join-Path $addonDir 'CHANGELOG.md'), (Join-Path $addonDir 'LICENSE') $addonStage
 }
 $stages = if ($withAddon) { @($stage, $addonStage) } else { @($stage) }
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 foreach ($folder in $stages) {
     $zip = "$folder.zip"
     if (Test-Path $zip) { Remove-Item -Force $zip }
-    Compress-Archive -Path (Join-Path $folder '*') -DestinationPath $zip
+    # Names with "/", as the zip format says: Compress-Archive writes "\", which other tools warn about.
+    $archive = [System.IO.Compression.ZipFile]::Open($zip, 'Create')
+    try {
+        foreach ($file in Get-ChildItem $folder -Recurse -File) {
+            $inside = $file.FullName.Substring($folder.Length + 1).Replace('\', '/')
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $inside, 'Optimal')
+        }
+    }
+    finally { $archive.Dispose() }
     $size = [math]::Round((Get-Item $zip).Length / 1MB, 1)
     Write-Host "release: $zip ($size MB)" -ForegroundColor Green
 }
-# 7. The signed list of add-ons (IDEAS.md "The add-ons list in Settings"), once SideStick has an address for it (launch). Nothing to type:
+# 7. SideStick's own signed file (DESIGN.md "Settings", Updates), read back as SideStick does. On our site after the release is up: it
+# names the zip's address there.
+if ($signs) {
+    $file = Join-Path $dist 'sidestick-1'
+    cargo run -q --release -p sidestick-sign -- app --key $env:SIDESTICK_KEY --out $file "$stage.zip"
+    if ($LASTEXITCODE -ne 0) { Stop-Release 'the signed file wasn''t made.' }
+    Write-Host "release: $file, signed" -ForegroundColor Green
+}
+
+# 8. The signed list of add-ons (IDEAS.md "The add-ons list in Settings"), once SideStick has an address for it (launch). Nothing to type:
 # the key is locked to this Windows account, in the folder SIDESTICK_KEY names (outside the repos). Published after the zips.
 if ($unlisted) {
     Write-Host 'release: no signed list of add-ons before launch.'

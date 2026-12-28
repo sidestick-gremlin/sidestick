@@ -4,13 +4,16 @@
 //!
 //! The secret key is locked by Windows to this user account (DPAPI): copied to another PC it opens nothing. It's opened in
 //! memory only, never written in clear, printed or logged. Its folder is outside the repos and SideStick's own folder.
+//!
+//! The spare is a pair of its own, its public half in SideStick from the start. Its secret half is in clear in one file kept off
+//! the PC: `--key` takes that file too, the day the first key is lost or stolen.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use minisign::{KeyAlgorithm, KeyPair, SecretKeyBox};
+use minisign::{KeyAlgorithm, KeyPair, PublicKey, SecretKey, SecretKeyBox};
 use sha2::{Digest, Sha256};
 use sidestick_core::app_update::{self, Update};
 use sidestick_core::game::addon::Header;
@@ -42,9 +45,11 @@ enum Does {
     Key { folder: PathBuf },
     /// Makes the spare pair: its secret half in clear in this file, to keep off this PC; prints the public half.
     Spare { file: PathBuf },
+    /// Opens a key (its folder, or the spare's file), signs a word with it and reads it back; prints its public half.
+    Prove { key: PathBuf },
     /// Makes and signs the list from the add-ons' zips, then reads it back as SideStick does.
     List {
-        /// The key's folder.
+        /// The key's folder, or the spare's file.
         #[arg(long)]
         key: PathBuf,
         /// The list to write.
@@ -67,7 +72,7 @@ enum Does {
     Check { list: PathBuf, zips: Vec<PathBuf> },
     /// Makes and signs the file of SideStick's own newest version from its release zip, then reads it back as SideStick does.
     App {
-        /// The key's folder.
+        /// The key's folder, or the spare's file.
         #[arg(long)]
         key: PathBuf,
         /// The file to write.
@@ -118,6 +123,24 @@ fn run(does: Does) -> Result<String, String> {
             write_new(&file, secret(&pair)?.as_bytes())?;
             Ok(pair.pk.to_base64())
         }
+        Does::Prove { key } => {
+            let key = Key::open(&key)?;
+            let own = [key.public.as_str()];
+            let zips = "https://example.org/";
+            let source = Source {
+                list: "",
+                zips,
+                keys: &own,
+            };
+            // SideStick's own reader says whether it's good.
+            let text = format!(
+                "what = \"sidestick\"\nformat = 1\nversion = \"0\"\nurl = \"{zips}a\"\nsize = 1\nsha256 = \"{}\"\nchanges = \"\"\n",
+                sha256(b"a")
+            );
+            let file = sign(&text, &key, "a try")?;
+            Update::open(&file, &source).map_err(|why| format!("this key is no good: {why:?}"))?;
+            Ok(format!("good: {}", key.public))
+        }
         Does::List {
             key,
             out,
@@ -126,9 +149,8 @@ fn run(does: Does) -> Result<String, String> {
             practice,
             zips,
         } => {
-            let own = std::fs::read_to_string(key.join(PUBLIC))
-                .map_err(|e| format!("no key in {}: {e}", key.display()))?;
-            let own = [own.trim()];
+            let key = Key::open(&key)?;
+            let own = [key.public.as_str()];
             let source = match &practice {
                 Some(zips) => Source {
                     list: "",
@@ -149,8 +171,7 @@ fn run(does: Does) -> Result<String, String> {
                 None => Vec::new(),
             };
             let text = list(&zips, keep.as_deref(), &new, &source)?;
-            let locked = std::fs::read(key.join(LOCKED)).map_err(|e| format!("the key: {e}"))?;
-            let file = sign(&text, &lock::open(&locked)?, "SideStick's add-ons")?;
+            let file = sign(&text, &key, "SideStick's add-ons")?;
             let read = verified(&file, &source, &zips)?;
             // The practice server also serves a wrong one, on purpose.
             if practice.is_none() {
@@ -174,9 +195,8 @@ fn run(does: Does) -> Result<String, String> {
             practice,
             zip,
         } => {
-            let own = std::fs::read_to_string(key.join(PUBLIC))
-                .map_err(|e| format!("no key in {}: {e}", key.display()))?;
-            let own = [own.trim()];
+            let key = Key::open(&key)?;
+            let own = [key.public.as_str()];
             let source = match &practice {
                 Some(zips) => Source {
                     list: "",
@@ -187,8 +207,7 @@ fn run(does: Does) -> Result<String, String> {
             };
             let zip = Zip::read(&zip)?;
             let text = app(&zip, &source, practice.is_some())?;
-            let locked = std::fs::read(key.join(LOCKED)).map_err(|e| format!("the key: {e}"))?;
-            let file = sign(&text, &lock::open(&locked)?, "SideStick")?;
+            let file = sign(&text, &key, "SideStick")?;
             let update = app_verified(&file, &source, &zip)?;
             std::fs::write(&out, &file).map_err(|e| format!("{}: {e}", out.display()))?;
             Ok(format!("{}: SideStick {}", out.display(), update.version))
@@ -302,7 +321,9 @@ fn secret(pair: &KeyPair) -> Result<String, String> {
 /// Never over a key already there.
 fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
     use std::io::Write;
-    (std::fs::File::create_new(path).and_then(|mut f| f.write_all(bytes)))
+    // On the disk when this returns: the spare's is a USB stick, pulled out right after.
+    let write = |mut f: std::fs::File| f.write_all(bytes).and_then(|()| f.sync_all());
+    (std::fs::File::create_new(path).and_then(write))
         .map_err(|e| format!("{}: {e}", path.display()))
 }
 
@@ -320,13 +341,39 @@ fn outside(path: &Path) -> Result<(), String> {
     }
 }
 
+/// A key opened, in memory only. Its public half is worked out from the secret one: never a wrong pair.
+struct Key {
+    secret: SecretKey,
+    public: String,
+}
+
+impl Key {
+    /// `at`: the key's folder, or the spare's file.
+    fn open(at: &Path) -> Result<Self, String> {
+        let no = |e: std::io::Error| format!("no key in {}: {e}", at.display());
+        let secret = match at.is_dir() {
+            true => lock::open(&std::fs::read(at.join(LOCKED)).map_err(no)?)?,
+            false => std::fs::read(at).map_err(no)?,
+        };
+        Self::read(&secret)
+    }
+
+    fn read(secret: &[u8]) -> Result<Self, String> {
+        let secret = std::str::from_utf8(secret).map_err(|_| "the key doesn't read")?;
+        let secret = (SecretKeyBox::from_string(secret)
+            .and_then(SecretKeyBox::into_unencrypted_secret_key))
+        .map_err(|e| e.to_string())?;
+        let public = PublicKey::from_secret_key(&secret).map_err(|e| e.to_string())?;
+        Ok(Self {
+            public: public.to_base64(),
+            secret,
+        })
+    }
+}
+
 /// `comment`: what the signature says it's for, signed too.
-fn sign(text: &str, secret: &[u8], comment: &str) -> Result<Vec<u8>, String> {
-    let secret = std::str::from_utf8(secret).map_err(|_| "the key doesn't read")?;
-    let key = (SecretKeyBox::from_string(secret)
-        .and_then(SecretKeyBox::into_unencrypted_secret_key))
-    .map_err(|e| e.to_string())?;
-    let lines = minisign::sign(None, &key, text.as_bytes(), None, Some(comment))
+fn sign(text: &str, key: &Key, comment: &str) -> Result<Vec<u8>, String> {
+    let lines = minisign::sign(None, &key.secret, text.as_bytes(), None, Some(comment))
         .map_err(|e| e.to_string())?;
     Ok(format!("{}\n\n{text}", lines.into_string().trim_end()).into_bytes())
 }
@@ -575,7 +622,7 @@ mod tests {
             "# X\n\n## MSFS add-on 1.0 (2027-01-01)\n\n- \"One\".\n",
         );
         let first = list(std::slice::from_ref(&old), None, &[], &source).unwrap();
-        let first = sign(&first, secret.as_bytes(), "a test").unwrap();
+        let first = sign(&first, &Key::read(secret.as_bytes()).unwrap(), "a test").unwrap();
         let read = verified(&first, &source, std::slice::from_ref(&old)).unwrap();
         assert_eq!(
             read.addons[0].needs_sidestick.as_deref(),
@@ -584,7 +631,7 @@ mod tests {
         assert!(read.addons[0].changes.contains("- \"One\"."));
         // The next one, of a newer format: the older stays for the SideStick that runs only it.
         let text = body(&first).unwrap().replace("format = 11", "format = 10");
-        let first = sign(&text, secret.as_bytes(), "a test").unwrap();
+        let first = sign(&text, &Key::read(secret.as_bytes()).unwrap(), "a test").unwrap();
         let new = zip(
             &dir,
             "1.1",
@@ -592,7 +639,7 @@ mod tests {
             "## MSFS add-on 1.1 (2027-02-01)\n\n- Two.\n",
         );
         let next = list(std::slice::from_ref(&new), Some(&first), &[], &source).unwrap();
-        let next = sign(&next, secret.as_bytes(), "a test").unwrap();
+        let next = sign(&next, &Key::read(secret.as_bytes()).unwrap(), "a test").unwrap();
         let read = verified(&next, &source, std::slice::from_ref(&new)).unwrap();
         assert_eq!(said(&read), "msfs 1.1 (format 11), msfs 1.0 (format 10)");
         assert!(verified(&first, &source, std::slice::from_ref(&new)).is_err());
@@ -610,7 +657,7 @@ mod tests {
             std::fs::write(&file, text).unwrap();
             let entries = announced(&file)?;
             let text = list(std::slice::from_ref(&new), None, &entries, &source)?;
-            let signed = sign(&text, secret.as_bytes(), "a test")?;
+            let signed = sign(&text, &Key::read(secret.as_bytes()).unwrap(), "a test")?;
             all_shown(&signed, &source, &entries)?;
             verified(&signed, &source, std::slice::from_ref(&new))
         };
@@ -657,7 +704,12 @@ mod tests {
         let files = [(APP, "exe"), ("CHANGELOG.md", log)];
         let good = app_zip("SideStick-0.9.2.zip", &files);
         let text = app(&good, &source, false).unwrap();
-        let file = sign(&text, secret(&k).unwrap().as_bytes(), "SideStick").unwrap();
+        let file = sign(
+            &text,
+            &Key::read(secret(&k).unwrap().as_bytes()).unwrap(),
+            "SideStick",
+        )
+        .unwrap();
         let update = app_verified(&file, &source, &good).unwrap();
         assert_eq!(update.version, "0.9.2");
         assert!(update.url.ends_with("/download/v0.9.2/SideStick-0.9.2.zip"));
@@ -710,7 +762,12 @@ mod tests {
             let log = format!("## MSFS add-on 1.0 (2027-01-01)\n\n- {log}.\n");
             let zip = zip(&dir, "1.0", 11, &log);
             let text = list(std::slice::from_ref(&zip), None, &entries, &source).unwrap();
-            let signed = sign(&text, secret(&k).unwrap().as_bytes(), "a test").unwrap();
+            let signed = sign(
+                &text,
+                &Key::read(secret(&k).unwrap().as_bytes()).unwrap(),
+                "a test",
+            )
+            .unwrap();
             verified(&signed, &source, std::slice::from_ref(&zip)).unwrap();
             all_shown(&signed, &source, &entries)
         };
@@ -724,6 +781,37 @@ mod tests {
         assert!(outside(Path::new("key")).is_err(), "this repo");
         assert!(outside(&std::env::temp_dir().join("sidestick").join("key")).is_err());
         assert!(outside(&std::env::temp_dir().join("key")).is_ok());
+    }
+
+    /// The day the first key is lost: the spare's file signs in its place, and each is told from the other.
+    #[cfg(windows)]
+    #[test]
+    fn the_key_and_the_spare_both_sign() {
+        let dir = std::env::temp_dir().join(format!("sign-spare-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (folder, file) = (dir.join("key"), dir.join("spare.key"));
+        let first = run(Does::Key {
+            folder: folder.clone(),
+        })
+        .unwrap();
+        let spare = run(Does::Spare { file: file.clone() }).unwrap();
+        assert_ne!(first, spare);
+        for (at, public) in [(&folder, &first), (&file, &spare)] {
+            let said = run(Does::Prove { key: at.clone() }).unwrap();
+            assert_eq!(said, format!("good: {public}"));
+        }
+        // Never made over one that's there, nor taken from a file that's no key.
+        assert!(run(Does::Spare { file: file.clone() }).is_err());
+        assert!(
+            run(Does::Key {
+                folder: folder.clone()
+            })
+            .is_err()
+        );
+        std::fs::write(&file, "nothing").unwrap();
+        assert!(run(Does::Prove { key: file }).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[cfg(windows)]
