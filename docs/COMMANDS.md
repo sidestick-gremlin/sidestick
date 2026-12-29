@@ -49,15 +49,15 @@ why. `-Draft` builds from any branch, changes included, as `…-t1-draft.zip`: f
 the zip unzipped outside the repo with `APPDATA` on an empty folder; publishing is a step of
 its own. An add-on is built and released from its own repo.
 
-**The signed list of add-ons**, once an add-on's zip is published (its repo's release `v1.0`, `sidestick-msfs-1.0.zip`), on the PC that has the key:
+**The signed list of add-ons**, once an add-on's zip was tried (`sidestick-msfs-1.0.zip`) and before its release, on the PC that has the key:
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\addons-list.ps1 -Zips <the zip, as it was tried on this PC>
 ```
 
-It downloads the published zip and compares it with that one: a difference stops it, nothing is signed. Then it takes the published list, replaces that
-add-on's entry and writes `target\dist\addons-1` (`-FirstList` for the very first one). On our site as it is; then the same command with `-Check` downloads both
-again and checks them as SideStick does.
+It takes the published list, replaces that add-on's entry with one for this very zip and writes `target\dist\addons-1` (`-FirstList` for the very first one). A zip
+that is already published is downloaded and compared: a difference stops it, nothing is signed. The zip is released first (its repo's release `v1.0`), then the list goes on
+our site as it is; then the same command with `-Check` downloads both and checks them as SideStick does.
 
 `cargo run -p sidestick-app -- <command>` builds the app if needed, then runs it. Everything after `--` goes to
 the app. `cargo run -p sidestick-app -- --help` lists the app's commands. **No command opens the window**, as `gui`
