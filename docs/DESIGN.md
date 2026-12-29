@@ -208,7 +208,8 @@ clever: each device's axes to axes, buttons to buttons, hats to hats, on a vJoy 
    it stays in the profile with nothing mapped, doesn't light the button again, and shows
    ignored in the list next time; unticked, the line takes its proposal back. "Ignore" alone lights Do it (it's kept). Adding vJoy devices from here: later (below).
 4. **Nothing is mapped until Do it.** Then only what isn't used yet is mapped: inputs the user mapped by hand are
-   never touched (`passthrough::add_new`). Names are kept where free (Z → Z), otherwise the next free axis; buttons
+   never touched (`passthrough::add_new`). Names are kept where free (Z → Z), otherwise the next free axis, each axis's Range as for any new mapping
+   ([Off / On](#engine-states-off--on)); buttons
    and hats keep their number when free, otherwise the lowest free one; what doesn't fit is reported (R2, R3).
    One edit: Ctrl+Z undoes the whole pre-map.
 5. **Devices already mapped** show in the list on their vJoy device. **Moving one retargets it**, never remaps
@@ -1488,9 +1489,16 @@ The design is IDEAS.md "The game state layer"; what was built:
 ## Engine states: Off / On
 
 A 2-state switch, always visible:
-- **Off**: do nothing. vJoy outputs back to rest, buttons released (fail-safe state). Rest is the profile's: a
-  one-sided axis at its low end, a centered one in the middle; a clean Off lets the buttons and keys go at once and
+- **Off**: do nothing. vJoy outputs back to rest, buttons released (fail-safe state). Rest is the profile's, by each
+  mapping's Range: a one-sided axis at its low end, a centered one in the middle; a clean Off lets the buttons and keys go at once and
   glides the axes there over 150 ms, a crash writes rest at once.
+- **Why rest: Off is a logoff routine.** While Off the devices may be used for something else and a lever left anywhere, so no
+  position is kept: everything goes to idle, as for a lost device. **Switch on reads where each lever really is**, touched since or not.
+- **A new mapping's Range comes from the device's calibration** (to build): an axis that stays where it's left (a throttle) or springs to an
+  end (a brake) starts one-sided, so its idle is 0 %. One that springs to the center or isn't calibrated starts centered. It's only
+  the start: the editor shows it and the user changes it, a preset brings its own, a part of an axis keeps its rule. No other rule
+  for levers: Range alone says the rest, at Off, for a lost device, in a crash or when a condition turns false. A mapping
+  already made is never changed, by a later calibration either. [E8](EDGE_CASES.md#engine-states-off--on)
 - **The words**: "On" and "Off" capitalized when they name the state, as the
   switch shows it; what Off does to vJoy is "back to rest" everywhere, not "back to the middle" (a one-sided axis
   rests at its end).
