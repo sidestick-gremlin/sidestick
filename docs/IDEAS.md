@@ -1908,8 +1908,8 @@ and the button is **"Add from a zip…"** on that row: the same dialog as today,
 - **One at a time**, on a thread that ends with it (`addon_store.rs`). Cancel, closing Settings or Switch on throws its answer away at once.
 - **The signing tool**, `crates/sign`, never shipped: `key`, `spare`, `list`, `check`. It refuses to put a key in a repo or in SideStick's folder and reads
   its own list back with SideStick's code before writing it.
-- **`tools/addons-list.ps1`** makes the signed list once an add-on's zip is out. It downloads the published zip and compares it with the one that was tried on the
-  PC before signing anything: a zip swapped on GitHub by someone who took our account never gets our signature. It keeps the published list's other entries (it
+- **`tools/addons-list.ps1`** makes the signed list from the zip that was tried on the PC, never from a copy on GitHub: a zip swapped there by someone who took our
+  account never gets our signature. It works before the zip's release, so the list is reviewed with it. A zip already published is compared first. It keeps the published list's other entries (it
   stops when that one can't be read; `-FirstList` for the very first). `release.ps1` is SideStick's alone and refuses an exe with the practice key in it.
 - **Practice**: a build with `--features practice` reads the server `SIDESTICK_ADDONS` names (COMMANDS.md).
 - **A new add-on** (point 12; the design reviewed, it holds): `[[new]]` as designed, read by `Fresh` in `addon_list.rs`. Three things added: ten at the most; when
