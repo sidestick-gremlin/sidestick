@@ -888,3 +888,53 @@ fn a_dead_axis_never_changes_by_one_count() {
     // A real stick isn't dead.
     assert!(!dead(&off_center_stick()));
 }
+
+/// Where an axis rests, by its kind and its rest zone together, and what a new mapping of it starts with.
+#[test]
+fn the_kind_and_the_rest_zone_say_where_an_axis_rests() {
+    use crate::axis::AxisRange::{Centered, OneSided};
+    let rest = |kind, ends, band| (AxisCalibration::new(kind, ends, band, 0.0).unwrap()).rest();
+    let whole = (-1.0, 1.0);
+    let free = |band| rest(AxisKind::Free, whole, band);
+    let end = |high, band| rest(AxisKind::SpringsToEnd { high }, whole, band);
+
+    assert_eq!(rest(AxisKind::Centered, whole, (-0.05, 0.05)), Rest::Middle);
+    assert_eq!(end(false, (-1.0, -0.9)), Rest::Low);
+    assert_eq!(end(true, (0.9, 1.0)), Rest::High);
+
+    // Stays where left: its zone decides. None, a throttle: low.
+    assert_eq!(free((-1.0, -1.0)), Rest::Low);
+    // "Add a rest zone" as it lands, and one dragged onto a notch a little off the middle.
+    assert_eq!(free(detent_zone(whole)), Rest::Middle);
+    assert_eq!(free((-0.14, -0.06)), Rest::Middle);
+    // An afterburner's notch: not where it rests.
+    assert_eq!(free((0.6, 0.7)), Rest::Low);
+    // At either end, as far as a zone goes (H16): there.
+    assert_eq!(free((-0.96, -0.9)), Rest::Low);
+    assert_eq!(free((0.9, 0.96)), Rest::High);
+    // The middle is the measured travel's.
+    let short = (-1.0, 0.2);
+    assert_eq!(rest(AxisKind::Free, short, (-0.45, -0.35)), Rest::Middle);
+
+    let starts = [Rest::Middle, Rest::Low, Rest::High].map(|r| (r.setup().range, r.setup().invert));
+    assert_eq!(
+        starts,
+        [(Centered, false), (OneSided, false), (OneSided, true)]
+    );
+    // At rest, each sends its low end or its middle: 0 %.
+    assert_eq!(Rest::Middle.setup().apply(0.0), 0.0);
+    assert_eq!(Rest::Low.setup().apply(-1.0), -1.0);
+    assert_eq!(Rest::High.setup().apply(1.0), -1.0);
+}
+
+#[test]
+fn an_axis_not_calibrated_says_nothing_of_its_rest() {
+    let mut d = DeviceCalibration::new();
+    d.insert(Axis::X, AxisSetupState::Skipped);
+    d.insert(Axis::Y, AxisSetupState::Ignored);
+    d.insert(
+        Axis::Z,
+        AxisSetupState::Calibrated(AxisCalibration::identity()),
+    );
+    assert_eq!(rests(&d), [(Axis::Z, Rest::Low)].into());
+}

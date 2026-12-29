@@ -1494,11 +1494,21 @@ A 2-state switch, always visible:
   glides the axes there over 150 ms, a crash writes rest at once.
 - **Why rest: Off is a logoff routine.** While Off the devices may be used for something else and a lever left anywhere, so no
   position is kept: everything goes to idle, as for a lost device. **Switch on reads where each lever really is**, touched since or not.
-- **A new mapping's Range comes from the device's calibration** (to build): an axis that stays where it's left (a throttle) or springs to an
-  end (a brake) starts one-sided, so its idle is 0 %. One that springs to the center or isn't calibrated starts centered. It's only
-  the start: the editor shows it and the user changes it, a preset brings its own, a part of an axis keeps its rule. No other rule
-  for levers: Range alone says the rest, at Off, for a lost device, in a crash or when a condition turns false. A mapping
-  already made is never changed, by a later calibration either. [E8](EDGE_CASES.md#engine-states-off--on)
+- **A new mapping's Range comes from the device's calibration**: where the axis rests, by its kind and its rest zone together
+  (`AxisCalibration::rest`), so its idle is 0 %.
+  - Springs to the center: centered. Springs to its low end (a brake): one-sided. To its high end: one-sided and **Inverted**, else it would read
+    100 % at rest and jump to the other end at Off.
+  - Stays where it's left: **its rest zone decides, if it has one**. In the middle (within 10 % of it: a throttle with a reverse): centered.
+    Against the high end: one-sided and Inverted. None, or a notch on the way (an afterburner's): one-sided (a throttle).
+  - Not calibrated, skipped or ignored: centered.
+  - The calibration's results are trusted as they are: the user corrects the kind and the zone there.
+  - **The same everywhere a mapping is made**: the pre-map, "+ Add" (vJoy or a game's axis), `passthrough`. Two levers nothing maps yet, merged: the
+    merge rests at its low end if both do.
+  - It's only the start: the editor shows it and the user changes it, a preset brings its own, a part of an axis keeps its rule. An axis
+    the profile maps already keeps the Range it has there, for a new output too. A mapping or a merge already made is never changed, by a
+    later calibration either. [E8](EDGE_CASES.md#engine-states-off--on)
+  - No other rule for levers: on vJoy, Range alone says the rest, at Off, for a lost device, in a crash or when a condition turns false. A game's axis
+    rests where its add-on says ([K11](EDGE_CASES.md#output-risks)), whatever its Range.
 - **The words**: "On" and "Off" capitalized when they name the state, as the
   switch shows it; what Off does to vJoy is "back to rest" everywhere, not "back to the middle" (a one-sided axis
   rests at its end).

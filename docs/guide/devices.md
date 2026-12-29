@@ -141,6 +141,9 @@ For each axis, SideStick shows what it measured and its guesses. All of them are
   its edges to make it wider or narrower (Ctrl + mouse wheel zooms in on it).
 - **A detent** (a notch in a throttle's travel): "Add a rest zone" puts one in the middle of the travel; drag it
   onto the detent. The axis holds one value there. "Remove the rest zone" takes it away.
+- **These two say where the axis rests**, so where it goes when you switch off. What you map from then on starts that way: a throttle goes
+  back to 0 %, a stick to its middle. **A throttle with a reverse** rests in its middle: add a rest zone there. What you
+  mapped before doesn't change: that's **Range**, in the axis's own editor.
 - **A shaky axis**: SideStick may suggest ignoring the smallest changes, as much as the axis shakes at rest (a
   little less precision, no lag). A stick with soft springs and no hard center sways at rest, which isn't shaking:
   if yours does, untick it.

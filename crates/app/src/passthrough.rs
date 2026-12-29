@@ -3,7 +3,10 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use sidestick_core::bindings::Bindings;
+use sidestick_core::calibration::{Rests, rests};
 use sidestick_core::config::{parse_profile, write_profile};
+use sidestick_core::input::DeviceId;
 use sidestick_core::output::VJoyId;
 use sidestick_core::passthrough::{Current, Layout, Source, add_new as add, passthrough};
 use sidestick_output::vjoy::VJoy;
@@ -82,6 +85,7 @@ pub fn run(
                 buttons: device.buttons,
                 hats: device.hats,
             },
+            rests: rests_of(&scan.bindings, id),
             target: VJoyId(target),
         });
     }
@@ -138,6 +142,7 @@ pub fn add_new(bindings: &Path, profile_path: &Path) -> Result<(), String> {
                     buttons: d.buttons,
                     hats: d.hats,
                 },
+                rests: rests_of(&scan.bindings, *id),
             }),
             _ => None,
         })
@@ -172,6 +177,11 @@ pub fn add_new(bindings: &Path, profile_path: &Path) -> Result<(), String> {
         backup.display()
     );
     Ok(())
+}
+
+/// Where a device's axes rest, by its calibration.
+fn rests_of(bindings: &Bindings, id: DeviceId) -> Rests {
+    (bindings.get(id)).map_or_else(Default::default, |b| rests(&b.calibration))
 }
 
 /// Every configured vJoy device's controls.

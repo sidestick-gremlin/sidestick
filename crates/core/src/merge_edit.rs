@@ -5,11 +5,13 @@
 use std::fmt;
 
 use crate::axis::AxisRange;
+use crate::calibration::Rest;
 use crate::input::{Control, InputRef};
 use crate::profile::{
     ActionKind, Merge, MergeHow, ModeId, Profile, Stack, ZoneName, merge_input, merge_of,
     zone_input,
 };
+use crate::stack_edit::ThisPc;
 use crate::stepped::{set_switch, stepped_input, stepped_of, switched};
 
 /// A merge as the GUI's dialog sets it: its name, its two axes and how they combine.
@@ -75,6 +77,15 @@ impl Profile {
         }
     }
 
+    /// [`Profile::create_merge_here`] with nothing known of this PC's calibrations.
+    pub fn create_merge(
+        &mut self,
+        spec: MergeSpec,
+        keep: Option<InputRef>,
+    ) -> Result<usize, MergeError> {
+        self.create_merge_here(spec, keep, &ThisPc::default())
+    }
+
     /// The merge an axis is a source of, if any.
     pub fn merged_into(&self, input: InputRef) -> Option<usize> {
         self.merges.iter().position(|m| m.from.contains(&input))
@@ -86,14 +97,18 @@ impl Profile {
     /// while merged and back on unmerge. `keep` is the user's choice, honored as given: an
     /// axis with no stack in Default gives the merge an empty one (the GUI asks first when the other has
     /// actions). None: the stack of whichever axis has one there, else empty.
-    pub fn create_merge(
+    ///
+    /// `here`: where the axes rest by their calibration, for those the profile doesn't map yet: two throttle levers merged
+    /// rest at their low end (E8).
+    pub fn create_merge_here(
         &mut self,
         spec: MergeSpec,
         keep: Option<InputRef>,
+        here: &ThisPc,
     ) -> Result<usize, MergeError> {
         self.check_spec(&spec, None)?;
         let i = self.merges.len();
-        let one_sided = self.sources_one_sided(&spec);
+        let one_sided = self.sources_one_sided(&spec, here);
         let target = merge_input(i);
         let in_default = |s: &Stack, i: InputRef| s.input == i && s.mode == ModeId::DEFAULT;
         let has = |i: &InputRef| self.stacks.iter().any(|s| in_default(s, *i));
@@ -174,7 +189,8 @@ impl Profile {
             return Err(MergeError::NoSuchMerge);
         }
         self.check_spec(&spec, Some(i))?;
-        let one_sided = self.sources_one_sided(&spec);
+        // A merge made already: never changed by a calibration.
+        let one_sided = self.sources_one_sided(&spec, &ThisPc::default());
         let old = self.merges[i].from;
         self.merges[i] = Merge {
             id: self.merges[i].id,
@@ -352,11 +368,13 @@ impl Profile {
     }
 
     /// Whether the sources read one-sided (toe brakes): always for "one each way", else when both do now (a lever trimmed by
-    /// a knob: when the lever does, T13).
-    fn sources_one_sided(&self, spec: &MergeSpec) -> bool {
+    /// a knob: when the lever does, T13). An axis nothing maps yet: by its calibration, resting low.
+    fn sources_one_sided(&self, spec: &MergeSpec, here: &ThisPc) -> bool {
         spec.how == MergeHow::CenterSplit
             || Self::rest_together(spec.from, |i| {
-                self.reading(i).is_some() || self.axis_one_sided(i)
+                self.reading(i).is_some()
+                    || self.axis_one_sided(i)
+                    || self.axis_range(i).is_none() && here.rest(i) == Some(Rest::Low)
             })
     }
 

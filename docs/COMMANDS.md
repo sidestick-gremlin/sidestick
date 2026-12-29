@@ -237,7 +237,8 @@ numbered by `list`) → vJoy 1. Devices not bound yet are bound on the way. For 
 4. VPC ACE-Torq Rudder → vJoy 1: 1 control
 ```
 An axis keeps its name if it's free on that vJoy device, otherwise it takes the next free one (the rudder's Z
-lands on vJoy 1's rz, since the left stick uses Z). Buttons keep their number, or take the next free one.
+lands on vJoy 1's rz, since the left stick uses Z). A calibrated axis that rests at an end (a throttle, a brake) starts
+one-sided. Buttons keep their number, or take the next free one.
 Anything that doesn't fit is listed as `Left out:`. Without `N=V` pairs: device 1 → vJoy 1, 2 → 2, …
 `--force` replaces an existing file. Writes files only, safe any time.
 

@@ -80,7 +80,7 @@ pub struct Home {
     online: BTreeSet<DeviceId>,
     vjoy: Option<Arc<VJoy>>,
     /// This PC's vJoy devices and those left alone, for a new output's place ([`Home::read_vjoys`]).
-    vjoys_here: crate::pre_map::Here,
+    this_pc: crate::pre_map::Here,
     /// While vJoy is being changed (its driver restarts), until then go / no-go says "vJoy is being changed" without
     /// asking vJoy: no "vJoy is down" for a restart we asked for, and no Switch on in the middle of it.
     vjoy_hold: Option<Instant>,
@@ -247,7 +247,7 @@ impl Home {
             catalogue_open: None,
             catalogue_said: Vec::new(),
             vjoy: None,
-            vjoys_here: Default::default(),
+            this_pc: Default::default(),
             vjoy_hold: None,
             turn_vjoy_on: None,
             checkup_running: false,
@@ -951,7 +951,7 @@ impl Home {
     /// rebuilds (each read asks the driver, beside: what's known meanwhile is used).
     pub fn read_vjoys(&mut self) {
         let ask = !self.vjoy_held();
-        self.vjoys_here.read(ask);
+        self.this_pc.read(ask);
     }
 
     /// The pre-map dialog opens on the selected profile: its devices that are here, the vJoy devices set up on this
@@ -1438,7 +1438,7 @@ impl Home {
             order,
             &addons,
             &self.commands_for(profile),
-            &self.vjoys_here.vjoys(),
+            &self.this_pc.vjoys(&self.bindings_read),
         );
         // A device's group: what uses it in every profile without a copy (G8's question).
         for canvas in &mut view.leds {
@@ -2118,7 +2118,7 @@ impl Home {
         let conditions = matches!(edit, StackEdit::When { .. });
         let before = profile.clone();
         // A new output goes on the vJoy devices that are here (an existing one before a new one).
-        let here = self.vjoys_here.vjoys();
+        let here = self.this_pc.vjoys(&self.bindings_read);
         (profile.edit_stack_here(at, edit, &here)).map_err(|e| e.to_string())?;
         self.edit(&file, &profile, history, engine)
             .map_err(|e| crate::device_view::locate(&e, &profile, &self.bindings_read))?;
@@ -2170,7 +2170,10 @@ impl Home {
         let loaded = self.edited()?;
         let (file, mut profile) = (loaded.file.clone(), loaded.profile.clone());
         match command {
-            MergeCommand::Create { spec, keep } => profile.create_merge(spec, keep).map(|_| ()),
+            MergeCommand::Create { spec, keep } => {
+                let here = self.this_pc.vjoys(&self.bindings_read);
+                profile.create_merge_here(spec, keep, &here).map(|_| ())
+            }
             MergeCommand::Edit { index, spec } => profile.edit_merge(index, spec),
             MergeCommand::Unmerge(index) => profile.unmerge(index),
             MergeCommand::SetMerged { index, mode, on } => profile.set_merged(index, mode, on),
