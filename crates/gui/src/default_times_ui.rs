@@ -1,5 +1,5 @@
 //! "Default times" in the big overlay's Settings (DESIGN.md "Default times"): one line per time an action
-//! can be left at, this PC's. Those of the app's own feel (the axis handover, a "Step" held down) are `settings.toml`'s only.
+//! can be left at and one for the start screen, this PC's. Those of the app's own feel (the axis handover, a "Step" held down) are `settings.toml`'s only.
 
 use std::time::Duration;
 

@@ -2683,5 +2683,5 @@ strip_hint = "How long a strip shows a value after it changes, then its bar come
 smoothing = "Axis smoothing"
 smoothing_hint = "What \"Smoothing\" starts with on an axis."
 start_screen = "Start screen"
-start_screen_hint = "How long the start screen stays once its checks are done. 0 goes straight to home. A click or a key still goes on at once."
+start_screen_hint = "How long the start screen stays once its checks are done, 1.2 s at least. A click or a key still goes on at once."
 all_back = "All back to default"

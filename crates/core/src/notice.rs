@@ -368,7 +368,7 @@ pub enum Notice {
     SetupBackedUp {
         file: String,
     },
-    /// A backup put back (the doctor's "Restore…"), said by the window opened after it: the backup of before (full path); none: there was no setup before (a new PC).
+    /// A backup put back (Settings' "Restore…"), said by the window opened after it: the backup of before (full path); none: there was no setup before (a new PC).
     SetupRestored {
         backup: Option<String>,
         /// The zip's files that aren't SideStick's, left out.

@@ -2677,5 +2677,5 @@ strip_hint = "Le temps qu'une bande montre une valeur après un changement, puis
 smoothing = "Lissage d'axe"
 smoothing_hint = "La durée de départ du \"Lissage\" d'un axe."
 start_screen = "Écran de démarrage"
-start_screen_hint = "Le temps que l'écran de démarrage reste une fois ses vérifications finies. 0 passe directement à l'accueil. Un clic ou une touche continue toujours aussitôt."
+start_screen_hint = "Le temps que l'écran de démarrage reste une fois ses vérifications finies, 1,2 s au moins. Un clic ou une touche continue toujours aussitôt."
 all_back = "Tout revenir au défaut"

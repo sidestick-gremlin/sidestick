@@ -2294,7 +2294,7 @@ pub enum Command {
     ImportTies(Option<std::collections::BTreeMap<DeviceId, Option<DeviceId>>>),
     /// Settings' "Back up everything": the whole setup zipped into Documents\SideStick backups.
     BackupSetup,
-    /// The doctor's "Restore…": Windows' Open dialog on the backups, then the question. While Off.
+    /// Settings' "Restore…": Windows' Open dialog on the backups, then the question. While Off.
     RestoreSetup,
     /// The restore's question answered: true, the app quits and `restore-after` does it; false, nothing.
     RestoreAnswer(bool),
