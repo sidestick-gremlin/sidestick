@@ -1004,6 +1004,8 @@ pub struct DeviceView {
     pub reading: sidestick_core::travel::Reading,
     /// The Range the selected axis's plain mappings follow, by its calibration ([`sidestick_core::profile::Profile::range_followed`]).
     pub range_followed: Option<sidestick_core::axis::AxisRange>,
+    /// The selected axis's calibration says where it rests, whatever Range its mappings have ([`sidestick_core::profile::Profile::rest_at`]).
+    pub rest_calibrated: bool,
     /// The vJoy axes the profile drives, in any mode (the output picker grays them).
     pub driven: Vec<sidestick_core::output::VJoyAxis>,
     /// The game axes the profile drives, in any mode: "+ Add"'s add-on menu grays them, still free to pick (K10: two writers
@@ -2631,6 +2633,9 @@ pub struct LiveAxis {
     pub axis: sidestick_core::input::Axis,
     /// -1.0 ..= 1.0, from the raw value.
     pub value: f64,
+    /// Where Off leaves it, as `value`: its calibration's, not always what `one_sided` suggests (a throttle with a curve drawn
+    /// on centered).
+    pub rest: f64,
     /// One-sided (every axis action on it is): shown 0 … 100 %, filled from the left.
     pub one_sided: bool,
 }
@@ -2699,7 +2704,7 @@ pub fn recolored(mix: &LiveMix, colors: &[(DeviceId, Color)]) -> Option<LiveMix>
 }
 
 impl LiveDevice {
-    /// As vJoy holds it once Off: every axis at its rest (a one-sided one at its low end), nothing
+    /// As vJoy holds it once Off: every axis at its rest, nothing
     /// pressed (DESIGN.md "Live output display", point 5: Off really lets go).
     pub fn neutral(&self) -> Self {
         Self {
@@ -2708,7 +2713,7 @@ impl LiveDevice {
                 .axes
                 .iter()
                 .map(|a| LiveAxis {
-                    value: if a.one_sided { -1.0 } else { 0.0 },
+                    value: a.rest,
                     ..*a
                 })
                 .collect(),

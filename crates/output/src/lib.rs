@@ -189,8 +189,8 @@ pub(crate) fn raw_to_axis(raw: i32, min: i32, max: i32) -> f64 {
 /// What a vJoy device holds now, as last written (the live output window).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Holds {
-    /// Every axis the device has: the axis, vJoy's raw number, -1.0 ..= 1.0.
-    pub axes: Vec<(Axis, i32, f64)>,
+    /// Every axis the device has: the axis, where it is, where Off leaves it (both -1.0 ..= 1.0).
+    pub axes: Vec<(Axis, f64, f64)>,
     /// The buttons pressed, in number order.
     pub buttons: Vec<u16>,
     /// The hats not centered, in number order.

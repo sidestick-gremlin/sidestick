@@ -138,22 +138,32 @@ mod tests {
                 LiveAxis {
                     axis: Axis::X,
                     value: 0.7,
+                    rest: 0.0,
                     one_sided: false,
                 },
                 // A brake or throttle rests at its low end.
                 LiveAxis {
                     axis: Axis::Z,
                     value: 0.4,
+                    rest: -1.0,
                     one_sided: true,
+                },
+                // A calibrated throttle with a curve drawn on centered: at its low end too.
+                LiveAxis {
+                    axis: Axis::Rz,
+                    value: 0.4,
+                    rest: -1.0,
+                    one_sided: false,
                 },
             ],
             buttons: vec![1],
             hats: vec![(1, HatValue::Direction(0))],
         };
         let neutral = device.neutral();
-        assert_eq!(neutral.axes.len(), 2);
+        assert_eq!(neutral.axes.len(), 3);
         assert_eq!(neutral.axes[0].value, 0.0);
         assert_eq!(neutral.axes[1].value, -1.0);
+        assert_eq!(neutral.axes[2].value, -1.0);
         assert!(chips(&neutral).is_empty());
     }
 }

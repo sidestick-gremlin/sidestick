@@ -110,6 +110,8 @@ pub struct Home {
         sidestick_core::calibration::Rest,
     >,
     bindings_read: sidestick_core::bindings::Bindings,
+    /// The bindings as last read well, while `bindings.toml` doesn't load ([`Self::mounts`]).
+    bindings_before: sidestick_core::bindings::Bindings,
     /// Why `bindings.toml` didn't load: bindings edits refused meanwhile, so the empty copy kept never goes over the
     /// file.
     bindings_unread: Option<String>,
@@ -266,6 +268,7 @@ impl Home {
             stamp: None,
             rests_mounted: Default::default(),
             bindings_read: Default::default(),
+            bindings_before: Default::default(),
             bindings_unread: None,
             archives: Default::default(),
             presets: Default::default(),
@@ -418,7 +421,33 @@ impl Home {
 
     /// A calibration says otherwise than the profiles as read where an axis rests (Apply): they're read again, all of them.
     fn rests_moved(&self) -> bool {
-        self.rests_mounted != sidestick_core::axis_rest::calibrated_rests(&self.bindings_read)
+        self.rests_mounted != sidestick_core::axis_rest::calibrated_rests(self.mounts())
+    }
+
+    /// What the profiles take their LED groups and their axes' rests from: a typo in `bindings.toml` while On must not send a
+    /// throttle back to half power at Off, so the last ones read well while it doesn't load.
+    fn mounts(&self) -> &sidestick_core::bindings::Bindings {
+        match self.bindings_unread {
+            Some(_) => &self.bindings_before,
+            None => &self.bindings_read,
+        }
+    }
+
+    /// `bindings.toml` just read, or why it wasn't.
+    fn take_bindings(&mut self, read: Result<sidestick_core::bindings::Bindings, String>) {
+        match read {
+            Ok(b) => {
+                self.bindings_read = b;
+                self.bindings_unread = None;
+            }
+            Err(e) => {
+                let last = std::mem::take(&mut self.bindings_read);
+                if self.bindings_unread.replace(e).is_none() {
+                    self.bindings_before = last;
+                }
+            }
+        }
+        self.rests_mounted = sidestick_core::axis_rest::calibrated_rests(self.mounts());
     }
 
     /// The profiles and the bindings, read again only when a file changed or a calibration was applied, Off and On alike (On
@@ -447,25 +476,12 @@ impl Home {
             }
         }
         // The bindings first: this PC's names of the user's ("Type a name") are in the seeds the profiles are numbered with.
-        let bindings = crate::bindings::load(&self.bindings);
-        match &bindings {
-            Ok(b) => {
-                self.bindings_read = b.clone();
-                self.bindings_unread = None;
-            }
-            Err(e) => {
-                self.bindings_read = Default::default();
-                self.bindings_unread = Some(e.clone());
-            }
-        }
-        self.rests_mounted = sidestick_core::axis_rest::calibrated_rests(&self.bindings_read);
+        self.take_bindings(crate::bindings::load(&self.bindings));
         let (mut loaded, problems) = profiles::load_folder_seeded(&dir, &self.seeds());
         // The devices' LED groups, in each profile that has no copy of its own (DESIGN.md "The LED canvas", 13), and where
         // the axes rest.
-        if let Ok(b) = &bindings {
-            for l in &mut loaded {
-                sidestick_core::axis_rest::mount(&mut l.profile, b);
-            }
+        for l in &mut loaded {
+            sidestick_core::axis_rest::mount(&mut l.profile, self.mounts());
         }
         // The profiles that changed on disk (a hand edit): while On, they go to the engine (`refresh`).
         self.changed = loaded
@@ -489,8 +505,8 @@ impl Home {
                 Err(e) => self.problem = self.problem.take().or(Some(e)),
             }
         }
-        if let Err(e) = bindings {
-            self.problem = Some(e);
+        if let Some(e) = &self.bindings_unread {
+            self.problem = Some(e.clone());
         }
         self.look_at_picks();
         self.presets = crate::presets::load().0;
@@ -1757,10 +1773,10 @@ impl Home {
         self.presets = crate::presets::load().0;
         // An action or a condition's light (DESIGN.md "A condition's light").
         let uses = |p: &Profile| preset_store::is_used(p, new);
-        let seeds = self.seeds();
+        let (seeds, mounts) = (self.seeds(), self.mounts().clone());
         for l in self.profiles.iter_mut().filter(|l| uses(&l.profile)) {
             l.profile = profiles::load_seeded(&l.file, &seeds)?.profile;
-            sidestick_core::axis_rest::mount(&mut l.profile, &self.bindings_read);
+            sidestick_core::axis_rest::mount(&mut l.profile, &mounts);
         }
         if engine.state() == EngineState::On
             && let Ok(l) = self.edited()
@@ -3657,9 +3673,10 @@ impl Home {
         if names {
             self.hand_over_marks(engine);
         }
+        let mounts = self.mounts().clone();
         for l in &mut self.profiles {
             let before = l.profile.led_groups.clone();
-            sidestick_core::axis_rest::mount(&mut l.profile, &self.bindings_read);
+            sidestick_core::axis_rest::mount(&mut l.profile, &mounts);
             if on && l.profile.led_groups != before {
                 let profile = l.profile.clone();
                 engine.hand_over(LiveEdit {
@@ -3830,7 +3847,7 @@ impl Home {
                 }
             }
         };
-        sidestick_core::axis_rest::mount(&mut loaded.profile, &self.bindings_read);
+        sidestick_core::axis_rest::mount(&mut loaded.profile, self.mounts());
         if engine.state() == EngineState::On {
             engine.hand_over(LiveEdit {
                 file: file.to_path_buf(),
@@ -4289,10 +4306,8 @@ mod tests {
         crate::bindings::save(&file, &b).unwrap();
         let mut home = Home::new(&file);
         home.bindings_read = crate::bindings::load(&file).unwrap();
-        // What a read of the files leaves (`reload`).
-        let read = |home: &mut Home| {
-            home.rests_mounted = sidestick_core::axis_rest::calibrated_rests(&home.bindings_read);
-        };
+        // What a read of the files does with the bindings (`reload`).
+        let read = |home: &mut Home| home.take_bindings(crate::bindings::load(&file));
         read(&mut home);
         assert!(!home.rests_moved());
         for zone in [(-1.0, -1.0), (-0.06, 0.0)] {
@@ -4303,6 +4318,21 @@ mod tests {
             read(&mut home);
             assert!(!home.rests_moved(), "once, not at every look");
         }
+        // A typo by hand while On, looked at twice: the rests read before it still count, until the file reads again.
+        let (good, rests) = (std::fs::read(&file).unwrap(), home.rests_mounted.clone());
+        assert_eq!(rests.len(), 1);
+        std::fs::write(&file, "[[device").unwrap();
+        for _ in 0..2 {
+            read(&mut home);
+            assert!(home.bindings_editable().is_err());
+            assert!(home.rests_mounted == rests && !home.rests_moved());
+            let mut p = Profile::default();
+            sidestick_core::axis_rest::mount(&mut p, home.mounts());
+            assert_eq!(p.axis_rests, rests);
+        }
+        std::fs::write(&file, good).unwrap();
+        read(&mut home);
+        assert!(home.bindings_editable().is_ok() && home.rests_mounted == rests);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
