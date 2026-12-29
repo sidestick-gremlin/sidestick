@@ -118,8 +118,8 @@ impl TimeOf {
             Self::SlowBlink | Self::FastBlink => 100..=10_000,
             Self::StepPause | Self::BrightnessEvery => 50..=5000,
             Self::StepEvery => 20..=5000,
-            // 0: straight to home.
-            Self::StartScreen => 0..=10_000,
+            // Never so short that the last row's green isn't seen.
+            Self::StartScreen => 1200..=10_000,
         }
     }
 }
@@ -245,5 +245,8 @@ mod tests {
         assert_eq!(t.get(TimeOf::Strip), Duration::from_millis(500));
         t.set(TimeOf::Strip, Duration::MAX);
         assert_eq!(t.get(TimeOf::Strip), Duration::from_secs(60));
+        // A 0 kept from when the start screen could be skipped.
+        let read = Times::try_from(BTreeMap::from([("start_screen_ms".to_string(), 0)])).unwrap();
+        assert_eq!(read.get(TimeOf::StartScreen), Duration::from_millis(1200));
     }
 }

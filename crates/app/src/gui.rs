@@ -2812,7 +2812,7 @@ enum Picking {
     Export(usize),
     /// "+ New" › "Import…".
     Import,
-    /// The doctor's "Restore…".
+    /// Settings' "Restore…".
     Restore,
     /// Settings' "Add or update an add-on…".
     Addon,

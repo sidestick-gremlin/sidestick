@@ -1447,7 +1447,7 @@ writes its steps to `%APPDATA%\SideStick\logs\launches.log` (the last 50 launche
 about 0.5 s; the GUI fills once the first device scan and vJoy check are done. The first measure, Star Citizen
 running: the scan 4.2 s and the vJoy check 3.2 s. Switching on writes `Switched on in … ms` to the session log.
 The launch's time is `the waiter: every row in at … ms`; `the GUI filled` comes after
-the 3 s hold and the fade. The session log says when each launch probe answered (`doctor: the launch's vJoy in … ms`).
+the time to look (2.1 s by default) and the fade. The session log says when each launch probe answered (`doctor: the launch's vJoy in … ms`).
 
 **The launch's waiter** (DESIGN.md "GUI", "Loading at launch"): the gauge beside the status rows at every launch with a
 window, then 2.1 s to look (yours to change: the cog, Settings, Default times, "Start screen"; "Click to continue": a click or a key goes on at once). `SIDESTICK_LAUNCH_SLOW` (dev builds only) holds `vjoy`, `hidhide`,

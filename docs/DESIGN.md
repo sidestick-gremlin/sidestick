@@ -5350,9 +5350,9 @@ No time is hard-set: each is a setting that every action reads, older ones too, 
   | The axis handover | 150 ms | `axis_handover_ms` |
   | A "Step" held down: before it repeats, then between two | 400 ms, 100 ms | `step_pause_ms`, `step_every_ms` |
   | A "Brightness" held down: between two levels | 200 ms | `brightness_every_ms` |
-  | The start screen, once its checks are done (0 to 10 s; 0 goes straight to home) | 2.1 s | `start_screen_ms` |
+  | The start screen, once its checks are done (1.2 to 10 s: the last row's green has to be seen) | 2.1 s | `start_screen_ms` |
 
-- **Its card in the cog's Settings**: "Default times", a line per time an action can be left at, what it's for on hover. Faint at the app's own number; right-click: "Back to default",
+- **Its card in the cog's Settings**: "Default times", a line per time an action can be left at and one for the start screen, what it's for on hover. Faint at the app's own number; right-click: "Back to default",
   "All back to default" under them. Taken once the hand is off the box (Enter, a click elsewhere, a drag's end), then at once everywhere. The handover, a "Step" and a "Brightness" held down are the app's own feel:
   `settings.toml` only. A change writes only the times changed, so a line edited by hand with the app open stays.
 - **Not among them**: a Loupedeck knob's click, played as a press of 30 ms and 20 ms up: it follows the hand, a longer one would lag behind it.

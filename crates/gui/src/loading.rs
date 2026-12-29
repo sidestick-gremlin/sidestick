@@ -301,21 +301,19 @@ mod tests {
         assert_eq!(landed(&w), 3);
     }
 
-    /// Longer, or none at all: home the moment the last row turned, never before.
+    /// The shortest and a longer one: home once it's over, never before.
     #[test]
     fn the_hold_is_the_users() {
         let all = progress(&Row::ALL, true);
-        for hold in [0, 5_000] {
+        for hold in [*TimeOf::StartScreen.range_ms().start(), 5_000] {
             let mut w = Waiter::default();
             let mut at = |t| w.phase_held(ms(hold), ms(t), &all, true, false);
             // Seven rows, one per pace from 300 ms.
             for t in (300..1_200).step_by(150) {
                 assert_eq!(at(t), waiting(false), "{hold}: {t}");
             }
-            if hold > 0 {
-                assert_eq!(at(1_200), waiting(true));
-                assert_eq!(at(1_200 + hold - 1), waiting(true));
-            }
+            assert_eq!(at(1_200), waiting(true));
+            assert_eq!(at(1_200 + hold - 1), waiting(true));
             assert_eq!(at(1_200 + hold), Phase::Ready, "{hold}");
         }
     }
