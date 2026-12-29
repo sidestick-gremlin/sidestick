@@ -222,7 +222,6 @@ event = "FAKE_FLAPS_SET"
 unit = "%"
 range = [0, 100]
 does = [{ set = 50 }]
-same = ["AXIS_FAKE_FLAPS_SET"]
 
 [[value_command]]
 key = "brake"

@@ -60,8 +60,7 @@ impl Controls {
         self.removed.iter().any(|r| r.eq_ignore_ascii_case(id))
     }
 
-    /// [`Self::is_removed`], by any name it goes by: one removed as `AXIS_THROTTLE_SET` stays gone once it's another event's
-    /// twin.
+    /// [`Self::is_removed`], as the add-on lists it.
     pub fn has_removed(&self, demo: &Demo) -> bool {
         self.removed.iter().any(|r| demo.is(r))
     }
@@ -160,18 +159,15 @@ pub struct ControlId {
     event: Option<String>,
     command_key: Option<String>,
     axis_key: Option<String>,
-    /// The game's other names for it (a value's twins).
-    same: Vec<String>,
 }
 
 impl ControlId {
-    /// A value of the add-on's list, by any name of its own.
+    /// A value of the add-on's list, by its event or its key.
     pub fn value(v: &super::value::ValueCommand) -> Self {
         Self {
             event: Some(v.event.clone()),
             command_key: Some(v.key.clone()),
             axis_key: Some(v.key.clone()),
-            same: v.same.clone(),
         }
     }
 
@@ -200,7 +196,7 @@ impl ControlId {
     }
 
     pub fn is_event(&self, name: &str) -> bool {
-        (self.event.iter().chain(&self.same)).any(|e| e.eq_ignore_ascii_case(name))
+        (self.event.as_ref()).is_some_and(|e| e.eq_ignore_ascii_case(name))
     }
 
     pub fn is_command_key(&self, key: &str) -> bool {
@@ -242,9 +238,9 @@ impl Demo<'_> {
             .map_or_else(|| format!("{KEY_PREFIX}{}", self.key), str::to_string)
     }
 
-    /// Whether `id` is this one: its ID, or one of a value's twins.
+    /// Whether `id` is this one, case aside.
     pub fn is(&self, id: &str) -> bool {
-        self.id().eq_ignore_ascii_case(id) || self.value.is_some_and(|v| v.is_twin(id))
+        self.id().eq_ignore_ascii_case(id)
     }
 
     /// Whether the catalogue shows it: not hidden, not removed, and a value outside the starting list once the user added it
@@ -291,7 +287,7 @@ impl AddonFile {
         commands.chain(axes).chain(values)
     }
 
-    /// Its own control of this ID, or that this is a twin of.
+    /// Its own control of this ID.
     pub fn demo(&self, id: &str) -> Option<Demo<'_>> {
         self.demos().find(|d| d.is(id))
     }
@@ -322,7 +318,6 @@ impl AddonFile {
                     event: d.event.map(str::to_string),
                     command_key,
                     axis_key,
-                    same: d.value.map(|v| v.same.clone()).unwrap_or_default(),
                 }
             }
         }

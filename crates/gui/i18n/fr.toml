@@ -2538,7 +2538,6 @@ close_list = "Fermer la liste"
 as_typed = "+ Ajouter « {name} » tel quel"
 here = "Déjà dans votre catalogue"
 later = "Elle prend un nombre que nous n'avons pas encore mesuré : cela viendra dans une version suivante"
-same = "La même que {name}"
 remove_question = { one = "Retirer cette commande ?", other = "Retirer ces {n} commandes ?" }
 in_use = { one = "{n} est utilisée :", other = "{n} sont utilisées :" }
 keep_working = "Elles continuent d'y fonctionner. Elles quittent seulement votre catalogue."

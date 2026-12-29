@@ -159,7 +159,6 @@ fn picks(win: &mut Window, view: &CatalogueView) -> Vec<String> {
         PickState::Addable => "",
         PickState::Here => " here",
         PickState::Later => " later",
-        PickState::Same => " same",
     };
     (win.pick_rows(view).iter())
         .map(|r| match r {
@@ -579,7 +578,7 @@ fn every_refusal_and_use_has_its_words() {
     }
 }
 
-/// The add-on's values (format 10) in its list: one to add, its twin "the same", one it doesn't have for later, on its page
+/// The add-on's values (format 10) in its list: one to add, those it doesn't have for later (an older add-on's `same` ignored), on its page
 /// as in a search; a hidden command (for old profiles) in neither.
 #[test]
 fn the_add_ons_values_in_its_list() {
@@ -608,7 +607,7 @@ value_command = [
     .unwrap();
     let mut win = Window::new(&pc.view());
     win.page = Some(0);
-    let rows = ["FLAPS_SET", "AXIS_FLAPS_SET same", "MIXTURE_SET later"];
+    let rows = ["FLAPS_SET", "AXIS_FLAPS_SET later", "MIXTURE_SET later"];
     assert_eq!(picks(&mut win, &pc.view())[1..], rows);
     win.pick_search = "set".into();
     let mut found = picks(&mut win, &pc.view());
@@ -625,7 +624,7 @@ value_command = [
 }
 
 /// MSFS's own file: a value in a button's menu and an axis's, a light in the button's only, the ailerons in the axis's only;
-/// each known by its event, a twin's or its old key; what a macro's step can't do isn't offered there.
+/// each known by its event or its old key; what a macro's step can't do isn't offered there.
 #[test]
 fn a_value_in_the_menus() {
     use sidestick_core::game::value::{Act, Amount, StepAct};
@@ -696,7 +695,7 @@ fn a_value_in_the_menus() {
     }
 }
 
-/// Every name MSFS has for a thing can be added, none is "the same as" another: what each moves depends on the aircraft.
+/// Every name MSFS has for a thing can be added: what each moves depends on the aircraft.
 #[test]
 fn every_name_of_a_thing_can_be_added() {
     let mut pc = Pc::new();
@@ -717,8 +716,6 @@ fn every_name_of_a_thing_can_be_added() {
         "AXIS_MIXTURE_SET",
         "AILERON_TRIM_SET",
     ] {
-        let twin = pc.file.value_named(name).is_some_and(|v| v.is_twin(name));
-        assert!(!twin, "{name}");
         pc.b.add_control(&pc.file, Some(&pc.list), name).unwrap();
         assert!(
             pc.view().named(name).is_some_and(|c| c.name == name),

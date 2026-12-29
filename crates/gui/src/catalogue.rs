@@ -303,8 +303,6 @@ pub enum PickState {
     Here,
     /// It takes a value we haven't measured, to an add-on that takes none of the user's own (before format 11): grayed.
     Later,
-    /// Another name for a value the add-on has: grayed, "the same as FLAPS_SET".
-    Same,
 }
 
 /// The window, while open.
@@ -734,8 +732,6 @@ impl Window {
         let file = &view.file;
         let state = |name: &str, value: bool| match () {
             _ if view.named(name).is_some() => PickState::Here,
-            // Another of the game's names for one of the add-on's values: that one is the control.
-            _ if file.value_named(name).is_some_and(|v| v.is_twin(name)) => PickState::Same,
             // One of the add-on's own that was removed: an axis's too.
             _ if value && file.demo(name).is_none() && file.typed_values.is_none() => {
                 PickState::Later

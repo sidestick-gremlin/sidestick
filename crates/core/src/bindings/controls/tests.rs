@@ -334,8 +334,7 @@ fn an_event_spelled_as_a_key_is_another_control() {
     assert!(theirs.is_event("brakes") && !theirs.is_command_key("brakes"));
 }
 
-/// The file with values (format 10): one in the starting list, one to add, a hidden command, and what used to be the
-/// throttle's event now a twin.
+/// The file with values (format 10): one in the starting list, one to add, a hidden command.
 fn with_values() -> AddonFile {
     AddonFile::parse(
         r#"
@@ -353,15 +352,15 @@ control_category = [
 ]
 command = [{ key = "brakes", name = "Brakes", mark = "holdable", hidden = true }]
 value_command = [
-  { key = "throttle", event = "THROTTLE_EX1", unit = "%", range = [0, 100], does = [{ set = 100 }], same = ["AXIS_THROTTLE_SET"], start = true },
-  { key = "flaps_set", event = "FLAPS_SET", unit = "%", range = [0, 100], does = [{ set = 0 }], same = ["AXIS_FLAPS_SET"] },
+  { key = "throttle", event = "THROTTLE_EX1", unit = "%", range = [0, 100], does = [{ set = 100 }], start = true },
+  { key = "flaps_set", event = "FLAPS_SET", unit = "%", range = [0, 100], does = [{ set = 0 }] },
 ]
 "#,
     )
     .unwrap()
 }
 
-/// A value is added by its name or a twin's, kept by its place alone (never a plain command's line, which an older
+/// A value is added by its name, kept by its place alone (never a plain command's line, which an older
 /// SideStick would send with no number), and goes with its place.
 #[test]
 fn a_value_is_added_as_a_value() {
@@ -389,12 +388,11 @@ fn a_value_is_added_as_a_value() {
     for (name, why) in [
         ("key:brakes", TypedProblem::Taken),
         ("throttle_ex1", TypedProblem::Taken),
-        ("AXIS_THROTTLE_SET", TypedProblem::Taken),
         ("MIXTURE_SET", TypedProblem::TakesValue),
     ] {
         assert_eq!(b.add_control(&f, None, name), Err(vec![why]), "{name}");
     }
-    b.add_control(&f, None, "axis_flaps_set").unwrap();
+    b.add_control(&f, None, "flaps_set").unwrap();
     assert_eq!(names(&b), [flaps, throttle.clone()]);
     assert!(!b.addon_typed.contains_key("fake"), "no plain command");
     assert_eq!(
@@ -406,37 +404,14 @@ fn a_value_is_added_as_a_value() {
     assert_eq!(names(&b), [throttle]);
 }
 
-/// What was removed or moved under the event the add-on used before stays so.
-#[test]
-fn a_changed_event_keeps_its_place() {
-    let f = with_values();
-    let mut b = Bindings::default();
-    let mine = b.new_category(&f, None, "Mine", "Other").unwrap();
-    let c = b.addon_controls.get_mut("fake").unwrap();
-    c.placed.insert("AXIS_THROTTLE_SET".into(), mine.clone());
-    assert_eq!(b.controls(&f, None)[0].category, mine);
-    assert!(b.move_controls(&f, None, &ids(&["THROTTLE_EX1"]), "engine"));
-    let placed = &b.addon_controls["fake"].placed;
-    assert_eq!(
-        placed.keys().collect::<Vec<_>>(),
-        ["THROTTLE_EX1"],
-        "one line"
-    );
-    let c = b.addon_controls.get_mut("fake").unwrap();
-    c.removed.insert("axis_throttle_set".into());
-    assert!(b.controls(&f, None).is_empty());
-    b.add_control(&f, None, "THROTTLE_EX1").unwrap();
-    assert_eq!(b.controls(&f, None).len(), 1);
-}
-
 /// A plain command's line for a value (typed by hand, an older SideStick's) never makes it one.
 #[test]
 fn a_value_is_never_a_plain_command() {
     use crate::game::command::GameCommand;
     let f = with_values();
-    let line = TypedName::new("AXIS_FLAPS_SET", None, TypedKind::Command(Mark::OneShot));
+    let line = TypedName::new("FLAPS_SET", None, TypedKind::Command(Mark::OneShot));
     let g = f.seed_with(&[line], None);
-    for name in ["FLAPS_SET", "axis_flaps_set"] {
+    for name in ["FLAPS_SET", "flaps_set"] {
         let c = GameCommand::typed("fake", name).unwrap();
         assert_eq!(g.value_of(&c).unwrap().key, "flaps_set");
         assert_eq!(g.command_def(&c), None, "{name}: never named to the game");

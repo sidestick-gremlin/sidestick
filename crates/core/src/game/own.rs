@@ -159,7 +159,6 @@ impl UserValue {
             rest: self.rest(),
             covers: Vec::new(),
             switch: false,
-            same: Vec::new(),
             start: false,
             own: Some(Own { axis, decimals }),
         })

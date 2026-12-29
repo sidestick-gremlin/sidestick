@@ -2544,7 +2544,6 @@ close_list = "Close the list"
 as_typed = "+ Add \"{name}\" as typed"
 here = "In your catalogue already"
 later = "It takes a number we haven't measured yet: that comes in a later version"
-same = "The same as {name}"
 remove_question = { one = "Remove this control?", other = "Remove these {n} controls?" }
 in_use = { one = "{n} is in use:", other = "{n} are in use:" }
 keep_working = "They keep working there. They only leave your catalogue."

@@ -77,7 +77,6 @@
 //! rest = 0                        # where "Hold at" lets go and an axis goes at Off (default: 0 inside its range, else its low end)
 //! covers = ["throttle1"]          # the values this one moves too, by key
 //! switch = true                   # On or Off (a light): no unit or range, never an axis's
-//! same = ["AP_HEADING_SET"]       # the game's other names for the same thing
 //! start = true                    # in the catalogue from the start (default: the user adds it)
 //! ```
 //!
@@ -636,7 +635,7 @@ impl AddonFile {
             .any(|k| k == key)
     }
 
-    /// The value `name` is, by its event or a twin's.
+    /// The value `name` is, by its event.
     pub fn value_named(&self, name: &str) -> Option<&ValueCommand> {
         self.value_commands.iter().find(|v| v.is_named(name))
     }
@@ -727,8 +726,8 @@ impl AddonFile {
         let value_commands: Vec<ValueCommand> = (file.value_command.into_iter())
             .filter_map(|v| v.read(&mut problems))
             .collect();
-        // One name, one control: a value's twins too.
-        let values = (value_commands.iter()).flat_map(|v| std::iter::once(&v.event).chain(&v.same));
+        // One name, one control.
+        let values = value_commands.iter().map(|v| &v.event);
         let mut seen: Vec<&str> = Vec::new();
         for e in events.chain(values) {
             let named = super::typed::TypedName::new(
@@ -1327,9 +1326,12 @@ values = ["retracted", "deploying", "deployed", "retracting"]
         assert_eq!(trim.does, [Does::Step(a(0.2)), Does::Set(a(0.0))]);
         assert_eq!((trim.rest, trim.span.least), (a(0.0), a(0.1)));
         assert_eq!(
-            file.value_named("throttle_set").map(|v| v.key.as_str()),
-            Some("throttle"),
-            "by a twin"
+            file.value_named("throttle_ex1").map(|v| v.key.as_str()),
+            Some("throttle")
+        );
+        assert!(
+            file.value_named("THROTTLE_SET").is_none(),
+            "an older add-on's `same`: read, ignored"
         );
         let axes: Vec<(&str, f64)> = file.axes.iter().map(|a| (a.key.as_str(), a.rest)).collect();
         assert_eq!(
@@ -1352,7 +1354,7 @@ values = ["retracted", "deploying", "deployed", "retracting"]
                 "key = \"beacon\"",
                 "its key declared twice",
             ),
-            ("\"TRIM_SET\"", "\"throttle_set\"", "on two controls"),
+            ("\"TRIM_SET\"", "\"throttle_ex1\"", "on two controls"),
             (
                 "[\"throttle1\"]",
                 "[\"throttle\"]",
