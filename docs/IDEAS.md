@@ -264,7 +264,8 @@ the community's schema below:
   of its own** (as every add-on, a separate process over a pipe), under CIG's terms for what it takes from the SDK,
   ours for the rest. To check before its release.
 
-**CIG's icons**: licensed only inside CIG's own StarDeck build, so not in our SC add-on;
+**CIG's icons**: StarDeck's main license keeps them to CIG's own build, but the icon files have [a license of their own](https://github.com/cig-oss/sc-stardeck-plugin/blob/main/tools/sc-icons/LICENSE.md):
+free to use and pass on inside software that works with Star Citizen, never on their own nor for anything else, revocable. So never in SideStick itself, maybe in our SC add-on. To be sure which one counts,
 **ask RSI's written permission** (their terms' own door) once the SC add-on exists, **presenting SideStick, its
 add-ons and the Loupedeck as one package**.
 
@@ -3512,9 +3513,8 @@ probe, nothing sent but the handshake). The way above holds:
    levels), **a state toggle** (a state shown and switched: our synced cycle plus a screen action,
    later), **flight instruments** (heading, speed, altitude).
 5b. **The LEDs**: the round buttons are LEDs (answer 5: a backend of its own, its
-   buttons on the LED canvas, everything an LED does with nothing new); **a touch key isn't**:
-   its color comes with
-   its text and icon, all of it the screen action's (red while the gear is up, a blink on a warning, StarDeck's annunciator). Our named colors (10 colors at 3 levels) fit its RGB as they are. **The screen's brightness**
+   buttons on the LED canvas, everything an LED does with nothing new); **the 12 touch keys are LEDs too** (to build:
+   [DESIGN.md](DESIGN.md#the-keys-as-leds-to-build)): the whole square is the light, the Screen's words on it (red while the gear is up, a blink on a warning, StarDeck's annunciator). The strips aren't. Our named colors (10 colors at 3 levels) fit its RGB as they are. **The screen's brightness**
    (0 to 10, the whole device) follows **the cockpit's one level**, moved by a button action and a slider in the title bar (
    [DESIGN.md "Brightness"](DESIGN.md#brightness-one-level-for-the-cockpit)).
 6. **When SideStick stops or crashes**: a clean stop sends the close frame, the device clears its screen
@@ -3611,7 +3611,7 @@ colors, a mode's colors, the LED actions, blinks, sequences and app signals reac
 - **Their names**: "round 0" to "round 7", as printed on them, `round:0` to `round:7` in the files. `round:8` is
   read as the 0 (button 8): the 13.5 build saved it. **Placed already** on the LED canvas, in a row: no Find my LEDs and no
   groups, as a DualSense's.
-- **The touch keys aren't LEDs**: built for a moment, then left to the screen action. They stay white numbers on black.
+- **The touch keys**: white numbers on black in this step, their color the screen action's. They become LEDs next ([DESIGN.md](DESIGN.md#the-keys-as-leds-to-build)).
 - **A round button nobody sets is dark** while SideStick runs, On or **Off**.
   The device gets its own blue back when SideStick closes.
 - **Plugged back in**, the device answers before its boot is over, which then lights the 0 in green: the colors are
@@ -3633,9 +3633,14 @@ plugin, "The Loupedeck as an input device", point 5).
    in mind. **Not a plugin inside Elgato's app**: a second product, our modes and conditions lost, a redo of
    CIG's own.
 2. **The Loupedeck's work carries over**: a backend beside DirectInput (a plain USB device, no game sees it; open
-   libraries exist, their licences checked then); the keys buttons with [**the Screen action**](DESIGN.md#the-screen-action), their background color in it (not an LED); the Stream Deck +'s dials encoders ("Encoder to axis"), its touch strip a strip. **So the Screen
+   libraries exist, their licences checked then); the keys buttons with [**the Screen action**](DESIGN.md#the-screen-action), each an LED with its words on it, as the Loupedeck's; the Stream Deck +'s dials encoders ("Encoder to axis"), its touch strip a strip. **So the Screen
    action stays device-agnostic** in the Loupedeck's build.
 3. **When**: someone has a device; built with one to test on, as the Loupedeck.
+4. **How it talks, read not tried**: [Elgato documents it](https://docs.elgato.com/streamdeck/hid/general) (plain HID). A key takes a whole picture: JPEG, 72 × 72 on the Classic (turned 180°), 96 × 96 on the XL, 120 × 120 on the +;
+   BMP, 80 × 80 on the Mini. The +'s strip is one of 800 × 100. So a key drawn whole, its light and its words in one picture, is what both devices want. Not said there: what happens while Elgato's own app runs.
+   StarDeck doesn't help here: it talks to Elgato's app, never to the device.
+5. **How StarDeck draws a key** (an idea for the icons and the gauges, ours to write): each key an SVG made of layers (background, art, text or gauge), turned into a picture by [resvg](https://github.com/linebender/resvg)
+   (Apache-2.0 or MIT), drawn again only when it changes. How long it takes per key: to measure before choosing it.
 
 ## The doctor and HID Maestro
 

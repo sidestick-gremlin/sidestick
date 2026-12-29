@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick screen light sketch</title>
+<!-- Validated as a first version (DESIGN.md "The Screen action"), not built. A touch key is two streams: its words (the Screen action, always there) and its light, the whole square, an LED as any other.
+     The Screen's window holds the source only: where it shows, a text or its value, "Press again" with words of its own (empty: the same).
+     "+ LED" beside Done, as "+ Light" in the conditions editor (conditions-editor.html): it opens the LED action editor (led-action-editor.html) over the window.
+     There the Screen decides: a card per text, named after it, in the order they show. No toggle box, no "On each press" / "While held": lit as long as its text shows.
+     "This key" is a target that follows "Show on". Ticking "Press again" copies the first card, so nothing changes until the user changes it.
+     A preset's "Press" is the look after a press, so it goes on the second card and its "Press again" on the first.
+     No conditions: one Screen per key in each mode, so the mode does that job. A key taken in this mode can't be picked.
+     No text color: black or white, whichever reads best. A strip isn't an LED: "Color…", one plain color behind its words.
+     Which light wins, from the top: an app signal, the game's data, a press, the Screen's first light (of the stack in charge), the modes' colors from the
+     top one, the device's own color, else black: the LEDs' order as built, but for the game over a press. A blink's other half shows what's under, a signal's too.
+     Nothing lights under a finger by itself.
+     Replaces the two colors, "Shows", "Conditions…" and the finger's swap of screen-action.html.
+     Pieces (style.html): the Dialog, the Input field, Buttons, the LED color picker, the Steps list, the LED editor's cards. New: a picture beside each text.
+     The Loupedeck and the order's list are only for trying: not part of the app. Words are drafts. Wireframe; the real GUI is egui. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --line: #444441; --selected: #504f4b; --hint: #85b7eb; --green: #6cc070; --orange: #f0a35e; --radius: 6px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.5 system-ui, sans-serif; }
+  .page { max-width: 1040px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0 0 2px; font-weight: 600; }
+  h2 { font-size: 15px; margin: 0; font-weight: 600; }
+  p { margin: 0 0 14px; color: var(--muted); }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+  button:disabled { cursor: default; opacity: .45; }
+  :focus-visible { outline: 1px solid var(--hint); outline-offset: 1px; }
+  .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 14px; color: var(--muted); }
+  .ctl label { display: inline-flex; align-items: center; gap: 8px; }
+  .ctl input[type=range] { width: 90px; accent-color: var(--muted); }
+  .pick { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .pick button { padding: 2px 11px 3px; color: var(--muted); }
+  .pick button.on { background: var(--selected); color: var(--text); }
+  .cols { display: grid; grid-template: "deck win" auto "order win" 1fr / minmax(0, 1fr) minmax(0, 540px); gap: 16px; align-items: start; }
+  .deck { grid-area: deck; background: #0b0b0a; border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .deck svg { display: block; width: 100%; height: auto; user-select: none; touch-action: manipulation; }
+  .key { cursor: pointer; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  #orderbox { grid-area: order; }
+  #orderbox h2 { font-size: 13px; margin-bottom: 6px; }
+  .says { color: var(--faint); font-size: 12px; }
+  .warn { color: var(--orange); }
+  .link { color: var(--hint); }
+  ol { list-style: none; margin: 0; padding: 0; }
+  li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 0 9px; align-items: center; padding: 3px 8px; border-radius: 4px; color: var(--faint); }
+  li b { display: block; font-weight: 500; }
+  li.live { color: var(--muted); }
+  li.wins { background: var(--card); color: var(--text); }
+  li.wins .st { color: var(--green); }
+  .st { font-size: 12px; }
+  .sw { display: inline-block; width: 13px; height: 13px; border-radius: 3px; border: 1px solid var(--faint); vertical-align: -2px; }
+  .sw.none { border-style: dashed; background: none; }
+  /* The window, and the LED editor over it: both in one cell, so the shade is as high as the higher of the two. */
+  #win { grid-area: win; display: grid; }
+  #win > * { grid-area: 1 / 1; min-width: 0; }
+  .dlg { align-self: start; background: var(--panel); border: 1px solid var(--muted); border-radius: 8px; padding: 14px 16px; }
+  .shade { background: rgba(0, 0, 0, .55); border-radius: 8px; padding: 34px 10px 10px; }
+  .k { color: var(--faint); margin: 12px 0 3px; }
+  .field { display: flex; align-items: center; gap: 6px; }
+  .field .in { flex: 1; border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 10px 4px; }
+  .field.rec .in, .field.rec .r { border-color: var(--hint); }
+  .r { border: 1px solid var(--line); border-radius: 3px; padding: 5px; }
+  .r i { display: block; width: 10px; height: 10px; border-radius: 50%; background: #ff2d2d; }
+  .grid { display: inline-grid; grid-template-columns: 22px repeat(4, 36px) 22px; gap: 4px; margin-top: 6px; }
+  .grid.keys { grid-template-columns: repeat(4, 44px); }
+  .grid button { position: relative; height: 28px; text-align: center; border: 1px solid var(--line); border-radius: 4px; background: #000; }
+  .grid button.on { outline: 2px solid var(--hint); }
+  .grid button.taken { color: var(--faint); opacity: .55; }
+  .grid button.taken::after { content: ''; position: absolute; right: 3px; top: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--orange); }
+  .look { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 14px; align-items: center; margin-top: 12px; }
+  .look svg { display: block; border: 1px solid var(--line); }
+  .look .k { margin-top: 0; }
+  .txt { display: block; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 10px; resize: none; }
+  .n { width: 46px; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; text-align: right; }
+  .tick { display: inline-flex; align-items: center; gap: 7px; }
+  .off { opacity: .4; pointer-events: none; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .row .sp { flex: 1; }
+  .foot { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 12px 4px; background: var(--card); white-space: nowrap; }
+  .btn.sug { border-color: var(--muted); background: #3a3936; }
+  .bin { color: var(--faint); padding: 2px 4px; border-radius: 4px; }
+  .bin:hover { background: var(--selected); }
+  .card { border: 1px solid var(--hint); border-radius: var(--radius); padding: 8px 10px; margin-top: 10px; }
+  .card .head { color: var(--muted); font-weight: 600; }
+  .steps { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 3px 0; margin: 8px 0; }
+  .step { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 4px; }
+  .step:hover { background: rgba(255, 255, 255, .055); }
+  .step .bin { margin-left: auto; opacity: 0; }
+  .step:hover .bin, .step .bin:focus-visible { opacity: 1; }
+  .step .btn { padding: 1px 9px 2px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; margin: 4px 6px 6px; }
+  .colors { display: grid; grid-template-columns: repeat(10, 20px); gap: 4px; margin-bottom: 8px; }
+  .colors button { width: 20px; height: 20px; border-radius: 3px; border: 1px solid var(--line); }
+  .colors button.on { outline: 2px solid var(--hint); }
+  @media (max-width: 860px) { .cols { grid-template: "deck" "win" "order" / minmax(0, 1fr); } .deck { max-width: 480px; } }
+</style>
+</head>
+<body><div class="page">
+<h1>A key's words and its light</h1>
+<p>Click a key to press it. Its window has the words; "+ LED" opens its light.</p>
+<div class="ctl">
+  <span class="pick" data-of="on"><button data-v="1">On</button><button data-v="">Off</button></span>
+  <span class="pick" data-of="combat"><button data-v="">Default</button><button data-v="1">Combat</button></span>
+  <span class="pick" data-of="gear"><button data-v="down">Gear down</button><button data-v="moving">moving</button><button data-v="up">up</button></span>
+  <span class="pick" data-of="signal"><button data-v="">No signal</button><button data-v="1">Inputs held</button></span>
+  <label>Airspeed <input type="range" id="speed" min="0" max="320"></label>
+  <label>Trim <input type="range" id="trim" min="-30" max="30"></label>
+  <label>Zoom <input type="range" id="zoom" min="0" max="100"></label>
+</div>
+<div class="cols">
+  <div class="deck"><svg id="deck" viewBox="0 0 480 270" role="img" aria-label="The Loupedeck's twelve touch keys between two strips"></svg></div>
+  <div class="box" id="orderbox"><h2 id="who"></h2><ol id="order"></ol></div>
+  <div id="win"></div>
+</div>
+</div>
+<script>
+  const $ = (s) => document.querySelector(s);
+  const RGB = { red: [1, 0, 0], green: [0, 1, 0], blue: [0, 0, 1], yellow: [1, 1, 0], cyan: [0, 1, 1], magenta: [1, 0, 1], white: [1, 1, 1], orange: [1, .5, 0], purple: [.5, 0, 1], off: [0, 0, 0] };
+  const LEVELS = { '': 255, medium: 170, dim: 85 };
+  const rgb = (c) => { const [l, n] = c.includes(' ') ? c.split(' ') : ['', c]; return RGB[n].map((x) => Math.round(x * LEVELS[l])); };
+  const css = (c) => `rgb(${rgb(c).join(',')})`;
+  // Black or white, whichever reads best on it.
+  const lum = (c) => rgb(c).map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
+  const reads = (c) => (1.05 / (lum(c) + .05) >= (lum(c) + .05) / .05 ? 'white' : 'off');
+  const esc = (s) => s.replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
+  const copy = (x) => JSON.parse(JSON.stringify(x));
+
+  const S = { on: '1', combat: '', gear: 'down', signal: '', speed: 142, trim: 12, zoom: 35, trimOn: false, sel: '9', open: true, down: null,
+    clicked: {}, at: {}, menu: null, rec: false, taken: null, led: null, was: null, cover: null };
+  // What an input can show: what it reads, its unit, the widest it gets.
+  const VALUES = {
+    speed: { unit: 'knots', now: () => S.speed, all: [0, 320], decimals: true },
+    trim: { unit: '%', now: (raw) => (raw ? S.trim / .3 : S.trim), all: [-100, 100], axis: true },
+    zoom: { unit: '%', now: () => S.zoom, all: [0, 100], axis: true },
+  };
+  const lit = (color, blink = '', on = ['this']) => ({ on, color, blink });
+  // `src`: its input; `by`: what brings its second text. `led`: a list of steps per text.
+  const screen = (src, from, o) => ({ src, from, kind: 'text', words: '', name: '', value: '', raw: '', decimals: 0, by: '', again: { on: false, words: '' }, led: null, color: '', ...o });
+  // Per place and mode: its one Screen.
+  let KEYS = {
+    9: { Default: screen('9', 'Button 9', { words: 'Lights\noff', by: 'press', again: { on: true, words: 'Lights\non' }, led: { first: [], again: [lit('yellow')] } }) },
+    10: { Default: screen('gear', 'MSFS · Gear: up', { words: 'Gear\ndown', by: 'up', again: { on: true, words: 'Gear\nup' }, led: { first: [lit('green')], again: [lit('red')] } }) },
+    11: { Default: screen('speed', 'MSFS · Airspeed', { kind: 'value', value: 'speed', name: 'Airspeed' }) },
+    12: { Default: screen('12', 'Button 12', { words: 'Trim\noff', by: 'press' }), Trim: screen('rz', 'Throttle · Rz axis', { kind: 'value', value: 'trim', name: 'Trim', led: { first: [lit('medium blue')] } }) },
+    13: { Default: screen('13', 'Button 13', { words: 'Flaps', by: 'press' }), Combat: screen('13', 'Button 13', { words: 'Flares', by: 'press', led: { first: [lit('orange')] } }) },
+    L0: { Default: screen('knob', 'Axis of knob 1', { kind: 'value', value: 'zoom', name: 'Zoom' }) },
+  };
+  // LED actions of other inputs, on these keys.
+  const OTHERS = {
+    10: { data: true, name: 'Gear: moving', from: 'MSFS · Gear: moving', is: () => S.gear === 'moving', light: 'yellow', blink: 'fast' },
+    11: { data: true, name: 'Overspeed warning: on', from: 'MSFS · Overspeed warning: on', is: () => S.speed > 250, light: 'red', blink: 'fast' },
+    14: { name: 'its LED action, while held', from: 'Button 14', is: () => S.down === '14', light: 'cyan', blink: '' },
+  };
+  // As saved from a button's LED action: "Press", then "Press again" if it has one.
+  const PRESETS = {
+    Gear: { press: [lit('yellow', 'fast'), { wait: 4 }, lit('red')], again: [lit('yellow', 'fast'), { wait: 4 }, lit('green')] },
+    'Master arm': { press: [lit('red', 'slow')], again: null },
+  };
+  const COLORS = { Combat: 'medium purple' };
+  const PARTS = ['top', 'middle', 'bottom'], NUMBERS = Array.from({ length: 12 }, (_, i) => String(9 + i));
+  const isStrip = (k) => /^[LR]/.test(k);
+  const place = (k) => (isStrip(k) ? `${k[0] === 'L' ? 'Left' : 'Right'} strip, ${PARTS[k[1]]}` : `Button ${k}`);
+  const modes = () => [S.trimOn && 'Trim', S.combat && 'Combat', 'Default'].filter(Boolean);
+  const inCharge = (k) => { const m = modes().find((x) => KEYS[k]?.[x]); return m ? { mode: m, s: KEYS[k][m] } : null; };
+  const second = (s) => !!s.by && s.again.on && (s.by === 'press' ? !!S.clicked[s.src] : S.gear === 'up');
+  const listOf = (s, two) => (s.led && (two ? s.led.again : s.led.first)) || [];
+
+  // A list of steps at a time since its text came: each line lasts until the wait under it ends; after the last wait, it stays.
+  function playing(list, t) {
+    const parts = [[]]; let end = 0;
+    for (const x of list) if ('wait' in x) parts.push([]); else parts.at(-1).push(x);
+    const waits = list.filter((x) => 'wait' in x);
+    let i = 0; while (i < waits.length && t >= (end += waits[i].wait * 1000)) i++;
+    return parts[i].slice().reverse();
+  }
+  // Since when a Screen's text shows. In charge from a start: its list's end at once, as an input already held.
+  const run = {};
+  function follow(now) {
+    const seen = new Set();
+    for (const k of NUMBERS) {
+      const c = inCharge(k); if (!c) continue;
+      const id = `${c.mode} ${c.s.src}`, two = second(c.s); seen.add(id);
+      if (!run[id]) run[id] = { two, t0: -Infinity }; else if (run[id].two !== two) run[id] = { two, t0: now };
+    }
+    for (const id of Object.keys(run)) if (!seen.has(id)) delete run[id];
+  }
+  const names = (line, own, k) => line.on.some((x) => (x === 'this' ? own : x) === k);
+
+  // Every light that could be on this key, from the top. The first live one wins.
+  function lights(k, now) {
+    const out = [], add = (name, sub, l, live) => out.push({ name, sub, light: l?.color, blink: l?.blink, live: !!live && !!l });
+    // The Screens' LEDs on this key: among equals the last in the profile, as built.
+    const screens = (name, two, by) => {
+      let any = false;
+      for (const own of NUMBERS.slice().reverse()) {
+        const c = inCharge(own); if (!c || (two && c.s.by !== by) || (two && !c.s.again.on)) continue;
+        const list = listOf(c.s, two), live = second(c.s) === two, r = run[`${c.mode} ${c.s.src}`];
+        const l = playing(list, live ? now - (r ? r.t0 : -Infinity) : Infinity).find((x) => names(x, own, k));
+        if (l) { any = true; add(name, `${own === k ? 'the' : `Button ${own}'s`} Screen's LED, "${said(c.s, two, own)}"`, l, live); }
+      }
+      return any;
+    };
+    const o = OTHERS[k];
+    if (S.cover) add('Show on the device', 'the LED editor', playing(S.cover.list, now - S.cover.t0).find((x) => names(x, S.cover.own, k)), true);
+    add('An app signal', 'Inputs held', lit('medium orange', 'slow'), S.signal);
+    if (o?.data) add("The game's data", o.name, lit(o.light, o.blink), o.is());
+    if (!screens("The game's data", true, 'up') && !o?.data) add("The game's data", 'nothing set');
+    if (o && !o.data) add('A press', o.name, lit(o.light, o.blink), o.is());
+    if (!screens('A press', true, 'press') && !(o && !o.data)) add('A press', 'nothing set');
+    if (!screens("The Screen's light", false)) add("The Screen's light", 'nothing set');
+    for (const m of modes()) if (COLORS[m]) add("A mode's colors", `mode ${m}'s`, lit(COLORS[m]), true);
+    add("The device's own color", 'none set: black', lit('off'), true);
+    return out.filter((l) => l.light || l.sub === 'nothing set');
+  }
+  const dark = (blink, now) => blink && now % (blink === 'slow' ? 1000 : 400) >= (blink === 'slow' ? 500 : 200);
+
+  const FONT = '"Segoe UI", system-ui, sans-serif', pen = document.createElement('canvas').getContext('2d');
+  const wide = (t, px) => { pen.font = `600 ${px}px ${FONT}`; return pen.measureText(t).width; };
+  // What a text says, on one line: the second's own words, else the first's, else the key's number.
+  const words = (s, two, k) => (two && s.again.words.trim()) || s.words.trim() || (isStrip(k) ? '' : k);
+  const said = (s, two, k) => (s.kind === 'value' ? s.name || 'its value' : words(s, two, k).replace(/\s*\n\s*/g, ' '));
+  function picture(s, two, k, light) {
+    const w = isStrip(k) ? 60 : 90, room = w - 12, ink = css(reads(light));
+    const word = (t, y, px) => `<text x="${w / 2}" y="${y}" font-size="${px}" fill="${ink}" font-family='${FONT}' font-weight="600" style="font-variant-numeric:tabular-nums" text-anchor="middle" dominant-baseline="central">${esc(t)}</text>`;
+    let body;
+    if (s?.kind === 'value') {
+      const v = VALUES[s.value], show = (x) => `${x < 0 ? '−' : ''}${Math.abs(x).toFixed(s.decimals)}`, small = w === 60 ? 13 : 15;
+      let px = 40; while (px > 13 && v.all.some((x) => wide(show(x), px) > room)) px--;
+      body = word(s.name, 15, small) + word(show(v.now(s.raw)), 45, px) + word(v.unit, 74, small);
+    } else {
+      const rows = (s ? words(s, two, k) : k).split('\n').slice(0, 3);
+      let px = 44; while (px > 13 && (rows.some((r) => wide(r, px) > room) || rows.length * px * 1.15 > 78)) px--;
+      body = rows.map((r, i) => word(r, 46 + (i - (rows.length - 1) / 2) * px * 1.12, px)).join('');
+    }
+    return `<rect width="${w}" height="90" fill="${css(light)}"/>${body}`;
+  }
+  function face(k, now) {
+    if (!S.on) return picture(null, false, k, 'off');
+    // A blink's other half: what's under, black when nothing is.
+    const live = lights(k, now).filter((l) => l.live), l = dark(live[0].blink, now) ? live[1] : live[0], s = inCharge(k)?.s;
+    return picture(s, s && second(s), k, l ? l.light : 'off');
+  }
+  // In the window: a text on its own light alone, its list's end.
+  function preview(s, two, k, now) {
+    if (isStrip(k)) return picture(s, two, k, s.color || 'off');
+    const l = playing(listOf(s, two), Infinity).find((x) => names(x, k, k)), under = COLORS[modes().find((m) => COLORS[m])] || 'off';
+    return picture(s, two, k, l && !dark(l.blink, now) ? l.color : under);
+  }
+  function strip(side, now) {
+    const h = side === 'L' ? 150 : 72;
+    let out = `<rect width="60" height="270" fill="#000"/><rect x="14" y="12" width="32" height="246" fill="none" stroke="#777"/><rect x="16" y="${256 - h}" width="28" height="${h}" fill="#fff"/>`;
+    for (let i = 0; i < 3; i++) {
+      const k = side + i, c = S.on && inCharge(k);
+      if (c && now - (S.at[k] ?? -1e9) < 1500) out += `<g transform="translate(0 ${i * 90})">${picture(c.s, second(c.s), k, c.s.color || 'off')}</g>`;
+      out += `<rect class="key" data-key="${k}" x="1" y="${i * 90 + 1}" width="58" height="88" fill="transparent" stroke="${S.sel === k ? '#85b7eb' : 'none'}" stroke-width="2"/>`;
+    }
+    return out;
+  }
+  function live() {
+    const now = performance.now(); follow(now);
+    if (S.cover && now > S.cover.until) S.cover = null;
+    $('#deck').innerHTML = `${strip('L', now)}<g transform="translate(420 0)">${strip('R', now)}</g>`
+      + NUMBERS.map((k, i) => `<g class="key" data-key="${k}" transform="translate(${60 + i % 4 * 90} ${Math.floor(i / 4) * 90})">${face(k, now)}<rect x="1" y="1" width="88" height="88" fill="none" stroke="${k === S.sel ? '#85b7eb' : '#222'}" stroke-width="${k === S.sel ? 2 : 1}"/></g>`).join('');
+    const c = inCharge(S.sel);
+    document.querySelectorAll('[data-pic]').forEach((e) => { e.innerHTML = preview(c.s, e.dataset.pic === '2', S.sel, now); });
+    order(now);
+  }
+  function order(now) {
+    if (isStrip(S.sel)) { $('#who').textContent = place(S.sel); $('#order').innerHTML = '<div class="says">A strip isn\'t an LED: no signal, mode or game lights it. It shows as its value changes, on its own color.</div>'; return; }
+    const all = lights(S.sel, now), wins = S.on ? all.findIndex((l) => l.live) : -1;
+    $('#who').textContent = S.on ? `Button ${S.sel}: which light wins` : 'Off: every key shows its number';
+    $('#order').innerHTML = all.map((l, i) => `<li class="${i === wins ? 'wins' : S.on && l.live ? 'live' : ''}"><span class="sw ${l.light ? '' : 'none'}" style="${l.light ? `background:${css(l.light)}` : ''}"></span><span><b>${l.name}</b><span class="says">${esc(l.sub)}${l.blink ? `, ${l.blink} blink` : ''}</span></span><span class="st">${i === wins ? 'showing' : !S.on ? '' : l.live ? 'under' : l.light ? 'not now' : ''}</span></li>`).join('');
+  }
+
+  const choice = (name, all, now) => `<span class="pick">${all.map(([v, t]) => `<button data-do="set" data-name="${name}" data-v="${v}" class="${v === now ? 'on' : ''}">${t}</button>`).join('')}</span>`;
+  const palette = (now) => `<div class="colors">${Object.keys(LEVELS).map((l) => Object.keys(RGB).map((n) => {
+    if (l && (n === 'off' || (l === 'dim' && (n === 'orange' || n === 'purple')))) return '<span></span>';
+    const c = l ? `${l} ${n}` : n;
+    return `<button data-do="paint" data-v="${c}" class="${c === now ? 'on' : ''}" style="background:${css(c)}" aria-label="${c}" title="${c}"></button>`;
+  }).join('')).join('')}</div>`;
+  const swatch = (c) => `<span class="sw ${c ? '' : 'none'}" style="${c ? `background:${css(c)}` : ''}"></span>`;
+  // A list's last color on this key, for the button and the stack's card.
+  const lastColor = (s, two) => playing(listOf(s, two), Infinity).find((x) => names(x, S.sel, S.sel))?.color || playing(listOf(s, two), Infinity)[0]?.color || '';
+  const swatches = (s) => swatch(lastColor(s, false)) + (s.again.on ? ` ${swatch(lastColor(s, true))}` : '');
+  const againWord = (s) => (s.by === 'press' ? 'Press again' : "While it's up");
+
+  function showOn(mode) {
+    const cell = (k) => `<button data-do="to" data-v="${k}" class="${k === S.sel ? 'on' : KEYS[k]?.[mode] ? 'taken' : ''}" aria-label="${place(k)}" title="${place(k)}">${isStrip(k) ? '' : k}</button>`;
+    const t = S.taken && KEYS[S.taken]?.[mode];
+    return `<div class="k">Show on</div><div class="field ${S.rec ? 'rec' : ''}"><button class="in" data-do="menu" data-v="to">Loupedeck Live · ${place(S.sel)} ▾</button><button class="r" data-do="rec" aria-label="Record"><i></i></button></div>
+      ${S.rec ? '<div class="says" style="margin-top:4px"><b style="color:var(--hint)">Ctrl + press</b> a key or a strip to fill it (here: click one).</div>' : ''}
+      ${S.menu === 'to' ? `<div class="grid">${[0, 1, 2].map((r) => cell(`L${r}`) + NUMBERS.slice(r * 4, r * 4 + 4).map(cell).join('') + cell(`R${r}`)).join('')}</div>` : ''}
+      ${t ? `<div class="says warn" style="margin-top:4px">${place(S.taken)} already has a Screen in mode ${mode}, from ${t.from}. <button class="link" data-do="go" data-v="${S.taken}">Go to it</button></div>` : ''}`;
+  }
+  function ledButton(s) {
+    if (isStrip(S.sel)) return `<button class="btn" data-do="menu" data-v="color">${swatch(s.color)} Color…</button>`;
+    if (!s.led) return '<button class="btn" data-do="led" title="Light this key, behind its words. None by default.">+ LED</button>';
+    return `<button class="btn" data-do="led" title="Edit its LED">${swatches(s)} LED${s.led.preset ? `: ${s.led.preset}` : ''}</button><button class="bin" data-do="noled" aria-label="Remove the LED" title="Remove the LED">🗑</button>`;
+  }
+  function win(s, mode) {
+    const v = s.value && VALUES[s.value], a = s.again, o = OTHERS[S.sel], w = isStrip(S.sel) ? 60 : 90, pic = (n) => `<svg data-pic="${n}" viewBox="0 0 ${w} 90" width="${w}" height="90" role="img" aria-label="The key as it shows"></svg>`;
+    return `<div class="dlg" role="dialog" aria-label="Screen"><h2>Screen, on ${esc(s.from)}</h2>
+      ${showOn(mode)}
+      ${v ? `<div class="row" style="margin-top:12px">${choice('kind', [['value', 'Its value'], ['text', 'A text']], s.kind)}${s.kind === 'value' && v.axis ? choice('raw', [['', 'What the game gets'], ['1', 'Where it is']], s.raw) : ''}</div>` : ''}
+      <div class="look">${pic(1)}<div>${s.kind === 'value' ? `<div class="k">Name above it</div><input class="txt" id="name" value="${esc(s.name)}" aria-label="Name above it">${v.decimals ? `<div class="k" style="margin-top:8px">Decimals <input class="n" id="dec" inputmode="numeric" value="${s.decimals}" aria-label="Decimals"></div>` : ''}`
+        : `<div class="k">Text</div><textarea class="txt" id="words" rows="2" placeholder="${isStrip(S.sel) ? '' : S.sel}" aria-label="Text">${esc(s.words)}</textarea>`}</div></div>
+      ${s.by ? `<div class="look">${a.on ? pic(2) : '<span></span>'}<div><label class="tick"><input type="checkbox" id="again" ${a.on ? 'checked' : ''}>${againWord(s)}</label>${a.on ? `<textarea class="txt" id="words2" rows="2" style="margin-top:4px" placeholder="The same" aria-label="${againWord(s)}: text">${esc(a.words)}</textarea>` : ''}</div></div>` : ''}
+      ${o ? `<div class="says" style="margin-top:12px">Also lights this key: ${swatch(o.light)} ${o.light}${o.blink ? `, ${o.blink} blink` : ''}, from <span class="link">${o.from}</span></div>` : ''}
+      <div class="row foot">${ledButton(s)}<span class="sp"></span><button class="btn sug" data-do="done">Done</button><button class="btn" data-do="cancel">Cancel</button></div>
+      ${S.menu === 'color' ? `<div class="panel" style="margin:8px 0 0">${palette(s.color || 'off')}<div class="says">One plain color behind its words.</div></div>` : ''}</div>`;
+  }
+
+  function step(x, card, i, s) {
+    const at = `data-card="${card}" data-i="${i}"`, open = S.menu?.card === card && S.menu.i === i ? S.menu.what : '';
+    const bin = `<button class="bin" data-do="drop" ${at} aria-label="Delete">🗑</button>`;
+    if ('wait' in x) return `<div class="step">⏱ wait <input class="n" data-wait ${at} value="${x.wait.toFixed(1)}" aria-label="Wait, seconds"> s${bin}</div>`;
+    const target = (t) => (t === 'this' ? 'This key' : `Button ${t}`);
+    return `<div class="step">● <button class="btn" data-do="part" data-v="on" ${at}>${x.on.map(target).join(', ')}</button><button class="btn" data-do="part" data-v="look" ${at}>${swatch(x.color)} ${x.blink ? `blink ${x.color} · ${x.blink}` : x.color}</button>${bin}</div>
+      ${open === 'on' ? `<div class="panel"><div class="grid keys">${NUMBERS.map((k) => `<button data-do="target" data-v="${k === S.sel ? 'this' : k}" class="${names(x, S.sel, k) ? 'on' : ''}">${k === S.sel ? 'This' : k}</button>`).join('')}</div><div class="says" style="margin-top:6px">Your other devices' LEDs and groups too, as in any LED action.</div></div>` : ''}
+      ${open === 'look' ? `<div class="panel">${palette(x.color)}${choice('blink', [['', 'Solid'], ['slow', 'Slow 1 s'], ['fast', 'Fast 0.4 s']], x.blink)}</div>` : ''}`;
+  }
+  function editor(s) {
+    const linked = s.led.preset, two = s.again.on;
+    const card = (name, when, id) => { const list = s.led[id] || []; return `<div class="card"><div class="row"><span class="head">${esc(name)}</span><span class="says">${when}</span><span class="sp"></span><button class="btn" data-do="play" data-card="${id}" ${list.some((x) => x.on) ? '' : 'disabled'}>▶ Show on the device</button></div>
+      <div class="${linked ? 'off' : ''}"><div class="steps">${list.map((x, i) => step(x, id, i, s)).join('') || '<div class="step says">Nothing: what\'s under shows.</div>'}</div><div class="row"><button class="btn" data-do="addled" data-card="${id}">Add LEDs</button><button class="btn" data-do="addwait" data-card="${id}">Add wait</button></div></div></div>`; };
+    const whens = s.by === 'press' ? ['at the start, then every other press', 'after a press'] : ["while it isn't up", "while it's up"];
+    return `<div class="shade"><div class="dlg" role="dialog" aria-label="LED"><div class="row"><h2>LED of the Screen on ${place(S.sel)}</h2><span class="sp"></span><button class="btn" data-do="menu" data-v="preset">Load preset</button>${linked ? '' : '<button class="btn" title="As in any LED action">Save as preset</button>'}</div>
+      ${S.menu === 'preset' ? `<div class="panel" style="margin:8px 0 0">${Object.entries(PRESETS).map(([n, p]) => `<button class="btn" data-do="load" data-v="${n}">${swatch(playing(p.press, Infinity)[0].color)}${p.again ? ` ${swatch(playing(p.again, Infinity)[0].color)}` : ''} ${n}</button>`).join(' ')}</div>` : ''}
+      ${linked ? `<div class="row" style="margin-top:8px"><b>${linked}</b><span class="says">used by 3 buttons</span><span class="sp"></span><button class="btn" data-do="detach">Detach</button><button class="btn" title="As in any LED action">Edit for all 3 buttons</button></div>${s.led.only ? '<div class="says">This Screen has one look: it shows only the preset\'s "Press" list.</div>' : ''}` : ''}
+      ${two ? card(`"${said(s, false, S.sel)}"`, whens[0], 'first') + card(`"${said(s, true, S.sel)}"`, whens[1], 'again') : card('Always', '', 'first')}
+      <div class="row foot"><span class="says">Lit as long as its ${s.kind === 'value' ? 'value' : 'text'} shows</span><span class="sp"></span><button class="btn sug" data-do="leddone">Done</button><button class="btn" data-do="ledcancel">Cancel</button></div></div></div>`;
+  }
+  function draw() {
+    document.querySelectorAll('[data-of]').forEach((p) => p.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === S[p.dataset.of])));
+    for (const id of ['speed', 'trim', 'zoom']) $(`#${id}`).value = S[id];
+    const c = inCharge(S.sel), s = c?.s;
+    if (!c) $('#win').innerHTML = `<div class="box"><h2>${place(S.sel)}</h2><div class="says" style="margin:4px 0 10px">${isStrip(S.sel) ? "No Screen: the strip's bar." : "No Screen: the key's number. Signals, modes and LED actions light it all the same."}</div><button class="btn" data-do="new">+ Add › Screen</button></div>`;
+    else if (!S.open) $('#win').innerHTML = `<div class="box"><h2>${esc(s.from)}</h2><button class="btn" data-do="open" style="margin-top:10px;white-space:normal"><b>Screen</b> <span class="says">${place(S.sel)}</span><br>${esc(`"${said(s, false, S.sel)}"${s.again.on ? `, "${said(s, true, S.sel)}"` : ''}`)} ${s.led && !isStrip(S.sel) ? swatches(s) : ''}</button></div>`;
+    else $('#win').innerHTML = win(s, c.mode) + (S.led ? editor(s) : '');
+    const typed = (id, set) => { const e = $(id); if (e) e.oninput = () => { set(e.value); live(); }; };
+    typed('#words', (v) => { s.words = v; }); typed('#words2', (v) => { s.again.words = v; }); typed('#name', (v) => { s.name = v; });
+    typed('#dec', (v) => { if (/^[0-3]$/.test(v)) s.decimals = +v; });
+    // Ticked: the second light starts as the first, so nothing changes until the user changes it.
+    if ($('#again')) $('#again').onchange = (e) => { s.again.on = e.target.checked; if (s.led && s.again.on && !s.led.again) s.led.again = copy(s.led.first); draw(); };
+    document.querySelectorAll('[data-wait]').forEach((e) => { e.onchange = () => { const n = parseFloat(e.value); if (n > 0 && n <= 60) s.led[e.dataset.card][e.dataset.i].wait = n; draw(); }; });
+    live();
+  }
+  // What Cancel puts back.
+  const keep = () => { S.was = { keys: copy(KEYS), sel: S.sel }; };
+  const select = (k) => { S.sel = k; S.menu = S.taken = S.led = null; S.rec = false; keep(); };
+  function moveTo(k) {
+    const { mode, s } = inCharge(S.sel); S.rec = false; S.taken = null;
+    if (k === S.sel) { S.menu = null; return; }
+    if (KEYS[k]?.[mode]) { S.taken = k; return; }
+    delete KEYS[S.sel][mode]; (KEYS[k] ||= {})[mode] = s; S.sel = k; S.menu = null; S.at[k] = performance.now();
+  }
+  const DO = {
+    menu: (d) => { S.menu = S.menu === d.v ? null : d.v; S.taken = null; },
+    rec: () => { S.rec = !S.rec; S.menu = S.taken = null; },
+    to: (d) => moveTo(d.v), go: (d) => select(d.v),
+    open: () => { S.open = true; keep(); },
+    new: () => { const m = modes()[0], k = S.sel; keep(); (KEYS[k] ||= {})[m] = isStrip(k) ? screen(`strip ${k}`, place(k)) : screen(k, place(k), { by: 'press' }); S.open = true; },
+    done: () => { S.open = false; S.menu = null; keep(); },
+    cancel: () => { KEYS = S.was.keys; S.sel = S.was.sel; S.open = false; S.menu = S.taken = null; S.rec = false; keep(); },
+    // A new one lights this key: on its second text when it has one (pressed, lit), as an LED action's "Press".
+    led: (d, s) => { S.led = { was: copy(s.led) }; S.menu = null; if (!s.led) s.led = s.again.on ? { first: [], again: [lit('green')] } : { first: [lit('green')] }; },
+    noled: (d, s) => { s.led = null; },
+    leddone: (d, s) => { if (![...s.led.first, ...(s.led.again || [])].some((x) => x.on)) s.led = null; S.led = S.menu = S.cover = null; },
+    ledcancel: (d, s) => { s.led = S.led.was; if (S.led.again) s.again = S.led.again; S.led = S.menu = S.cover = null; },
+    part: (d) => { const same = S.menu?.card === d.card && S.menu.i === +d.i && S.menu.what === d.v; S.menu = same ? null : { card: d.card, i: +d.i, what: d.v }; },
+    drop: (d, s) => { s.led[d.card].splice(+d.i, 1); S.menu = null; },
+    addled: (d, s) => { s.led[d.card].push(lit('green')); }, addwait: (d, s) => { s.led[d.card].push({ wait: 1 }); },
+    target: (d, s) => { const x = s.led[S.menu.card][S.menu.i], left = x.on.filter((t) => t !== d.v); x.on = left.length < x.on.length ? (left.length ? left : x.on) : [...x.on, d.v]; },
+    paint: (d, s) => { if (S.menu === 'color') s.color = d.v === 'off' ? '' : d.v; else s.led[S.menu.card][S.menu.i].color = d.v; },
+    set: (d, s) => { if (d.name === 'blink') s.led[S.menu.card][S.menu.i].blink = d.v; else s[d.name] = d.v; },
+    play: (d, s) => { const list = s.led[d.card], t0 = performance.now(); S.cover = { list: copy(list), own: S.sel, t0, until: t0 + 3000 + 1000 * list.reduce((t, x) => t + (x.wait || 0), 0) }; },
+    detach: (d, s) => { delete s.led.preset; delete s.led.only; },
+    load: (d, s) => {
+      const p = PRESETS[d.v]; S.led.again ||= copy(s.again);
+      if (p.again && s.by) s.again.on = true;
+      s.led = s.again.on ? { first: copy(p.again || []), again: copy(p.press) } : { first: copy(p.press) };
+      s.led.preset = d.v; if (p.again && !s.by) s.led.only = true; S.menu = null;
+    },
+  };
+  $('#win').addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (b && DO[b.dataset.do]) { DO[b.dataset.do](b.dataset, inCharge(S.sel)?.s); draw(); } });
+  // A mode change under an open LED editor would put another Screen in the window: its editor closes.
+  document.querySelectorAll('[data-of]').forEach((p) => { p.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; S[p.dataset.of] = b.dataset.v; if (p.dataset.of === 'combat') { S.led = S.menu = S.taken = null; S.rec = false; keep(); } draw(); }; });
+  for (const id of ['speed', 'trim', 'zoom']) $(`#${id}`).oninput = (e) => {
+    S[id] = +e.target.value;
+    for (const k of Object.keys(KEYS)) if (isStrip(k) && inCharge(k)?.s.value === id) S.at[k] = performance.now();
+    live();
+  };
+  $('#deck').onpointerdown = (e) => {
+    const k = e.target.closest('.key')?.dataset.key; if (!k) return;
+    if (S.rec) { moveTo(k); draw(); return; }
+    // The LED editor open: a press is only a press, to see it play.
+    if (!S.led && k !== S.sel) select(k);
+    if (isStrip(k)) S.at[k] = performance.now();
+    else if (S.on) { S.down = k; if (k === '12' && !S.led) { S.trimOn = !S.trimOn; keep(); } S.clicked[k] = !S.clicked[k]; }
+    draw();
+  };
+  const letGo = () => { S.down = null; };
+  addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo);
+  addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; const s = inCharge(S.sel)?.s; if (S.menu || S.rec) { S.menu = null; S.rec = false; } else if (S.led) DO.ledcancel(null, s); else if (S.open) DO.cancel(); draw(); });
+  setInterval(live, 50);
+  keep(); draw();
+</script>
+</body>
+</html>
