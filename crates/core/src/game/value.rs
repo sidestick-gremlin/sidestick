@@ -344,6 +344,9 @@ pub struct ValueCommand {
     pub covers: Vec<String>,
     /// On or Off (a light), 1 or 0: never an axis's.
     pub switch: bool,
+    /// An older add-on's "the same as" mark, read and used by nothing: every name is the user's to add. Kept only because the
+    /// MSFS add-on 0.9.1's own tests, built with this crate, read it: it goes once the add-on's next release doesn't.
+    pub same: Vec<String>,
     /// In the catalogue from the start; else the user adds it.
     pub start: bool,
     /// One of the user's, not in any add-on's file.
@@ -408,9 +411,8 @@ pub(super) struct FileValueCommand {
     covers: Vec<String>,
     #[serde(default)]
     switch: bool,
-    /// An older add-on's "the same as" mark, read and ignored: every name is the user's to add.
-    #[serde(default, rename = "same")]
-    _same: Option<serde::de::IgnoredAny>,
+    #[serde(default)]
+    same: Vec<String>,
     #[serde(default)]
     start: bool,
 }
@@ -514,6 +516,7 @@ impl FileValueCommand {
             rest: rest.unwrap_or(low),
             covers: self.covers,
             switch: self.switch,
+            same: self.same,
             start: self.start,
             own: None,
         })
@@ -571,6 +574,7 @@ mod tests {
             rest: span.low,
             covers: Vec::new(),
             switch: false,
+            same: Vec::new(),
             start: false,
             own: None,
         };

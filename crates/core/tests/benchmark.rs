@@ -1499,6 +1499,7 @@ fn add_values(g: &mut sidestick_core::game::GameInputs) {
                 rest: a(0.0),
                 covers: Vec::new(),
                 switch: false,
+                same: Vec::new(),
                 start: false,
                 own: None,
             });

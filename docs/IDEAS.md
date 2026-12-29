@@ -2064,7 +2064,7 @@ here asks for another measure before the build.
   `[[value_command]]`, else SideStick can't say "the same as FLAPS_SET". The same line keeps a user's catalogue right when we
   change an event: `[addon.placed]` and `removed` know a control by its event, so a throttle removed or moved as
   `AXIS_THROTTLE_SET` would come back, or go back to its category, once it's `THROTTLE_AXIS_SET_EX1`. An ID found in a `same` is
-  that control. **Dropped since**, 2026-12-29: no name is grayed ("Every control we know…", below), so SideStick no longer knows `same`; an older
+  that control. **Dropped since**, 2026-12-29: no name is grayed ("Every control we know…", below), so SideStick no longer uses `same`; an older
   add-on's is read and ignored.
 - **7, the reading set directly: agreed**, the altitude only now that the trims have their `…_EX1`. The vertical speed's least step 100.
 - **8 agreed** (the pass' point 1 reads "measured on the 172, the spoilers on the A320neo"). **9 agreed.**
