@@ -28,7 +28,6 @@ event = "COWL_SET"
 unit = "%"
 range = [0, 100]
 does = [{ set = 50 }, { hold = 100 }]
-same = ["AXIS_COWL"]
 "#;
 
 fn a(v: f64) -> Amount {
@@ -258,18 +257,14 @@ fn a_number_never_changes_its_meaning() {
         assert_eq!(sends(&p), ["put cowl 100"], "no copy: ours, in percent");
         assert!(!write_profile(&p).contains("[[value]]"));
     }
-    // By a twin's name too, and by the add-on's key.
-    for ours in [
-        "name = \"AXIS_COWL\", set = 50",
-        "command = \"cowl\", set = 50",
-    ] {
-        let p = read(&text("", &[ours], &[]), seed(true, &mine));
-        assert_eq!(sends(&p), ["put cowl 50"]);
-        assert!(
-            p.games[0].own("COWL_SET").is_none(),
-            "one scale per profile"
-        );
-    }
+    // By the add-on's key too.
+    let ours = "command = \"cowl\", set = 50";
+    let p = read(&text("", &[ours], &[]), seed(true, &mine));
+    assert_eq!(sends(&p), ["put cowl 50"]);
+    assert!(
+        p.games[0].own("COWL_SET").is_none(),
+        "one scale per profile"
+    );
     // One that doesn't use it yet: the user's own, as the catalogue has it.
     let p = read(&text("", &[], &[]), seed(true, &mine));
     assert!(p.games[0].own("COWL_SET").is_some());

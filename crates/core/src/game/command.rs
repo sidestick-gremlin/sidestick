@@ -261,7 +261,7 @@ struct OnWire<'a> {
 }
 
 /// The value `command` is: one of the user's named to the link (the engine says one by its name only while its numbers are
-/// raw: [`super::GameInputs::one_control`]), else the add-on's own, by its key or its event (a twin's).
+/// raw: [`super::GameInputs::one_control`]), else the add-on's own, by its key or its event.
 fn value_of<'a>(
     file: &'a super::addon::AddonFile,
     link: &'a super::link::GameLink,
@@ -656,7 +656,7 @@ mod tests {
         use std::time::Duration;
         let head = "signature = \"fake\"\ngame = \"Fake\"\nreads = \"1\"\nexe = \"f.exe\"\n\n[[command]]\nkey = \"gear\"\nname = \"Gear\"\n";
         let file = AddonFile::parse(&format!(
-            "format = 10\n{head}\n[[value_command]]\nkey = \"flaps_set\"\nevent = \"FLAPS_SET\"\nunit = \"%\"\nrange = [0, 100]\nsame = [\"AXIS_FLAPS_SET\"]\n"
+            "format = 10\n{head}\n[[value_command]]\nkey = \"flaps_set\"\nevent = \"FLAPS_SET\"\nunit = \"%\"\nrange = [0, 100]\n"
         ))
         .unwrap();
         let old = AddonFile::parse(&format!("format = 9\n{head}")).unwrap();
@@ -688,8 +688,8 @@ mod tests {
             Ok("start flaps_set 60".into())
         );
         assert_eq!(hold(&flaps, HeldLine::Stop), Ok("stop flaps_set".into()));
-        // By its event or a twin's too, never as a plain command of the user's.
-        for name in ["FLAPS_SET", "axis_flaps_set"] {
+        // By its event too, in any case, never as a plain command of the user's.
+        for name in ["FLAPS_SET", "flaps_set"] {
             let c = GameCommand::typed("fake", name).unwrap();
             assert_eq!(say(&c, StepAct::Send), Err(Dropped::NoNumber), "{name}");
             assert_eq!(say(&c, StepAct::Set(a(1.0))), Ok("put flaps_set 1".into()));

@@ -344,7 +344,8 @@ pub struct ValueCommand {
     pub covers: Vec<String>,
     /// On or Off (a light), 1 or 0: never an axis's.
     pub switch: bool,
-    /// The game's other names for the same thing (`AXIS_FLAPS_SET`): one of these in a profile or a catalogue is this one.
+    /// An older add-on's "the same as" mark, read and used by nothing: every name is the user's to add. Kept only because the
+    /// MSFS add-on 0.9.1's own tests, built with this crate, read it: it goes once the add-on's next release doesn't.
     pub same: Vec<String>,
     /// In the catalogue from the start; else the user adds it.
     pub start: bool,
@@ -367,14 +368,9 @@ impl ValueCommand {
         !self.switch && self.own.is_none_or(|o| o.axis)
     }
 
-    /// Whether `name` is it: its event or one of its twins, case aside as the game does.
+    /// Whether `name` is it: its event, case aside as the game does.
     pub fn is_named(&self, name: &str) -> bool {
-        self.event.eq_ignore_ascii_case(name) || self.is_twin(name)
-    }
-
-    /// Whether `name` is another of the game's names for it.
-    pub fn is_twin(&self, name: &str) -> bool {
-        self.same.iter().any(|s| s.eq_ignore_ascii_case(name))
+        self.event.eq_ignore_ascii_case(name)
     }
 
     /// What a button just given it does: its first choice with its first number. None: an axis's only.

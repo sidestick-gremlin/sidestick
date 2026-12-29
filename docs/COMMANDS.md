@@ -1052,7 +1052,7 @@ to = { game = "fake", name = "FAKE_BEACON_LIGHTS_SET", set = 1 }           # "Be
 The session log says each line (`game: Fake game: put flaps 33`, `start brake 60`, `step heading -5 wrap`). A name with no number, or
 `step` on the brake (its add-on doesn't offer it), sends nothing: orange on its card, a click on a choice in its editor mends it. On a stick axis, `to = { game = "fake", game_axis = "FAKE_BRAKE_SET" }`: the brake
 follows it, a button's hold wins while held, the axis takes back. The heading's step on an axis zone repeats until the axis leaves it. During the fake's loading (45 to 48 s of each minute) a step is dropped. In the
-catalogue's "Add a control…", `AXIS_FAKE_FLAPS_SET` is grayed, "The same as FAKE_FLAPS_SET"; `FAKE_MIXTURE_SET` is one of the user's own to set up (below).
+catalogue's "Add a control…", `AXIS_FAKE_FLAPS_SET` and `FAKE_MIXTURE_SET` are the user's own to set up (below).
 
 **The user's own values** (format 11, IDEAS.md "The user's own values"), on an APPDATA copy with the fake: any name does but one with `NOPE` in it. **In the window**: a
 button's **+ Add** › **Fake game** › **Manage catalogue…** › **Add a control…** › `FAKE_MIXTURE_SET` (or type `L:FAKE_DIAL`): it lands with its settings open, already "A button" ("An axis"

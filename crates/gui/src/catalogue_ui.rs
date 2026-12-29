@@ -1060,8 +1060,7 @@ fn theirs(
                         page,
                     } => {
                         let page = page.map(|p| page_name(p).to_string());
-                        let same = view.file.value_named(name).map_or("", |v| &v.event);
-                        if pick(ui, w, name, *fits, *state, same, page, width) {
+                        if pick(ui, w, name, *fits, *state, page, width) {
                             edits.push(Edit::Add {
                                 name: add.clone(),
                                 used_for: win.used_for,
@@ -1070,8 +1069,7 @@ fn theirs(
                     }
                     PickRow::AsTyped { name, fits, state } => {
                         let said = w.get("catalogue.as_typed", &[("name", name)]);
-                        let same = view.file.value_named(name).map_or("", |v| &v.event);
-                        if pick(ui, w, &said, *fits, *state, same, None, width) {
+                        if pick(ui, w, &said, *fits, *state, None, width) {
                             edits.push(Edit::Add {
                                 name: name.clone(),
                                 used_for: win.used_for,
@@ -1086,7 +1084,7 @@ fn theirs(
         });
 }
 
-/// A name of the add-on's list. True: clicked, to add. `same`: the control it's another name of ([`PickState::Same`]).
+/// A name of the add-on's list. True: clicked, to add.
 #[allow(clippy::too_many_arguments)]
 fn pick(
     ui: &mut egui::Ui,
@@ -1094,7 +1092,6 @@ fn pick(
     name: &str,
     fits: Fits,
     state: PickState,
-    same: &str,
     page: Option<String>,
     width: f32,
 ) -> bool {
@@ -1120,7 +1117,6 @@ fn pick(
         PickState::Addable => line,
         PickState::Here => line.on_hover_text(w.get("catalogue.here", &[])),
         PickState::Later => line.on_hover_text(w.get("catalogue.later", &[])),
-        PickState::Same => line.on_hover_text(w.get("catalogue.same", &[("name", same)])),
     };
     state == PickState::Addable && line.clicked()
 }

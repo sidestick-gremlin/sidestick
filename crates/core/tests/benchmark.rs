@@ -1499,7 +1499,7 @@ fn add_values(g: &mut sidestick_core::game::GameInputs) {
                 rest: a(0.0),
                 covers: Vec::new(),
                 switch: false,
-                same: vec![format!("AXIS_{}_{n}", what.to_uppercase())],
+                same: Vec::new(),
                 start: false,
                 own: None,
             });

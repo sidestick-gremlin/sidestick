@@ -22,7 +22,6 @@ event = "FLAPS_SET"
 unit = "%"
 range = [0, 100]
 does = [{ set = 0 }]
-same = ["AXIS_FLAPS_SET"]
 
 [[value_command]]
 key = "brake"
@@ -154,10 +153,7 @@ fn a_set_goes_once_on_its_press_or_its_release() {
     let p = profile(
         &[
             &value("FLAPS_SET", "set = 33"),
-            &format!(
-                "{}\nsend = \"on-release\"",
-                value("axis_flaps_set", "set = 150")
-            ),
+            &format!("{}\nsend = \"on-release\"", value("flaps_set", "set = 150")),
             &value("HEADING_SET", "set = 360"),
         ],
         "",
@@ -170,14 +166,14 @@ fn a_set_goes_once_on_its_press_or_its_release() {
     assert_eq!(
         step(&mut e, &p, &[], 5020),
         ["put flaps 100"],
-        "clamped, by a twin's name"
+        "clamped, its name in any case"
     );
     assert_eq!(
         step(&mut e, &p, &[3], 5030),
         ["put heading 0"],
         "gone round"
     );
-    assert_eq!(e.commands().len(), 2, "the flaps' two names are one");
+    assert_eq!(e.commands().len(), 2, "the flaps' two spellings are one");
 }
 
 #[test]
@@ -315,7 +311,7 @@ fn a_number_edited_while_held() {
 fn what_cannot_play_sends_nothing_and_is_found() {
     use crate::game::value::ValueProblem::{NoNumber, NotOffered, TakesNone};
     let bare = "to = { game = \"fake\", name = \"FLAPS_SET\" }";
-    let rest = "\n[[macro]]\nname = \"M\"\nsteps = [{ game = \"fake\", name = \"AXIS_FLAPS_SET\" }, { game = \"fake\", command = \"gear\" }]\n";
+    let rest = "\n[[macro]]\nname = \"M\"\nsteps = [{ game = \"fake\", name = \"flaps_set\" }, { game = \"fake\", command = \"gear\" }]\n";
     let p = profile(
         &[
             bare,
@@ -385,12 +381,12 @@ fn a_macros_steps_and_a_cycles_rows_set_and_step() {
     );
 }
 
-/// An axis by the value's event, its twin's or its key is one game axis, resting where the value does.
+/// An axis by the value's event, in any case, or its key is one game axis, resting where the value does.
 #[test]
 fn an_axis_by_any_of_its_names_is_one() {
     use crate::profile::AxisTarget;
     let file = AddonFile::parse(ADDON).unwrap();
-    let names = ["FLAPS_SET", "AXIS_FLAPS_SET", "flaps"];
+    let names = ["FLAPS_SET", "flaps_set", "flaps"];
     let mut text =
         String::from("format = 1\n\n[[game]]\nname = \"fake\"\n\n[profile]\nname = \"V\"\n");
     for (axis, name) in ["x", "y", "z"].iter().zip(names) {

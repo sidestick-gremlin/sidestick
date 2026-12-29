@@ -1634,7 +1634,7 @@ values", point 2, above):
 
 *The details proposed*:
 - **The events**: `COM_STBY_RADIO_SET_HZ`, `COM2_STBY_RADIO_SET_HZ`, `NAV1_STBY_SET_HZ`, `NAV2_STBY_SET_HZ` and `XPNDR_SET`. The coded twins
-  (`COM_STBY_RADIO_SET`…) under `same`, so nobody picks a second one by mistake.
+  (`COM_STBY_RADIO_SET`…) stay the user's to add, as every name.
 - **The frequencies fit `Way::Event`** as it is: 118 to 136.99 MHz on 118,000,000 to 136,990,000 Hz, a line, rounded to the Hz.
 - **The code needs a way of its own** in `list.rs`: its four digits sent as BCD (0021 is 0x0021). The profile and the wire carry the
   number as read (21), the add-on codes it.
@@ -2064,7 +2064,8 @@ here asks for another measure before the build.
   `[[value_command]]`, else SideStick can't say "the same as FLAPS_SET". The same line keeps a user's catalogue right when we
   change an event: `[addon.placed]` and `removed` know a control by its event, so a throttle removed or moved as
   `AXIS_THROTTLE_SET` would come back, or go back to its category, once it's `THROTTLE_AXIS_SET_EX1`. An ID found in a `same` is
-  that control.
+  that control. **Dropped since**, 2026-12-29: no name is grayed ("Every control we know…", below), so SideStick no longer uses `same`; an older
+  add-on's is read and ignored.
 - **7, the reading set directly: agreed**, the altitude only now that the trims have their `…_EX1`. The vertical speed's least step 100.
 - **8 agreed** (the pass' point 1 reads "measured on the 172, the spoilers on the A320neo"). **9 agreed.**
 - **10, the two brakes: agreed**, the recipe as decided. The old `brakes` stays in `addon.toml` with `hidden = true`: in no
@@ -2072,7 +2073,7 @@ here asks for another measure before the build.
   two holds at 100 % for point 16, so it and "left brake 60 %" follow one rule.
 - **11, the sketch: [value-command-rows.html](gui/value-command-rows.html)**: the button's line without
   "Hold at"; a cycle's "Add row" copies the last row's command; the closed card says a command its rows share once.
-- **12, the file: agreed**, with `same` (6), `hidden` on a `[[command]]` (10).
+- **12, the file: agreed**, with `same` (6, dropped since), `hidden` on a `[[command]]` (10).
 - **13, the profile: agreed**, three things to say: (1) **a value named with no number** (a hand-written file) is orange and
   sends nothing, never 0: a throttle or a trim put to 0 is what `takes_value` guards against; (2) a number out of the range is clamped,
   **but on a value that goes round it goes round** (360 on the heading is 0, not 359); (3) no copy of a value travels in the profile
@@ -2158,7 +2159,7 @@ and its `--write`):
 - **`addon.toml`, one field more than point 12: `start = true`**, the values in the catalogue from the start (point 23); the others are added. An added
   one is kept by its category alone (`[addon.placed]`), never as a line under `[[addon.typed]]`: an older SideStick reads the same file and would send it
   with no number. `least` is 1 when not said. `rest` left out: 0 when it is inside the range, else the low end (point 12's rule, said once).
-- **A value goes by its key on the wire and in the engine**, whatever the profile calls it: its event, a twin's (`same`) or the key; an axis too
+- **A value goes by its key on the wire and in the engine**, whatever the profile calls it: its event or the key; an axis too
   (`game_axis = "FLAPS_SET"`, an old key still read). The profile keeps what it says. The values an axis can drive are also in the add-on's
   axes, so the routes and the rests at Off work as they did. **Two levers merged onto one count from the bottom** if it rests there (T12).
 - **"Only to a format 10 add-on"** is "only to one that lists the value": an older one lists none, so it is never told a `put` or a `step`.
@@ -2179,7 +2180,7 @@ and its `--write`):
   sketch's). First numbers not in the design: speed 1 and 100 kt, vertical speed 100 and 0, the baro 1 and 1,013, trims 0.2 % and 0.
 - **Every control we know and can drive is the user's to pick.** No name is held back or grayed as "the same as" another, in this add-on and in the next ones: what each moves depends on the aircraft
   (`AXIS_MIXTURE_SET` does nothing on the A320neo, `AXIS_ELEV_TRIM_SET` goes the other way there, on the TBM 930 every throttle moves the power alone: COMMUNITY.md). We choose what's in the menus from the start, we
-  say what we measured, we don't decide for them. So MSFS's list has no `same` any more and each of those names is a value of its own. What it replaces: "one event per thing" (point 6 below and above). What it costs: a
+  say what we measured, we don't decide for them. So MSFS's list has no `same` any more, SideStick can't gray a name for it either and each of those names is a value of its own. What it replaces: "one event per thing" (point 6 below and above). What it costs: a
   button and an axis on two names of one thing don't know about each other. The `…_METRIC` ones were never twins: another unit.
 - **What "goes to its rest" gives an axis on the autopilot or the baro** (point 1's rule): 0°, 0 ft, 0 kt, 950 hPa at Off. Nobody is likely to put these on an axis.
 - **A new flight told apart from a menu**: `SimStart` comes for both. After a flight or an aircraft loaded, every axis takes back and is told again (point 19); else only what
@@ -2207,7 +2208,7 @@ and its `--write`):
 - **The sentence says the release both ways** when an axis of the profile drives the value too ("takes back", or the rest in a mode where none does): the axis may be
   another mode's. The rest is said as a number (0 %), not "the brake is off": the add-on's list has no words for it. An engine's throttle and the general one count
   as the same thing there (`covers`).
-- **One control whatever its name**: a value by its event, a twin or its old key is the same one in the menus, the cards and the editors. **An axis is written by its event**
+- **One control whatever its name**: a value by its event or its old key is the same one in the menus, the cards and the editors. **An axis is written by its event**
   (point 13), so a profile may now say one axis two ways: who wins (C10) and an output's Delete and order go by the control, not by its spelling.
 - **"Add row" lists each add-on by its name, opening its catalogue** as "+ Add" on a button. **A macro's "Add entry" the same**: the kinds, then the add-ons.
 - **One list and one card for both** (`target_ui.rs`): a macro step's and a cycle row's card is a title ("Key", "Row 3 · MSFS"), its setting, Done and Cancel, as big as
