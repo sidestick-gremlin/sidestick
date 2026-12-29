@@ -20,7 +20,7 @@ impl Evaluator {
     /// A game axis nothing has driven yet isn't sent; its first driver starts at its lever, not from the rest it never had.
     ///
     /// An axis an earlier profile drove and this one doesn't (a profile switch, a live edit) eases back to its rest
-    /// too, the low end when it was one-sided, and stays there. A game axis rests where its add-on says (K11, as vJoy's).
+    /// too, as that profile had it, and stays there. A game axis rests where its add-on says (K11, as vJoy's).
     pub(super) fn drive_axes(
         &mut self,
         drivers: &BTreeMap<AxisKey, Drive>,
@@ -35,8 +35,8 @@ impl Evaluator {
         out.game_axes.extend_from_slice(&self.game_rests);
         self.take_over(drivers);
         let handover = self.times.get(TimeOf::Handover);
-        for (&target, &one_sided) in &self.one_sided_only {
-            let rest = rest_of(&self.game_rests, target, one_sided);
+        for (&target, axis) in &self.driven_axes {
+            let rest = rest_of(&self.game_rests, target, axis.rest);
             let drives = drivers.get(&target);
             let start = drives.map_or(rest, |d| d.value);
             let state = self.axes.entry(target).or_insert(AxisOut {
@@ -48,10 +48,10 @@ impl Evaluator {
                 value: start,
                 from: start,
                 since: None,
-                one_sided,
+                rest: axis.rest,
                 yields: false,
             });
-            state.one_sided = one_sided;
+            state.rest = axis.rest;
             let (driver, wanted) = match drives {
                 Some(&Drive {
                     key,
@@ -71,9 +71,9 @@ impl Evaluator {
             put(out, target, ease(state, driver, wanted, now, handover));
         }
         for (&target, state) in &mut self.axes {
-            if !self.one_sided_only.contains_key(&target) {
+            if !self.driven_axes.contains_key(&target) {
                 state.let_go();
-                let wanted = rest_of(&self.game_rests, target, state.one_sided);
+                let wanted = rest_of(&self.game_rests, target, state.rest);
                 put(out, target, ease(state, None, wanted, now, handover));
             }
         }
@@ -129,24 +129,24 @@ impl Evaluator {
     pub(super) fn forget_left_axes(&mut self) {
         for (target, state) in &mut self.axes {
             let settled = state.driver.is_none() && state.since.is_none();
-            if settled && !self.one_sided_only.contains_key(target) {
+            if settled && !self.driven_axes.contains_key(target) {
                 state.driven = false;
             }
         }
     }
 
-    /// Where each vJoy axis output rests now (-1.0, the low end, for a one-sided one; 0.0, the middle): the profile's,
-    /// and the axes an earlier profile drove. For Off and the fail-safe.
+    /// Where each vJoy axis output rests now (-1.0 the low end, 0.0 the middle), by its levers' calibration, else by its
+    /// mappings' Range ([`crate::axis_rest`]): the profile's, and the axes an earlier profile drove. For Off and the fail-safe.
     pub fn axis_rests(&self) -> BTreeMap<VJoyAxis, f64> {
         let mut rests: BTreeMap<VJoyAxis, f64> = (self.axes.iter())
             .filter_map(|(&a, s)| match a {
-                AxisKey::VJoy(a) => Some((a, rest(s.one_sided))),
+                AxisKey::VJoy(a) => Some((a, s.rest)),
                 AxisKey::Game(_) => None,
             })
             .collect();
-        for (&a, &one_sided) in &self.one_sided_only {
+        for (&a, axis) in &self.driven_axes {
             if let AxisKey::VJoy(a) = a {
-                rests.insert(a, rest(one_sided));
+                rests.insert(a, axis.rest);
             }
         }
         rests
@@ -160,7 +160,7 @@ impl Evaluator {
     /// Whether the profile now drives each of [`Self::game_axes`]: an earlier profile's only goes to its rest and stays there.
     pub fn game_axes_driven(&self) -> Vec<bool> {
         (0..self.game_axes.len() as u32)
-            .map(|i| self.one_sided_only.contains_key(&AxisKey::Game(i)))
+            .map(|i| self.driven_axes.contains_key(&AxisKey::Game(i)))
             .collect()
     }
 
@@ -238,10 +238,10 @@ impl AxisOut {
     }
 }
 
-/// Where an axis output rests: a game axis where its add-on says, a vJoy axis by [`rest`].
-fn rest_of(game_rests: &[f64], target: AxisKey, one_sided: bool) -> f64 {
+/// Where an axis output rests: a game axis where its add-on says, a vJoy axis at its own.
+fn rest_of(game_rests: &[f64], target: AxisKey, rest: f64) -> f64 {
     match target {
-        AxisKey::VJoy(_) => rest(one_sided),
+        AxisKey::VJoy(_) => rest,
         AxisKey::Game(i) => game_rests.get(i as usize).copied().unwrap_or(0.0),
     }
 }
@@ -254,11 +254,6 @@ fn put(out: &mut Outputs, target: AxisKey, value: f64) {
         }
         AxisKey::Game(i) => out.game_axes[i as usize] = value,
     }
-}
-
-/// Where an axis output rests: the low end when every mapping to it is one-sided, else the middle.
-fn rest(one_sided: bool) -> f64 {
-    if one_sided { -1.0 } else { 0.0 }
 }
 
 /// The output's value now, towards `wanted`: a new driver, or another saturation on it, starts an ease from where it is (C2).
@@ -313,7 +308,7 @@ mod tests {
             value: 0.3,
             from: 0.3,
             since: None,
-            one_sided: false,
+            rest: 0.0,
             yields: false,
         };
         const HANDOVER: Duration = TimeOf::Handover.built_in();

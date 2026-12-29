@@ -514,11 +514,35 @@ impl PresetEdit {
     }
 }
 
+/// A plain mapping's Range is its calibration's (`followed`, None: nothing to follow): put on it, true. One with a curve, a
+/// deadzone or a limit keeps the Range they were drawn on, the user's to change.
+pub fn follow_range(setup: &mut AxisSetup, followed: Option<AxisRange>) -> bool {
+    let Some(range) = followed.filter(|_| setup.is_plain()) else {
+        return false;
+    };
+    setup.range = range;
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use sidestick_core::input::{Axis, Control, DeviceId, InputRef};
     use sidestick_core::output::{VJoyAxis, VJoyId};
+
+    #[test]
+    fn the_range_follows_the_calibration_until_something_is_drawn_on_it() {
+        let mut s = AxisSetup::default();
+        assert!(!follow_range(&mut s, None), "not calibrated: the user's");
+        assert!(follow_range(&mut s, Some(AxisRange::OneSided)));
+        assert_eq!(s.range, AxisRange::OneSided);
+        s.curve = Curve::expo(0.3).unwrap();
+        assert!(!follow_range(&mut s, Some(AxisRange::Centered)));
+        assert_eq!(s.range, AxisRange::OneSided, "the curve's");
+        s.curve = Curve::Linear;
+        assert!(follow_range(&mut s, Some(AxisRange::Centered)));
+        assert_eq!(s.range, AxisRange::Centered);
+    }
 
     #[test]
     fn the_live_dot_reads_in_and_out_as_shown() {

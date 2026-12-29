@@ -13,12 +13,13 @@ use crate::axis::{AxisRange, AxisSetup};
 use serde::Deserialize;
 
 use crate::button::{ButtonSetup, Press, Pulse, PulseOn};
+use crate::calibration::{Rest, Rests};
 use crate::input::{Axis, Control, InputRef};
 use crate::keys::{KeyCombo, MouseButton};
 use crate::output::{VJOY_MAX_BUTTONS, VJoyAxis, VJoyButton, VJoyId};
 use crate::profile::{
-    Action, ActionKind, AxisTarget, ModeId, NumberRange, Profile, Stack, Switch, Zone, ZoneName,
-    fits_a_game_input, zone_input, zone_of,
+    Action, ActionKind, AxisTarget, MergeHow, ModeId, NumberRange, Profile, Stack, Switch, Zone,
+    ZoneName, fits_a_game_input, zone_input, zone_of,
 };
 use crate::saturation::{Saturation, can_move};
 use crate::travel::{Travel, from_shown_range};
@@ -394,16 +395,27 @@ fn is_shaped(a: &Action) -> bool {
     a.preset.is_some() || a.was_preset.is_some() || *setup != plain
 }
 
-/// The vJoy devices set up on this PC, for a new output's pick. Empty: not known.
+/// What this PC says of a new output: the vJoy devices set up here for its pick (empty: not known), and where its
+/// axis rests.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct VJoysHere {
+pub struct ThisPc {
     /// Each with the axes it has.
     pub set_up: std::collections::BTreeMap<VJoyId, Vec<Axis>>,
     /// Those the user leaves alone (`[vjoy] leave_alone`): nothing new goes there by itself.
     pub left_alone: std::collections::BTreeSet<VJoyId>,
+    /// Where each device's axes rest, by its calibration.
+    pub rests: std::collections::BTreeMap<crate::input::DeviceId, Rests>,
 }
 
-impl VJoysHere {
+impl ThisPc {
+    /// Where an axis rests, by its device's calibration. None: not calibrated, or not a device's own axis.
+    pub fn rest(&self, input: InputRef) -> Option<Rest> {
+        match input.control {
+            Control::Axis(a) => self.rests.get(&input.device)?.get(&a).copied(),
+            _ => None,
+        }
+    }
+
     /// Whether this axis is there, as far as this PC is known.
     fn has(&self, a: VJoyAxis) -> bool {
         (self.set_up.get(&a.device)).is_none_or(|axes| axes.contains(&a.axis))
@@ -535,7 +547,7 @@ const NEW_ZONE_CENTERED: (f64, f64) = (80.0, 100.0);
 impl Profile {
     /// [`Profile::edit_stack_here`] with nothing known of this PC's vJoy devices.
     pub fn edit_stack(&mut self, at: StackAt, edit: StackEdit) -> Result<(), StackEditError> {
-        self.edit_stack_here(at, edit, &VJoysHere::default())
+        self.edit_stack_here(at, edit, &ThisPc::default())
     }
 
     /// Makes one edit, a new output placed on the vJoy devices `here`. On an error, the profile is as it was.
@@ -543,7 +555,7 @@ impl Profile {
         &mut self,
         at: StackAt,
         edit: StackEdit,
-        here: &VJoysHere,
+        here: &ThisPc,
     ) -> Result<(), StackEditError> {
         if !self.mode_known(at.mode) {
             return Err(StackEditError::NoSuchMode);
@@ -662,7 +674,7 @@ impl Profile {
         index: usize,
         at: StackAt,
         edit: StackEdit,
-        here: &VJoysHere,
+        here: &ThisPc,
     ) -> Result<(), StackEditError> {
         let len = self.stacks[index].actions.len();
         let check = |n: usize| {
@@ -674,7 +686,7 @@ impl Profile {
         };
         match edit {
             StackEdit::Add(new) => self.add(index, at, new, here).map(|_| ()),
-            StackEdit::AddGameAxis(axis) => self.add_game_axis(index, at, axis).map(|_| ()),
+            StackEdit::AddGameAxis(axis) => self.add_game_axis(index, at, axis, here).map(|_| ()),
             StackEdit::AddZoneGame(command, act) => {
                 // Never on a game's own input (it sends nothing), checked before the zone is made.
                 if self.from_game(at.input) {
@@ -927,27 +939,20 @@ impl Profile {
     }
 
     /// Adds an axis action to a game's axis on an axis (output to the game, its axes): never on a game's own input,
-    /// never on a button; one-sided as the axis's other actions read it, as a vJoy axis's is. Before the mode switch.
+    /// never on a button; its Range as a vJoy axis's ([`Profile::new_axis_setup`]). Before the mode switch.
     /// Returns where it went.
     fn add_game_axis(
         &mut self,
         index: usize,
         at: StackAt,
         axis: crate::game::command::GameAxis,
+        here: &ThisPc,
     ) -> Result<usize, StackEditError> {
         if self.from_game(at.input) || !matches!(at.input.control, Control::Axis(_)) {
             return Err(StackEditError::DoesNotFit);
         }
-        let one_sided = self.axis_one_sided(at.input);
         let action = Action::new(ActionKind::Axis {
-            setup: AxisSetup {
-                range: if one_sided {
-                    AxisRange::OneSided
-                } else {
-                    AxisRange::Centered
-                },
-                ..AxisSetup::default()
-            },
+            setup: self.new_axis_setup(at.input, here),
             target: AxisTarget::Game(axis),
         });
         let actions = &mut self.stacks[index].actions;
@@ -991,7 +996,7 @@ impl Profile {
         index: usize,
         at: StackAt,
         new: NewAction,
-        here: &VJoysHere,
+        here: &ThisPc,
     ) -> Result<Option<usize>, StackEditError> {
         let control = at.input.control;
         // A game's input sends nothing: an LED, a mode switch, a value's or a number's zones,
@@ -1019,16 +1024,8 @@ impl Profile {
                     return Err(StackEditError::DoesNotFit);
                 };
                 let to = self.pick_axis(at.input, axis, here);
-                let one_sided = self.axis_one_sided(at.input);
                 Action::new(ActionKind::Axis {
-                    setup: AxisSetup {
-                        range: if one_sided {
-                            AxisRange::OneSided
-                        } else {
-                            AxisRange::Centered
-                        },
-                        ..AxisSetup::default()
-                    },
+                    setup: self.new_axis_setup(at.input, here),
                     target: to.into(),
                 })
             }
@@ -1213,7 +1210,7 @@ impl Profile {
         index: usize,
         at: StackAt,
         first: NewZoneAction,
-        here: &VJoysHere,
+        here: &ThisPc,
     ) -> Result<(), StackEditError> {
         let one_sided = self.axis_one_sided(at.input);
         let reading = self.reading(at.input);
@@ -1340,6 +1337,45 @@ impl Profile {
             })
     }
 
+    /// How the profile already reads an axis: one-sided as [`Self::axis_one_sided`] says it, centered when its axis actions
+    /// all are. None: nothing says it yet.
+    pub(crate) fn axis_range(&self, input: InputRef) -> Option<AxisRange> {
+        if self.axis_one_sided(input) {
+            return Some(AxisRange::OneSided);
+        }
+        (self.stacks.iter())
+            .filter(|s| s.input == input)
+            .flat_map(|s| &s.actions)
+            .any(|a| matches!(a.kind, ActionKind::Axis { .. }))
+            .then_some(AxisRange::Centered)
+    }
+
+    /// A new axis action's setup (DESIGN.md "Engine states: Off / On"): its calibration's ([`Rest::setup`]), unless
+    /// something counts from the Range the profile already gives the axis (a merge, a saturation): that one then, as for an
+    /// axis not calibrated. Else centered.
+    fn new_axis_setup(&self, input: InputRef, here: &ThisPc) -> AxisSetup {
+        match self.axis_range(input) {
+            // Its plain mappings follow the calibration, this one with them.
+            _ if here.rest(input).is_some() && self.range_is_free(input) => {
+                here.rest(input).map(Rest::setup).unwrap_or_default()
+            }
+            Some(range) => AxisSetup {
+                range,
+                ..AxisSetup::default()
+            },
+            None => (self.merge_rests_low(input).then_some(Rest::Low))
+                .or_else(|| here.rest(input))
+                .map(Rest::setup)
+                .unwrap_or_default(),
+        }
+    }
+
+    /// Whether `input` is a merge that says it rests at its low end ("one each way" rests in the middle).
+    fn merge_rests_low(&self, input: InputRef) -> bool {
+        (crate::profile::merge_of(input).and_then(|i| self.merges.get(i)))
+            .is_some_and(|m| m.one_sided && m.how != MergeHow::CenterSplit)
+    }
+
     /// What `input`'s device drives on vJoy, and what the others do.
     fn vjoys_driven(&self, input: InputRef) -> Driven {
         let me = self.owner(input);
@@ -1369,7 +1405,7 @@ impl Profile {
     /// The vJoy device for a physical device's new outputs: the one its stacks drive most; else one of its own (one vJoy
     /// device per physical device), the lowest that's `here` and nobody drives, else a new one. Never one left alone,
     /// unless its device is there already.
-    pub fn pick_vjoy(&self, input: InputRef, here: &VJoysHere) -> VJoyId {
+    pub fn pick_vjoy(&self, input: InputRef, here: &ThisPc) -> VJoyId {
         let driven = self.vjoys_driven(input);
         let lowest = |ok: &dyn Fn(&VJoyId) -> bool| {
             (here.set_up.keys().copied())
@@ -1417,7 +1453,7 @@ impl Profile {
         first: Axis,
         beside: Option<VJoyId>,
         but: &[VJoyAxis],
-        here: &VJoysHere,
+        here: &ThisPc,
     ) -> Option<VJoyAxis> {
         let driven = self.vjoys_driven(input);
         let mut mine: Vec<VJoyId> = beside.into_iter().chain(driven.most_first()).collect();
@@ -1493,7 +1529,7 @@ impl Profile {
     /// What the Split creator starts with on the stack `at` (its first picks, changed there): the output it takes stays on
     /// the part where the game had its full, the other part goes on a free axis of the same vJoy device (that one full, where
     /// [`Profile::free_axis`] says). With none to take, two free ones: the axis's own first if free, on the device's vJoy device.
-    pub fn split_start(&self, at: StackAt, here: &VJoysHere) -> SplitStart {
+    pub fn split_start(&self, at: StackAt, here: &ThisPc) -> SplitStart {
         let input = at.input;
         let axis = match input.control {
             Control::Axis(a) => a,
@@ -1525,7 +1561,7 @@ impl Profile {
 
     /// The axis for a new axis output: a free one ([`Profile::free_axis`]), else the same axis on the device's vJoy anyway
     /// (it then shares it: the footnote says so).
-    fn pick_axis(&self, input: InputRef, axis: Axis, here: &VJoysHere) -> VJoyAxis {
+    fn pick_axis(&self, input: InputRef, axis: Axis, here: &ThisPc) -> VJoyAxis {
         let shared = || VJoyAxis {
             device: self.pick_vjoy(input, here),
             axis,
@@ -1536,7 +1572,7 @@ impl Profile {
 
     /// A held vJoy button for `input` (owned by `device_of`'s device): its own number if free (button 5 →
     /// vJoy button 5), else the lowest free one.
-    fn new_button_for(&self, device_of: InputRef, input: InputRef, here: &VJoysHere) -> ActionKind {
+    fn new_button_for(&self, device_of: InputRef, input: InputRef, here: &ThisPc) -> ActionKind {
         let device = self.pick_vjoy(device_of, here);
         let taken = self.driven_buttons(device);
         let own = match input.control {

@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 
 use sidestick_core::bindings::Bindings;
+use sidestick_core::calibration::rests;
 use sidestick_core::input::DeviceId;
 use sidestick_core::output::VJoyId;
 use sidestick_core::passthrough::Layout;
@@ -65,6 +66,7 @@ pub fn lines(profile: &Profile, bindings: &Bindings, online: &BTreeSet<DeviceId>
     let mut lines = pre_map::lines(profile, &devices);
     for l in &mut lines {
         l.offline = !online.contains(&l.device);
+        l.rests = (bindings.get(l.device)).map_or_else(Default::default, |b| rests(&b.calibration));
     }
     lines
 }
@@ -119,12 +121,16 @@ impl Here {
             .ok();
     }
 
-    pub fn vjoys(&self) -> sidestick_core::stack_edit::VJoysHere {
+    /// With where each device's axes rest, by its calibration in `bindings`.
+    pub fn vjoys(&self, bindings: &Bindings) -> sidestick_core::stack_edit::ThisPc {
         let layouts = self.set_up.lock().unwrap_or_else(PoisonError::into_inner);
         let (left_alone, _) = avoiding(self.left_alone.clone(), &layouts);
-        sidestick_core::stack_edit::VJoysHere {
+        sidestick_core::stack_edit::ThisPc {
             set_up: (layouts.iter().map(|(id, l)| (*id, l.axes.clone()))).collect(),
             left_alone,
+            rests: (bindings.devices.iter())
+                .map(|b| (b.id, rests(&b.calibration)))
+                .collect(),
         }
     }
 }
@@ -510,6 +516,51 @@ fn avoiding(
 mod tests {
     use super::*;
 
+    /// A new mapping knows where a calibrated axis rests, from the pre-map as from "+ Add".
+    #[test]
+    fn a_new_mapping_knows_where_its_axis_rests() {
+        use sidestick_core::bindings::Fingerprint;
+        use sidestick_core::calibration::{AxisCalibration, AxisSetupState, Rest};
+        use sidestick_core::input::{Axis, Control, InputRef};
+        use sidestick_core::profile::ProfileDevice;
+        let mut bindings = Bindings::default();
+        let device = bindings.add(
+            "throttle".into(),
+            Fingerprint {
+                vid: 0x3344,
+                pid: 1,
+                name: "throttle".into(),
+                serial: None,
+                interface: None,
+                path: None,
+                axes: vec![Axis::X, Axis::Y],
+                buttons: 0,
+                hats: 0,
+            },
+        );
+        // X calibrated, no spring, no rest zone: a throttle's lever. Y not calibrated.
+        bindings.devices[0].calibration.insert(
+            Axis::X,
+            AxisSetupState::Calibrated(AxisCalibration::identity()),
+        );
+        let here = Here::default().vjoys(&bindings);
+        let rest = |axis| {
+            here.rest(InputRef {
+                device,
+                control: Control::Axis(axis),
+            })
+        };
+        assert_eq!((rest(Axis::X), rest(Axis::Y)), (Some(Rest::Low), None));
+        let mut profile = Profile::default();
+        profile.device_list.push(ProfileDevice {
+            id: device,
+            optional: false,
+            mapped_by_hand: false,
+        });
+        let lines = lines(&profile, &bindings, &[device].into());
+        assert_eq!(lines[0].rests, [(Axis::X, Rest::Low)].into());
+    }
+
     /// settings.toml unreadable: every vJoy device counts as left alone, as in the pre-map.
     #[test]
     fn a_new_output_avoids_those_left_alone() {
@@ -524,10 +575,11 @@ mod tests {
             left_alone: Ok([VJoyId(2)].into()),
             asking: None,
         };
-        let got = here.vjoys();
+        let got = here.vjoys(&Bindings::default());
         assert!(got.set_up.keys().eq(&[VJoyId(1), VJoyId(2)]));
         assert_eq!(got.left_alone, [VJoyId(2)].into());
         here.left_alone = Err("bad".into());
-        assert_eq!(here.vjoys().left_alone, [VJoyId(1), VJoyId(2)].into());
+        let got = here.vjoys(&Bindings::default());
+        assert_eq!(got.left_alone, [VJoyId(1), VJoyId(2)].into());
     }
 }

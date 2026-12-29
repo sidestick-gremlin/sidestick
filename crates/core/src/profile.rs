@@ -58,6 +58,8 @@ pub struct Profile {
     /// The presets' shared conditions in this profile (DESIGN.md "A preset's condition, shared in a profile"):
     /// each linked action holds its ID ([`Action::shared`]) and a copy of its list in its own `when`.
     pub shared: Vec<crate::shared::SharedCondition>,
+    /// Where this PC's calibrated axes rest, slipped in at load ([`crate::axis_rest::mount`]): never written to the profile.
+    pub axis_rests: std::collections::BTreeMap<InputRef, crate::calibration::Rest>,
     /// The next hidden ID to give ([`Profile::new_id`]): IDs are never reused in a profile (EDGE_CASES Z11 a).
     pub next_id: u32,
 }
@@ -80,6 +82,7 @@ impl Default for Profile {
             led_groups: Vec::new(),
             own_led_groups: Default::default(),
             shared: Vec::new(),
+            axis_rests: Default::default(),
             device_list: Vec::new(),
             // As a file with no ID reads: 0 is the default mode's.
             next_id: 1,
@@ -2258,6 +2261,7 @@ mod tests {
             own_led_groups: Default::default(),
             device_list: vec![],
             shared: vec![],
+            axis_rests: Default::default(),
             next_id: 1,
             stacks: vec![
                 Stack {
@@ -2313,6 +2317,7 @@ mod tests {
             own_led_groups: Default::default(),
             device_list: vec![],
             shared: vec![],
+            axis_rests: Default::default(),
             next_id: 1,
             stacks: vec![
                 Stack {

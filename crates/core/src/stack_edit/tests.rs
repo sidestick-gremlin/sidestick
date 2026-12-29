@@ -241,28 +241,29 @@ fn an_axis_from_buttons_and_a_merge_go_on_their_devices_vjoy() {
 }
 
 /// The vJoy devices `set_up` on this PC, with the axes each has, and those left alone.
-fn here(set_up: &[(u8, &[Axis])], left_alone: &[u8]) -> VJoysHere {
-    VJoysHere {
+fn here(set_up: &[(u8, &[Axis])], left_alone: &[u8]) -> ThisPc {
+    ThisPc {
         set_up: (set_up.iter())
             .map(|(d, axes)| (VJoyId(*d), axes.to_vec()))
             .collect(),
         left_alone: left_alone.iter().map(|d| VJoyId(*d)).collect(),
+        rests: Default::default(),
     }
 }
 
 /// The same, every axis on each.
-fn whole(set_up: &[u8], left_alone: &[u8]) -> VJoysHere {
+fn whole(set_up: &[u8], left_alone: &[u8]) -> ThisPc {
     let all: Vec<(u8, &[Axis])> = set_up.iter().map(|d| (*d, &Axis::ALL[..])).collect();
     here(&all, left_alone)
 }
 
 /// Nothing known of this PC's vJoy devices.
-fn unknown() -> VJoysHere {
-    VJoysHere::default()
+fn unknown() -> ThisPc {
+    ThisPc::default()
 }
 
 /// Where a new axis output on `at` goes.
-fn new_axis_goes(p: &Profile, at: StackAt, here: &VJoysHere) -> VJoyAxis {
+fn new_axis_goes(p: &Profile, at: StackAt, here: &ThisPc) -> VJoyAxis {
     let mut p = p.clone();
     p.edit_stack_here(at, StackEdit::Add(NewAction::AxisOutput), here)
         .unwrap();
@@ -295,7 +296,7 @@ fn new_device(control: Control) -> StackAt {
 }
 
 /// The vJoy device a new device's first button, cycle and axis go to (the profile drives vJoy 1 and 2).
-fn first_goes(p: &Profile, here: &VJoysHere) -> u8 {
+fn first_goes(p: &Profile, here: &ThisPc) -> u8 {
     let device = |new| {
         let (mut p, at) = (p.clone(), new_device(Control::Button(5)));
         p.edit_stack_here(at, StackEdit::Add(new), here).unwrap();
@@ -1033,7 +1034,7 @@ fn a_splits_free_part_stays_on_the_outputs_vjoy() {
     }
     let x = at(&p, 0, Control::Axis(Axis::X));
     assert_eq!(p.pick_vjoy(x.input, &unknown()), VJoyId(2), "mostly there");
-    let goes = |p: &Profile, here: &VJoysHere| {
+    let goes = |p: &Profile, here: &ThisPc| {
         let to = p.split_start(x, here).to;
         assert_eq!(to[1], old);
         to[0]
@@ -1709,4 +1710,75 @@ fn a_screen_goes_on_any_input() {
     )
     .unwrap();
     round_trip(&p);
+}
+
+/// Where the stick's axes rest, by its calibration.
+fn resting(p: &Profile, rests: &[(Axis, Rest)]) -> ThisPc {
+    ThisPc {
+        rests: [(dev(p), rests.iter().copied().collect())].into(),
+        ..ThisPc::default()
+    }
+}
+
+/// The Range and Inverted of the last axis action of `at`'s stack.
+fn starts(p: &Profile, at: StackAt) -> (AxisRange, bool) {
+    let s = p.stack_index(at).unwrap();
+    match &p.stacks[s].actions.last().unwrap().kind {
+        ActionKind::Axis { setup, .. } => (setup.range, setup.invert),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_new_axis_output_starts_where_the_axis_rests() {
+    use crate::game::command::GameAxis;
+    let game = StackEdit::AddGameAxis(GameAxis::new("fake", "throttle").unwrap());
+    let base = profile();
+    let here = resting(
+        &base,
+        &[
+            (Axis::X, Rest::Low),
+            (Axis::Y, Rest::Low),
+            (Axis::Z, Rest::High),
+            (Axis::Rx, Rest::Middle),
+        ],
+    );
+    for add in [StackEdit::Add(NewAction::AxisOutput), game] {
+        let start = |axis| {
+            let mut p = base.clone();
+            let at = at(&p, 0, Control::Axis(axis));
+            p.edit_stack_here(at, add.clone(), &here).unwrap();
+            starts(&p, at)
+        };
+        assert_eq!(start(Axis::Y), (AxisRange::OneSided, false), "a throttle");
+        assert_eq!(start(Axis::Z), (AxisRange::OneSided, true), "rests high");
+        assert_eq!(start(Axis::Rx), (AxisRange::Centered, false), "a stick");
+        assert_eq!(
+            start(Axis::Rz),
+            (AxisRange::Centered, false),
+            "not calibrated"
+        );
+        // X is mapped already, as centered: that mapping follows the calibration, the new one beside it too.
+        assert_eq!(
+            start(Axis::X),
+            (AxisRange::OneSided, false),
+            "mapped before"
+        );
+    }
+    // A merge counts from X's Range: a new output beside its mapping reads as it does.
+    let mut p = base.clone();
+    let from = [Axis::X, Axis::Y].map(|a| at(&base, 0, Control::Axis(a)).input);
+    p.create_merge(
+        crate::merge_edit::MergeSpec {
+            name: "both".into(),
+            how: crate::profile::MergeHow::Max,
+            from,
+        },
+        None,
+    )
+    .unwrap();
+    let x = at(&p, 0, Control::Axis(Axis::X));
+    p.edit_stack_here(x, StackEdit::Add(NewAction::AxisOutput), &here)
+        .unwrap();
+    assert_eq!(starts(&p, x), (AxisRange::Centered, false), "in a merge");
 }

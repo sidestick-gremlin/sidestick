@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::axis::AxisSetup;
+use crate::calibration::Rests;
 use crate::input::{Axis, Control, DeviceId, InputRef};
 use crate::output::{VJoyAxis, VJoyButton, VJoyHat, VJoyId};
 use crate::profile::{Action, ActionKind, AxisTarget, LedTarget, Profile, Stack};
@@ -28,6 +28,8 @@ pub struct Source {
     /// For the report.
     pub label: String,
     pub layout: Layout,
+    /// Where its axes rest: each one's Range.
+    pub rests: Rests,
     pub target: VJoyId,
 }
 
@@ -92,6 +94,8 @@ pub struct Current {
     pub device: DeviceId,
     pub label: String,
     pub layout: Layout,
+    /// As [`Source::rests`].
+    pub rests: Rests,
 }
 
 /// What [`add_new`] did.
@@ -204,6 +208,7 @@ pub fn add_new(
             device: current.device,
             label: current.label.clone(),
             layout: current.layout.clone(),
+            rests: current.rests.clone(),
             target,
         };
         let skip: BTreeSet<Control> = stacks.iter().map(|s| s.input.control).collect();
@@ -315,7 +320,8 @@ pub(crate) fn map_inputs(
                 stack(
                     Control::Axis(axis),
                     ActionKind::Axis {
-                        setup: AxisSetup::default(),
+                        setup: (source.rests.get(&axis))
+                            .map_or_else(Default::default, |r| r.setup()),
                         target: VJoyAxis { device, axis: t }.into(),
                     },
                 );
@@ -512,6 +518,7 @@ mod tests {
     #[test]
     fn each_control_goes_to_the_same_one() {
         let stick = Source {
+            rests: Rests::new(),
             device: id(1),
             label: "stick".into(),
             layout: Layout {
@@ -541,6 +548,7 @@ mod tests {
     fn a_shared_vjoy_device_moves_what_collides() {
         // R1 / R4: the rudder's Z joins the throttle's vJoy device, where Z is taken.
         let throttle = Source {
+            rests: Rests::new(),
             device: id(1),
             label: "throttle".into(),
             layout: Layout {
@@ -551,6 +559,7 @@ mod tests {
             target: VJoyId(2),
         };
         let rudder = Source {
+            rests: Rests::new(),
             device: id(2),
             label: "rudder".into(),
             layout: Layout {
@@ -575,6 +584,7 @@ mod tests {
     fn what_doesnt_fit_is_reported() {
         // R2: too many buttons, and an axis the vJoy device doesn't have room for.
         let big = Source {
+            rests: Rests::new(),
             device: id(1),
             label: "big".into(),
             layout: Layout {
@@ -604,6 +614,7 @@ mod tests {
     #[test]
     fn a_missing_vjoy_device_is_an_error() {
         let s = Source {
+            rests: Rests::new(),
             device: id(1),
             label: "stick".into(),
             layout: full_vjoy(1),
@@ -616,6 +627,7 @@ mod tests {
     fn rudder_profile() -> (Profile, BTreeMap<VJoyId, Layout>) {
         // A real setup: left stick (x, z, 35 buttons) and rudder (z) share vJoy 1.
         let stick = Source {
+            rests: Rests::new(),
             device: id(1),
             label: "stick".into(),
             layout: Layout {
@@ -626,6 +638,7 @@ mod tests {
             target: VJoyId(1),
         };
         let rudder = Source {
+            rests: Rests::new(),
             device: id(2),
             label: "rudder".into(),
             layout: Layout {
@@ -644,6 +657,7 @@ mod tests {
     fn a_new_button_goes_to_the_first_free_one_on_the_same_vjoy() {
         let (profile, vjoy) = rudder_profile();
         let now = Current {
+            rests: Rests::new(),
             device: id(2),
             label: "rudder".into(),
             layout: Layout {
@@ -663,6 +677,7 @@ mod tests {
         let again = add_new(
             &r.profile,
             &[Current {
+                rests: Rests::new(),
                 device: id(2),
                 label: "rudder".into(),
                 layout: Layout {
@@ -692,6 +707,7 @@ mod tests {
         profile.stacks.push(extra);
         let devices = [
             Current {
+                rests: Rests::new(),
                 device: id(2),
                 label: "rudder".into(),
                 layout: Layout {
@@ -701,6 +717,7 @@ mod tests {
                 },
             },
             Current {
+                rests: Rests::new(),
                 device: id(9),
                 label: "new stick".into(),
                 layout: full_vjoy(10),
@@ -716,5 +733,45 @@ mod tests {
             ]
         );
         assert_eq!(r.profile, profile);
+    }
+
+    /// Each axis's Range from where it rests; one nothing says of, centered.
+    #[test]
+    fn a_levers_mapping_starts_one_sided() {
+        use crate::axis::AxisRange::{Centered, OneSided};
+        use crate::calibration::Rest;
+        let throttle = Source {
+            rests: [
+                (Axis::X, Rest::Middle),
+                (Axis::Y, Rest::Low),
+                (Axis::Z, Rest::High),
+            ]
+            .into(),
+            device: id(1),
+            label: "throttle".into(),
+            layout: Layout {
+                axes: vec![Axis::X, Axis::Y, Axis::Z, Axis::Rz],
+                buttons: 0,
+                hats: 0,
+            },
+            target: VJoyId(1),
+        };
+        let vjoy = BTreeMap::from([(VJoyId(1), full_vjoy(8))]);
+        let p = passthrough("t", &[throttle], &vjoy).unwrap().profile;
+        let starts: Vec<_> = (p.stacks.iter())
+            .map(|s| match &s.actions[0].kind {
+                ActionKind::Axis { setup, .. } => (setup.range, setup.invert),
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(
+            starts,
+            [
+                (Centered, false),
+                (OneSided, false),
+                (OneSided, true),
+                (Centered, false)
+            ]
+        );
     }
 }

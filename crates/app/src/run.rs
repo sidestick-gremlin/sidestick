@@ -499,9 +499,10 @@ fn session(
     // Declared after the engine, so a crash unwinding from here lets keys go up and vJoy back to rest before the
     // engine (its LEDs, the notifier) ends.
     let mut held = Held { keyboard, output };
-    // The devices' LED groups, in each profile that has no copy of its own (DESIGN.md "The LED canvas", 13).
+    // The devices' LED groups, in each profile that has no copy of its own (DESIGN.md "The LED canvas", 13), and where
+    // the axes rest, by their calibration.
     for l in &mut set.profiles {
-        sidestick_core::led_layout::mount_groups(&mut l.profile, &engine.bindings);
+        sidestick_core::axis_rest::mount(&mut l.profile, &engine.bindings);
     }
     // "Ignore this device" (H14): left out completely, never opened or read, even when a profile names it.
     let left_out: Vec<DeviceId> = (engine.needed.iter().copied())

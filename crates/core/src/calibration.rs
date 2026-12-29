@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::time::Duration;
 
+use crate::axis::{AxisRange, AxisSetup};
 use crate::input::Axis;
 
 /// How an axis behaves when let go (H10): we guess, the user tells us when we're wrong.
@@ -28,6 +29,42 @@ pub enum AxisKind {
     /// detent): flat at the value its middle has on the straight line, each side straight from there; a zone over the
     /// travel's middle reads exactly as a stick's center. No zone is stored as a zero-wide band at the low end.
     Free,
+}
+
+/// Where an axis rests, by its calibration: its kind and its rest zone together ([`AxisCalibration::rest`]). What every
+/// mapping of it follows ([`crate::axis_rest`], DESIGN.md "Engine states: Off / On", EDGE_CASES E8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Rest {
+    Middle,
+    Low,
+    High,
+}
+
+impl Rest {
+    /// A new mapping's setup: at rest, 0 %. Resting in the middle: centered. At an end: one-sided, turned round at the high one.
+    pub fn setup(self) -> AxisSetup {
+        AxisSetup {
+            range: match self {
+                Self::Middle => AxisRange::Centered,
+                Self::Low | Self::High => AxisRange::OneSided,
+            },
+            invert: self == Self::High,
+            ..AxisSetup::default()
+        }
+    }
+}
+
+/// Where a device's axes rest. One not calibrated, skipped or ignored isn't in it: a new mapping of it starts centered.
+pub type Rests = BTreeMap<Axis, Rest>;
+
+/// Where each calibrated axis rests.
+pub fn rests(calibration: &DeviceCalibration) -> Rests {
+    (calibration.iter())
+        .filter_map(|(&axis, state)| match state {
+            AxisSetupState::Calibrated(c) => Some((axis, c.rest())),
+            AxisSetupState::Skipped | AxisSetupState::Ignored => None,
+        })
+        .collect()
 }
 
 /// One axis's calibration (raw scale, -1 … 1). Built only through [`AxisCalibration::new`], so its points are in
@@ -97,6 +134,9 @@ pub fn detent_zone((low, high): (f64, f64)) -> (f64, f64) {
     let (mid, w) = ((low + high) / 2.0, DEFAULT_ZONE * (high - low));
     (mid - w, mid + w)
 }
+/// A free axis's rest zone whose middle is this close to the travel's (a share of it) is a center: a real detent is seldom
+/// at 50 % exactly.
+const NEAR_MIDDLE: f64 = 0.1;
 /// The biggest noise filter (raw): a spread of 10 % of the axis. Past that, the axis is broken, not noisy.
 const MAX_FILTER: f64 = 0.2;
 
@@ -188,6 +228,31 @@ impl AxisCalibration {
 
     pub fn filter(&self) -> f64 {
         self.filter
+    }
+
+    /// Where it rests, by its kind and its rest zone. A spring says it. An axis that stays where it's left rests where its
+    /// zone is, when that's the middle or the high end (a throttle whose idle reads high); without one, or with a
+    /// notch on the way (an afterburner's), at its low end.
+    pub fn rest(&self) -> Rest {
+        let (lo, hi) = self.band;
+        let middle = (self.low + self.high) / 2.0;
+        match self.kind {
+            AxisKind::Centered => Rest::Middle,
+            AxisKind::SpringsToEnd { high: true } => Rest::High,
+            AxisKind::SpringsToEnd { high: false } => Rest::Low,
+            AxisKind::Free if !self.has_zone() => Rest::Low,
+            AxisKind::Free => {
+                let off = ((lo + hi) / 2.0 - middle).abs() / (self.high - self.low);
+                if (lo..=hi).contains(&middle) || off <= NEAR_MIDDLE {
+                    Rest::Middle
+                } else if self.high - hi <= MIN_LIVE + SLACK {
+                    // As close to the end as a zone may go (H16).
+                    Rest::High
+                } else {
+                    Rest::Low
+                }
+            }
+        }
     }
 
     /// A raw reading → the calibrated one (-1 … 1): flat inside the rest band (its middle for a centered axis, its

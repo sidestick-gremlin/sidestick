@@ -28,6 +28,7 @@
 
 pub mod app_update;
 pub mod axis;
+pub mod axis_rest;
 pub mod bindings;
 pub mod brand;
 pub mod brightness;

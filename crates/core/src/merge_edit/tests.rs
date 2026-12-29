@@ -720,3 +720,67 @@ fn a_config_switches_a_merge_as_a_mode_does() {
     let text = write_profile(&p);
     assert_eq!(parse_profile(&text).unwrap().merges, p.merges, "{text}");
 }
+
+/// Two levers nothing maps yet, merged: at rest at their low end by their calibration, and so is what the merge drives.
+#[test]
+fn a_new_merge_of_unmapped_levers_rests_low() {
+    use crate::stack_edit::{NewAction, StackAt, StackEdit};
+    let here = |l, r| ThisPc {
+        rests: [
+            (left().device, [(Axis::Z, l)].into()),
+            (right().device, [(Axis::Z, r)].into()),
+        ]
+        .into(),
+        ..ThisPc::default()
+    };
+    let merged = |p: &Profile, how, here: &ThisPc| {
+        let mut p = p.clone();
+        let i = p.create_merge_here(spec(how), None, here).unwrap();
+        let at = StackAt {
+            mode: ModeId::DEFAULT,
+            input: merge_input(i),
+            block: 0,
+        };
+        if of(&p, at.input)[0].actions.is_empty() {
+            p.edit_stack_here(at, StackEdit::Add(NewAction::AxisOutput), here)
+                .unwrap();
+        }
+        match &of(&p, at.input)[0].actions[0].kind {
+            ActionKind::Axis { setup, .. } => (p.merges[i].one_sided, setup.range),
+            other => panic!("{other:?}"),
+        }
+    };
+    let levers = here(Rest::Low, Rest::Low);
+    let mut empty = profile();
+    empty.stacks.clear();
+    empty.zones.clear();
+    assert_eq!(
+        merged(&empty, MergeHow::Max, &levers),
+        (true, AxisRange::OneSided)
+    );
+    assert_eq!(
+        merged(&empty, MergeHow::Sum, &levers),
+        (true, AxisRange::OneSided)
+    );
+    // Two pedals, one each way: a rudder.
+    let rudder = merged(&empty, MergeHow::CenterSplit, &levers);
+    assert_eq!(rudder.1, AxisRange::Centered);
+    // A stick's axis among them: centered, as with nothing known.
+    let stick = here(Rest::Low, Rest::Middle);
+    assert_eq!(
+        merged(&empty, MergeHow::Max, &stick),
+        (false, AxisRange::Centered)
+    );
+    assert!(!merged(&empty, MergeHow::Max, &ThisPc::default()).0);
+    // Mapped centered before the calibration: read as it was.
+    let mut before = profile();
+    for a in before.stacks.iter_mut().flat_map(|s| &mut s.actions) {
+        if let ActionKind::Axis { setup, .. } = &mut a.kind {
+            setup.range = AxisRange::Centered;
+        }
+    }
+    assert_eq!(
+        merged(&before, MergeHow::Max, &levers),
+        (false, AxisRange::Centered)
+    );
+}

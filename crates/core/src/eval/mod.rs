@@ -249,10 +249,19 @@ struct AxisOut {
     /// Where the current ease started, and when; None when no handover is easing.
     from: f64,
     since: Option<Duration>,
-    /// Its rest is the low end (every mapping to it one-sided), as the profile that drove it last said.
-    one_sided: bool,
+    /// Where it rests (a vJoy axis), as the profile that drove it last said ([`Profile::action_rest`]).
+    rest: f64,
     /// A game axis that gave way to another on the same thing ([`Outputs::game_yields`]), until it's driven again.
     yields: bool,
+}
+
+/// An axis output the profile drives, worked out once per profile ([`Evaluator::prepare`]).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct DrivenAxis {
+    /// Every mapping to it is one-sided: read 0 … 100 %.
+    one_sided: bool,
+    /// Where it rests, a vJoy axis (a game's: where its add-on says).
+    rest: f64,
 }
 
 /// Runs a profile step after step, keeping what conditions need between steps.
@@ -268,8 +277,8 @@ pub struct Evaluator {
     first: Vec<usize>,
     /// The neutral value of every target the profile's actions and macros can press.
     neutral: Outputs,
-    /// Per axis output: whether every mapping to it is one-sided (it rests at the low end).
-    one_sided_only: BTreeMap<AxisKey, bool>,
+    /// Per axis output the profile drives: how it's read and where it rests.
+    driven_axes: BTreeMap<AxisKey, DrivenAxis>,
     /// How many profiles (or edits of one) were prepared: a caller reading what depends on the profile sees a change.
     prepared: u64,
     /// Per action: a button or hat action that got the press, until its input is released (C1).

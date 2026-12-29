@@ -74,6 +74,7 @@ pub fn whole(
     state: &mut AxisState,
     pending: &mut Vec<Command>,
     live: Option<f64>,
+    range_followed: Option<AxisRange>,
 ) {
     let ActionKind::Axis { target, .. } = &action.kind else {
         return;
@@ -260,8 +261,11 @@ pub fn whole(
     }
     ui.add_space(8.0);
     let editable = action.preset.is_none() || state.preset_edit.is_some();
+    // A preset's Range is the preset's, a part's its own (T1).
+    let own = action.preset.is_none() && action.part.is_none();
+    let followed = range_followed.filter(|_| own);
     if let ActionKind::Axis { setup, .. } = &mut action.kind {
-        ui.add_enabled_ui(editable, |ui| body(ui, w, setup, state, live))
+        ui.add_enabled_ui(editable, |ui| body(ui, w, setup, state, live, followed))
             .response
             .disabled_hint(w.get("device.axis_editor.linked_hint", &[]));
         if let Some(edit) = &mut state.preset_edit {
@@ -472,6 +476,7 @@ pub fn body(
     setup: &mut AxisSetup,
     state: &mut AxisState,
     live: Option<f64>,
+    range_followed: Option<AxisRange>,
 ) {
     state.walk_curve = None;
     let card = ui.horizontal_top(|ui| {
@@ -487,7 +492,7 @@ pub fn body(
         });
         state.walk_graph = Some(left.response.rect);
         ui.add_space(14.0);
-        let right = ui.vertical(|ui| setup_lines(ui, w, setup, state));
+        let right = ui.vertical(|ui| setup_lines(ui, w, setup, state, range_followed));
         state.walk_lines = Some(right.response.rect);
     });
     state.walk_card = Some(card.response.rect);
@@ -716,21 +721,38 @@ fn pct(ui: &mut egui::Ui, value: &mut f64, range: std::ops::RangeInclusive<f64>)
     .changed()
 }
 
-fn setup_lines(ui: &mut egui::Ui, w: &Words, s: &mut AxisSetup, state: &mut AxisState) {
+fn setup_lines(
+    ui: &mut egui::Ui,
+    w: &Words,
+    s: &mut AxisSetup,
+    state: &mut AxisState,
+    range_followed: Option<AxisRange>,
+) {
     let mut refused = None;
+    // The calibration's while nothing is drawn on it (DESIGN.md "Engine states: Off / On"): shown, not a choice.
+    let follows = lines::follow_range(s, range_followed);
     line(ui, w, "device.axis_editor.range", None, |ui| {
-        ui.radio_value(
-            &mut s.range,
-            AxisRange::Centered,
-            w.get("device.axis_editor.centered", &[]),
-        )
-        .hint(w.get("device.axis_editor.centered_hint", &[]));
-        ui.radio_value(
-            &mut s.range,
-            AxisRange::OneSided,
-            w.get("device.axis_editor.one_sided", &[]),
-        )
-        .hint(w.get("device.axis_editor.one_sided_hint", &[]));
+        let hint = w.get("device.axis_editor.range_followed_hint", &[]);
+        ui.add_enabled_ui(!follows, |ui| {
+            ui.radio_value(
+                &mut s.range,
+                AxisRange::Centered,
+                w.get("device.axis_editor.centered", &[]),
+            )
+            .hint(w.get("device.axis_editor.centered_hint", &[]))
+            .disabled_hint(&hint);
+            ui.radio_value(
+                &mut s.range,
+                AxisRange::OneSided,
+                w.get("device.axis_editor.one_sided", &[]),
+            )
+            .hint(w.get("device.axis_editor.one_sided_hint", &[]))
+            .disabled_hint(&hint);
+        });
+        if follows {
+            let text = w.get("device.axis_editor.range_followed", &[]);
+            ui.label(RichText::new(text).color(DARK.faint)).hint(&hint);
+        }
     });
     line(
         ui,

@@ -1002,6 +1002,8 @@ pub struct DeviceView {
     pub splits: Vec<sidestick_core::stack_edit::SplitStart>,
     /// How the selected input reads (an axis's: centered or one-sided), for the Split creator.
     pub reading: sidestick_core::travel::Reading,
+    /// The Range the selected axis's plain mappings follow, by its calibration ([`sidestick_core::profile::Profile::range_followed`]).
+    pub range_followed: Option<sidestick_core::axis::AxisRange>,
     /// The vJoy axes the profile drives, in any mode (the output picker grays them).
     pub driven: Vec<sidestick_core::output::VJoyAxis>,
     /// The game axes the profile drives, in any mode: "+ Add"'s add-on menu grays them, still free to pick (K10: two writers

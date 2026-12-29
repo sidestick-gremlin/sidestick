@@ -237,7 +237,8 @@ numbered by `list`) → vJoy 1. Devices not bound yet are bound on the way. For 
 4. VPC ACE-Torq Rudder → vJoy 1: 1 control
 ```
 An axis keeps its name if it's free on that vJoy device, otherwise it takes the next free one (the rudder's Z
-lands on vJoy 1's rz, since the left stick uses Z). Buttons keep their number, or take the next free one.
+lands on vJoy 1's rz, since the left stick uses Z). A calibrated axis that rests at an end (a throttle, a brake) starts
+one-sided. Buttons keep their number, or take the next free one.
 Anything that doesn't fit is listed as `Left out:`. Without `N=V` pairs: device 1 → vJoy 1, 2 → 2, …
 `--force` replaces an existing file. Writes files only, safe any time.
 
@@ -603,7 +604,8 @@ Opens **home**, as in `docs/gui/home-review-fixes.html`:
   **How** (held, toggle, click on press / release / both) and **inverted**; **Which presses** (every, short, long);
   for a switch: for good / while held / from one press to the next / back to the one under, and to which mode.
   Each change applies at once (a dragged number once you let go), **Ctrl+Z** undoes it, **Done** (or Esc) closes.
-  **The curve editor** (double-click an axis output's card or its pencil, "Curve → vJoy 1 X"): Range (centered or one-sided), Smoothing,
+  **The curve editor** (double-click an axis output's card or its pencil, "Curve → vJoy 1 X"): Range (centered or one-sided; grayed, "calibration"
+  beside it, on a calibrated axis with no curve, deadzone or limit), Smoothing,
   the deadzones, the Curve (straight, soft center or **edit points**: only then the graph's points drag, double-click
   adds one; a straight or soft center graph only shows, and a drag does nothing), Inverted
   and the Output limit, the live "in … % → out … %" on the graph. **Its walk** (four steps) the first time it opens, before

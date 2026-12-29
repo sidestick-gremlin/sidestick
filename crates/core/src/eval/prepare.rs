@@ -3,8 +3,9 @@
 
 use std::collections::BTreeMap;
 
-use super::{AxisKey, Evaluator, InputState, Outputs, SaturationSlot};
+use super::{AxisKey, DrivenAxis, Evaluator, InputState, Outputs, SaturationSlot};
 use crate::axis::AxisRange;
+use crate::axis_rest::nearest_middle;
 use crate::game::value::{Act, play};
 use crate::input::{HatValue, InputRef, InputValue};
 use crate::led::DeviceLed;
@@ -16,7 +17,7 @@ impl Evaluator {
     /// action in the lists that keep their state.
     pub(super) fn prepare(&mut self, profile: &Profile) {
         let mut neutral = Outputs::default();
-        let mut one_sided_only: BTreeMap<_, bool> = BTreeMap::new();
+        let mut driven_axes: BTreeMap<AxisKey, DrivenAxis> = BTreeMap::new();
         self.first.clear();
         let mut slots = 0;
         for stack in &profile.stacks {
@@ -34,7 +35,8 @@ impl Evaluator {
         self.rests.clear();
         // Neutral for every target, so whatever nothing drives is released.
         self.axis_key.clear();
-        for action in profile.stacks.iter().flat_map(|s| &s.actions) {
+        let actions = (profile.stacks.iter()).flat_map(|s| s.actions.iter().map(|a| (s.input, a)));
+        for (input, action) in actions {
             let key = match &action.kind {
                 // A game axis to an add-on away, or on a value that's a button's only, drives nothing.
                 ActionKind::Axis {
@@ -62,12 +64,15 @@ impl Evaluator {
                 // One that drives nothing (P22): no place, no rest.
                 ActionKind::Axis { .. } if key.is_none() => {}
                 ActionKind::Axis { setup, target } => {
-                    // A part of an axis (a split, T1) is one-sided: it rests at the low end (a vJoy axis; a game axis
-                    // rests where its add-on says).
+                    // A part of an axis (a split, T1) is one-sided.
                     let one_sided = setup.range == AxisRange::OneSided || action.part.is_some();
-                    *one_sided_only
-                        .entry(self.axis_key_of(profile, target))
-                        .or_insert(true) &= one_sided;
+                    let rest = profile.action_rest(input, action, setup);
+                    (driven_axes.entry(self.axis_key_of(profile, target)))
+                        .and_modify(|a| {
+                            a.one_sided &= one_sided;
+                            a.rest = nearest_middle(a.rest, rest);
+                        })
+                        .or_insert(DrivenAxis { one_sided, rest });
                 }
                 ActionKind::Button { target, .. } => {
                     neutral.buttons.insert(*target, false);
@@ -142,14 +147,14 @@ impl Evaluator {
             for action in profile.stacks.iter().flat_map(|s| &s.actions) {
                 let slot = crate::saturation::Saturation::of(action).map(|s| SaturationSlot {
                     key: Some(self.axis_key_of(profile, &s.target))
-                        .filter(|k| one_sided_only.contains_key(k)),
+                        .filter(|k| driven_axes.contains_key(k)),
                     held: None,
                 });
                 self.saturations.push(slot);
             }
         }
         self.neutral = neutral;
-        self.one_sided_only = one_sided_only;
+        self.driven_axes = driven_axes;
         self.prepared += 1;
         // The number zones' margins (and Z13's wrong unit): a load, a switch or an edit, never a step.
         self.number_margins = (profile.stacks.iter())

@@ -8,6 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::calibration::Rests;
 use crate::input::{Axis, Control, DeviceId};
 use crate::macros::Target;
 use crate::output::{Output, VJoyAxis, VJoyButton, VJoyHat, VJoyId};
@@ -19,6 +20,8 @@ use crate::profile::{ActionKind, AxisTarget, Profile, ProfileDevice};
 pub struct Line {
     pub device: DeviceId,
     pub layout: Layout,
+    /// Where its axes rest, by its calibration: each new mapping's Range. The caller's to fill.
+    pub rests: Rests,
     /// The vJoy device its outputs go to now; None: nothing of it on vJoy.
     pub from: Option<VJoyId>,
     /// New to the profile, nothing mapped (DESIGN.md "Pre-map", 1): what lights the button.
@@ -39,6 +42,7 @@ pub fn lines(profile: &Profile, devices: &[(DeviceId, Layout)]) -> Vec<Line> {
             Line {
                 device: *device,
                 layout: layout.clone(),
+                rests: Rests::new(),
                 from: home(profile, *device),
                 new: !stacked && !used && !by_hand,
                 by_hand,
@@ -304,6 +308,7 @@ pub fn apply(
                     device: line.device,
                     label: String::new(),
                     layout: line.layout.clone(),
+                    rests: line.rests.clone(),
                     target: to,
                 };
                 let mut stacks = Vec::new();

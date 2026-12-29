@@ -47,7 +47,7 @@ pub fn build(
     order: &[sidestick_core::profile::ItemId],
     addons: &[AddonSeed],
     addon_commands: &std::sync::Arc<Vec<sidestick_gui::model::AddonCommands>>,
-    here: &sidestick_core::stack_edit::VJoysHere,
+    here: &sidestick_core::stack_edit::ThisPc,
 ) -> DeviceView {
     let empty = Profile::default();
     let p = profile.unwrap_or(&empty);
@@ -276,6 +276,8 @@ pub fn build(
             .collect(),
         axes: axes(p, bindings),
         reading,
+        range_followed: (device.zip(input))
+            .and_then(|(device, control)| p.range_followed(InputRef { device, control })),
         splits,
         driven: p
             .stacks
@@ -1561,9 +1563,10 @@ mod tests {
             s.actions.clear();
         }
         let all = Axis::ALL.to_vec();
-        let here = sidestick_core::stack_edit::VJoysHere {
+        let here = sidestick_core::stack_edit::ThisPc {
             set_up: (1..=2).map(|d| (VJoyId(d), all.clone())).collect(),
             left_alone: [VJoyId(1)].into(),
+            rests: Default::default(),
         };
         let x = look(0, STICK, Control::Axis(Axis::X));
         let v = |here| {
