@@ -271,14 +271,9 @@ fn cover(list: &[LedLine], canvases: &[LedCanvas], lines_end: bool) -> (LedCover
     )
 }
 
-/// "Show on the device" for an app signal (point 17): as [`show_cover`], every blink's dark half dark, as the signal
-/// plays it.
+/// "Show on the device" for an app signal (point 17): as [`show_cover`], its lines not ended by their waits.
 pub fn show_signal_cover(list: &[LedLine], canvases: &[LedCanvas]) -> (LedCover, Duration) {
-    let (mut cover, until) = cover(list, canvases, false);
-    for show in cover.leds.values_mut() {
-        *show = sidestick_core::signal::darken(show);
-    }
-    (cover, until)
+    cover(list, canvases, false)
 }
 
 /// An LED preset edited for every button using it ("Edit for all N buttons"), with the editor's own undo

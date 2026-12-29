@@ -105,9 +105,9 @@ longer or shorter. On a key, it stays there all the time.
 
 - **Feel your presses**: **"Buzz on each key"**, in the menu of the Loupedeck's cog on home. A short hum at each press, while
   SideStick is on.
-- **The colors swap under your finger**, so you see which key you're touching.
-- **The round buttons are LEDs**, already placed: a color of their own, a [mode's colors](modes.md#leds) or an
-  [LED action](led-actions.md). With nothing set, they're dark. The keys aren't LEDs: their color comes from their "Screen" action.
+- **The keys and the round buttons are LEDs**, already placed: a color of their own, a [mode's colors](modes.md#leds) or an
+  [LED action](led-actions.md). With nothing set, they're dark. On a key, the whole square lights up
+  behind the words, unless its "Screen" action has a background.
 - **Too bright at night?** Turn the [brightness](brightness.md) down: the sun at the top right of SideStick.
 - **Your finger on a strip** brings its bar back right away.
 - **A value that never stops moving**, like an airspeed, hides the strip's bar for good. Put it on a key.

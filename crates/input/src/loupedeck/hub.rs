@@ -19,7 +19,7 @@ use windows::Win32::System::Threading::{
 };
 use windows::core::PCWSTR;
 
-use super::keys::{Keys, Panel};
+use super::keys::{KeyLights, Keys, Panel};
 use super::pad::{HEIGHT, KEY_SIDE, Pad, STRIP_LEFT, WIDTH, key_corner};
 use super::port::{Lost, OpenError, Port, TRY_EVERY};
 use super::strips::Strips;
@@ -56,7 +56,7 @@ struct State {
     link: Link,
     now: Snapshot,
     readers: Vec<Weak<WakeEvent>>,
-    /// The round buttons' colors set ([`Lights`]), while connected. None: dark.
+    /// The round buttons' colors and the keys' set ([`Lights`]), while connected. None: dark.
     lights: Looks,
     /// What its screens show ([`show`]), kept while it's away.
     panel: Arc<Panel>,
@@ -273,7 +273,7 @@ pub fn let_go_all() {
     }
 }
 
-/// A connected device's lights: its round buttons. Setting them never waits: its thread sends them. They're forgotten
+/// A connected device's lights: its round buttons and its touch keys. Setting them never waits: its thread sends them. They're forgotten
 /// when the device goes.
 #[derive(Debug)]
 pub struct Lights(Weak<Deck>);
@@ -372,6 +372,12 @@ impl InputDevice for Reader {
 impl Shared {
     fn stopping(&self) -> bool {
         self.stop.load(Ordering::Relaxed)
+    }
+
+    /// What its lights and its screens are to show.
+    fn wanted(&self) -> (Looks, Arc<Panel>) {
+        let state = lock(&self.state);
+        (state.lights, Arc::clone(&state.panel))
     }
 
     fn set_link(&self, link: Link) {
@@ -476,8 +482,8 @@ fn session(shared: &Shared, port: &mut Port, pad: &mut Pad, clock: Instant) -> R
     while !shared.stopping() {
         let now = clock.elapsed();
         let repaint = repaints.peek().copied().filter(|_| !dark);
-        let panel = Arc::clone(&lock(&shared.state).panel);
-        let redraw = (keys.wake(&panel, pad.keys_down(), now)).filter(|_| !dark);
+        let (lights, panel) = shared.wanted();
+        let redraw = (keys.wake(&panel, &key_lights(&lights), now)).filter(|_| !dark);
         let levels = pad.strips().map(bar::level);
         let bars = (strips.wake(&panel, levels, pad.strips_down(), now)).filter(|_| !dark);
         let next = (pad.next(now).into_iter())
@@ -506,10 +512,7 @@ fn session(shared: &Shared, port: &mut Port, pad: &mut Pad, clock: Instant) -> R
         if bright.replace(level) != Some(level) {
             port.send(&wire::brightness(screen.next(), level))?;
         }
-        let (wanted, panel) = {
-            let state = lock(&shared.state);
-            (state.lights, Arc::clone(&state.panel))
-        };
+        let (wanted, panel) = shared.wanted();
         // Before the pictures: the finger waits for it.
         if keys.landed(pad.keys_down()) && panel.buzz {
             port.send(&wire::buzz(screen.next()))?;
@@ -524,7 +527,7 @@ fn session(shared: &Shared, port: &mut Port, pad: &mut Pad, clock: Instant) -> R
         if let Some((n, look)) = strips.next(&panel, levels, pad.strips_down(), now) {
             screen.draw(port, STRIP_LEFT[n], 0, bar::WIDTH, &draw::strip(&look))?;
         }
-        if let Some((key, look)) = keys.next(&panel, pad.keys_down(), now) {
+        if let Some((key, look)) = keys.next(&panel, &key_lights(&wanted), now) {
             let (x, y) = key_corner(key);
             let pixels = draw::picture(&look.face, KEY_SIDE, look.color, look.background);
             screen.draw(port, x, y, KEY_SIDE, &pixels)?;
@@ -544,11 +547,16 @@ fn repaints(connected: Duration) -> impl Iterator<Item = Duration> {
     (1..=REPAINTS).map(move |n| connected + REPAINT_EVERY * n)
 }
 
+/// The keys' part of the lights: each drawn with what the key says.
+fn key_lights(lights: &Looks) -> KeyLights {
+    std::array::from_fn(|k| lights[LoupedeckLed::ROUNDS + k])
+}
+
 /// The round buttons whose color changed since the last time, with it. One nobody sets is dark, from the start and once
 /// let go (an equal of the device's blue looks like a light left on).
 fn to_light(wanted: &Looks, lit: &mut Looks) -> Vec<(u8, Color)> {
     let mut out = Vec::new();
-    for (n, (want, lit)) in (0..).zip(wanted.iter().zip(lit)) {
+    for (n, (want, lit)) in (0..).zip(wanted.iter().zip(lit).take(LoupedeckLed::ROUNDS)) {
         let color = want.unwrap_or(Color::OFF);
         if *lit != Some(color) {
             *lit = Some(color);
@@ -678,8 +686,10 @@ mod tests {
         wanted[4] = None;
         assert_eq!(to_light(&wanted, &mut lit), [(4, Color::OFF)]);
         assert!(to_light(&wanted, &mut lit).is_empty());
-        // Set to off: dark already, nothing to send.
+        // Set to off: dark already, nothing to send. A key's: drawn, never sent as a button's.
         wanted[7] = Some(Color::OFF);
+        wanted[8] = Some(red);
+        assert_eq!(key_lights(&wanted)[..2], [Some(red), None]);
         assert!(to_light(&wanted, &mut lit).is_empty());
         // Sent again (the device's boot painted over them): all of them, the dark ones too.
         wanted[4] = Some(red);

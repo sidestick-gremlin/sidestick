@@ -92,7 +92,7 @@ fn faint(ui: &mut egui::Ui, w: &Words, key: &str) {
     ui.label(RichText::new(w.get(key, &[])).color(DARK.faint));
 }
 
-/// The screen as it shows: its words where the device draws them, its value now, its colors swapped while a finger is on the key.
+/// The screen as it shows: its words where the device draws them, its value now.
 fn picture(
     ui: &mut egui::Ui,
     v: &ScreenView,
@@ -103,7 +103,6 @@ fn picture(
     let raw = matches!(s.shows, Shows::Value { raw: true, .. });
     let (number, unit, limits) = form::value_now(v.view, v.live, this.0, v.axis, raw, outputs);
     let show = form::preview(&v.view.screens, this, s, number, &unit, limits);
-    let down = (s.on.and_then(DeviceScreen::input)).is_some_and(|i| v.live.buttons.contains(&i));
     let now = Duration::from_secs_f64(ui.input(|i| i.time).max(0.0));
     let blinked = show.blink.is_some_and(|b| {
         let (period, half) = (b.as_millis(), b.as_millis() / 2);
@@ -119,13 +118,14 @@ fn picture(
         PREVIEW
     };
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, PREVIEW), Sense::hover());
-    paint(ui, rect, &show, down || blinked);
+    paint(ui, rect, &show, blinked);
 }
 
 /// A screen's picture in `rect`, as big as it is.
 fn paint(ui: &egui::Ui, rect: Rect, show: &ScreenShow, swapped: bool) {
     let scale = rect.height() / HEIGHT;
-    let (mut color, mut background) = (theme::device(show.color), theme::device(show.background));
+    let (color, background) = show.colors(None);
+    let (mut color, mut background) = (theme::device(color), theme::device(background));
     if swapped {
         std::mem::swap(&mut color, &mut background);
     }

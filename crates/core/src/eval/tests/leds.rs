@@ -1285,3 +1285,65 @@ fn a_mode_entered_while_the_input_is_held_shows_its_lists_end_at_once() {
         assert_eq!(out.led_start(led(3)), Some(ms(400)));
     }
 }
+
+/// The game beats a press (G7): a state that's on, a zone its value is in. Through a group too; once off, its `off` gives way to
+/// any press.
+#[test]
+fn what_the_game_says_beats_a_press() {
+    use crate::game::GameInput;
+    let on_stick = |button: u16, led: &str, color: &str| {
+        format!(
+            "[[stack]]\nfrom = {{ device = \"00000000-0000-0000-0000-000000000001\", button = {button} }}\n[[stack.action]]\n\
+             to = {{ device = \"00000000-0000-0000-0000-000000000002\", led = \"{led}\", color = \"{color}\" }}\n"
+        )
+    };
+    // The game's first in the file, so the order alone would let the press win.
+    let p = crate::config::parse_profile(
+        &(r#"format = 1
+[profile]
+name = "Gear"
+[[game]]
+name = "fake"
+[[led_group]]
+id = "g1"
+name = "Gear"
+device = "00000000-0000-0000-0000-000000000002"
+leds = ["onboard:1"]
+[[stack]]
+from = { game = "fake", state = "gear", is = "down" }
+[[stack.action]]
+to = { device = "00000000-0000-0000-0000-000000000002", group = "g1", color = "green", off = "red" }
+[[stack]]
+from = { game = "fake", value = "fuel" }
+[[stack.action]]
+zone = { id = "z2", name = "Low", in = [0, 20], range = "one-sided" }
+[[stack]]
+from = { zone = "z2" }
+[[stack.action]]
+to = { device = "00000000-0000-0000-0000-000000000002", led = "onboard:2", color = "red" }
+"#
+        .to_string()
+            + &on_stick(1, "onboard:1", "blue")
+            + &on_stick(2, "onboard:2", "blue")),
+    )
+    .unwrap();
+    let fake = p.games.iter().find(|g| g.signature == "fake").unwrap();
+    let gear = GameInput::State {
+        state: "gear",
+        is: "down",
+    };
+    let gear = fake.input_of(&gear).unwrap();
+    let fuel = p.stacks[1].input;
+    let mut e = Evaluator::default();
+    let mut at = |t: u64, down: bool, low: bool, pressed: bool| {
+        let mut s = state(&[b(1, pressed), b(2, pressed)]);
+        s.insert(gear, InputValue::Button(down));
+        s.insert(fuel, InputValue::Axis(if low { -1.0 } else { 1.0 }));
+        let out = e.step(&p, &s, ms(t));
+        [1, 2].map(|n| out.leds[&led(n)].clone())
+    };
+    let solid = |c| Some(LedState::Solid(c));
+    assert_eq!(at(0, true, true, true), [solid(GREEN), solid(RED)]);
+    assert_eq!(at(10, false, false, true), [solid(BLUE), solid(BLUE)]);
+    assert_eq!(at(20, false, false, false), [solid(RED), None]);
+}

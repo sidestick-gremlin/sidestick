@@ -219,9 +219,9 @@ pub fn follows_brightness(vid: u16, pid: u16) -> bool {
 /// doesn't follow (a DualSense's player LEDs are on or off).
 pub fn least(led: LedId) -> Option<u8> {
     match led {
-        LedId::Loupedeck(_) => Some(LEAST_ROUND),
+        LedId::Loupedeck(LoupedeckLed::Round(_)) => Some(LEAST_ROUND),
         LedId::Sony(SonyLed::Lightbar) => Some(LEAST_LIGHTBAR),
-        // A player LED, a Virpil's.
+        // A player LED, a Virpil's; a touch key: its screen is dimmed already (G30).
         _ => None,
     }
 }
@@ -245,7 +245,7 @@ pub fn addresses(vid: u16, pid: u16) -> Option<Vec<LedId>> {
 
 /// Where a model's LEDs sit, when they never change ("Placed already", DESIGN.md "LED control", "Sony"): on the
 /// canvas at once, movable and nameable as any, no Find my LEDs. A DualSense: the lightbar on top, the five player LEDs
-/// in a row under it. A Loupedeck Live: its round buttons in a row. None: found by the user (a Virpil device's LEDs depend on how it was built).
+/// in a row under it. A Loupedeck Live: its touch keys, four in a row, its round buttons in a row under them. None: found by the user (a Virpil device's LEDs depend on how it was built).
 pub fn fixed_layout(vid: u16, pid: u16) -> Option<Vec<(LedId, (i32, i32))>> {
     match LedBrand::of(vid)? {
         LedBrand::Sony if has_leds(vid, pid) => Some(
@@ -262,8 +262,16 @@ pub fn fixed_layout(vid: u16, pid: u16) -> Option<Vec<(LedId, (i32, i32))>> {
         ),
         LedBrand::Loupedeck if has_leds(vid, pid) => Some(
             LoupedeckLed::all()
-                .zip(0..)
-                .map(|(led, x)| (LedId::Loupedeck(led), (x, 0)))
+                .map(|led| {
+                    let at = match led {
+                        LoupedeckLed::Round(n) => (i32::from(n), 3),
+                        LoupedeckLed::Key(n) => {
+                            let k = i32::from(n) - 9;
+                            (2 + k % 4, k / 4)
+                        }
+                    };
+                    (LedId::Loupedeck(led), at)
+                })
                 .collect(),
         ),
         _ => None,
@@ -342,7 +350,10 @@ mod tests {
                 .unwrap()
                 .1
         };
-        assert_eq!((at("round:0"), at("round:7")), ((0, 0), (7, 0)));
+        assert_eq!((at("round:0"), at("round:7")), ((0, 3), (7, 3)));
+        assert_eq!((at("key:9"), at("key:20")), ((2, 0), (5, 2)));
+        assert!(least("round:1".parse().unwrap()).is_some());
+        assert!(least("key:9".parse().unwrap()).is_none(), "G30");
         assert_eq!(addresses(0x2EC2, 0x0004).unwrap().len(), deck.len());
         assert!(fixed_layout(0x2EC2, 0x0006).is_none(), "a Live S");
         assert!(fixed_layout(0x3344, 0x4130).is_none());

@@ -73,7 +73,15 @@ fn a_text_with_no_color_reads_on_its_background() {
 
 #[test]
 fn a_color_not_set_is_the_keys_never_against_its_own_background() {
-    let of = |list: &[(Option<Color>, Option<Color>)]| colors(list.iter().copied());
+    let show = |(color, background)| ScreenShow {
+        face: Face::Text("Gear".into()),
+        color,
+        background,
+        blink: None,
+        stays: None,
+    };
+    let of =
+        |list: &[(Option<Color>, Option<Color>)]| show(colors(list.iter().copied())).colors(None);
     assert_eq!(of(&[]), (WHITE, Color::OFF));
     assert_eq!(of(&[(None, None)]), (WHITE, Color::OFF));
     // The trim on its key's blue, and in its text's color.
@@ -83,6 +91,13 @@ fn a_color_not_set_is_the_keys_never_against_its_own_background() {
     assert_eq!(of(&[(Some(WHITE), None), key]), (WHITE, BLUE));
     // Its own yellow background under the key's yellow text: black on it.
     assert_eq!(of(&[(None, Some(YELLOW)), key]), (Color::OFF, YELLOW));
+    // On its key's light: the words read on it whatever their color; a background of its own covers it.
+    let on = |color, background, light| show((color, background)).colors(Some(light));
+    assert_eq!(on(None, None, YELLOW), (Color::OFF, YELLOW));
+    assert_eq!(on(None, None, BLUE), (WHITE, BLUE));
+    assert_eq!(on(Some(YELLOW), None, YELLOW), (Color::OFF, YELLOW));
+    assert_eq!(on(Some(YELLOW), Some(BLUE), WHITE), (YELLOW, BLUE));
+    assert_eq!(on(Some(YELLOW), None, Color::OFF), (YELLOW, Color::OFF));
 }
 
 /// A strip's part comes back for what the user sees change, not for the size its number is made for.
@@ -96,8 +111,8 @@ fn a_change_is_what_the_user_sees() {
             decimals: 0,
             widest: (0, high),
         },
-        color,
-        background: BLUE,
+        color: Some(color),
+        background: Some(BLUE),
         blink: None,
         stays: Some(Duration::from_millis(1500)),
     };

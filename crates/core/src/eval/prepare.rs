@@ -10,7 +10,7 @@ use crate::game::value::{Act, play};
 use crate::input::{HatValue, InputRef, InputValue};
 use crate::led::DeviceLed;
 use crate::macros::{Macro, Target};
-use crate::profile::{ActionKind, AxisTarget, Profile};
+use crate::profile::{ActionKind, AxisTarget, Profile, zone_of};
 
 impl Evaluator {
     /// Once per profile: the neutral outputs, how each axis output rests, and one place per stack and per
@@ -266,6 +266,17 @@ impl Evaluator {
         self.game_was.resize(slots, None);
         self.game_on.clear();
         self.game_on.resize(slots, false);
+        let games = |d| profile.games.iter().any(|g| g.device == d);
+        self.game_stacks = (profile.stacks.iter())
+            .map(|s| match zone_of(s.input) {
+                None => games(s.input.device),
+                Some(zone) => (profile.stacks.iter()).any(|on| {
+                    games(on.input.device)
+                        && (on.actions.iter())
+                            .any(|a| matches!(&a.kind, ActionKind::Zone(z) if z.zone == zone))
+                }),
+            })
+            .collect();
         // The LED actions' lines, per LED (DESIGN.md "The LED canvas", point 16): groups resolved here too.
         let timed = |lines: &[crate::profile::LedLine]| -> Vec<crate::profile::LedLine> {
             lines.iter().map(|l| l.timed(&self.times)).collect()

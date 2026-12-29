@@ -3513,7 +3513,7 @@ probe, nothing sent but the handshake). The way above holds:
    levels), **a state toggle** (a state shown and switched: our synced cycle plus a screen action,
    later), **flight instruments** (heading, speed, altitude).
 5b. **The LEDs**: the round buttons are LEDs (answer 5: a backend of its own, its
-   buttons on the LED canvas, everything an LED does with nothing new); **the 12 touch keys are LEDs too** (to build:
+   buttons on the LED canvas, everything an LED does with nothing new); **the 12 touch keys are LEDs too** (
    [DESIGN.md](DESIGN.md#the-keys-as-leds-to-build)): the whole square is the light, the Screen's words on it (red while the gear is up, a blink on a warning, StarDeck's annunciator). The strips aren't. Our named colors (10 colors at 3 levels) fit its RGB as they are. **The screen's brightness**
    (0 to 10, the whole device) follows **the cockpit's one level**, moved by a button action and a slider in the title bar (
    [DESIGN.md "Brightness"](DESIGN.md#brightness-one-level-for-the-cockpit)).
@@ -3611,7 +3611,7 @@ colors, a mode's colors, the LED actions, blinks, sequences and app signals reac
 - **Their names**: "round 0" to "round 7", as printed on them, `round:0` to `round:7` in the files. `round:8` is
   read as the 0 (button 8): the 13.5 build saved it. **Placed already** on the LED canvas, in a row: no Find my LEDs and no
   groups, as a DualSense's.
-- **The touch keys**: white numbers on black in this step, their color the screen action's. They become LEDs next ([DESIGN.md](DESIGN.md#the-keys-as-leds-to-build)).
+- **The touch keys**: white numbers on black in this step, their color the screen action's. They are LEDs since ([DESIGN.md](DESIGN.md#the-keys-as-leds-to-build)).
 - **A round button nobody sets is dark** while SideStick runs, On or **Off**.
   The device gets its own blue back when SideStick closes.
 - **Plugged back in**, the device answers before its boot is over, which then lights the 0 in green: the colors are

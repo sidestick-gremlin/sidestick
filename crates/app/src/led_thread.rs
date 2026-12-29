@@ -387,6 +387,8 @@ fn drive(
     // An app signal over everything (point 17): since when on this clock, its LEDs; the ones it shows now (an LED
     // first named after a wait joins at its time, leaving the LED as it was until then).
     let mut signal: Option<(Duration, Signal)> = None;
+    // When the canvas's cover came.
+    let mut covered_at = Duration::ZERO;
     let mut signal_shown: BTreeMap<DeviceLed, (LedState, Duration)> = BTreeMap::new();
     loop {
         crate::crash::test_panic("leds", start);
@@ -494,6 +496,7 @@ fn drive(
                 }
             }
             cover = new;
+            covered_at = now;
         }
         if signal_changed {
             // An LED the signal leaves that nothing else drives: its device's own colors back (as a cover's).
@@ -519,9 +522,22 @@ fn drive(
                 .map(|(l, t)| (*l, t.saturating_duration_since(start)))
                 .collect();
             since.extend(signal_now.iter().map(|(l, (_, t))| (*l, *t)));
-            // The cover's own blinks fall back to the device's colors; a signal's are dark already (`darken`).
+            // The cover's own blinks fall back to the device's colors; a signal's to what it covers.
             let mut under = engine_under.clone();
             under.retain(|l, _| !cover.contains_key(l) && !signal_now.contains_key(l));
+            let covered = (signal_now.keys())
+                .filter_map(|l| {
+                    let started = engine_since
+                        .get(l)
+                        .map(|t| t.saturating_duration_since(start));
+                    let look = match cover.get(l) {
+                        Some(c) => (c.clone(), covered_at),
+                        None => (engine.get(l)?.clone()?, started.unwrap_or(now)),
+                    };
+                    Some((*l, look))
+                })
+                .collect();
+            planner.cover_with(covered);
             planner.update(&shown, &since, &under, now);
         }
         for id in std::mem::take(&mut to_reset) {

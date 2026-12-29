@@ -565,7 +565,7 @@ mod tests {
             "%",
             Some((-100, 100)),
         );
-        assert_eq!(shown.background, blue);
+        assert_eq!(shown.background, Some(blue));
         let Face::Value { number, widest, .. } = shown.face else {
             panic!("a value")
         };

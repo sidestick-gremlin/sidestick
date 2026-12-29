@@ -3,18 +3,17 @@
 //!
 //! **A signal is a built-in LED preset**: its lines are the app's default until the user edits them, then one file
 //! (`presets\signals\<key>.toml`); "Reset to default" drops the file. Its lines are an LED action's, with one more
-//! target, "All LEDs" ([`LedTarget::All`]), and **a blink's dark half is dark** ([`darken`]), never what's under.
+//! target, "All LEDs" ([`LedTarget::All`]). A blink's other half shows what's under, as any blink's.
 //!
 //! **How it plays** (the engine's internals): `run` tells the LED thread a signal starts or ends, with its lines
 //! worked out per LED ([`plan`]) against the bindings at that moment (a device set up since is in "All LEDs"); the
 //! thread draws them over everything, so nothing runs on the update path and time runs on underneath (G9).
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
 use std::time::Duration;
 
 use crate::bindings::Bindings;
-use crate::led::{Brightness, Color, DeviceLed, LedSequence, LedState, LedStep};
+use crate::led::{Brightness, Color, DeviceLed, LedState};
 use crate::profile::{LedLine, LedTarget};
 use crate::times::Period;
 
@@ -40,7 +39,7 @@ impl AppSignal {
         Self::ALL.into_iter().find(|s| s.key() == key)
     }
 
-    /// The app's default: "Inputs held", every LED medium orange, a slow blink to dark.
+    /// The app's default: "Inputs held", every LED medium orange, a slow blink.
     pub fn default_lines(self) -> Vec<LedLine> {
         match self {
             AppSignal::InputsHeld => vec![LedLine::Show {
@@ -133,13 +132,9 @@ pub fn leds_of(bindings: &Bindings, target: &LedTarget) -> Vec<DeviceLed> {
     }
 }
 
-/// A signal's lines per LED, against the bindings now: each LED's look (its blinks' dark halves dark) and when it
-/// starts after the signal's own start.
+/// A signal's lines per LED, against the bindings now: each LED's look and when it starts after the signal's own start.
 pub fn plan(bindings: &Bindings, lines: &[LedLine]) -> Vec<(DeviceLed, Duration, LedState)> {
     crate::eval::signal_plan(lines, &|t| leds_of(bindings, t))
-        .into_iter()
-        .map(|(led, at, show)| (led, at, darken(&show)))
-        .collect()
 }
 
 /// [`plan`] on the active profile's devices only (one out of it may be offline anyway).
@@ -151,32 +146,6 @@ pub fn plan_on(
     let mut leds = plan(bindings, lines);
     leds.retain(|(led, _, _)| members.contains(&led.device));
     leds
-}
-
-/// A look with every blink's dark half dark (in a signal, never what's under). "Show on the
-/// device" uses it too, so the preview is the signal.
-pub fn darken(show: &LedState) -> LedState {
-    match show {
-        LedState::Blink {
-            color,
-            period,
-            between: None,
-        } => LedState::Blink {
-            color: *color,
-            period: *period,
-            between: Some(Color::OFF),
-        },
-        LedState::Sequence(seq) => LedState::Sequence(Arc::new(LedSequence {
-            name: seq.name.clone(),
-            steps: (seq.steps.iter())
-                .map(|s| LedStep {
-                    show: darken(&s.show),
-                    length: s.length,
-                })
-                .collect(),
-        })),
-        other => other.clone(),
-    }
 }
 
 #[cfg(test)]
