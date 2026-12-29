@@ -604,7 +604,8 @@ Opens **home**, as in `docs/gui/home-review-fixes.html`:
   **How** (held, toggle, click on press / release / both) and **inverted**; **Which presses** (every, short, long);
   for a switch: for good / while held / from one press to the next / back to the one under, and to which mode.
   Each change applies at once (a dragged number once you let go), **Ctrl+Z** undoes it, **Done** (or Esc) closes.
-  **The curve editor** (double-click an axis output's card or its pencil, "Curve → vJoy 1 X"): Range (centered or one-sided), Smoothing,
+  **The curve editor** (double-click an axis output's card or its pencil, "Curve → vJoy 1 X"): Range (centered or one-sided; grayed, "calibration"
+  beside it, on a calibrated axis with no curve, deadzone or limit), Smoothing,
   the deadzones, the Curve (straight, soft center or **edit points**: only then the graph's points drag, double-click
   adds one; a straight or soft center graph only shows, and a drag does nothing), Inverted
   and the Output limit, the live "in … % → out … %" on the graph. **Its walk** (four steps) the first time it opens, before

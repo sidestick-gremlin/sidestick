@@ -1758,11 +1758,27 @@ fn a_new_axis_output_starts_where_the_axis_rests() {
             (AxisRange::Centered, false),
             "not calibrated"
         );
-        // X is mapped already, centered: a new output beside it reads as it does.
+        // X is mapped already, as centered: that mapping follows the calibration, the new one beside it too.
         assert_eq!(
             start(Axis::X),
-            (AxisRange::Centered, false),
+            (AxisRange::OneSided, false),
             "mapped before"
         );
     }
+    // A merge counts from X's Range: a new output beside its mapping reads as it does.
+    let mut p = base.clone();
+    let from = [Axis::X, Axis::Y].map(|a| at(&base, 0, Control::Axis(a)).input);
+    p.create_merge(
+        crate::merge_edit::MergeSpec {
+            name: "both".into(),
+            how: crate::profile::MergeHow::Max,
+            from,
+        },
+        None,
+    )
+    .unwrap();
+    let x = at(&p, 0, Control::Axis(Axis::X));
+    p.edit_stack_here(x, StackEdit::Add(NewAction::AxisOutput), &here)
+        .unwrap();
+    assert_eq!(starts(&p, x), (AxisRange::Centered, false), "in a merge");
 }

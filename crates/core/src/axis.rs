@@ -407,6 +407,15 @@ pub struct AxisSetup {
 }
 
 impl AxisSetup {
+    /// Nothing drawn on its Range: no curve, no deadzone, no limit. It then gives the same whatever its Range, which only
+    /// says where it rests and how it's shown.
+    pub fn is_plain(&self) -> bool {
+        self.deadzone == Deadzone::default()
+            && self.curve == Curve::Linear
+            && self.curve_low.is_none()
+            && self.limit == Limit::default()
+    }
+
     /// Input and output both on -1.0 ..= 1.0, the full range of the device and of the vJoy axis. A one-sided
     /// axis at rest gives -1.0, the low stop of the vJoy axis.
     pub fn apply(&self, value: f64) -> f64 {

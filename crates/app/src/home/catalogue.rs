@@ -423,7 +423,7 @@ impl Home {
             if acts_the_same(&now.profile, &l.profile) {
                 continue;
             }
-            sidestick_core::led_layout::mount_groups(&mut now.profile, &self.bindings_read);
+            sidestick_core::axis_rest::mount(&mut now.profile, &self.bindings_read);
             l.profile = now.profile;
             if engine.state() == EngineState::On {
                 engine.hand_over(LiveEdit {

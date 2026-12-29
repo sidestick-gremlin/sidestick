@@ -104,6 +104,11 @@ pub struct Home {
     found: (Sender<Found>, Receiver<Found>),
     /// The files as last read: read again only when this changes, and never while On.
     stamp: Option<profiles::Stamp>,
+    /// Where the axes rest in the profiles as read: another calibration (Apply, a unit's own back, a hand edit) reads them again.
+    rests_mounted: std::collections::BTreeMap<
+        sidestick_core::input::InputRef,
+        sidestick_core::calibration::Rest,
+    >,
     bindings_read: sidestick_core::bindings::Bindings,
     /// Why `bindings.toml` didn't load: bindings edits refused meanwhile, so the empty copy kept never goes over the
     /// file.
@@ -259,6 +264,7 @@ impl Home {
             builds: Default::default(),
             found: std::sync::mpsc::channel(),
             stamp: None,
+            rests_mounted: Default::default(),
             bindings_read: Default::default(),
             bindings_unread: None,
             archives: Default::default(),
@@ -410,8 +416,13 @@ impl Home {
         }
     }
 
-    /// The profiles and the bindings, read again only when a file changed, Off and On alike (On is live editing: a hand
-    /// edit reaches the engine).
+    /// A calibration says otherwise than the profiles as read where an axis rests (Apply): they're read again, all of them.
+    fn rests_moved(&self) -> bool {
+        self.rests_mounted != sidestick_core::axis_rest::calibrated_rests(&self.bindings_read)
+    }
+
+    /// The profiles and the bindings, read again only when a file changed or a calibration was applied, Off and On alike (On
+    /// is live editing: a hand edit reaches the engine).
     fn reload(&mut self) {
         let dir = profiles::profiles_dir();
         let stamp = profiles::stamp(
@@ -426,7 +437,7 @@ impl Home {
             ],
             std::slice::from_ref(&self.bindings),
         );
-        if self.stamp.as_ref() == Some(&stamp) {
+        if self.stamp.as_ref() == Some(&stamp) && !self.rests_moved() {
             return;
         }
         // A file changed on disk since the last read (a hand edit): its next edit keeps a backup again.
@@ -447,11 +458,13 @@ impl Home {
                 self.bindings_unread = Some(e.clone());
             }
         }
+        self.rests_mounted = sidestick_core::axis_rest::calibrated_rests(&self.bindings_read);
         let (mut loaded, problems) = profiles::load_folder_seeded(&dir, &self.seeds());
-        // The devices' LED groups, in each profile that has no copy of its own (DESIGN.md "The LED canvas", 13).
+        // The devices' LED groups, in each profile that has no copy of its own (DESIGN.md "The LED canvas", 13), and where
+        // the axes rest.
         if let Ok(b) = &bindings {
             for l in &mut loaded {
-                sidestick_core::led_layout::mount_groups(&mut l.profile, b);
+                sidestick_core::axis_rest::mount(&mut l.profile, b);
             }
         }
         // The profiles that changed on disk (a hand edit): while On, they go to the engine (`refresh`).
@@ -1747,7 +1760,7 @@ impl Home {
         let seeds = self.seeds();
         for l in self.profiles.iter_mut().filter(|l| uses(&l.profile)) {
             l.profile = profiles::load_seeded(&l.file, &seeds)?.profile;
-            sidestick_core::led_layout::mount_groups(&mut l.profile, &self.bindings_read);
+            sidestick_core::axis_rest::mount(&mut l.profile, &self.bindings_read);
         }
         if engine.state() == EngineState::On
             && let Ok(l) = self.edited()
@@ -3646,7 +3659,7 @@ impl Home {
         }
         for l in &mut self.profiles {
             let before = l.profile.led_groups.clone();
-            sidestick_core::led_layout::mount_groups(&mut l.profile, &self.bindings_read);
+            sidestick_core::axis_rest::mount(&mut l.profile, &self.bindings_read);
             if on && l.profile.led_groups != before {
                 let profile = l.profile.clone();
                 engine.hand_over(LiveEdit {
@@ -3817,7 +3830,7 @@ impl Home {
                 }
             }
         };
-        sidestick_core::led_layout::mount_groups(&mut loaded.profile, &self.bindings_read);
+        sidestick_core::axis_rest::mount(&mut loaded.profile, &self.bindings_read);
         if engine.state() == EngineState::On {
             engine.hand_over(LiveEdit {
                 file: file.to_path_buf(),
@@ -4249,6 +4262,50 @@ impl From<RenameRefused> for sidestick_gui::model::TypedRefusal {
 
 #[cfg(test)]
 mod tests {
+    /// A rest zone added on a calibrated lever, then Apply: the profiles are read again with it, the selected one as the others.
+    #[test]
+    fn an_applied_calibration_reads_the_profiles_again() {
+        use sidestick_core::calibration::{AxisCalibration, AxisKind, AxisSetupState};
+        use sidestick_core::input::Axis;
+        let dir = std::env::temp_dir().join(format!("sidestick-rests-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("bindings.toml");
+        let mut b = sidestick_core::bindings::Bindings::default();
+        let lever = b.add(
+            "Throttle".into(),
+            sidestick_core::bindings::Fingerprint {
+                vid: 0x3344,
+                pid: 1,
+                name: "Throttle".into(),
+                serial: None,
+                interface: None,
+                path: None,
+                axes: vec![Axis::X],
+                buttons: 0,
+                hats: 0,
+            },
+        );
+        crate::bindings::save(&file, &b).unwrap();
+        let mut home = Home::new(&file);
+        home.bindings_read = crate::bindings::load(&file).unwrap();
+        // What a read of the files leaves (`reload`).
+        let read = |home: &mut Home| {
+            home.rests_mounted = sidestick_core::axis_rest::calibrated_rests(&home.bindings_read);
+        };
+        read(&mut home);
+        assert!(!home.rests_moved());
+        for zone in [(-1.0, -1.0), (-0.06, 0.0)] {
+            let c = AxisCalibration::new(AxisKind::Free, (-1.0, 1.0), zone, 0.0).unwrap();
+            let calibration = [(Axis::X, AxisSetupState::Calibrated(c))].into();
+            home.set_calibration(lever, calibration).unwrap();
+            assert!(home.rests_moved(), "{zone:?}");
+            read(&mut home);
+            assert!(!home.rests_moved(), "once, not at every look");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// "Which device is this?" on home, its window's steps on a real `bindings.toml`: opened on a card, picked, taken back and
     /// asked again; a new device's pick taken back only while no profile holds it; one unplugged meanwhile refused.
     #[test]

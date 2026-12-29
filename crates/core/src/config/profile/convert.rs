@@ -855,6 +855,8 @@ pub(super) fn convert(
         games: games.into_inner(),
         device_list,
         shared,
+        // This PC's calibration says it, mounted at load.
+        axis_rests: Default::default(),
         next_id: 0,
     };
     // One number, one thing (Z11 a): a mode and a zone can't share one either (a block copied by hand).

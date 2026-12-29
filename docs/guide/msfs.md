@@ -77,9 +77,9 @@ aircraft. Start with the ones in your menus: they worked best on the aircraft we
 other name. For a button and an axis on the same thing, pick the same name: the axis then takes back when you move it.
 
 **The lever in the cockpit stays still?** On some aircraft (the TBM 930) the throttles change the power but the lever only follows an axis
-bound in the sim. To see it move there, send your throttle to vJoy and bind that axis in MSFS instead. Check that **Range** says
-**one-sided** in that axis's editor: at Off it then goes back to 0 %. Centered, it goes back to the middle, which is half power. A
-calibrated throttle starts one-sided; one you mapped with SideStick 0.9.2 or before is still centered.
+bound in the sim. To see it move there, send your throttle to vJoy and bind that axis in MSFS instead. [Calibrate](devices.md) your
+throttle first: at Off it then goes back to 0 %. Not calibrated, set **Range** to **one-sided** in that axis's editor, else it goes back to the
+middle, which is half power.
 
 ## Waiting for the sim { #waits }
 

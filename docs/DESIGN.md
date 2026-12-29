@@ -1489,25 +1489,33 @@ The design is IDEAS.md "The game state layer"; what was built:
 ## Engine states: Off / On
 
 A 2-state switch, always visible:
-- **Off**: do nothing. vJoy outputs back to rest, buttons released (fail-safe state). Rest is the profile's, by each
-  mapping's Range: a one-sided axis at its low end, a centered one in the middle; a clean Off lets the buttons and keys go at once and
+- **Off**: do nothing. vJoy outputs back to rest, buttons released (fail-safe state). Rest is each axis's
+  own, by its calibration (below): a lever at its low end, a stick in the middle; a clean Off lets the buttons and keys go at once and
   glides the axes there over 150 ms, a crash writes rest at once.
 - **Why rest: Off is a logoff routine.** While Off the devices may be used for something else and a lever left anywhere, so no
   position is kept: everything goes to idle, as for a lost device. **Switch on reads where each lever really is**, touched since or not.
-- **A new mapping's Range comes from the device's calibration**: where the axis rests, by its kind and its rest zone together
-  (`AxisCalibration::rest`), so its idle is 0 %.
-  - Springs to the center: centered. Springs to its low end (a brake): one-sided. To its high end: one-sided and **Inverted**, else it would read
-    100 % at rest and jump to the other end at Off.
-  - Stays where it's left: **its rest zone decides, if it has one**. In the middle (within 10 % of it: a throttle with a reverse): centered.
-    Against the high end: one-sided and Inverted. None, or a notch on the way (an afterburner's): one-sided (a throttle).
-  - Not calibrated, skipped or ignored: centered.
+- **The calibration alone says where an axis rests** (`AxisCalibration::rest`), by its kind and its rest zone together:
+  - Springs to the center: in the middle. Springs to an end: at that end.
+  - Stays where it's left: **its rest zone decides, if it has one**. In the middle (within 10 % of it: a throttle with a reverse): in the middle.
+    Against the high end: there. None, or a notch on the way (an afterburner's): at its low end (a throttle).
   - The calibration's results are trusted as they are: the user corrects the kind and the zone there.
+- **Every mapping follows it, made before or after, in every profile** (`axis_rest.rs`): slipped into the profiles at load and at the
+  calibration's Apply, as the devices' LED groups are, never a copy in the file that counts. A copy taken when the mapping was made went stale:
+  a rest zone added later changed nothing, with nothing to say why (the owner's test).
+  - **Its rest**, a curve or not: 0 % for an axis resting at an end, what the mapping gives in the middle for one resting there.
+    Two mappings on one output: the rest nearest the middle.
+  - **Its Range**, while it has no curve, no deadzone and no limit: what the game gets is then the same at both Ranges. The editor shows it
+    grayed, "calibration" beside it. A mapping with one of these keeps the Range it was drawn on, the user's to change. So does an axis something else
+    counts from: one in a merge or under a saturation.
+  - **Inverted isn't followed**: it changes what the game gets. Only a new mapping of an axis resting at its high end starts Inverted, else it
+    would read 100 % at rest.
+  - A merge rests at its low end when both its levers rest at an end, in the middle when both rest there and it counts from there. How it adds
+    up never changes by itself.
+  - **Not calibrated, skipped or ignored: Range says the rest**, one-sided at the low end, centered in the middle. A new mapping starts centered.
   - **The same everywhere a mapping is made**: the pre-map, "+ Add" (vJoy or a game's axis), `passthrough`. Two levers nothing maps yet, merged: the
     merge rests at its low end if both do.
-  - It's only the start: the editor shows it and the user changes it, a preset brings its own, a part of an axis keeps its rule. An axis
-    the profile maps already keeps the Range it has there, for a new output too. A mapping or a merge already made is never changed, by a
-    later calibration either. [E8](EDGE_CASES.md#engine-states-off--on)
-  - No other rule for levers: on vJoy, Range alone says the rest, at Off, for a lost device, in a crash or when a condition turns false. A game's axis
+  - A preset brings its own Range, a part of an axis rests at its low end. [E8](EDGE_CASES.md#engine-states-off--on)
+  - The same rest at Off, for a lost device (at once), in a crash or when a condition turns false. A game's axis
     rests where its add-on says ([K11](EDGE_CASES.md#output-risks)), whatever its Range.
 - **The words**: "On" and "Off" capitalized when they name the state, as the
   switch shows it; what Off does to vJoy is "back to rest" everywhere, not "back to the middle" (a one-sided axis

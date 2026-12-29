@@ -974,6 +974,7 @@ pub fn body(
         editor.others = stack_others(view, editor.at, editor.index);
         editor.addons = std::sync::Arc::clone(&view.addon_commands);
         editor.driven.clone_from(&view.game_driven);
+        editor.range_followed = view.range_followed;
         let line = dui.line_rects.get(&(editor.at, editor.index)).copied();
         // The stick now, for the curve's live dot (point 4); a merge worked out from its sources.
         let live = condition_form::axis_value(editor.at.input, &dui.live, view);

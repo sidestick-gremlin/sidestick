@@ -247,8 +247,8 @@ impl Evaluator {
                     ),
                 };
                 // As the live output reads it; a game's axis resting at an end (a throttle) too.
-                let one_sided =
-                    self.one_sided_only.get(&key) == Some(&true) || f64::abs(rest) >= 1.0;
+                let one_sided = self.driven_axes.get(&key).is_some_and(|a| a.one_sided)
+                    || f64::abs(rest) >= 1.0;
                 let reading = one_sided.then_some(false);
                 state.widest = Some(percent(reading));
                 now.filter(|_| value.is_some())

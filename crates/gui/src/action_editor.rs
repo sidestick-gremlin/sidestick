@@ -30,6 +30,8 @@ pub struct Editor {
     pub addons: std::sync::Arc<Vec<crate::model::AddonCommands>>,
     /// The game axes the profile drives, by the add-on's keys (each frame): a value's editor says an axis has it too.
     pub driven: Vec<sidestick_core::game::command::GameAxis>,
+    /// The Range its axis's calibration gives a plain mapping (each frame).
+    pub range_followed: Option<sidestick_core::axis::AxisRange>,
     /// A value's numbers while another choice is looked at.
     value: crate::value_form::Kept,
     action: Action,
@@ -92,6 +94,7 @@ impl Editor {
             others: Vec::new(),
             addons: Default::default(),
             driven: Vec::new(),
+            range_followed: None,
             value: Default::default(),
             sent,
             action,
@@ -671,6 +674,7 @@ fn body(
             &mut ed.axis,
             &mut ed.pending,
             live,
+            ed.range_followed,
         );
         return;
     }

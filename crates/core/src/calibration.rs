@@ -31,8 +31,8 @@ pub enum AxisKind {
     Free,
 }
 
-/// Where an axis rests, by its calibration: its kind and its rest zone together ([`AxisCalibration::rest`]). What a new
-/// mapping of it starts with (DESIGN.md "Engine states: Off / On", EDGE_CASES E8).
+/// Where an axis rests, by its calibration: its kind and its rest zone together ([`AxisCalibration::rest`]). What every
+/// mapping of it follows ([`crate::axis_rest`], DESIGN.md "Engine states: Off / On", EDGE_CASES E8).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Rest {
     Middle,

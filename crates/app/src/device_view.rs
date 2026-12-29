@@ -276,6 +276,8 @@ pub fn build(
             .collect(),
         axes: axes(p, bindings),
         reading,
+        range_followed: (device.zip(input))
+            .and_then(|(device, control)| p.range_followed(InputRef { device, control })),
         splits,
         driven: p
             .stacks

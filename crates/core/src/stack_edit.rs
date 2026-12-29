@@ -1350,11 +1350,15 @@ impl Profile {
             .then_some(AxisRange::Centered)
     }
 
-    /// A new axis action's setup (DESIGN.md "Engine states: Off / On"): the Range the profile already gives the axis (a mapping
-    /// made before is never changed, nor read otherwise by a new one beside it), else its calibration's ([`Rest::setup`]),
-    /// else centered.
+    /// A new axis action's setup (DESIGN.md "Engine states: Off / On"): its calibration's ([`Rest::setup`]), unless
+    /// something counts from the Range the profile already gives the axis (a merge, a saturation): that one then, as for an
+    /// axis not calibrated. Else centered.
     fn new_axis_setup(&self, input: InputRef, here: &ThisPc) -> AxisSetup {
         match self.axis_range(input) {
+            // Its plain mappings follow the calibration, this one with them.
+            _ if here.rest(input).is_some() && self.range_is_free(input) => {
+                here.rest(input).map(Rest::setup).unwrap_or_default()
+            }
             Some(range) => AxisSetup {
                 range,
                 ..AxisSetup::default()
