@@ -282,7 +282,7 @@ pub fn under(view: &DeviceView, on: DeviceScreen) -> Option<&LedPaint> {
 
 /// "medium purple, from mode Combat", "blue, the device's own color".
 pub fn under_words(w: &Words, view: &DeviceView, paint: &LedPaint) -> String {
-    let look = crate::led_action_editor::look_words(w, &paint.show);
+    let look = crate::led_steps::look_words(w, &paint.show);
     let mode = match &paint.from {
         PaintFrom::AllProfiles => return w.get("screen.under_device", &[("look", &look)]),
         PaintFrom::Mode(m) => Some(m.name.as_str()),

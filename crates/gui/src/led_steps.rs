@@ -58,6 +58,28 @@ pub fn blink_words(w: &Words, blink: Blink, times: &Times) -> String {
     w.get(key, &[("secs", &secs)])
 }
 
+/// A look in words: "red", "blink red · fast", or "custom" for one written by hand.
+pub fn look_words(w: &Words, show: &LedState) -> String {
+    match look(show) {
+        Some((c, Blink::No)) => crate::led_canvas::color_name(w, c),
+        Some((c, Blink::Slow)) => w.get(
+            "leds_action.blink_slow",
+            &[("color", &crate::led_canvas::color_name(w, c))],
+        ),
+        Some((c, Blink::Fast)) => w.get(
+            "leds_action.blink_fast",
+            &[("color", &crate::led_canvas::color_name(w, c))],
+        ),
+        None => w.get(
+            "leds_action.custom",
+            &[(
+                "color",
+                &crate::led_canvas::color_name(w, first_color(show)),
+            )],
+        ),
+    }
+}
+
 /// A look from the picker: a blink's dark half shows what's under (no color of its own).
 pub fn with_look(color: Color, blink: Blink) -> LedState {
     let period = match blink {

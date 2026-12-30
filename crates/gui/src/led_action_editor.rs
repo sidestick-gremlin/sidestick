@@ -1078,7 +1078,7 @@ fn line_row(
             if let Some(k) = take_off {
                 targets.remove(k);
             }
-            let words = look_words(w, show);
+            let words = logic::look_words(w, show);
             if ui
                 .add(egui::Button::new(RichText::new(words)).frame_when_inactive(false))
                 .hint(w.get("leds_action.look_hint", &[]))
@@ -1115,28 +1115,6 @@ fn toggled(
     (open != Some(this)).then_some(this)
 }
 
-/// A look in words: "red", "blink red · fast", or "custom" for one written by hand.
-pub(crate) fn look_words(w: &Words, show: &LedState) -> String {
-    match logic::look(show) {
-        Some((c, Blink::No)) => crate::led_canvas::color_name(w, c),
-        Some((c, Blink::Slow)) => w.get(
-            "leds_action.blink_slow",
-            &[("color", &crate::led_canvas::color_name(w, c))],
-        ),
-        Some((c, Blink::Fast)) => w.get(
-            "leds_action.blink_fast",
-            &[("color", &crate::led_canvas::color_name(w, c))],
-        ),
-        None => w.get(
-            "leds_action.custom",
-            &[(
-                "color",
-                &crate::led_canvas::color_name(w, logic::first_color(show)),
-            )],
-        ),
-    }
-}
-
 /// A condition's light in a few words, for its button in the conditions editor (DESIGN.md "A condition's light"): its
 /// first look ("green", "red, blinking fast") and its dot, "+2" for more lines that show something.
 pub fn light_summary(w: &Words, lines: &[LedLine]) -> (Option<Color32>, String) {
@@ -1148,7 +1126,7 @@ pub fn light_summary(w: &Words, lines: &[LedLine]) -> (Option<Color32>, String) 
         return (None, String::new());
     };
     let more = shows.count();
-    let mut words = look_words(w, first);
+    let mut words = logic::look_words(w, first);
     if more > 0 {
         words += &format!(" +{more}");
     }

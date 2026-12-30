@@ -472,7 +472,7 @@ fn also_lit(
         return;
     }
     let said = |l: &crate::model::KeyLit| {
-        let look = crate::led_action_editor::look_words(w, &l.show);
+        let look = crate::led_steps::look_words(w, &l.show);
         let from = form::from(w, v.view, &l.from, l.at.input);
         w.get("screen.from", &[("what", &look), ("from", &from)])
     };
