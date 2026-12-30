@@ -1441,22 +1441,61 @@ pub fn use_line(
 /// action 1: …"); the device view says where, as its location bar does: "RIGHT VPC Stick WarBRD › Button 4 › vJoy 1
 /// button 1: …". Any other message is left as it is.
 pub fn locate(problem: &str, p: &Profile, bindings: &Bindings) -> String {
-    let Some(rest) = problem.strip_prefix("stack ") else {
+    let Some((stack, action, message)) = numbered(problem) else {
         return problem.to_string();
     };
-    let Some((place, message)) = rest.split_once(": ") else {
-        return problem.to_string();
+    match place(stack, action, p, bindings) {
+        Some(place) => sidestick_gui::i18n::current().labeled(&place, message),
+        None => problem.to_string(),
+    }
+}
+
+/// A broken profile's problem (EDGE_CASES P24): where it is, by its input when that much reads (`outline`), and by its number, to
+/// find it in the file; then what's wrong. A typing mistake: its line.
+pub fn broken_problem(
+    problem: &str,
+    outline: Option<&Profile>,
+    bindings: &Bindings,
+) -> sidestick_gui::model::BrokenAt {
+    use sidestick_gui::model::BrokenAt;
+    if let Some((line, why)) = sidestick_core::config::toml_mistake(problem) {
+        return BrokenAt {
+            input: None,
+            line: line.parse().ok(),
+            place: None,
+            says: why.to_string(),
+        };
+    }
+    match numbered(problem) {
+        Some((stack, _, message)) => BrokenAt {
+            // Its action isn't named: the outline has none, and what's wrong says what it is.
+            input: outline.and_then(|p| place(stack, None, p, bindings)),
+            line: None,
+            place: problem.split_once(": ").map(|(at, _)| at.to_string()),
+            says: message.to_string(),
+        },
+        None => BrokenAt {
+            input: None,
+            line: None,
+            place: None,
+            says: problem.to_string(),
+        },
+    }
+}
+
+/// "stack 17, action 1: …": its numbers, from 1, and what's after them.
+fn numbered(problem: &str) -> Option<(usize, Option<usize>, &str)> {
+    let (at, message) = problem.strip_prefix("stack ")?.split_once(": ")?;
+    let (stack, action) = match at.split_once(", action ") {
+        Some((s, a)) => (s, a.parse().ok()),
+        None => (at, None),
     };
-    let (stack, action) = match place.split_once(", action ") {
-        Some((s, a)) => (s.parse::<usize>().ok(), a.parse::<usize>().ok()),
-        None => (place.parse::<usize>().ok(), None),
-    };
-    let Some(s) = stack
-        .and_then(|s| s.checked_sub(1))
-        .and_then(|s| p.stacks.get(s))
-    else {
-        return problem.to_string();
-    };
+    Some((stack.parse().ok()?, action, message))
+}
+
+/// Where a stack is, and its action when asked, as the location bar says it. None: the profile has no such stack.
+fn place(stack: usize, action: Option<usize>, p: &Profile, bindings: &Bindings) -> Option<String> {
+    let s = p.stacks.get(stack.checked_sub(1)?)?;
     let w = sidestick_gui::i18n::current();
     let lens = Lens::new(p, bindings, ModeId::DEFAULT);
     let mut parts = Vec::new();
@@ -1492,7 +1531,7 @@ pub fn locate(problem: &str, p: &Profile, bindings: &Bindings) -> String {
             _ => {}
         }
     }
-    w.labeled(&parts.join(" › "), message)
+    Some(parts.join(" › "))
 }
 
 /// How an action drives its output; a split's part shown the way its axis reads (Z2).
@@ -2721,6 +2760,20 @@ to = {{ vjoy = 1, axis = "rz" }}
         // Anything else stays as it is.
         assert_eq!(locate("disk full", &p, &bindings()), "disk full");
         assert_eq!(locate("stack 99: x", &p, &bindings()), "stack 99: x");
+        // A broken file's: the input, and its place in the file kept to find it there.
+        let at = broken_problem("stack 1, action 1: boom", Some(&p), &bindings());
+        assert_eq!(at.place.as_deref(), Some("stack 1, action 1"));
+        assert_eq!(at.says, "boom");
+        let input = at.input.expect("its input");
+        assert!(said.starts_with(&input), "{said} / {input}");
+        // Nothing reads: the numbers alone.
+        let at = broken_problem("stack 1, action 1: boom", None, &bindings());
+        assert!(at.input.is_none() && at.place.is_some());
+        let typo = sidestick_core::config::parse_profile("format = 2\n[profile]\nname = = 1\n")
+            .unwrap_err();
+        let at = broken_problem(&typo.to_string(), None, &bindings());
+        assert_eq!(at.line, Some(3), "{at:?}");
+        assert!(!at.says.contains('\n'), "{at:?}");
     }
 
     #[test]

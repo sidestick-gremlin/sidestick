@@ -117,7 +117,9 @@ pub struct HomeView {
     /// The profile's own findings (a preset missing, a broken condition, gone inputs, A7), Off and On alike: the
     /// profile's list follows edits made while On.
     pub profile_check: Vec<Reason>,
-    /// Why home couldn't be read in full (a broken bindings file, DirectInput refusing), in the CLI's English.
+    /// The profiles that don't load (EDGE_CASES P24), in the profile list after the others.
+    pub broken: Vec<BrokenProfile>,
+    /// Why home couldn't be read in full (a broken preset file, DirectInput refusing), in the CLI's English.
     pub problem: Option<String>,
     /// The selected profile's edits can be undone / redone (this session's, in memory).
     pub can_undo: bool,
@@ -754,7 +756,35 @@ pub struct ProfileLine {
     pub link: LinkState,
 }
 
+/// A profile that doesn't load (EDGE_CASES P24): in the list, its window says why.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BrokenProfile {
+    /// Its own name, or its file's when that doesn't read.
+    pub name: String,
+    pub file: String,
+    pub problems: Vec<BrokenAt>,
+    /// The profile used last: home says it, another one shows in its place.
+    pub last: bool,
+}
+
+/// One problem of a [`BrokenProfile`]: where, and what's wrong (in the CLI's English).
+#[derive(Debug, Clone, PartialEq)]
+pub struct BrokenAt {
+    /// Its input as the location bar says it: "RIGHT VPC Stick WarBRD › Button 3".
+    pub input: Option<String>,
+    /// Its place in the file: "stack 1, action 1".
+    pub place: Option<String>,
+    /// A typing mistake's line in the file.
+    pub line: Option<u32>,
+    pub says: String,
+}
+
 impl HomeView {
+    /// The profile used last when it doesn't load.
+    pub fn broken_last(&self) -> Option<&BrokenProfile> {
+        self.broken.iter().find(|b| b.last)
+    }
+
     /// The setup's problems as the doctor's last light check found them (DESIGN.md "The doctor", point 5): what's to
     /// fix, worst first, with their levels. Off and On alike: the engine runs the light check while On.
     pub fn setup_problems(&self) -> Vec<Level> {

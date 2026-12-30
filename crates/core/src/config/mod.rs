@@ -30,9 +30,9 @@ mod typed;
 
 pub use bindings::{parse_bindings, write_bindings};
 pub use profile::{
-    parse_led_preset, parse_macro_preset, parse_preset, parse_profile, parse_profile_seeded,
-    parse_saturation_preset, parse_signal, write_led_preset, write_macro_preset, write_preset,
-    write_profile, write_saturation_preset, write_signal,
+    Outline, parse_led_preset, parse_macro_preset, parse_preset, parse_profile,
+    parse_profile_seeded, parse_saturation_preset, parse_signal, profile_outline, write_led_preset,
+    write_macro_preset, write_preset, write_profile, write_saturation_preset, write_signal,
 };
 pub use settings::{
     CheckupSetting, DoctorSettings, Drawing, GuiSettings, Settings, WindowPlace, led_model,

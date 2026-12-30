@@ -1357,6 +1357,7 @@ impl eframe::App for Window {
                     }
                     Screen::Device => {
                         let view = self.device_view();
+                        home::broken_last(ui, &self.words, &home, &mut self.homeui);
                         // An edit refused or not saved says why here too, not only on home.
                         if let Some(problem) = &home.problem {
                             ui.label(RichText::new(problem).color(theme::level(Level::Orange)));
