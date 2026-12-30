@@ -3634,7 +3634,7 @@ colors, a mode's colors, the LED actions, blinks, sequences and app signals reac
 2. **A key is drawn in layers**: its light (the whole square, an LED as any other), the ornaments and the gauge or the icon, the words. **The light always wins.** The words, and an SVG icon with them,
    are in the design's light or dark ink, whichever reads best on the light; a PNG keeps its colors, the light around it.
    **The ring and the ornaments have the design's own color**, the same on any light; on one too close to it, a thin edge in the words' ink keeps them readable.
-   **To try: a Screen's light on parts of its key.** In the Screen's LED editor "This key" becomes three targets, **Background** (today's, the default), **Data** (the number, the icon, the needle or the bar: never the
+   **A Screen's light on parts of its key** (agreed on a sketch, not seen on the device). In the Screen's LED editor "This key" becomes three targets, **Background** (today's, the default), **Data** (the number, the icon, the needle or the bar: never the
    words) and **Ring** (a frame on a look without one), one color on several if wanted, dropped on the key's picture or picked by a click. Each is an LED as any other (blink, waits, the game first);
    one with no light shows the design's. A mode's colors, the device's own and the app signals reach the background only. Known weakness: a colored number reads worse than a black or white one (red on blue), an edge or not.
 3. **A design is a set of files**: a font, two inks, a fixed color, line styles, frames, the drawings of each look, icons. No code in it. It never changes what a key says nor where: the name, the value and the zones
