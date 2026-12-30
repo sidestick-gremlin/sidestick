@@ -15,6 +15,7 @@ use sidestick_core::profile::{
     zone_input, zone_of,
 };
 use sidestick_core::saturation::Saturation;
+use sidestick_core::screen::DeviceScreen;
 use sidestick_core::stack_edit::StackAt;
 use sidestick_core::stepped::{SteppedSpec, stepped_input, stepped_of};
 use sidestick_core::travel::shown_range;
@@ -897,7 +898,7 @@ impl<'a> Lens<'a> {
     /// out: they show nothing.
     fn screens(&self, members: &BTreeSet<DeviceId>) -> sidestick_gui::model::Screens {
         use sidestick_gui::model::{ScreenDevice, ScreenLine, Screens};
-        let devices = (self.bindings.devices.iter())
+        let devices: Vec<_> = (self.bindings.devices.iter())
             .filter(|b| members.contains(&b.id))
             .map(|b| ScreenDevice {
                 id: b.id,
@@ -908,19 +909,17 @@ impl<'a> Lens<'a> {
             .filter(|d| !d.screens.is_empty())
             .collect();
         let overridden = (self.order.first()).map(|m| self.p.overridden(*m));
+        let in_charge = |s: usize| {
+            let stack = &self.p.stacks[s];
+            self.stacks(stack.input).0 == Some(stack.mode)
+                && overridden.as_ref().is_none_or(|o| !o.contains(&s))
+        };
         let mut lines = Vec::new();
         for (s, index, screen) in self.p.screens() {
             let stack = &self.p.stacks[s];
-            let here = stack.actions[index].enabled
-                && self.stacks(stack.input).0 == Some(stack.mode)
-                && overridden.as_ref().is_none_or(|o| !o.contains(&s));
+            let here = stack.actions[index].enabled && in_charge(s);
             let (Some(at), true) = (self.p.stack_at(s), here) else {
                 continue;
-            };
-            // A zone's shows on its axis.
-            let axis = match zone_of(stack.input) {
-                Some(_) => self.p.zone_on(stack.input).unwrap_or(stack.input),
-                None => stack.input,
             };
             lines.push(ScreenLine {
                 screen: screen.clone(),
@@ -929,11 +928,86 @@ impl<'a> Lens<'a> {
                 at,
                 index,
                 of: screen_value(stack),
-                place: self.p.sources(axis).first().copied().unwrap_or(axis),
+                place: self.shown_on(stack.input),
                 mode: self.p.mode_id(stack.mode),
             });
         }
-        Screens { devices, lines }
+        let keys: Vec<_> = (devices.iter())
+            .flat_map(|d| {
+                (d.screens.iter()).map(|&screen| DeviceScreen {
+                    device: d.id,
+                    screen,
+                })
+            })
+            .filter_map(|on| Some((on, on.light()?)))
+            .collect();
+        let mut lit = Vec::new();
+        for s in (0..self.p.stacks.len()).filter(|&s| !keys.is_empty() && in_charge(s)) {
+            self.lit_by(s, &keys, &mut lit);
+        }
+        Screens {
+            devices,
+            lines,
+            lit,
+        }
+    }
+
+    /// The device input a stack shows on: a zone's on its axis, a merge's on its first source.
+    fn shown_on(&self, input: InputRef) -> InputRef {
+        let axis = match zone_of(input) {
+            Some(_) => self.p.zone_on(input).unwrap_or(input),
+            None => input,
+        };
+        self.p.sources(axis).first().copied().unwrap_or(axis)
+    }
+
+    /// What the stack `s` lights among `keys`: its LED actions, its Screens' lights and its conditions' lights.
+    fn lit_by(
+        &self,
+        s: usize,
+        keys: &[(DeviceScreen, sidestick_core::led::DeviceLed)],
+        out: &mut Vec<sidestick_gui::model::KeyLit>,
+    ) {
+        use sidestick_core::profile::LedLine;
+        let stack = &self.p.stacks[s];
+        let Some(at) = self.p.stack_at(s) else {
+            return;
+        };
+        let actions = || (stack.actions.iter().enumerate()).filter(|(_, a)| a.enabled);
+        let lists = actions()
+            .flat_map(|(i, a)| {
+                let (lines, off) = a.kind.led_lists();
+                let own = match &a.kind {
+                    ActionKind::Screen(x) => x.key_light(),
+                    _ => None,
+                };
+                [
+                    (Some(i), own, [lines, off]),
+                    (Some(i), None, [a.when.light.as_slice(), &[]]),
+                ]
+            })
+            .chain([(None, None, [stack.when.light.as_slice(), &[]])]);
+        for (index, own, lists) in lists.filter(|(_, _, l)| l.iter().any(|l| !l.is_empty())) {
+            for &(on, led) in keys {
+                // Its last look there, the waits aside: what it lights the key with, not when.
+                let named = |l: &&LedLine| {
+                    (l.targets().iter()).any(|t| self.p.target_covers(&t.on_key(own), led))
+                };
+                let show = (lists.iter()).find_map(|l| l.iter().rev().find(named));
+                let Some(LedLine::Show { show, .. }) = show else {
+                    continue;
+                };
+                out.push(sidestick_gui::model::KeyLit {
+                    on,
+                    show: show.clone(),
+                    from: self.driver(stack.input),
+                    at,
+                    index,
+                    place: self.shown_on(stack.input),
+                    mode: self.p.mode_id(stack.mode),
+                });
+            }
+        }
     }
 
     /// The saturations an input moves, itself or the axis it moves by steps, (stack, action).
@@ -1830,6 +1904,72 @@ to = {{ vjoy = 1, axis = "x" }}
         bs.devices[1].not_used = true;
         let view = build(Some(&p), &bs, look(1, STICK, Control::Button(1)), &[]);
         assert!(!view.leds.iter().any(|c| c.device == t));
+    }
+
+    /// What lights a key, in the mode looked through: LED actions and conditions' lights, the last look of each there; one turned off
+    /// or in another mode is left out.
+    #[test]
+    fn what_lights_a_screens_key() {
+        const DECK: &str = "0b1c2d3e-0000-4000-8000-0000000000dd";
+        let key = format!("{{ device = \"{DECK}\", led = \"key:12\" }}");
+        let p = parse_profile(&format!(
+            r#"
+format = 2
+
+[profile]
+name = "Lit"
+
+[[mode]]
+id = "m1"
+name = "Trim"
+
+[[stack]]
+from = {{ device = "{DECK}", button = 12 }}
+[[stack.action]]
+screen = {{ on = {{ device = "{DECK}", button = 12 }}, text = "Gear", leds = [{{ targets = [{{ this_key = true }}], color = "green" }}] }}
+
+[[stack]]
+from = {{ device = "{STICK}", button = 1 }}
+[[stack.action]]
+leds = [{{ targets = [{key}], color = "red" }}, {{ wait_ms = 1000 }}, {{ targets = [{key}], color = "yellow" }}]
+
+[[stack]]
+from = {{ device = "{STICK}", button = 2 }}
+mode = "m1"
+[[stack.action]]
+leds = [{{ targets = [{key}], color = "blue" }}]
+
+[[stack]]
+from = {{ device = "{STICK}", button = 3 }}
+[[stack.action]]
+enabled = false
+leds = [{{ targets = [{key}], color = "white" }}]
+"#
+        ))
+        .unwrap();
+        let mut bs = bindings();
+        let mut deck = bs.devices[0].clone();
+        deck.id = DeviceId(DECK.parse().unwrap());
+        deck.fingerprint.vid = sidestick_core::brand::LOUPEDECK_VID;
+        deck.fingerprint.pid = sidestick_core::brand::LOUPEDECK_LIVE_PID;
+        bs.devices.push(deck);
+        let lit = |mode| {
+            let view = build(Some(&p), &bs, look(mode, DECK, Control::Button(12)), &[]);
+            (view.screens.lit.iter())
+                .map(|l| (l.at.input.control, l.show.clone()))
+                .collect::<Vec<_>>()
+        };
+        let show = |n, c: &str| {
+            let color = c.parse().unwrap();
+            (
+                Control::Button(n),
+                sidestick_core::led::LedState::Solid(color),
+            )
+        };
+        // Its own Screen is in the list: its window leaves it out.
+        let default = [show(12, "green"), show(1, "yellow")];
+        assert_eq!(lit(0), default);
+        assert_eq!(lit(1), [&default[..], &[show(2, "blue")]].concat());
     }
 
     /// The Screen actions seen from their screens, in the mode looked through, and a key's own lines (DESIGN.md "The Screen action").

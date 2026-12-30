@@ -1116,7 +1116,7 @@ fn toggled(
 }
 
 /// A look in words: "red", "blink red · fast", or "custom" for one written by hand.
-fn look_words(w: &Words, show: &LedState) -> String {
+pub(crate) fn look_words(w: &Words, show: &LedState) -> String {
     match logic::look(show) {
         Some((c, Blink::No)) => crate::led_canvas::color_name(w, c),
         Some((c, Blink::Slow)) => w.get(

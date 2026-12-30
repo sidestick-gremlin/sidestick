@@ -116,6 +116,20 @@ pub fn swatch(list: &[LedLine]) -> Option<&LedState> {
     })
 }
 
+/// What one LED ends on with a list played to its end: its last look after the last wait, its own line before its group's (the engine's
+/// plan, `eval::led_plan`). None: what's under. `on`: whether a target is that LED or has it.
+pub fn ends_on(list: &[LedLine], on: impl Fn(&LedTarget) -> bool) -> Option<&LedState> {
+    let own = (list.iter().flat_map(LedLine::targets)).any(|t| !t.is_group() && on(t));
+    let last_wait = list.iter().rposition(|l| matches!(l, LedLine::Wait(..)));
+    let after = &list[last_wait.map_or(0, |i| i + 1)..];
+    after.iter().rev().find_map(|l| match l {
+        LedLine::Show { targets, show } => (targets.iter())
+            .any(|t| on(t) && !(own && t.is_group()))
+            .then_some(show),
+        LedLine::Wait(..) => None,
+    })
+}
+
 /// A target picked on the small canvas (its chip): in or out of the line; the last one stays (a line names one at
 /// least). Returns whether it changed.
 pub fn flip_target(targets: &mut Vec<LedTarget>, t: LedTarget) -> bool {
@@ -455,6 +469,35 @@ mod tests {
             fixed: false,
             member: true,
         }
+    }
+
+    /// After the last wait, own before group; a look its wait ended leaves what's under.
+    #[test]
+    fn what_an_led_ends_on() {
+        let group = LedTarget::Group {
+            device: dev(),
+            id: ItemId(1),
+        };
+        let line = |t: LedTarget, c: Color| LedLine::Show {
+            targets: vec![t],
+            show: LedState::Solid(c),
+        };
+        let (red, green) = (Color::rgb(255, 0, 0), Color::rgb(0, 255, 0));
+        let own = LedTarget::Led(led(3));
+        let on = |t: &LedTarget| leds_of(&[canvas()], t).contains(&led(3));
+        let end = |l: &[LedLine]| ends_on(l, on).cloned();
+        let wait = || LedLine::Wait(None, None);
+        assert_eq!(
+            end(&[line(own, red), wait(), line(own, green)]),
+            Some(LedState::Solid(green))
+        );
+        assert_eq!(end(&[line(own, red), wait()]), None);
+        assert_eq!(
+            end(&[line(own, red), line(group, green)]),
+            Some(LedState::Solid(red))
+        );
+        assert_eq!(end(&[line(group, green)]), Some(LedState::Solid(green)));
+        assert_eq!(end(&[line(LedTarget::Led(led(1)), red)]), None);
     }
 
     /// A mode's layer keeps a device that left the profile while the layer colors one of its LEDs or groups: a color from a

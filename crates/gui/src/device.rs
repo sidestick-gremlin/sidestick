@@ -957,6 +957,7 @@ pub fn body(
                     .clone()
                     .unwrap_or_else(|| crate::game_lines::name(w, g))
             }));
+            editor.key_taken(view);
             dui.editor = Some(editor);
             dui.open_new = None;
         } else if o.since.elapsed() > Duration::from_secs(2) {
@@ -1027,7 +1028,17 @@ pub fn body(
                 dui.styles.insert(kind.to_string(), style);
                 out.push(Command::SaveNewStyle(kind.to_string(), style));
             }
+            let go = editor.take_go();
             dui.editor = None;
+            if let Some((mode, place)) = go {
+                let look = Look {
+                    mode: Some(mode),
+                    live: false,
+                    device: Some(place.device),
+                    input: Some(place.control),
+                };
+                dui.go(look, out);
+            }
         } else if editor.conditions_asked {
             editor.conditions_asked = false;
             let title = action_title(w, view, editor.at, editor.index);
@@ -5139,7 +5150,11 @@ fn screen_offer(view: &DeviceView, at: StackAt, block: Option<&StackBlock>) -> S
     } else if block.is_some_and(has) {
         ScreenOffer::HasOne
     } else {
-        ScreenOffer::Offer(crate::screen_form::screen_at(&view.screens, at.input))
+        // Its own key, unless another input's Screen has it in this mode: the user picks another.
+        let own = crate::screen_form::screen_at(&view.screens, at.input);
+        ScreenOffer::Offer(own.filter(|on| {
+            !(view.screens.lines.iter()).any(|l| l.screen.on == Some(*on) && l.at.mode == at.mode)
+        }))
     }
 }
 

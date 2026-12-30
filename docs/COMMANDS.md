@@ -1497,11 +1497,13 @@ Loupedeck's screen and round buttons and the DualSense's lightbar (On) fall toge
 back full; so does it after a crash, On or Off (below full, a second `sidestick notifier` process stands by for that); opened again, the level is where it was (`settings.toml`, `[lights] brightness`, written a second after the last move).
 
 **The Screen action** (DESIGN.md "The Screen action"), with a Loupedeck Live in the profile: **+ Add** › **Screen** on any input. Expect: its window opens; Ctrl + press on a
-touch key fills "Show on", a round button is refused in orange, a click on the field opens the 12 keys between the strips' six parts, with a dot on those that show something; the picture on the left is what the key
-shows, its value live. On: the key shows it on its light, nothing changes under a finger, a running number redrawn 20 times a second at most; its cable pulled and back, the same again; Off,
+touch key fills "Show on", a round button is refused in orange, a click on the field opens the 12 keys between the strips' six parts, with a dot on those that show something, grayed when another input's Screen has it
+in this mode: picked or pressed, refused, an orange line says by what, "Go to that input" goes there. The picture beside a text is the key with it, its value live, on its light, else on the mode's color or the
+device's own; "Press again" ("While it's on" on a zone or a game's state) adds a second text and its picture; "What else lights this key" names the LED actions and the mode's color, each LED action a link.
+On: the key shows it on its light, nothing changes under a finger, a running number redrawn 20 times a second at most; its cable pulled and back, the same again; Off,
 every key its number, white on black.
 **The keys' lights**: the 12 keys are on the Loupedeck's LED canvas, over its round buttons, a device set up before too. A mode's color, an LED action, a blink or a sequence on one: the whole square
-lights, its words black or white, whichever reads best. A Screen's own light (in the file only for now: `leds`, `again`, DESIGN.md "The Screen action") plays with its text: each press turns both. "This key also shows" on the key's own page. "Buzz on each key" in its cog: a short hum per press while On, ticked or not at once.
+lights, its words black or white, whichever reads best. A Screen's own light (in the file only for now: `leds`, DESIGN.md "The Screen action") plays with its text: each press turns both. "This key also shows" on the key's own page. "Buzz on each key" in its cog: a short hum per press while On, ticked or not at once.
 On a strip (Ctrl + touch one of its thirds): On, the part shows its value once, then as it changes and 1.5 s more ("Stays after a change"), the strip's bar in the others and after; a finger on the strip brings the
 whole bar back at once; no white line left behind; Off, the bars alone.
 

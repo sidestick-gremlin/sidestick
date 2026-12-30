@@ -1,9 +1,11 @@
-//! The Screen action's window (DESIGN.md "The Screen action"; sketch `docs/gui/screen-action.html`): the screen as it shows, where
-//! it shows, a text or its value, a strip's color. Its body, in the action editor's frame; its rules are in [`crate::screen_form`].
+//! The Screen action's window (DESIGN.md "The Screen action"; sketch `docs/gui/screen-light.html`): where it shows,
+//! a text or its value and a second text, each beside a picture of the key, what else lights it, a strip's color. Its body, in the action editor's frame; its rules are in [`crate::screen_form`].
+
+use std::time::Duration;
 
 use eframe::egui::{self, Align2, CornerRadius, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use sidestick_core::input::Control;
-use sidestick_core::led::Color;
+use sidestick_core::led::{Color, LedState};
 use sidestick_core::level::Level;
 use sidestick_core::profile::{Action, ActionKind};
 use sidestick_core::screen::layout::{HEIGHT, layout};
@@ -16,15 +18,15 @@ use sidestick_core::times::TimeOf;
 use crate::i18n::Words;
 use crate::input_field::{self, Asked};
 use crate::model::{DeviceView, LiveInputs, SCREENS_PER_ROW, ScreenValue};
-use crate::screen_form::{self as form, ScreenState};
+use crate::screen_form::{self as form, Refused, ScreenState};
 use crate::theme::{self, DARK, Hint, OUTLINE, RADIUS};
 
 pub const WIDTH: f32 = 620.0;
-/// The preview: the screen at twice its size.
-const PREVIEW: f32 = 2.0 * HEIGHT;
-/// The right side: everything lines up.
-const FIELD: f32 = 400.0;
-const GAP: f32 = 14.0;
+/// The picture beside each text: big enough to judge the words on their color.
+const PICTURE: f32 = 130.0;
+const GAP: f32 = 16.0;
+/// What's beside a picture.
+const FIELD: f32 = WIDTH - PICTURE - GAP;
 
 /// What the window reads from the device view.
 pub struct ScreenView<'a> {
@@ -51,62 +53,89 @@ pub fn whole(
 ) {
     let title = w.get("screen.title", &[("input", &v.input)]);
     ui.label(RichText::new(title).strong());
-    ui.add_space(10.0);
-    let Some(now) = Screen::of(action).cloned() else {
+    ui.add_space(12.0);
+    if Screen::of(action).is_none() {
+        return;
+    }
+    show_on(ui, w, v, this, action, state);
+    ui.add_space(GAP);
+    let ActionKind::Screen(s) = &mut action.kind else {
         return;
     };
-    ui.horizontal_top(|ui| {
-        ui.vertical(|ui| {
-            ui.set_width(PREVIEW);
-            picture(ui, v, outputs, this, &now);
-            ui.add_space(4.0);
-            faint(
-                ui,
-                w,
-                on_strip(&now, "screen.preview_strip", "screen.preview"),
-            );
-        });
-        ui.add_space(GAP);
-        ui.vertical(|ui| {
-            ui.set_width(FIELD);
-            show_on(ui, w, v, this, action, state);
-            ui.add_space(GAP);
-            if let ActionKind::Screen(s) = &mut action.kind {
-                shows(ui, w, v, s);
-                strips(ui, w, s);
-            }
-        });
+    kinds(ui, w, v, s);
+    with_picture(ui, v, outputs, this, s, Some(false), |ui, s| {
+        shows(ui, w, v, s);
     });
-}
-
-/// The words for a strip's part, or a key's.
-fn on_strip<'a>(s: &Screen, strip: &'a str, key: &'a str) -> &'a str {
-    if form::on_strip(s) { strip } else { key }
+    if form::has_again(v.control) {
+        ui.add_space(GAP);
+        let second = s.again.is_some().then_some(true);
+        with_picture(ui, v, outputs, this, s, second, |ui, s| {
+            again(ui, w, v, this, s, state);
+        });
+    }
+    strips(ui, w, s);
+    also_lit(ui, w, v, this, s, state);
 }
 
 fn faint(ui: &mut egui::Ui, w: &Words, key: &str) {
     ui.label(RichText::new(w.get(key, &[])).color(DARK.faint));
 }
 
-/// The screen as it shows: its words where the device draws them, its value now.
-fn picture(
+/// A text's row: the key as it shows with it (`text`: the second or the first; None: its place, empty), then its fields.
+fn with_picture(
     ui: &mut egui::Ui,
     v: &ScreenView,
     outputs: &[Action],
     this: (StackAt, usize),
+    s: &mut Screen,
+    text: Option<bool>,
+    fields: impl FnOnce(&mut egui::Ui, &mut Screen),
+) {
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        let height = if text.is_some() { PICTURE } else { 0.0 };
+        let (place, _) = ui.allocate_exact_size(Vec2::new(PICTURE, height), Sense::hover());
+        if let Some(second) = text {
+            picture(ui, place, v, outputs, this, s, second);
+        }
+        ui.add_space(GAP);
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            ui.set_width(FIELD);
+            fields(ui, s);
+        });
+    });
+}
+
+/// The screen as it shows in `place`: its words where the device draws them, its value now, on its light or on what's under it.
+fn picture(
+    ui: &mut egui::Ui,
+    place: Rect,
+    v: &ScreenView,
+    outputs: &[Action],
+    this: (StackAt, usize),
     s: &Screen,
+    second: bool,
 ) {
     let raw = matches!(s.shows, Shows::Value { raw: true, .. });
     let (number, unit, limits) = form::value_now(v.view, v.live, this.0, v.axis, raw, outputs);
-    let show = form::preview(s, number, &unit, limits);
+    let show = form::preview(s, second, number, &unit, limits);
     // A strip's part: as high, two thirds as wide.
-    let width = if form::on_strip(s) {
-        PREVIEW * 2.0 / 3.0
-    } else {
-        PREVIEW
+    let rect = match form::on_strip(s) {
+        true => Rect::from_center_size(place.center(), Vec2::new(PICTURE * 2.0 / 3.0, PICTURE)),
+        false => place,
     };
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, PREVIEW), Sense::hover());
-    paint(ui, rect, &show, form::light(s));
+    // A blink blinks, its other half what's under.
+    let now = Duration::from_secs_f64(ui.input(|i| i.time).max(0.0));
+    let under = (s.on.and_then(|on| form::under(v.view, on))).map(|p| &p.show);
+    let light = form::light(v.view, s, second);
+    let seen = |show: &LedState, under| show.color_at(now, under);
+    let below = under.map(|u| seen(u, Color::OFF));
+    let color = (light.as_ref().map(|l| seen(l, below.unwrap_or(Color::OFF)))).or(below);
+    for next in ([light.as_ref(), under].into_iter().flatten()).filter_map(|l| l.next_change(now)) {
+        ui.request_repaint_after(next.saturating_sub(now));
+    }
+    paint(ui, rect, &show, color);
 }
 
 /// A screen's picture in `rect`, as big as it is, on its key's `light`.
@@ -139,7 +168,7 @@ fn paint(ui: &egui::Ui, rect: Rect, show: &ScreenShow, light: Option<Color>) {
     );
 }
 
-/// "Show on": the field, its device's grid, and under it how to fill it or what else shows there.
+/// "Show on": the field, its device's grid, and under it how to fill it, who has the key picked or what else shows there.
 fn show_on(
     ui: &mut egui::Ui,
     w: &Words,
@@ -153,15 +182,16 @@ fn show_on(
     let Some(on) = Screen::of(action).map(|s| s.on) else {
         return;
     };
-    let device = |on: DeviceScreen| {
+    let place = |on: DeviceScreen| {
         let device = v.view.devices.iter().find(|d| d.id == on.device);
-        device.map_or_else(|| w.get("screen.device_away", &[]), |d| d.label.clone())
+        let device = device.map_or_else(|| w.get("screen.device_away", &[]), |d| d.label.clone());
+        form::place(w, &device, on.screen)
     };
-    let input = on.map(|on| form::place(w, &device(on), on.screen));
+    let input = on.map(place);
     let empty = w.get("screen.no_screen", &[]);
     let recording = state.recording;
     let (asked, field) =
-        input_field::show_list(ui, w, FIELD, input.as_deref(), &empty, recording, true);
+        input_field::show_list(ui, w, WIDTH, input.as_deref(), &empty, recording, true);
     let mut picked = None;
     egui::Popup::menu(&field)
         .width(field.rect.width())
@@ -174,32 +204,51 @@ fn show_on(
             if let ActionKind::Screen(s) = &mut action.kind {
                 s.on = None;
             }
-            state.refused = false;
+            state.refused = None;
         }
         None => {}
     }
-    if let (Some(to), ActionKind::Screen(s)) = (picked, &mut action.kind) {
-        s.on = Some(to);
-        (state.recording, state.refused) = (false, false);
+    if let Some(to) = picked {
+        state.pick(screens, this, to, action);
     }
     ui.add_space(4.0);
     let of = |l: &crate::model::ScreenLine| {
         let what = form::what(w, &l.screen, l.of);
-        let from = form::from(w, v.view, l);
+        let from = form::from(w, v.view, &l.from, l.input);
         [what, from]
     };
-    let mut orange = (state.refused && state.recording).then(|| w.get("screen.refused", &[]));
+    // One made by hand or imported on a key another has: one hides the other (G27).
+    let hidden = (on.and_then(|on| form::taken(screens, on, this)))
+        .filter(|_| action.enabled)
+        .map(|l| (l, "screen.hidden", on));
+    let taken = match state.refused {
+        Some(Refused::Taken(to)) => {
+            form::taken(screens, to, this).map(|l| (l, "screen.taken", Some(to)))
+        }
+        _ => None,
+    };
+    if let Some((l, key, at)) = taken.or(hidden) {
+        let [what, from] = of(l);
+        let place = at.map(place).unwrap_or_default();
+        let text = w.get(key, &[("place", &place), ("what", &what), ("from", &from)]);
+        input_field::says(ui, "", Some(text));
+        if ui.link(w.get("screen.go", &[])).clicked() {
+            state.go = Some((l.mode, l.place));
+        }
+        if !state.recording {
+            return;
+        }
+    }
+    let mut orange = None;
     let mut says = " ".to_string();
     if state.recording {
         says = w.get("screen.record", &[]);
-    } else if let Some(on) = on {
-        if let Some(l) = form::hidden(screens, on, this, action) {
-            let [what, from] = of(l);
-            orange = Some(w.get("screen.hidden", &[("what", &what), ("from", &from)]));
-        } else if let Some(l) = form::others(screens, on, this).find(|l| l.input != this.0.input) {
-            let [what, from] = of(l);
-            says = w.get("screen.also", &[("what", &what), ("from", &from)]);
-        }
+        orange = (state.refused == Some(Refused::NoScreen)).then(|| w.get("screen.refused", &[]));
+    } else if let Some(l) =
+        on.and_then(|on| form::others(screens, on, this).find(|l| l.input != this.0.input))
+    {
+        let [what, from] = of(l);
+        says = w.get("screen.also", &[("what", &what), ("from", &from)]);
     }
     input_field::says(ui, &says, orange);
 }
@@ -227,9 +276,16 @@ fn grid(
                         screen,
                     };
                     let used = form::others(&v.view.screens, here, this).next().is_some();
+                    let taken =
+                        on != Some(here) && form::taken(&v.view.screens, here, this).is_some();
                     let size = if screen.is_strip() { PART } else { CELL };
                     let (rect, r) = ui.allocate_exact_size(size, Sense::click());
-                    cell(ui, rect, screen, on == Some(here), r.hovered(), used);
+                    let edge = match (on == Some(here), r.hovered()) {
+                        (true, _) => Stroke::new(OUTLINE, DARK.text),
+                        (false, true) => Stroke::new(OUTLINE * 0.5, DARK.muted),
+                        (false, false) => Stroke::new(OUTLINE * 0.5, DARK.line),
+                    };
+                    cell(ui, rect, screen, edge, used, taken);
                     let name = form::place(w, &device.label, screen);
                     let r = r.on_hover_cursor(egui::CursorIcon::PointingHand).hint(name);
                     if r.clicked() {
@@ -253,18 +309,15 @@ fn dot(ui: &egui::Ui, at: Pos2) {
     ui.painter().circle_filled(at, 3.0, theme::HINT);
 }
 
-fn cell(ui: &egui::Ui, rect: Rect, screen: ScreenId, on: bool, hovered: bool, used: bool) {
-    let edge = match (on, hovered) {
-        (true, _) => Stroke::new(OUTLINE, DARK.text),
-        (false, true) => Stroke::new(OUTLINE * 0.5, DARK.muted),
-        (false, false) => Stroke::new(OUTLINE * 0.5, DARK.line),
-    };
+/// One of the grid's screens. `taken`: another has it in this mode, its number grayed.
+fn cell(ui: &egui::Ui, rect: Rect, screen: ScreenId, edge: Stroke, used: bool, taken: bool) {
     let round = CornerRadius::same(RADIUS);
     (ui.painter()).rect(rect, round, DARK.panel, edge, egui::StrokeKind::Inside);
     if let Some(n) = screen.number() {
         let font = theme::font(crate::look::TextSize::Body);
         let center = rect.center();
-        (ui.painter()).text(center, Align2::CENTER_CENTER, n, font, DARK.text);
+        let ink = if taken { DARK.faint } else { DARK.text };
+        (ui.painter()).text(center, Align2::CENTER_CENTER, n, font, ink);
     } else {
         // The strip's bar goes through its three parts.
         let bar = Rect::from_center_size(rect.center(), Vec2::new(8.0, rect.height() - 12.0));
@@ -275,9 +328,8 @@ fn cell(ui: &egui::Ui, rect: Rect, screen: ScreenId, on: bool, hovered: bool, us
     }
 }
 
-/// "Its value" or "A text" on what has a value, then its words.
-fn shows(ui: &mut egui::Ui, w: &Words, v: &ScreenView, s: &mut Screen) {
-    let words_hint = on_strip(s, "screen.words_hint_strip", "screen.words_hint");
+/// "Its value" or "A text", on what has a value.
+fn kinds(ui: &mut egui::Ui, w: &Words, v: &ScreenView, s: &mut Screen) {
     let said = |key: &str| w.get(key, &[]);
     if v.control.reads_as_axis() {
         ui.horizontal(|ui| {
@@ -306,16 +358,51 @@ fn shows(ui: &mut egui::Ui, w: &Words, v: &ScreenView, s: &mut Screen) {
         });
         ui.add_space(GAP);
     }
+}
+
+/// A text field of a screen's words, `empty` said in it when it has none.
+fn words(ui: &mut egui::Ui, text: &mut String, empty: String) {
+    let edit = egui::TextEdit::multiline(text)
+        .desired_rows(LINES)
+        .desired_width(FIELD - 12.0)
+        .hint_text(RichText::new(empty).color(DARK.faint))
+        .char_limit(TEXT_MOST);
+    if ui.add(edit).changed() && text.lines().count() > LINES {
+        *text = text.lines().take(LINES).collect::<Vec<_>>().join("\n");
+    }
+}
+
+/// The second text's box and its words (DESIGN.md "The Screen action", point 6).
+fn again(
+    ui: &mut egui::Ui,
+    w: &Words,
+    v: &ScreenView,
+    this: (StackAt, usize),
+    s: &mut Screen,
+    state: &mut ScreenState,
+) {
+    let mut on = s.again.is_some();
+    if (ui.checkbox(&mut on, w.get(form::again_word(this.0), &[]))).changed() {
+        let link = s.light.preset.as_ref();
+        let preset = link.and_then(|l| v.view.led_presets.iter().find(|p| l.is(&p.preset)));
+        state.set_again(s, on, preset.map(|p| &p.preset));
+    }
+    if let Some(text) = &mut s.again {
+        ui.add_space(4.0);
+        ui.push_id("again", |ui| words(ui, text, w.get("screen.the_same", &[])));
+    }
+}
+
+/// Its first text, or what goes with its value.
+fn shows(ui: &mut egui::Ui, w: &Words, v: &ScreenView, s: &mut Screen) {
+    let words_hint = match form::on_strip(s) {
+        true => "screen.words_hint_strip",
+        false => "screen.words_hint",
+    };
     match &mut s.shows {
         Shows::Text(text) => {
             faint(ui, w, "screen.words");
-            let edit = egui::TextEdit::multiline(text)
-                .desired_rows(LINES)
-                .desired_width(FIELD - 12.0)
-                .char_limit(TEXT_MOST);
-            if ui.add(edit).changed() && text.lines().count() > LINES {
-                *text = text.lines().take(LINES).collect::<Vec<_>>().join("\n");
-            }
+            words(ui, text, String::new());
             ui.add_space(4.0);
             faint(ui, w, words_hint);
         }
@@ -360,6 +447,68 @@ fn strips(ui: &mut egui::Ui, w: &Words, s: &mut Screen) {
             crate::time_box::show(ui, w, &mut s.stays, TimeOf::Strip);
         });
     });
+    ui.add_space(4.0);
+    faint(ui, w, "screen.preview_strip");
+}
+
+/// How many of the lights a key's window names before "+N others".
+const LIT_SHOWN: usize = 4;
+
+/// What else lights the key, and the color under it all: so one the user didn't ask for says where it comes from.
+fn also_lit(
+    ui: &mut egui::Ui,
+    w: &Words,
+    v: &ScreenView,
+    this: (StackAt, usize),
+    s: &Screen,
+    state: &mut ScreenState,
+) {
+    let Some(on) = s.on else {
+        return;
+    };
+    let under = form::under(v.view, on);
+    let lit: Vec<_> = form::lit(&v.view.screens, on, this).collect();
+    if lit.is_empty() && under.is_none() {
+        return;
+    }
+    let said = |l: &crate::model::KeyLit| {
+        let look = crate::led_action_editor::look_words(w, &l.show);
+        let from = form::from(w, v.view, &l.from, l.at.input);
+        w.get("screen.from", &[("what", &look), ("from", &from)])
+    };
+    let swatch = |ui: &mut egui::Ui, show: &LedState| {
+        let (rect, _) = ui.allocate_exact_size(Vec2::splat(12.0), Sense::hover());
+        let round = CornerRadius::same(3);
+        let color = theme::device(crate::led_steps::first_color(show));
+        ui.painter().rect_filled(rect, round, color);
+        let edge = Stroke::new(1.0, DARK.muted);
+        (ui.painter()).rect_stroke(rect, round, edge, egui::StrokeKind::Inside);
+    };
+    ui.add_space(GAP);
+    faint(ui, w, "screen.also_lit");
+    ui.add_space(2.0);
+    for l in lit.iter().take(LIT_SHOWN) {
+        ui.horizontal(|ui| {
+            swatch(ui, &l.show);
+            let text = RichText::new(said(l)).color(DARK.muted);
+            let r = ui.add(egui::Label::new(text).sense(Sense::click()).truncate());
+            let r = r.on_hover_cursor(egui::CursorIcon::PointingHand);
+            if r.hint(w.get("screen.go", &[])).clicked() {
+                state.go = Some((l.mode, l.place));
+            }
+        });
+    }
+    if let Some(more) = lit.get(LIT_SHOWN..).filter(|m| !m.is_empty()) {
+        let text = w.count("leds_action.more_targets", more.len(), &[]);
+        let all: Vec<_> = more.iter().map(|l| said(l)).collect();
+        (ui.label(RichText::new(text).color(DARK.muted))).hint(all.join("\n"));
+    }
+    if let Some(p) = under {
+        ui.horizontal(|ui| {
+            swatch(ui, &p.show);
+            ui.label(RichText::new(form::under_words(w, v.view, p)).color(DARK.muted));
+        });
+    }
 }
 
 /// A color's button: its swatch and its word, its menu the LEDs' picker. None: black.
@@ -413,7 +562,7 @@ pub fn also_here<'a>(
         ui.horizontal(|ui| {
             ui.add_space(12.0);
             let what = form::what(w, &l.screen, l.of);
-            let from = form::from(w, view, l);
+            let from = form::from(w, view, &l.from, l.input);
             let text = w.get("screen.from", &[("what", &what), ("from", &from)]);
             let text = RichText::new(text).color(DARK.muted);
             let r = ui.add(egui::Label::new(text).sense(Sense::click()).truncate());
