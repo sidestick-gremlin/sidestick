@@ -5207,7 +5207,7 @@ fn led_view<'a>(
         input,
         device,
         signal: false,
-        this_key: None,
+        this_key: crate::led_steps::own_light(&view.leds, at.input),
         wait_addons: &view.wait_addons,
     }
 }
@@ -5216,6 +5216,9 @@ fn led_view<'a>(
 fn led_offer(view: &DeviceView, at: StackAt, block: Option<&StackBlock>) -> LedOffer {
     if block.is_some_and(|b| !b.leds.is_empty()) {
         return LedOffer::HasOne;
+    }
+    if crate::led_steps::own_light(&view.leds, at.input).is_some() {
+        return LedOffer::Offer(sidestick_core::profile::LedTarget::ThisKey);
     }
     // A zone's stack starts on its axis's device.
     let device = match sidestick_core::profile::zone_of(at.input) {

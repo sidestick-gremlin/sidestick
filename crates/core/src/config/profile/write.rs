@@ -853,6 +853,8 @@ fn control_field(control: Control) -> String {
 /// else as lines (DESIGN.md "The LED canvas", point 16).
 fn write_led_action(out: &mut String, lines: &[LedLine], off: &[LedLine]) {
     if let [LedLine::Show { targets, show }] = lines
+        // "This key" is a `targets` line's only.
+        && !targets.contains(&LedTarget::ThisKey)
         && let Some(off) = match off {
             [] => Some(String::new()),
             [

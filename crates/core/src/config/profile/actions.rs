@@ -89,8 +89,8 @@ fn line_target(t: &super::FileLedRef, groups: LedGroups<'_>) -> Result<LedTarget
         }
         Some(true) => Ok(LedTarget::All),
         _ if t.this_key == Some(true) => match t.device.is_some() || t.led.is_some() || t.group.is_some() {
-            true => Err("`this_key = true` is the key its Screen shows on: no `device`, `led` or `group` beside it".into()),
-            false if groups.all_leds => Err("\"This key\" (`this_key = true`) is for a Screen's light, not an app signal".into()),
+            true => Err("`this_key = true` is its own light: no `device`, `led` or `group` beside it".into()),
+            false if groups.all_leds => Err("\"This key\" (`this_key = true`) is one input's own light, not an app signal's".into()),
             false => Ok(LedTarget::ThisKey),
         },
         _ => led_target(t.device, t.led.as_deref(), t.group.as_deref(), groups),

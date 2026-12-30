@@ -715,3 +715,37 @@ fn an_old_while_held_text_follows_its_zone_or_state() {
     assert_eq!(at(true, 100), "Gear up");
     assert_eq!(at(false, 200), "12");
 }
+
+/// "This key" in an LED action or a condition's light is its input's own light: a round button's (button 8 is the 0), a touch key's. A
+/// stick's button has none we know, whatever its number: nothing lights there, nothing is sent to it (G29).
+#[test]
+fn this_key_in_an_led_action_is_its_inputs_own_light() {
+    let green = "leds = [{ targets = [{ this_key = true }], color = \"green\" }]";
+    let lit = "to = { vjoy = 1, button = 1 }\n\
+               when = [{ device = \"DECK\", button = 10 }]\n\
+               light = [{ targets = [{ this_key = true }], color = \"red\" }]"
+        .replace("DECK", DECK);
+    let mut p = profile(
+        &(stack(&deck(8), "", &[green])
+            + &stack(&deck(9), "", &[green])
+            + &stack(&deck(10), "", &[&lit])
+            + &stack(&stick("button = 9"), "", &[green])),
+    );
+    let led = |id: &str| DeviceLed {
+        device: key(9).device,
+        led: id.parse().unwrap(),
+    };
+    let down = |p: &Profile| {
+        let mut state = there(0.0, &[Control::Button(9), Control::Button(10)]);
+        state.insert(input(DECK, Control::Button(8)), InputValue::Button(true));
+        state.insert(input(STICK, Control::Button(9)), InputValue::Button(true));
+        evaluate(p, &state).leds
+    };
+    assert!(down(&p).is_empty(), "devices not known yet: nothing");
+    p.lit_buttons.insert(key(9).device);
+    let leds = down(&p);
+    assert_eq!(leds.len(), 3, "none on the stick: {leds:?}");
+    assert_eq!(leds[&led("round:0")], solid("green"));
+    assert_eq!(leds[&led("key:9")], solid("green"));
+    assert_eq!(leds[&led("key:10")], solid("red"));
+}

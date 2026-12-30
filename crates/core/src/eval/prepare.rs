@@ -87,7 +87,9 @@ impl Evaluator {
                     neutral.mouse.insert(*button, false);
                 }
                 ActionKind::Led { .. } | ActionKind::Screen(_) => {
-                    for led in profile.list_leds(action.kind.led_targets()) {
+                    let own = profile.this_key(input, &action.kind);
+                    let targets = action.kind.led_targets().map(|t| t.on_key(own));
+                    for led in profile.list_leds(targets) {
                         neutral.leds.insert(led, None);
                     }
                 }
@@ -102,14 +104,12 @@ impl Evaluator {
             }
         }
         // The lights' LEDs (DESIGN.md "A condition's light").
-        for line in profile
-            .stacks
-            .iter()
-            .flat_map(crate::profile::Stack::lights)
-            .flatten()
-        {
-            for led in profile.list_leds(line.targets()) {
-                neutral.leds.insert(led, None);
+        for stack in &profile.stacks {
+            let own = profile.own_light(stack.input);
+            for line in stack.lights().flatten() {
+                for led in profile.list_leds(line.targets().iter().map(|t| t.on_key(own))) {
+                    neutral.leds.insert(led, None);
+                }
             }
         }
         // The LEDs the modes paint.
@@ -277,49 +277,46 @@ impl Evaluator {
             })
             .collect();
         // The LED actions' lines, per LED (DESIGN.md "The LED canvas", point 16): groups resolved here too.
-        let timed = |lines: &[crate::profile::LedLine]| -> Vec<crate::profile::LedLine> {
-            lines.iter().map(|l| l.timed(&self.times)).collect()
-        };
-        self.led_plans = (profile.stacks.iter().flat_map(|s| &s.actions))
-            .map(|a| match &a.kind {
-                ActionKind::Led { lines, off, .. } => Some(super::led_plan::LedPlan::new(
-                    profile,
-                    &timed(lines),
-                    &timed(off),
-                )),
-                // A Screen's light, "This key" the key it shows on.
-                ActionKind::Screen(s) if s.on.is_some() => {
-                    let list = |lines: &[crate::profile::LedLine]| {
-                        let mut lines = timed(lines);
-                        for l in &mut lines {
-                            if let crate::profile::LedLine::Show { targets, .. } = l {
-                                targets
-                                    .iter_mut()
-                                    .for_each(|t| *t = t.on_key(s.key_light()));
-                            }
-                        }
-                        lines
-                    };
-                    (s.light.lines.len() + s.light.off.len() > 0).then(|| {
-                        super::led_plan::LedPlan::new(
-                            profile,
-                            &list(&s.light.lines),
-                            &list(&s.light.off),
-                        )
-                    })
+        // "This key" is `own`, the LED it is there.
+        let timed = |lines: &[crate::profile::LedLine], own| -> Vec<crate::profile::LedLine> {
+            let mut lines: Vec<_> = lines.iter().map(|l| l.timed(&self.times)).collect();
+            for l in &mut lines {
+                if let crate::profile::LedLine::Show { targets, .. } = l {
+                    targets.iter_mut().for_each(|t| *t = t.on_key(own));
                 }
-                _ => None,
+            }
+            lines
+        };
+        let actions =
+            || (profile.stacks.iter()).flat_map(|s| s.actions.iter().map(|a| (s.input, a)));
+        self.led_plans = actions()
+            .map(|(input, a)| {
+                let own = profile.this_key(input, &a.kind);
+                let plan = |lines, off| {
+                    super::led_plan::LedPlan::new(profile, &timed(lines, own), &timed(off, own))
+                };
+                match &a.kind {
+                    ActionKind::Led { lines, off, .. } => Some(plan(lines, off)),
+                    ActionKind::Screen(s) if s.on.is_some() => {
+                        (s.light.lines.len() + s.light.off.len() > 0)
+                            .then(|| plan(&s.light.lines, &s.light.off))
+                    }
+                    _ => None,
+                }
             })
             .collect();
         // The lights, per LED as the LED actions' lines.
-        let light_plan = |lines: &[crate::profile::LedLine]| {
-            (!lines.is_empty()).then(|| super::led_plan::LedPlan::plain(profile, &timed(lines)))
+        let light_plan = |lines: &[crate::profile::LedLine], input| {
+            (!lines.is_empty()).then(|| {
+                let own = profile.own_light(input);
+                super::led_plan::LedPlan::plain(profile, &timed(lines, own))
+            })
         };
-        self.light_plans = (profile.stacks.iter().flat_map(|s| &s.actions))
-            .map(|a| light_plan(&a.when.light))
+        self.light_plans = actions()
+            .map(|(input, a)| light_plan(&a.when.light, input))
             .collect();
         self.stack_light_plans = (profile.stacks.iter())
-            .map(|s| light_plan(&s.when.light))
+            .map(|s| light_plan(&s.when.light, s.input))
             .collect();
         self.lights.clear();
         self.lights.resize_with(slots, Default::default);

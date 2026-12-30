@@ -15,11 +15,15 @@ use crate::input::{Control, InputRef};
 use crate::profile::{Action, ActionKind, MergeHow, Profile, merge_of};
 use crate::saturation::Saturation;
 
-/// What this PC's devices say, slipped into a profile: their LED groups and where their axes rest. Called at load and
+/// What this PC's devices say, slipped into a profile: their LED groups, where their axes rest and whose buttons are lit. Called at load and
 /// whenever the bindings change.
 pub fn mount(profile: &mut Profile, bindings: &Bindings) {
     crate::led_layout::mount_groups(profile, bindings);
     profile.follow_calibration(bindings);
+    profile.lit_buttons = (bindings.devices.iter())
+        .filter(|b| crate::brand::buttons_lit(b.fingerprint.vid, b.fingerprint.pid))
+        .map(|b| b.id)
+        .collect();
 }
 
 /// Where each calibrated axis of this PC rests: what [`mount`] slips in, for who needs to know that it changed.

@@ -329,6 +329,16 @@ impl LoupedeckLed {
             .chain((9..=20).map(LoupedeckLed::Key))
     }
 
+    /// The light of the Loupedeck's own button `n`: a round one, 1 to 8 (8 is the 0), or a touch key. None: a knob's push.
+    pub fn of_button(n: u16) -> Option<LoupedeckLed> {
+        match u8::try_from(n).ok()? {
+            8 => Some(LoupedeckLed::Round(0)),
+            n @ 1..8 => Some(LoupedeckLed::Round(n)),
+            n @ 9..=20 => Some(LoupedeckLed::Key(n)),
+            _ => None,
+        }
+    }
+
     /// Its place in [`LoupedeckLed::all`]. None: a number it doesn't have.
     pub fn index(self) -> Option<usize> {
         match self {

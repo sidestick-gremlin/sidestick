@@ -100,7 +100,7 @@ pub struct LedView<'a> {
     pub device: DeviceId,
     /// An app signal's editor (point 17): "All LEDs" offered, a blink's dark half dark.
     pub signal: bool,
-    /// A Screen's light: its key's LED, "This key". None: not offered, a line that names it lights nothing.
+    /// "This key": the LED of the key a Screen shows on, else the input's own. None: not offered, a line that names it lights nothing.
     pub this_key: Option<DeviceLed>,
     /// What a wait line can be linked to (IDEAS.md "The waits on the game"): the profile's add-ons' inputs; none for an app
     /// signal.
@@ -1054,7 +1054,8 @@ fn card(
                         )
                         .hint(w.get("leds_action.show_hint", &[]));
                     if play.clicked() {
-                        let (cover, until) = logic::show_cover(list, v.canvases);
+                        let list = logic::on_key(list, v.this_key);
+                        let (cover, until) = logic::show_cover(&list, v.canvases);
                         pending.push(Command::LedCanvas(true));
                         pending.push(Command::LedCover(cover));
                         st.player = Some((Instant::now(), until));
