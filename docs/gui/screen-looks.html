@@ -254,7 +254,7 @@
       out.push(`<path d="M45 30V21" stroke="${ink}" stroke-width="1.4"/>`); number(45, 59, 23, 36); text(unit, 45, 72, 13);
     }
     if (look === 'Dial') {
-      name(); const q = DIAL[k.side], { x, y, r, h } = q, m = k.side * 90, sg = k.side === 1 || k.side === 2 ? -1 : 1, a = (z) => m + sg * h * (2 * z - 1), e = a(u);
+      name(); const q = DIAL[k.side], { x, y, r, h } = q, m = k.side * 90, sg = k.side === 2 ? -1 : 1, a = (z) => m + sg * h * (2 * z - 1), e = a(u);
       for (let i = 0; i <= 4; i++) dim(`M${P(r - 7, a(i / 4), x, y)}L${P(r, a(i / 4), x, y)}`, 1.6, .7);
       if (R) line(arc(r + 1, m - h, m + h, x, y), 3.6, R, round); else dim(arc(r, m - h, m + h, x, y), 2.4, .3, round);
       if (zone) out.push(`<path d="${arc(r - 2.6, a(zone[0]), a(zone[1]), x, y)}" fill="none" stroke="${ink}" stroke-width="3.2"/>`);
