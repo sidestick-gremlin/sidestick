@@ -493,7 +493,9 @@ fn used(profile: &Profile) -> (BTreeSet<String>, BTreeSet<String>, BTreeSet<Stri
                 ActionKind::Switch(Switch::Hard(m) | Switch::Temporary(m) | Switch::Toggle(m)) => {
                     modes.insert(*m);
                 }
-                ActionKind::Led { .. } => action.kind.led_shows().for_each(&mut sequence),
+                ActionKind::Led { .. } | ActionKind::Screen(_) => {
+                    action.kind.led_shows().for_each(&mut sequence)
+                }
                 _ => {}
             }
         }

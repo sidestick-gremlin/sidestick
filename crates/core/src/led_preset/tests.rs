@@ -671,3 +671,48 @@ fn a_light_preset_beside_lines_or_on_no_condition_is_refused() {
         assert!(parse_profile(&text).is_err(), "{text}");
     }
 }
+
+/// On a Screen (DESIGN.md "The Screen action", point 8): the preset's "Press" goes with the second text, its "Press again" with the first;
+/// with one text, its "Press" only. A group deleted leaves its words. Saved from one, it comes back the same.
+#[test]
+fn a_screens_light_links_to_a_preset() {
+    let screen = |again: &str| {
+        format!(
+            "[[stack]]\nfrom = {{ device = \"00000000-0000-0000-0000-000000000001\", button = 12 }}\n[[stack.action]]\n\
+             screen = {{ on = {{ device = \"{THROTTLE}\", button = 12 }}, text = \"Gear\"{again}, led_preset = \"Gear\" }}\n"
+        )
+    };
+    let (_, gear, presets) = gear();
+    let read = |again: &str| {
+        let text = format!("format = 1\n[profile]\nname = \"S\"\n{}", screen(again));
+        let mut p = parse_profile(&text).unwrap();
+        assert!(mount(&mut p, &presets).is_empty());
+        copies_equal_their_presets(&p, &presets);
+        p
+    };
+    let light = |p: &Profile| {
+        let (lines, off) = kind(p, 0).led_lists();
+        (lines.to_vec(), off.to_vec())
+    };
+    let mut two = read(", again = { text = \"Down\" }");
+    assert_eq!(light(&two), (gear.lines.clone(), gear.off.clone()));
+    assert_eq!(light(&read("")), (Vec::new(), gear.lines.clone()));
+    detach::<LedPreset>(&mut two, 0, 0);
+    let saved = LedPreset::from_action(&two, 0, 0, gear.id, "Gear").unwrap();
+    assert_eq!(saved, gear);
+    // The group its light names, gone: the words stay.
+    let group = ItemId(1);
+    if let Some((lines, off)) = two.stacks[0].actions[0].kind.led_lists_mut() {
+        *lines = vec![LedLine::Show {
+            targets: vec![LedTarget::Group {
+                device: device(),
+                id: group,
+            }],
+            show: LedState::Solid(Color::rgb(255, 0, 0)),
+        }];
+        off.clear();
+    }
+    assert_eq!(two.forget_group(device(), group).actions, 1);
+    assert_eq!(light(&two), (Vec::new(), Vec::new()));
+    assert!(matches!(kind(&two, 0), ActionKind::Screen(_)));
+}

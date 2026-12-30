@@ -1,7 +1,5 @@
 //! The Screen action's window (DESIGN.md "The Screen action"; sketch `docs/gui/screen-action.html`): the screen as it shows, where
-//! it shows, a text or its value, its colors. Its body, in the action editor's frame; its rules are in [`crate::screen_form`].
-
-use std::time::Duration;
+//! it shows, a text or its value, a strip's color. Its body, in the action editor's frame; its rules are in [`crate::screen_form`].
 
 use eframe::egui::{self, Align2, CornerRadius, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use sidestick_core::input::Control;
@@ -10,8 +8,7 @@ use sidestick_core::level::Level;
 use sidestick_core::profile::{Action, ActionKind};
 use sidestick_core::screen::layout::{HEIGHT, layout};
 use sidestick_core::screen::{
-    Blink, DECIMALS_MOST, DeviceScreen, LINES, NAME_MOST, Screen, ScreenId, ScreenShow, Shows,
-    TEXT_MOST,
+    DECIMALS_MOST, DeviceScreen, LINES, NAME_MOST, Screen, ScreenId, ScreenShow, Shows, TEXT_MOST,
 };
 use sidestick_core::stack_edit::StackAt;
 use sidestick_core::times::TimeOf;
@@ -76,8 +73,7 @@ pub fn whole(
             ui.add_space(GAP);
             if let ActionKind::Screen(s) = &mut action.kind {
                 shows(ui, w, v, s);
-                ui.add_space(GAP);
-                looks(ui, w, this, s);
+                strips(ui, w, s);
             }
         });
     });
@@ -102,15 +98,7 @@ fn picture(
 ) {
     let raw = matches!(s.shows, Shows::Value { raw: true, .. });
     let (number, unit, limits) = form::value_now(v.view, v.live, this.0, v.axis, raw, outputs);
-    let show = form::preview(&v.view.screens, this, s, number, &unit, limits);
-    let now = Duration::from_secs_f64(ui.input(|i| i.time).max(0.0));
-    let blinked = show.blink.is_some_and(|b| {
-        let (period, half) = (b.as_millis(), b.as_millis() / 2);
-        let left = half - now.as_millis() % half;
-        ui.ctx()
-            .request_repaint_after(Duration::from_millis(left as u64));
-        now.as_millis() % period >= half
-    });
+    let show = form::preview(s, number, &unit, limits);
     // A strip's part: as high, two thirds as wide.
     let width = if form::on_strip(s) {
         PREVIEW * 2.0 / 3.0
@@ -118,17 +106,14 @@ fn picture(
         PREVIEW
     };
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, PREVIEW), Sense::hover());
-    paint(ui, rect, &show, blinked);
+    paint(ui, rect, &show, form::light(s));
 }
 
-/// A screen's picture in `rect`, as big as it is.
-fn paint(ui: &egui::Ui, rect: Rect, show: &ScreenShow, swapped: bool) {
+/// A screen's picture in `rect`, as big as it is, on its key's `light`.
+fn paint(ui: &egui::Ui, rect: Rect, show: &ScreenShow, light: Option<Color>) {
     let scale = rect.height() / HEIGHT;
-    let (color, background) = show.colors(None);
-    let (mut color, mut background) = (theme::device(color), theme::device(background));
-    if swapped {
-        std::mem::swap(&mut color, &mut background);
-    }
+    let (color, background) = show.colors(light);
+    let (color, background) = (theme::device(color), theme::device(background));
     let painter = ui.painter().with_clip_rect(rect);
     painter.rect_filled(rect, CornerRadius::ZERO, background);
     let font = |size: f32| egui::FontId::proportional(size * scale);
@@ -358,80 +343,36 @@ fn shows(ui: &mut egui::Ui, w: &Words, v: &ScreenView, s: &mut Screen) {
     }
 }
 
-/// Its two colors and its blink, then when it shows and, on a strip, for how long.
-fn looks(ui: &mut egui::Ui, w: &Words, this: (StackAt, usize), s: &mut Screen) {
-    let strip = form::on_strip(s);
-    let under = on_strip(s, "screen.under_hint_strip", "screen.under_hint");
-    ui.horizontal_top(|ui| {
-        ui.spacing_mut().item_spacing.x = 12.0;
-        for (key, color) in [
-            ("screen.color", &mut s.color),
-            ("screen.background", &mut s.background),
-        ] {
-            ui.vertical(|ui| {
-                faint(ui, w, key);
-                ui.push_id(key, |ui| color_button(ui, w, color, under));
-            });
-        }
-        ui.vertical(|ui| {
-            faint(ui, w, "screen.blink");
-            let all = [None, Some(Blink::Slow), Some(Blink::Fast)];
-            let words = ["no", "slow", "fast"].map(|b| w.get(&format!("screen.blinks.{b}"), &[]));
-            let at = all.iter().position(|b| *b == s.blink).unwrap_or(0);
-            ui.push_id("blink", |ui| {
-                if let Some(n) = theme::segmented(ui, &words, at) {
-                    s.blink = all[n];
-                }
-            });
-        });
-    });
-    let pressed = !this.0.input.control.reads_as_axis();
-    if !pressed && !strip {
+/// On a strip: the color behind its words, and how long it stays.
+fn strips(ui: &mut egui::Ui, w: &Words, s: &mut Screen) {
+    if !form::on_strip(s) {
         return;
     }
     ui.add_space(GAP);
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 12.0;
-        if pressed {
-            ui.vertical(|ui| {
-                faint(ui, w, "screen.when");
-                let held = w.get(form::held_key(this.0.input), &[]);
-                let words = [w.get("screen.always", &[]), held];
-                ui.push_id("when", |ui| {
-                    if let Some(n) = theme::segmented(ui, &words, usize::from(s.held)) {
-                        s.held = n == 1;
-                    }
-                });
-            });
-        }
-        if strip {
-            ui.vertical(|ui| {
-                faint(ui, w, "screen.stays");
-                crate::time_box::show(ui, w, &mut s.stays, TimeOf::Strip);
-            });
-        }
+        ui.vertical(|ui| {
+            faint(ui, w, "screen.background");
+            color_button(ui, w, &mut s.background);
+        });
+        ui.vertical(|ui| {
+            faint(ui, w, "screen.stays");
+            crate::time_box::show(ui, w, &mut s.stays, TimeOf::Strip);
+        });
     });
 }
 
-/// A color's button: its swatch and its word, its menu "What's under" (`hint`: what that is) then the LEDs' picker.
-fn color_button(ui: &mut egui::Ui, w: &Words, color: &mut Option<Color>, hint: &str) {
-    let word = form::color_word(w, *color);
-    let r = ui.button(format!("      {word} ▾"));
+/// A color's button: its swatch and its word, its menu the LEDs' picker. None: black.
+fn color_button(ui: &mut egui::Ui, w: &Words, color: &mut Option<Color>) {
+    let now = color.unwrap_or(Color::OFF);
+    let r = ui.button(format!("      {} ▾", form::color_word(w, now)));
     let at = Pos2::new(r.rect.left() + 14.0, r.rect.center().y);
     let square = Rect::from_center_size(at, Vec2::splat(12.0));
     let round = CornerRadius::same(3);
-    if let Some(c) = *color {
-        ui.painter().rect_filled(square, round, theme::device(c));
-    }
+    ui.painter().rect_filled(square, round, theme::device(now));
     let edge = Stroke::new(1.0, DARK.muted);
     (ui.painter()).rect_stroke(square, round, edge, egui::StrokeKind::Inside);
     egui::Popup::menu(&r).show(|ui| {
-        let under = ui.selectable_label(color.is_none(), w.get("screen.under_pick", &[]));
-        if under.hint(w.get(hint, &[])).clicked() {
-            *color = None;
-            ui.close();
-        }
-        ui.add_space(4.0);
         for row in crate::led_canvas::picker() {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 5.0;
@@ -440,14 +381,14 @@ fn color_button(ui: &mut egui::Ui, w: &Words, color: &mut Option<Color>, hint: &
                         ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
                         continue;
                     };
-                    let r = theme::swatch(ui, c, *color == Some(c));
+                    let r = theme::swatch(ui, c, now == c);
                     if c == Color::OFF {
                         let edge = Stroke::new(1.0, DARK.faint);
                         let round = CornerRadius::same(4);
                         (ui.painter()).rect_stroke(r.rect, round, edge, egui::StrokeKind::Inside);
                     }
-                    if r.hint(form::color_word(w, Some(c))).clicked() {
-                        *color = Some(c);
+                    if r.hint(form::color_word(w, c)).clicked() {
+                        *color = (c != Color::OFF).then_some(c);
                         ui.close();
                     }
                 }
@@ -463,7 +404,8 @@ pub fn also_here<'a>(
     view: &DeviceView,
     lines: &[&'a crate::model::ScreenLine],
 ) -> Option<&'a crate::model::ScreenLine> {
-    let shared = form::two_always(lines);
+    let shared = (lines.first().and_then(|l| l.screen.on))
+        .is_some_and(|on| form::two_in_one_mode(&view.screens, on));
     let mut to = None;
     ui.set_width(ui.available_width());
     ui.label(RichText::new(w.get("screen.also_here", &[])).color(DARK.text));

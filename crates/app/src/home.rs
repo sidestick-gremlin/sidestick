@@ -2420,7 +2420,7 @@ impl Home {
                             b.group_colors.remove(&id);
                         }
                         // The device's own colors name its LEDs and groups only.
-                        (LedTarget::All, _) => {}
+                        (LedTarget::All | LedTarget::ThisKey, _) => {}
                     }
                 }
             }

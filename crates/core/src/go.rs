@@ -224,7 +224,7 @@ pub fn screens_away(profile: &Profile) -> Vec<ScreensAway> {
     found
 }
 
-/// A screen several inputs show on with nothing to tell them apart ([`Profile::screen_clashes`]): one hides the others for good.
+/// A screen with several Screens in one mode ([`Profile::screen_clashes`]): the last one hides the others for good.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScreenShared {
     pub screen: crate::screen::DeviceScreen,
@@ -684,11 +684,11 @@ impl GoneGroups {
 /// its own copy (G11). A device not bound says nothing: its LEDs aren't known here (its own warning, a device
 /// missing). Its own copy's missing groups are refused at load already.
 pub fn gone_groups(profile: &Profile, bound: &[DeviceId]) -> GoneGroups {
-    let gone = |t: &LedTarget| match *t {
+    let gone = |t: LedTarget| match t {
         LedTarget::Group { device, id } => {
             bound.contains(&device) && profile.led_group(device, id).is_none()
         }
-        LedTarget::Led(_) | LedTarget::All => false,
+        LedTarget::Led(_) | LedTarget::All | LedTarget::ThisKey => false,
     };
     let mut found = GoneGroups::default();
     for s in &profile.stacks {
@@ -700,7 +700,7 @@ pub fn gone_groups(profile: &Profile, bound: &[DeviceId]) -> GoneGroups {
     }
     for m in &profile.mode_leds {
         if let LedTarget::Group { device, .. } = m.target
-            && gone(&m.target)
+            && gone(m.target)
             && !found.modes.iter().any(|(id, _, _)| *id == m.mode)
         {
             let name = profile.mode_name(m.mode).to_string();
@@ -778,7 +778,7 @@ mod tests {
         let button = |n: u32| format!("device = \"{stick}\", button = {n}");
         let mut text = stack(&button(1), &format!("{}, text = \"a\"", on(9)));
         text += &stack(&button(2), &format!("{}, text = \"b\"", on(9)));
-        text += &stack(&button(3), &format!("{}, text = \"c\", held = true", on(9)));
+        text += &stack(&button(3), &format!("{}, text = \"c\"", on(9)));
         text += &stack(&button(4), "text = \"d\"");
         text += &stack(&button(5), &format!("{}, text = \"e\"", on(9)));
         text += "enabled = false\n";
@@ -796,17 +796,18 @@ mod tests {
         let inputs: Vec<Control> = clashes[0].inputs.iter().map(|i| i.control).collect();
         assert_eq!(
             inputs,
-            [Control::Button(1), Control::Button(2)],
-            "not the held one"
+            [1, 2, 3].map(Control::Button),
+            "not the one turned off"
         );
-        // The deck in: nothing away. Its own key under another input: the base, no clash.
+        // The deck in: nothing away. Its key's own beside another input's, in one mode: one hides the other too.
         text = stack(&button(1), &format!("{}, text = \"a\"", on(9)));
         text += &stack(
             &format!("device = \"{deck}\", button = 9"),
             &format!("{}, text = \"k\"", on(9)),
         );
         let p = read(&text);
-        assert!(screens_away(&p).is_empty() && p.screen_clashes().is_empty());
+        assert!(screens_away(&p).is_empty());
+        assert_eq!(p.screen_clashes()[0].inputs.len(), 2);
         assert_eq!(
             crate::park::read_elsewhere(&p, DeviceId(deck.parse().unwrap())),
             1

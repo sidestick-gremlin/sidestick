@@ -963,8 +963,7 @@ max = 30
 ([IDEAS.md](IDEAS.md#the-loupedeck-as-an-input-device)). A first step on purpose.
 
 **A touch key is two streams**: its **words** (a text or a value), always there; its **light**, the whole square behind them, **an LED as any other**.
-**The light is built** (step 1 below), not what points 4, 6 and 8 say of the Screen itself: it still has the version before (two colors and a blink of its own, "Shows", conditions,
-several Screens on a key). The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
+**The light and the Screen are built** (steps 1 and 2 below), not yet the window's side of points 6 and 8 (the second text and "+ LED": in the file only). The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
 
 1. **As an LED action, it sits in any stack and points at the screen it shows on**: a button's, an axis's, a zone's, on any device, **a game's inputs too**.
    "Show on" is an Input field: Ctrl + press the key (or touch the strip) or the device's grid, where a dot marks a screen that already shows
@@ -1022,7 +1021,7 @@ text's background; to play with on the device.
 #### The keys as LEDs, to build
 
 What's surest first, each step tested on the device before the next: the window may still change once the keys light up for real.
-1. **The 12 keys are LEDs** (built, to try on the device), `key:9` to `key:20`, over the round buttons ([IDEAS.md](IDEAS.md#step-2-as-built-its-lights)) and **placed already** on the LED canvas, 4 by 3, with no groups, as those are.
+1. **The 12 keys are LEDs** (built), `key:9` to `key:20`, over the round buttons ([IDEAS.md](IDEAS.md#step-2-as-built-its-lights)) and **placed already** on the LED canvas, 4 by 3, with no groups, as those are.
    A Loupedeck set up before gets them at the next load (its round buttons go to their row under them; if the user moved one, they stay and the keys go under everything). So a mode's colors, LED actions,
    blinks, sequences, app signals ("All LEDs") and the device's own colors reach them with nothing new. A key with no Screen shows its number on its light. The finger's swap is gone. With it, for every LED:
    **the game beats a press** ([G7](EDGE_CASES.md#led-control)) and **a signal's blink shows what's under** ("The LED canvas", point 17).
@@ -1032,15 +1031,17 @@ What's surest first, each step tested on the device before the next: the window 
    - At Off a key is its white number on black, whatever its own colors (point 9).
    - **The screen's own colors are corrected** (`panel.rs`), by eye on a Live: it shows red as orange, orange as yellow, purple as blue and white too cold. Only what's drawn on the screen
      (the keys, the strips): the profiles, the window and the other lights keep the plain colors, the round buttons too. A color typed as `#RRGGBB` is corrected as well: it's shown as it was meant.
-   - **Until step 2, a Screen's own background covers the light**, so today's profiles look the same; without one the light shows and the words are black or white on it, a text color
-     set there or not (it counts on black or on the Screen's own background).
    - **What a signal covers** is worked out by the LED thread as it plays: a light that blinks shows its lit color in the signal's other half (in step with it, its dark half would hide the light for good),
      a sequence the step it's at. ▶ Show on the device plays a signal over the device's own colors.
-2. **The Screen in the core**: the second text and the LED in it, one per key and mode, no text color, no conditions.
-   - **Its LED plays as an LED action that's a toggle**: the second text's list its lines, the first's its `off`, the same ranks (so the first text's light gives way to any press but covers the modes' colors), clock and starts
+2. **The Screen in the core** (built, to try on the device): the second text and the LED in it, one per key and mode, no text color, no conditions.
+   - **Its LED plays as an LED action that's a toggle**: the second text's list its lines, the first's its `off`, the same ranks (so the first text's light gives way to any press but covers the modes' colors), clock
      ("The LED canvas", point 16). **One state for the text and the light**, so they can't disagree.
-   - The file, a draft: `screen = { on = { … }, text = "Lights\noff", again = { text = "Lights\non", leds = [ … ] } }`, `leds` beside `text` for the first; `"this key"` as a target; `background` on a strip only. The old form
-     is refused, a line at the top of the change log.
+   - **It starts at its list's end** when it starts to show with no press (On, a mode entered, a zone already on), never a replay, its mode left and entered again included.
+   - **Only the Screen that shows is lit**: the lights are worked out once it's known which one shows, after the LED actions, so among equal ranks a Screen's light wins on its LEDs.
+   - A hat turns the second text as a button does, once a push. A device gone past its grace is back on the first text, as a toggle is off.
+   - The file: `screen = { on = { … }, text = "Lights\noff", again = { text = "Lights\non", leds = [ … ] } }`, `leds` beside `text` for the first, or `led_preset` for both; `{ this_key = true }` as a target, as
+     `{ all = true }` is; `background` on a strip only. The old form (`color`, `blink`, `held`, a key's `background`, a `when` on the action) is refused, each with what to write instead; a line at the top of the change log.
+   - **"This key" in an LED action** ([G29](EDGE_CASES.md#led-control)) lights nothing yet: with step 3, whose editor loads the presets that name it.
    - Two on one key in one mode (by hand, an import): [G27](EDGE_CASES.md#led-control).
 3. **The window and its LED editor**, as the sketch; its new piece (a picture beside each text) goes on [the style guide](gui/style.html).
 4. **With them**: the trim's recipe, the guide's Loupedeck and LED pages, COMMANDS.md, the app signals' recipe and hint (their dark half).
@@ -1049,7 +1050,7 @@ What's surest first, each step tested on the device before the next: the window 
 
 #### As built, before the light
 
-What's here about colors, conditions and "Always" / "While held" goes with the steps above, the finger's swap is gone already; the rest stays.
+The colors, the conditions and "Always" / "While held" are gone from what's below, with the steps above.
 - **Two steps, each tested: the keys, then the strips.** The strips' timing is the part to try by hand.
 - **Nothing in it names the Loupedeck** (the [Stream Deck](IDEAS.md#the-stream-deck-as-an-input-device) will use it): a device lists its screens (a button's or a strip's part, its size,
   whether it goes back to something of its own); the engine says per screen what it shows (a text, or a name with a value and its unit; its colors resolved, a blink, its seconds); the device's own thread draws it.
@@ -1065,21 +1066,20 @@ What's here about colors, conditions and "Always" / "While held" goes with the s
 - **Touching a strip for "Show on"**: press to find sees an axis that moved by 15 %, never where the finger landed, so the device's thread says where it did. Only "Show on" hears it: a finger
   brushing a strip lights and fills nothing else.
 - **As built, the strips** (`loupedeck/strips.rs`, pure). In the file: `on = { device = "…", strip = "left", part = "top" }, stays_ms = 5000` (0.5 to 60 s; left out: the default time). What brings a part back is what
-  the user sees change: its number, its words or its colors. **A finger ends what showed**, so it doesn't come back as the finger lifts; what changed under the finger shows once it's off, for what's left of its
-  time. A strip's part has no stack of its own under it, the strip's own axis included: its colors start from black. An empty text on top leaves the bar, even over another input's value. Words change 20 times a second at most
+  the user sees change: its number, its words or its color. **A finger ends what showed**, so it doesn't come back as the finger lifts; what changed under the finger shows once it's off, for what's left of its
+  time. A strip's part has no stack of its own under it, the strip's own axis included: its color starts from black. An empty text leaves the bar. Words change 20 times a second at most
   as on the keys, the bar follows the finger every 15 ms. A cable pulled and back: each part shows once again.
-- **As built, the engine** (`crates/core/src/screen.rs`, `eval/screens.rs`). The order between inputs holds inside the key's own stack too: "Trim off", always there, never hides
-  "Trim", whichever comes first. A number whose range isn't known is sized for 0 to 100 at least. An axis reads as the live output does; a game's axis resting at an end (a throttle) from 0 to 100. In the
-  file, one table: `screen = { on = { device = "…", button = 12 }, value = "output", name = "Trim", background = "medium blue" }`.
+- **As built, the engine** (`crates/core/src/screen.rs`, `eval/screens.rs`). The top mode's shows, whichever input it's on. A number whose range isn't known is sized for 0 to 100 at least. An axis reads as the live output does; a game's axis resting at an end (a throttle) from 0 to 100. In the
+  file, one table: `screen = { on = { device = "…", button = 12 }, value = "output", name = "Trim" }`.
 - **Nothing under the plastic**: the device's cover hides a key's edges, so words keep 3 pixels more from each; the background goes to the edge. **Not on the strips**, tried and taken back: they don't need it and are "already small", so their bars and their three parts keep every pixel.
 - **As built, the device and the window** (`loupedeck/keys.rs`, `screen/layout.rs`, `app/src/screens.rs`, `screen_editor.rs`). No thread of its own: the engine leaves each
   device's thread what to show, a lock and a wake, and that thread keeps it through a cable pulled and back. The words are placed by one function, for the device and the window's
   preview. Tried on the Live: a number running for 6 s asked for 1,118 pictures and drew 73 (at 10 a second). "Buzz on each key" is the
   device's (`buzz = true` in `bindings.toml`), followed at once while On. A new Screen on a game's value starts with that value's name above it.
-- **A short dropout keeps what was shown** (D15). Gone: a value says "—", an "Always" text stays, a "While held" one goes.
+- **A short dropout keeps what was shown** (D15). Gone: a value says "—", a text stays, back to its first one.
 - **Screens pointed at a device that isn't in the profile** (removed or its last mapping deleted): **a finding, orange**, as for a button gone from its device, naming each place with its link. Switch on isn't refused,
   nothing shows there. Nothing is kept or added by itself: a device only pointed at isn't in the profile (`Profile::members`). A draft, as an add-on's: "{device} isn't in this profile, so these show nothing (add it on its card or change them):".
-- An output reads as the app's own view of it does (centered or one-sided). The blink and the seconds are the device
+- An output reads as the app's own view of it does (centered or one-sided). The seconds are the device
   thread's: no engine update for them.
 - An older build refuses a profile that has one: a line in the change log.
   A pattern of the motor can't be cut short; 118 never.

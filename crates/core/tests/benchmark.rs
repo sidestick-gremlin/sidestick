@@ -100,7 +100,7 @@ struct Size {
     stepped: usize,
     /// Axes with a saturation (DESIGN.md "Saturation"), all moved by the first stepped axis: one knob for several.
     saturated: usize,
-    /// Texts on screens (DESIGN.md "The Screen action"), every other one while its button is held, on 12 keys and 6 strips' parts; beside them each
+    /// Texts on screens (DESIGN.md "The Screen action"), every other one with a second text and both with a light, on 12 keys and 6 strips' parts; beside them each
     /// stepped axis's value and each game number's.
     screens: usize,
 }
@@ -628,11 +628,12 @@ shared_condition = \"c9999\""
         )
         .unwrap();
     }
+    let light = "targets = [{ this_key = true }]";
     for n in 0..size.screens {
         let (d, b) = (n % size.devices, n / size.devices);
         writeln!(
             t,
-            "[[stack]]\nfrom = {}\n\n[[stack.action]]\nscreen = {{ on = {}, text = \"Text {n}\", background = \"blue\", held = {} }}\n",
+            "[[stack]]\nfrom = {}\n\n[[stack.action]]\nscreen = {{ on = {}, text = \"Text {n}\", {} }}\n",
             from_button(d, b),
             match n % 18 {
                 key @ 0..12 => from_button(0, 8 + key),
@@ -643,7 +644,11 @@ shared_condition = \"c9999\""
                     ["top", "middle", "bottom"][(part - 12) / 2]
                 ),
             },
-            n % 2 == 0
+            match (n % 18 < 12, n % 2 == 0) {
+                (true, true) => format!("leds = [{{ {light}, color = \"blue\" }}], again = {{ text = \"On\", leds = [{{ {light}, color = \"red\", blink = \"fast\" }}] }}"),
+                (true, false) => format!("leds = [{{ {light}, color = \"blue\" }}]"),
+                (false, _) => "background = \"blue\"".to_string(),
+            }
         )
         .unwrap();
     }

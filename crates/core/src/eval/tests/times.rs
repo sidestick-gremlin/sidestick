@@ -139,10 +139,10 @@ fn an_led_follows_its_wait_and_its_blink() {
 }
 
 #[test]
-fn a_strips_part_follows_its_seconds_and_its_blink() {
+fn a_strips_part_follows_its_seconds_and_a_keys_light_its_blink() {
     let part = |more: &str| {
         format!(
-            "screen = {{ on = {{ device = \"{DEV}\", strip = \"left\", part = \"top\" }}, text = \"a\", blink = \"slow\"{more} }}"
+            "screen = {{ on = {{ device = \"{DEV}\", strip = \"left\", part = \"top\" }}, text = \"a\"{more} }}"
         )
     };
     let list = [(TimeOf::Strip, 4000), (TimeOf::SlowBlink, 2000)];
@@ -152,8 +152,16 @@ fn a_strips_part_follows_its_seconds_and_its_blink() {
         let out = e.step(&p, &down(true), ms(10));
         let show = out.screens.values().next().unwrap().clone().unwrap();
         assert_eq!(show.stays, Some(ms(stays)));
-        assert_eq!(show.blink, Some(ms(2000)));
     }
+    let key = format!(
+        "screen = {{ on = {{ device = \"{DEV}\", button = 9 }}, text = \"a\", leds = [{{ targets = [{{ this_key = true }}], color = \"red\", blink = \"slow\" }}] }}"
+    );
+    let p = on_button(&[&key]);
+    let out = with(&p, &list).step(&p, &down(true), ms(10));
+    assert!(matches!(
+        out.leds.values().next(),
+        Some(Some(LedState::Blink { period: Period::Own(p), .. })) if *p == ms(2000)
+    ));
 }
 
 #[test]

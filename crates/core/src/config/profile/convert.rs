@@ -737,7 +737,7 @@ pub(super) fn convert(
             let action = if file_action.is_saturation() {
                 super::actions::saturation(file_action, input, &stepped_ids, own_when)
             } else if file_action.screen.is_some() {
-                super::actions::screen(file_action, own_when)
+                super::actions::screen(file_action, &led_sequences, led_target_groups)
             } else {
                 convert_action(
                     file_action,

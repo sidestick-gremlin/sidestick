@@ -768,6 +768,10 @@ impl Profile {
                     return Err(StackEditError::SamePresetTwice);
                 }
                 let old = self.stacks[index].actions[n].clone();
+                let mut action = action;
+                if let ActionKind::Screen(s) = &mut action.kind {
+                    s.tidy();
+                }
                 self.replace_keeping_link(index, n, *action);
                 self.follow_edit(index, n, &old);
                 // A wait linked in the editor (IDEAS.md "The waits on the game"): what it reads numbered, so it's fed.

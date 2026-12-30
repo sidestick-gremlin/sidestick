@@ -1428,8 +1428,6 @@ pub struct ScreenLine {
     pub at: StackAt,
     pub index: usize,
     pub of: ScreenValue,
-    /// On, with no condition and not "while held": always there.
-    pub always: bool,
     /// Where a click on it goes: the device input its stack shows on, in this mode.
     pub place: sidestick_core::input::InputRef,
     pub mode: ItemId,

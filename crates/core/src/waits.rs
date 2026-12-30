@@ -70,14 +70,16 @@ impl Profile {
                 ActionKind::Macro { steps, .. } if !steps.game_waits().is_empty() => {
                     steps.edit_waits(&mut edit);
                 }
-                ActionKind::Led { lines, off, .. } => {
-                    for l in lines.iter_mut().chain(off.iter_mut()) {
+                kind => {
+                    let Some((lines, off)) = kind.led_lists_mut() else {
+                        continue;
+                    };
+                    for l in lines.iter_mut().chain(off) {
                         if let LedLine::Wait(_, Some(u)) = l {
                             edit(u);
                         }
                     }
                 }
-                _ => {}
             }
         }
     }
@@ -99,17 +101,17 @@ impl Profile {
     }
 }
 
-/// The waits linked to the game in one action: a macro's, an LED action's two lists.
+/// The waits linked to the game in one action: a macro's, an LED action's two lists, a Screen's light's.
 pub fn action_waits(kind: &ActionKind) -> Box<dyn Iterator<Item = &Until> + '_> {
     match kind {
         ActionKind::Macro { steps, .. } => Box::new(steps.game_waits().iter().map(|w| &w.until)),
-        ActionKind::Led { lines, off, .. } => {
+        _ => {
+            let (lines, off) = kind.led_lists();
             Box::new(lines.iter().chain(off).filter_map(|l| match l {
                 LedLine::Wait(_, Some(u)) => Some(u),
                 _ => None,
             }))
         }
-        _ => Box::new(std::iter::empty()),
     }
 }
 

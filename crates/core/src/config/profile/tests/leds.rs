@@ -33,7 +33,10 @@ fn led_actions_read_and_write_back() {
     match &actions[0].kind {
         ActionKind::Led { lines, off, .. } => {
             let (targets, show) = one(lines);
-            assert_eq!(crate::profile::LedTarget::list_text(targets), "onboard:3");
+            assert_eq!(
+                crate::profile::LedTarget::list_text(targets.iter().copied()),
+                "onboard:3"
+            );
             assert_eq!(*show, LedState::Solid(Color::rgb(255, 0, 0)));
             assert!(off.is_empty(), "the baseline");
         }

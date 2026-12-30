@@ -160,9 +160,7 @@ mod tests {
     fn a_device_out_of_the_profile_shows_nothing_and_never_hums() {
         let show = ScreenShow {
             face: Face::Text("Gear".into()),
-            color: None,
             background: None,
-            blink: None,
             stays: None,
         };
         let on = |device, n| DeviceScreen {

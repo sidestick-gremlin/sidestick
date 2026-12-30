@@ -1538,9 +1538,8 @@ The level is this PC's, not the profile's: it stays through a change of profile,
 Make a mode for it, "Trim" say, then:
 
 - on the key, in Default: **+ Add** › **Mode switch** (toggle, to Trim) and **+ Add** › **Screen** with the text "Trim off";
-- on the same key, in Trim: **+ Add** › **Screen** with the text "Trim" on a blue background;
-- on the axis, in Trim: its output and **+ Add** › **Screen**. **Ctrl + press** the key to fill "Show on" and name it "Trim". Leave its colors
-  on "What's under": it writes on the key's own blue.
+- on the axis, in Trim: its output and **+ Add** › **Screen**. **Ctrl + press** the key to fill "Show on" and name it "Trim". Its blue light is
+  written in the file for now (`leds`, below): the window for it is on its way.
 
 ```toml
 [[mode]]
@@ -1557,13 +1556,6 @@ screen = { on = { device = "0b1c2d3e-0000-4000-8000-000000000003", button = 12 }
 switch = { toggle = "m1" }
 
 [[stack]]
-from = { device = "0b1c2d3e-0000-4000-8000-000000000003", button = 12 }
-mode = "m1"
-
-[[stack.action]]
-screen = { on = { device = "0b1c2d3e-0000-4000-8000-000000000003", button = 12 }, text = "Trim", background = "medium blue" }
-
-[[stack]]
 from = { device = "0b1c2d3e-0000-4000-8000-000000000002", axis = "rz" }
 mode = "m1"
 
@@ -1572,7 +1564,7 @@ to = { vjoy = 1, axis = "rz" }
 curve = { expo = 0.3 }
 
 [[stack.action]]
-screen = { on = { device = "0b1c2d3e-0000-4000-8000-000000000003", button = 12 }, value = "output", name = "Trim" }
+screen = { on = { device = "0b1c2d3e-0000-4000-8000-000000000003", button = 12 }, value = "output", name = "Trim", leds = [{ targets = [{ this_key = true }], color = "medium blue" }] }
 ```
 
 Switched off, the trim stays where it was, as long as the axis does nothing in Default. While SideStick is off every key shows its number.

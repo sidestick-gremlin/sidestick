@@ -1,19 +1,18 @@
 //! What each screen shows (DESIGN.md "The Screen action"): the Screen actions that hold at a step, resolved once the axes are
-//! driven, so a value is this step's. A level, as an LED: it comes and goes with its stack and its conditions.
+//! driven, so a value is this step's. A level, as an LED: it comes and goes with its stack.
 //!
-//! On one screen, one action shows. The key's own stack is the base, the other inputs' go over it; among them, from the top: one of
-//! a mode's own stack before one of a mode under it, one that comes and goes before one always there, the last in the profile
-//! (C10). The same order inside the key's own stack.
+//! On one screen, one action shows: the top mode's that has one running (two in one mode, G27: the last in the profile, C10), its words
+//! and its light. **One state for both**: which of its two texts shows says which of its light's two lists plays.
 
 use std::cmp::Reverse;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{AxisKey, Evaluator, Outputs};
+use super::{AxisKey, Evaluator, Inputs, LedClaims, LedShown, Outputs, put_plan};
 use crate::input::{Control, InputRef, InputValue};
 use crate::led::Color;
-use crate::profile::{ActionKind, ModeId, Profile};
-use crate::screen::{DeviceScreen, Face, ScreenId, ScreenShow, Shows, colors, steady};
+use crate::profile::{ActionKind, ModeId, Profile, zone_of};
+use crate::screen::{DeviceScreen, Face, ScreenId, ScreenShow, Shows, steady};
 use crate::times::TimeOf;
 use crate::travel::{Reading, Travel};
 
@@ -21,20 +20,29 @@ use crate::travel::{Reading, Travel};
 #[derive(Debug)]
 pub(super) struct ScreenPlan {
     on: DeviceScreen,
-    /// On the screen's own key: the base.
-    own: bool,
-    comes_and_goes: bool,
     stack: usize,
+    pub second: Second,
     reads: Reads,
+    /// The second text.
+    again: Arc<str>,
     name: Arc<str>,
     unit: Arc<str>,
     /// After exactly 1 ("notch").
     unit_one: Arc<str>,
     decimals: u8,
-    color: Option<Color>,
     background: Option<Color>,
-    blink: Option<Duration>,
     stays: Option<Duration>,
+}
+
+/// When a Screen's second text shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Second {
+    /// It has none.
+    Never,
+    /// Each press shows the other one (a button, a hat).
+    Press,
+    /// While its input is on (a zone, a game's state).
+    On,
 }
 
 #[derive(Debug)]
@@ -52,6 +60,8 @@ enum Reads {
 pub(super) struct ScreenState {
     /// It held at the last step: what a short dropout keeps (D15).
     pub on: bool,
+    /// Its second text showed.
+    second: bool,
     /// The number drawn, in last digits.
     drawn: Option<i64>,
     /// What it can read, or has read since On.
@@ -63,6 +73,8 @@ pub(super) struct ScreenState {
 pub(super) struct Claim {
     pub slot: usize,
     pub reads: ClaimReads,
+    /// What its light showed at the last step.
+    pub light: Option<LedShown>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -70,7 +82,25 @@ pub(super) enum ClaimReads {
     /// Its device briefly away (D15): as it showed.
     Kept,
     /// Its input's value now, and the last axis output live in its stack.
-    Now(Option<InputValue>, Option<AxisKey>),
+    Now(Option<InputValue>, Option<AxisKey>, Turn),
+}
+
+/// Which of its texts shows at this step.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Turn {
+    pub second: bool,
+    /// A press just turned it.
+    pub pressed: bool,
+    /// Its input is a game's and it's on: its light beats a press (G7).
+    pub game: bool,
+}
+
+/// Where the lights go: the LEDs set at this step, and when the next one is to come.
+pub(super) struct Lights<'a> {
+    pub set: &'a mut LedClaims,
+    pub wake: &'a mut Option<Duration>,
+    pub inputs: Inputs<'a>,
+    pub now: Duration,
 }
 
 impl Evaluator {
@@ -123,17 +153,26 @@ impl Evaluator {
             let (unit, unit_one) = unit_of(profile, stack.input);
             self.screen_plans[first[s] + a] = Some(ScreenPlan {
                 on,
-                own: on.input() == Some(stack.input),
-                comes_and_goes: profile.screen_comes_and_goes(s, a),
                 stack: s,
+                second: match &screen.again {
+                    None => Second::Never,
+                    Some(_) if zone_of(stack.input).is_some() || stack.input.device.is_game() => {
+                        Second::On
+                    }
+                    Some(_) => Second::Press,
+                },
+                again: match (&screen.again, &reads) {
+                    // Empty: the same words, only the light changes.
+                    (Some(t), Reads::Text(first)) if t.trim().is_empty() => first.clone(),
+                    (Some(t), _) => t.trim().into(),
+                    (None, _) => "".into(),
+                },
                 reads,
                 name: name.trim().into(),
                 unit,
                 unit_one,
                 decimals,
-                color: screen.color,
                 background: screen.background,
-                blink: screen.blink.map(|b| b.length(&self.times)),
                 stays: (on.screen.is_strip()).then(|| self.times.or(screen.stays, TimeOf::Strip)),
             });
         }
@@ -150,15 +189,26 @@ impl Evaluator {
             .collect();
     }
 
+    /// When the second text of the action in `slot` shows, if it's a Screen with one.
+    pub(super) fn screen_second(&self, slot: usize) -> Second {
+        (self.screen_plans.get(slot).and_then(Option::as_ref)).map_or(Second::Never, |p| p.second)
+    }
+
     /// Whether the action in `slot` held at the last step.
     pub(super) fn screen_was_on(&self, slot: usize) -> bool {
         self.screens.get(slot).is_some_and(|s| s.on)
     }
 
-    /// Every claim's number, then what each screen shows.
-    pub(super) fn show_screens(&mut self, claims: &mut [Claim], out: &mut Outputs) {
+    /// Every claim's number, then what each screen shows, its light with it.
+    pub(super) fn show_screens(
+        &mut self,
+        claims: &mut [Claim],
+        out: &mut Outputs,
+        lights: &mut Lights,
+    ) {
         for &slot in &self.screen_slots {
             self.screens[slot].on = false;
+            self.led_shown[slot] = None;
         }
         for c in claims.iter() {
             self.read_screen(c, out);
@@ -174,29 +224,57 @@ impl Evaluator {
         claims.sort_unstable_by_key(|c| {
             plan(c).map(|p| {
                 let mode = self.screen_order.get(p.stack).copied();
-                (p.on, !p.own, Reverse(mode), p.comes_and_goes, c.slot)
+                (p.on, Reverse(mode), c.slot)
             })
         });
         let on = |c: &Claim| plan(c).map(|p| p.on);
         for group in claims.chunk_by(|a, b| on(a) == on(b)) {
-            let Some((top, under)) = group.split_last() else {
+            let Some(top) = group.last() else {
                 continue;
             };
             let Some(shows) = plan(top) else {
                 continue;
             };
-            // A color it doesn't set is the key's own, never another input's hidden there.
-            let own = under.iter().rev().filter_map(plan).filter(|p| p.own);
-            let (color, background) = colors(
-                std::iter::once(shows)
-                    .chain(own)
-                    .map(|p| (p.color, p.background)),
-            );
             let state = &self.screens[top.slot];
+            // Its light, an LED action's list by which of its texts shows: the second's as a pressed one, the first's as a released one
+            // (it covers a mode's colors, any press covers it).
+            if let Some(lists) = &self.led_plans[top.slot] {
+                let shown = match top.reads {
+                    ClaimReads::Kept => top.light,
+                    ClaimReads::Now(_, _, turn) => {
+                        // It starts to show with no press now (On, a mode, a zone already on): its list's end, never a replay.
+                        let settled = match top.light {
+                            Some(was) if was.held == turn.second => was.settled,
+                            Some(_) => false,
+                            None => !turn.pressed,
+                        };
+                        let mut shown = LedShown::next(top.light, turn.second, settled, lights.now);
+                        shown.game = turn.game;
+                        let waits = match turn.second {
+                            true => &lists.on_waits,
+                            false => &lists.off_waits,
+                        };
+                        if !waits.is_empty() {
+                            shown.advance(waits, lights.inputs, lights.now, lights.wake);
+                        }
+                        Some(shown)
+                    }
+                };
+                if let Some(shown) = shown {
+                    let list = if shown.held { &lists.on } else { &lists.off };
+                    put_plan(out, lights.set, list, shown, lights.now, lights.wake);
+                }
+                self.led_shown[top.slot] = shown;
+            }
             let face = match &shows.reads {
-                // Nothing to say on a strip: its bar, whatever is under.
-                Reads::Text(t) if t.is_empty() => continue,
-                Reads::Text(t) => Face::Text(t.clone()),
+                Reads::Text(first) => {
+                    let text = if state.second { &shows.again } else { first };
+                    // Nothing to say on a strip: its bar.
+                    if text.is_empty() {
+                        continue;
+                    }
+                    Face::Text(text.clone())
+                }
                 _ => Face::Value {
                     name: shows.name.clone(),
                     unit: match state.drawn == Some(10i64.pow(u32::from(shows.decimals))) {
@@ -212,9 +290,7 @@ impl Evaluator {
                 shows.on,
                 Some(ScreenShow {
                     face,
-                    color,
-                    background,
-                    blink: shows.blink,
+                    background: shows.background,
                     stays: shows.stays,
                 }),
             );
@@ -228,9 +304,10 @@ impl Evaluator {
         };
         let state = &mut self.screens[claim.slot];
         state.on = true;
-        let ClaimReads::Now(value, live) = claim.reads else {
+        let ClaimReads::Now(value, live, turn) = claim.reads else {
             return;
         };
+        state.second = turn.second;
         let percent = |reading: Reading| match reading {
             None => (-100, 100),
             Some(_) => (0, 100),

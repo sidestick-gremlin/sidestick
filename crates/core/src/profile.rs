@@ -138,6 +138,9 @@ pub enum LedTarget {
     /// "All LEDs" (DESIGN.md "The LED canvas", point 17): every placed LED of every device with an LED setup, found
     /// when it plays, so a device set up later is in it. App signals only for now: a profile refuses it at load.
     All,
+    /// "This key": in a Screen action's light, the key it shows on, whichever that is (DESIGN.md "The Screen action", point 8),
+    /// so it follows "Show on" and goes in a preset. Nothing anywhere else.
+    ThisKey,
 }
 
 impl LedTarget {
@@ -146,7 +149,15 @@ impl LedTarget {
         match self {
             LedTarget::Led(l) => Some(l.device),
             LedTarget::Group { device, .. } => Some(*device),
-            LedTarget::All => None,
+            LedTarget::All | LedTarget::ThisKey => None,
+        }
+    }
+
+    /// "This key" as the LED it is, on a Screen whose key has that `light`; any other target as it is.
+    pub fn on_key(self, light: Option<DeviceLed>) -> Self {
+        match (self, light) {
+            (LedTarget::ThisKey, Some(led)) => LedTarget::Led(led),
+            (target, _) => target,
         }
     }
 
@@ -156,10 +167,10 @@ impl LedTarget {
     }
 
     /// An action's list in a line, `onboard:3, group g3`: for the CLI and logs.
-    pub fn list_text<'a>(targets: impl IntoIterator<Item = &'a LedTarget>) -> String {
+    pub fn list_text(targets: impl IntoIterator<Item = LedTarget>) -> String {
         targets
             .into_iter()
-            .map(ToString::to_string)
+            .map(|t| t.to_string())
             .collect::<Vec<_>>()
             .join(", ")
     }
@@ -172,6 +183,7 @@ impl fmt::Display for LedTarget {
             LedTarget::Led(l) => l.led.fmt(f),
             LedTarget::Group { id, .. } => write!(f, "group g{}", id.0),
             LedTarget::All => f.write_str("all LEDs"),
+            LedTarget::ThisKey => f.write_str("this key"),
         }
     }
 }
@@ -367,10 +379,10 @@ impl Stack {
             .chain(self.actions.iter_mut().map(|a| &mut a.when.light))
     }
 
-    /// Every LED target it names: its LED actions' (both lists) and its lights'.
-    pub fn led_targets(&self) -> impl Iterator<Item = &LedTarget> {
+    /// Every LED target it names: its LED actions' and its Screens' (both lists) and its lights'.
+    pub fn led_targets(&self) -> impl Iterator<Item = LedTarget> {
         (self.actions.iter().flat_map(|a| a.kind.led_targets()))
-            .chain(self.lights().flatten().flat_map(LedLine::targets))
+            .chain((self.lights().flatten().flat_map(LedLine::targets)).copied())
     }
 }
 
@@ -576,26 +588,39 @@ impl ActionKind {
         steps.into_iter().chain(rows.iter().map(|r| &r.steps))
     }
 
-    /// Every target an LED action names, in both lists (a target twice when two lines name it); none for any other
-    /// action.
-    pub fn led_targets(&self) -> impl Iterator<Item = &LedTarget> {
-        let lines: &[LedLine] = match self {
-            ActionKind::Led { lines, .. } => lines,
-            _ => &[],
-        };
-        let off: &[LedLine] = match self {
-            ActionKind::Led { off, .. } => off,
-            _ => &[],
-        };
-        lines.iter().chain(off).flat_map(LedLine::targets)
+    /// An LED action's two lists, or a Screen's light's (its second text's, then its first's); none for any other action.
+    pub fn led_lists(&self) -> (&[LedLine], &[LedLine]) {
+        match self {
+            ActionKind::Led { lines, off, .. } => (lines, off),
+            ActionKind::Screen(s) => (&s.light.lines, &s.light.off),
+            _ => (&[], &[]),
+        }
     }
 
-    /// Every look an LED action shows, in both lists.
-    pub fn led_shows(&self) -> impl Iterator<Item = &LedState> {
-        let (lines, off): (&[LedLine], &[LedLine]) = match self {
-            ActionKind::Led { lines, off, .. } => (lines, off),
-            _ => (&[], &[]),
+    /// [`Self::led_lists`], to change. None: it has none.
+    pub fn led_lists_mut(&mut self) -> Option<(&mut Vec<LedLine>, &mut Vec<LedLine>)> {
+        match self {
+            ActionKind::Led { lines, off, .. } => Some((lines, off)),
+            ActionKind::Screen(s) => Some((&mut s.light.lines, &mut s.light.off)),
+            _ => None,
+        }
+    }
+
+    /// Every target its LED lists name (one twice when two lines name it), a Screen's "This key" as the LED it is.
+    pub fn led_targets(&self) -> impl Iterator<Item = LedTarget> {
+        let light = match self {
+            ActionKind::Screen(s) => s.key_light(),
+            _ => None,
         };
+        let (lines, off) = self.led_lists();
+        (lines.iter().chain(off))
+            .flat_map(LedLine::targets)
+            .map(move |t| t.on_key(light))
+    }
+
+    /// Every look its LED lists show.
+    pub fn led_shows(&self) -> impl Iterator<Item = &LedState> {
+        let (lines, off) = self.led_lists();
         lines.iter().chain(off).filter_map(|l| match l {
             LedLine::Show { show, .. } => Some(show),
             LedLine::Wait(..) => None,
@@ -852,7 +877,8 @@ impl Profile {
     }
 
     /// The LEDs a target sets: the LED itself, or its group's (none for a group that isn't there). No copy:
-    /// the evaluator asks on every update. None for "All LEDs", which a profile never holds (refused at load).
+    /// the evaluator asks on every update. None for "All LEDs", which a profile never holds (refused at load), and for
+    /// "This key", which only its Screen knows ([`LedTarget::on_key`]).
     pub fn target_leds<'a>(&'a self, target: &'a LedTarget) -> Option<(DeviceId, &'a [LedId])> {
         match target {
             LedTarget::Led(l) => Some((l.device, std::slice::from_ref(&l.led))),
@@ -861,24 +887,31 @@ impl Profile {
                 self.led_group(*device, *id)
                     .map_or(&[][..], |g| g.leds.as_slice()),
             )),
-            LedTarget::All => None,
+            LedTarget::All | LedTarget::ThisKey => None,
         }
     }
 
     /// [`Profile::target_leds`] one LED at a time.
-    fn target_list<'a>(&'a self, target: &'a LedTarget) -> impl Iterator<Item = DeviceLed> + 'a {
-        self.target_leds(target)
-            .into_iter()
-            .flat_map(|(device, leds)| leds.iter().map(move |&led| DeviceLed { device, led }))
+    fn target_list(&self, target: LedTarget) -> impl Iterator<Item = DeviceLed> + '_ {
+        let (one, group) = match target {
+            LedTarget::Led(led) => (Some(led), None),
+            LedTarget::Group { device, id } => (None, self.led_group(device, id)),
+            LedTarget::All | LedTarget::ThisKey => (None, None),
+        };
+        let device = |g: &LedGroup| g.device;
+        one.into_iter().chain(group.into_iter().flat_map(move |g| {
+            let device = device(g);
+            g.leds.iter().map(move |&led| DeviceLed { device, led })
+        }))
     }
 
     /// Every LED a list of targets sets, a group's one by one, in the list's order (an LED twice when it's there on
     /// its own and through its group).
-    pub fn list_leds<'a>(
+    pub fn list_leds<'a, T: std::borrow::Borrow<LedTarget>>(
         &'a self,
-        targets: impl IntoIterator<Item = &'a LedTarget> + 'a,
+        targets: impl IntoIterator<Item = T> + 'a,
     ) -> impl Iterator<Item = DeviceLed> + 'a {
-        targets.into_iter().flat_map(|t| self.target_list(t))
+        (targets.into_iter()).flat_map(|t| self.target_list(*t.borrow()))
     }
 
     /// Whether a target sets this LED.
@@ -906,7 +939,7 @@ impl Profile {
         self.stacks
             .iter()
             .flat_map(Stack::led_targets)
-            .chain(self.mode_leds.iter().map(|m| &m.target))
+            .chain(self.mode_leds.iter().map(|m| m.target))
             .flat_map(|t| self.target_list(t))
             .collect()
     }

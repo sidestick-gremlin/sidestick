@@ -413,6 +413,7 @@ pub fn taken_in<'a>(
     let same_output = |b: &Action| match (&action.kind, &b.kind) {
         (ActionKind::Axis { target: x, .. }, ActionKind::Axis { target: y, .. }) => x == y,
         (ActionKind::Saturation(x), ActionKind::Saturation(y)) => x.target == y.target,
+        (ActionKind::Screen(x), ActionKind::Screen(y)) => x.on == y.on,
         (x, y) => std::mem::discriminant(x) == std::mem::discriminant(y),
     };
     (others.into_iter()).any(|b| same_output(b) && any_link(b) == Some(link))

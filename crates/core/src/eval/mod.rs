@@ -63,7 +63,7 @@ use crate::times::{TimeOf, Times};
 use led_plan::{LedPlan, PlanLed};
 use modes::{effective_stacks, led_paint};
 use prepare::Inputs;
-use screens::{Claim, ClaimReads};
+use screens::{Claim, ClaimReads, Second, Turn};
 
 /// The latest value of every input we know about. Inputs of offline devices are simply absent.
 pub type InputState = HashMap<InputRef, InputValue>;
@@ -872,16 +872,18 @@ impl Evaluator {
                         {
                             put_plan(&mut out, &mut leds_held, plan, shown, now, &mut led_wake);
                         }
+                        let shows = self.screen_was_on(slot);
                         if let (Some(shown), Some(plan)) =
                             (self.led_shown[slot], &self.led_plans[slot])
+                            && !shows
                         {
                             let list = if shown.held { &plan.on } else { &plan.off };
                             put_plan(&mut out, &mut leds_held, list, shown, now, &mut led_wake);
                         }
-                        // What it shows on a screen too, its number with it.
-                        if stack.actions[slot - first].enabled && self.screen_was_on(slot) {
-                            let reads = ClaimReads::Kept;
-                            showing.push(Claim { slot, reads });
+                        // What it shows on a screen too, its number and its light with it.
+                        if stack.actions[slot - first].enabled && shows {
+                            let (reads, light) = (ClaimReads::Kept, self.led_shown[slot]);
+                            showing.push(Claim { slot, reads, light });
                         }
                     }
                 }
@@ -939,6 +941,8 @@ impl Evaluator {
                 let mut entered_held = false;
                 // A button action's press seen at a start (the first step, a device back): no game command goes out on it.
                 let mut start_edge = false;
+                // A press just turned a Screen's text.
+                let mut turned = false;
                 // A button action sees its input through its setup (inverted or not); the others as it is.
                 let button = match value {
                     Some(InputValue::Button(b)) => Some(b),
@@ -1089,6 +1093,19 @@ impl Evaluator {
                         }
                         (e.on, e.rose)
                     }
+                    // A Screen's two texts: each press shows the other one, as a toggle (never one held at a start, X8).
+                    ActionKind::Screen(_) if self.screen_second(slot) == Second::Press => {
+                        let e = self.trackers[slot].get_or_insert_default().step(
+                            value.is_some().then_some(active),
+                            action.press.timed(&self.times),
+                            now,
+                        );
+                        if live && (e.rose_real || e.short) {
+                            self.toggled[slot] = !self.toggled[slot];
+                            turned = true;
+                        }
+                        (e.on, e.rose)
+                    }
                     _ => (active, pressed_now),
                 };
                 // Release follows press (C1, C11): an action keeps its output while the input stays active.
@@ -1146,16 +1163,28 @@ impl Evaluator {
                         }
                     }
                     (ActionKind::Screen(x), value) => {
-                        // Always there on a zone: as long as the zone is, not where it's out (its gate closed, a mode with
-                        // its own stack for its axis).
+                        // On a zone: as long as the zone is, not where it's out (its gate closed, a mode with its own stack
+                        // for its axis).
                         if live
-                            && (active || !x.held)
                             && x.on.is_some()
                             && (active
                                 || self.zone_in_play(profile, stack.input, &effective, inputs))
                         {
-                            let reads = ClaimReads::Now(value, None);
-                            showing.push(Claim { slot, reads });
+                            let second = match self.screen_second(slot) {
+                                Second::Never => false,
+                                Second::Press => self.toggled[slot],
+                                Second::On => active,
+                            };
+                            let turn = Turn {
+                                second,
+                                pressed: turned,
+                                game: game && second,
+                            };
+                            showing.push(Claim {
+                                slot,
+                                reads: ClaimReads::Now(value, None, turn),
+                                light: led_before,
+                            });
                         }
                     }
                     (ActionKind::Axis { .. }, _) => {
@@ -1343,7 +1372,7 @@ impl Evaluator {
                 }
             }
             for c in &mut showing[shown_from..] {
-                if let ClaimReads::Now(_, axis) = &mut c.reads {
+                if let ClaimReads::Now(_, axis, _) = &mut c.reads {
                     *axis = live_axis;
                 }
             }
@@ -1451,7 +1480,13 @@ impl Evaluator {
         self.effective = Some(effective);
         // After the axes: a value shown is this step's.
         if !self.screen_plans.is_empty() {
-            self.show_screens(&mut showing, &mut out);
+            let mut lights = screens::Lights {
+                set: &mut leds_held,
+                wake: &mut led_wake,
+                inputs,
+                now,
+            };
+            self.show_screens(&mut showing, &mut out, &mut lights);
         }
         self.screen_claims = showing;
         self.led_wake = led_wake;

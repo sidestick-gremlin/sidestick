@@ -53,8 +53,8 @@ fn the_example_profile_parses() {
     assert_eq!(p.stacks.len(), 24);
     assert_eq!(
         p.leds().len(),
-        4,
-        "the LED examples: two actions, the profile's, Missile's"
+        5,
+        "the LED examples: two actions, the profile's, Missile's, a Screen's key"
     );
     // In today's form (the GUI's): the gear's timed lists are its own lines, no named `[[led_sequence]]`.
     assert!(p.led_sequences.is_empty());

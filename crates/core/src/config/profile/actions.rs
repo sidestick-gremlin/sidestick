@@ -88,6 +88,11 @@ fn line_target(t: &super::FileLedRef, groups: LedGroups<'_>) -> Result<LedTarget
             Err("`all = true` is every LED: no `device`, `led` or `group` beside it".into())
         }
         Some(true) => Ok(LedTarget::All),
+        _ if t.this_key == Some(true) => match t.device.is_some() || t.led.is_some() || t.group.is_some() {
+            true => Err("`this_key = true` is the key its Screen shows on: no `device`, `led` or `group` beside it".into()),
+            false if groups.all_leds => Err("\"This key\" (`this_key = true`) is for a Screen's light, not an app signal".into()),
+            false => Ok(LedTarget::ThisKey),
+        },
         _ => led_target(t.device, t.led.as_deref(), t.group.as_deref(), groups),
     }
 }
@@ -366,21 +371,28 @@ pub(super) fn saturation(
     })
 }
 
-/// What a device's screen shows of the stack's input (DESIGN.md "The Screen action"), alone in its table. `when`: its
-/// conditions, read as any action's.
+/// What a device's screen shows of the stack's input (DESIGN.md "The Screen action"), alone in its table: no conditions of its own.
 pub(super) fn screen(
     mut file: FileAction,
-    when: impl Fn(&FileAction) -> Result<crate::condition::Conditions, String>,
+    sequences: &[Arc<LedSequence>],
+    groups: LedGroups<'_>,
 ) -> Result<Action, String> {
     use crate::screen::{
-        Blink, DECIMALS_MOST, DeviceScreen, LINES, NAME_MOST, Screen, Shows, TEXT_MOST,
+        DECIMALS_MOST, DeviceScreen, LINES, NAME_MOST, Screen, ScreenLight, Shows, TEXT_MOST,
     };
-    let when = when(&file)?;
+    if !(file.when.is_empty() && file.when_any.is_empty()) {
+        return Err("a `screen` has no `when` of its own: one per key and mode, so its mode decides (its stack's `when` still counts)".into());
+    }
     let f = file.screen.take().unwrap_or_default();
     let enabled = file.enabled.take().unwrap_or(true);
-    (file.light, file.light_preset, file.light_was_preset) = (None, None, None);
     if !file.is_empty() {
         return Err("a `screen` action is its `screen = { … }`, nothing else".into());
+    }
+    if f.color.is_some() || f.blink.is_some() {
+        return Err("`screen` has no `color` or `blink` any more: its text is black or white, its key's light blinks (`leds = [{ targets = [{ this_key = true }], color = \"red\", blink = \"slow\" }]`)".into());
+    }
+    if f.held.is_some() {
+        return Err("`screen` has no `held` any more: it shows as long as its stack runs, with a second text if you want (`again = { text = \"…\" }`)".into());
     }
     let on = match f.on {
         None => None,
@@ -397,15 +409,16 @@ pub(super) fn screen(
         true => Ok(text),
         false => Err(format!("`screen.{what}` is {most} characters at most")),
     };
+    let words = |what: &str, text: String| match text.lines().count() > LINES {
+        true => Err(format!("`screen.{what}` has {LINES} lines at most")),
+        false => short(what, text, TEXT_MOST),
+    };
     let shows = match (f.text, f.value) {
         (Some(text), None) => {
             if f.name.is_some() || f.decimals.is_some() {
                 return Err("`screen`: `name` and `decimals` go with `value`, not a `text`".into());
             }
-            if text.lines().count() > LINES {
-                return Err(format!("`screen.text` has {LINES} lines at most"));
-            }
-            Shows::Text(short("text", text, TEXT_MOST)?)
+            Shows::Text(words("text", text)?)
         }
         (None, Some(value)) => {
             let decimals = f.decimals.unwrap_or(0);
@@ -424,20 +437,50 @@ pub(super) fn screen(
             );
         }
     };
-    let color = |c: Option<String>| c.map(|c| c.parse::<Color>()).transpose();
+    let strip = on.map(|on| on.screen.is_strip());
+    if shows.is_value() && f.again.is_some() {
+        return Err("`screen.again` is a second text: it goes with a `text`, not a `value`".into());
+    }
+    let own_lists = f.leds.is_some() || f.again.as_ref().is_some_and(|a| a.leds.is_some());
+    let preset = match f.led_preset {
+        None => None,
+        Some(_) if own_lists || f.was_preset.is_some() => {
+            return Err(
+                "`screen.led_preset` is its light's lists: no `leds` or `was_preset` beside it"
+                    .into(),
+            );
+        }
+        Some(name) => Some(name.to_link().ok_or("`led_preset` names an LED preset")?),
+    };
+    if strip == Some(true) && (own_lists || preset.is_some()) {
+        return Err(
+            "a strip has no light: `screen.background` is the color behind its words".into(),
+        );
+    }
+    if strip == Some(false) && f.background.is_some() {
+        return Err("`screen.background` is a strip's: a key has its light (`leds = [{ targets = [{ this_key = true }], color = \"blue\" }]`)".into());
+    }
+    let list = |lines: Option<Vec<FileLedLine>>| {
+        led_lines(lines.as_deref().unwrap_or_default(), sequences, groups)
+    };
+    let off = list(f.leds)?;
+    let (again, lines) = match f.again {
+        None => (None, Vec::new()),
+        Some(a) => (Some(words("again.text", a.text)?), list(a.leds)?),
+    };
     Ok(Action {
         enabled,
-        when,
         ..Action::new(ActionKind::Screen(Screen {
             on,
             shows,
-            color: color(f.color)?,
-            background: color(f.background)?,
-            blink: f.blink.map(|b| match b {
-                super::FileBlink::Slow => Blink::Slow,
-                super::FileBlink::Fast => Blink::Fast,
-            }),
-            held: f.held,
+            again,
+            light: ScreenLight {
+                lines,
+                off,
+                preset,
+                was_preset: f.was_preset,
+            },
+            background: f.background.map(|c| c.parse::<Color>()).transpose()?,
             stays,
         }))
     })

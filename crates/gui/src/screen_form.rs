@@ -3,10 +3,8 @@
 
 use sidestick_core::input::{Control, InputRef};
 use sidestick_core::led::Color;
-use sidestick_core::profile::{Action, ActionKind, part_travel, zone_of};
-use sidestick_core::screen::{
-    Blink, DeviceScreen, Face, Screen, ScreenId, ScreenShow, Shows, colors,
-};
+use sidestick_core::profile::{Action, ActionKind, LedLine, LedTarget, part_travel};
+use sidestick_core::screen::{DeviceScreen, Face, Screen, ScreenId, ScreenShow, Shows};
 use sidestick_core::stack_edit::StackAt;
 use sidestick_core::times::TimeOf;
 use sidestick_core::travel::{Reading, Travel};
@@ -100,15 +98,25 @@ pub fn place(w: &Words, device: &str, screen: ScreenId) -> String {
 
 /// What it shows, in a few words: `"Trim off"`, `"Trim", what the game gets`.
 pub fn what(w: &Words, s: &Screen, of: ScreenValue) -> String {
-    match &s.shows {
-        Shows::Text(t) if t.trim().is_empty() => match on_strip(s) {
-            true => w.get("screen.its_bar", &[]),
-            false => w.get("screen.its_number", &[]),
-        },
-        Shows::Text(t) => {
+    let words = |t: &str| match t.trim().is_empty() {
+        true if on_strip(s) => w.get("screen.its_bar", &[]),
+        true => w.get("screen.its_number", &[]),
+        false => {
             let text = t.split_whitespace().collect::<Vec<_>>().join(" ");
             w.get("screen.quoted", &[("text", &text)])
         }
+    };
+    match &s.shows {
+        Shows::Text(t) => match s.again.as_deref().filter(|a| !a.trim().is_empty()) {
+            Some(again) => {
+                let then = match of {
+                    ScreenValue::State => "screen.then_on",
+                    _ => "screen.then",
+                };
+                w.get(then, &[("first", &words(t)), ("second", &words(again))])
+            }
+            None => words(t),
+        },
         Shows::Value { name, raw, .. } => {
             let value = match of {
                 ScreenValue::Output if !raw => "screen.what_game",
@@ -149,7 +157,7 @@ pub fn on_key(view: &DeviceView) -> Vec<&ScreenLine> {
         .collect()
 }
 
-/// Its line in the stack, in parts: where (not on its own key), what, when.
+/// Its line in the stack, in parts: where (not on its own key), what, how long.
 pub fn line(
     w: &Words,
     s: &Screen,
@@ -164,38 +172,12 @@ pub fn line(
         (None, _) => parts.push(w.get("screen.no_screen", &[])),
     }
     parts.push(what(w, s, of));
-    if s.held {
-        let held = match of {
-            ScreenValue::State => "screen.while_on",
-            _ => "screen.while_held",
-        };
-        parts.push(w.get(held, &[]));
-    }
     if on_strip(s) {
         let stays = crate::default_times::now().or(s.stays, TimeOf::Strip);
         let secs = crate::describe::number(w, stays.as_secs_f64());
         parts.push(w.get("screen.as_it_changes", &[("secs", &secs)]));
     }
-    if let Some(b) = s.blink {
-        parts.push(w.get(blink_key(Some(b)), &[]));
-    }
     parts
-}
-
-pub fn blink_key(blink: Option<Blink>) -> &'static str {
-    match blink {
-        None => "screen.blink_no",
-        Some(Blink::Slow) => "screen.blink_slow",
-        Some(Blink::Fast) => "screen.blink_fast",
-    }
-}
-
-/// "While held" as its choice says it: a zone or a game's state isn't held.
-pub fn held_key(input: InputRef) -> &'static str {
-    match zone_of(input).is_some() || input.device.is_game() {
-        true => "screen.while_on_pick",
-        false => "screen.while_held_pick",
-    }
 }
 
 /// The other actions showing on this one's screen, in the profile's order.
@@ -208,58 +190,42 @@ pub fn others(
         .filter(move |l| l.screen.on == Some(on) && (l.at, l.index) != (at, index))
 }
 
-/// Another input's always there beside this one, always there too, in the same mode (another tells them apart, as the finding on
-/// home says it): one hides the other for good.
+/// Another on this one's screen in the same mode: one hides the other for good.
 pub fn hidden<'a>(
     screens: &'a Screens,
     on: DeviceScreen,
     this: (StackAt, usize),
     action: &Action,
 ) -> Option<&'a ScreenLine> {
-    let always =
-        action.enabled && Screen::of(action).is_some_and(|s| !s.held) && action.when.is_empty();
-    // Its stack's own conditions, as the view has them.
-    let stack = (screens.lines.iter())
-        .find(|l| (l.at, l.index) == this)
-        .is_none_or(|l| l.always);
-    if !always || !stack || on.input() == Some(this.0.input) {
-        return None;
+    others(screens, on, this).find(|l| action.enabled && l.at.mode == this.0.mode)
+}
+
+/// Whether two of those showing on a screen are in one mode.
+pub fn two_in_one_mode(screens: &Screens, on: DeviceScreen) -> bool {
+    let all = || screens.lines.iter().filter(|l| l.screen.on == Some(on));
+    all().any(|l| all().any(|o| o.at.mode == l.at.mode && (o.at, o.index) != (l.at, l.index)))
+}
+
+/// The color its key ends on while its first text shows. None: no light of its own there.
+pub fn light(s: &Screen) -> Option<Color> {
+    let last = s.light.off.iter().rev().find_map(|l| match l {
+        LedLine::Show { targets, show } if targets.contains(&LedTarget::ThisKey) => Some(show),
+        _ => None,
+    })?;
+    match last.settled() {
+        sidestick_core::led::LedState::Solid(c)
+        | sidestick_core::led::LedState::Blink { color: c, .. } => Some(c),
+        sidestick_core::led::LedState::Sequence(_) => None,
     }
-    others(screens, on, this).find(|l| {
-        l.always
-            && l.at.mode == this.0.mode
-            && Some(l.input) != on.input()
-            && l.input != this.0.input
-    })
 }
 
-/// Of those showing on a key, whether two inputs are always there in one mode.
-pub fn two_always(lines: &[&ScreenLine]) -> bool {
-    let always = || lines.iter().filter(|l| l.always);
-    always().any(|l| always().any(|o| o.at.mode == l.at.mode && o.input != l.input))
-}
-
-/// The screen's picture while its action is edited: its own colors, else the key's own actions'.
+/// The screen's words while its action is edited.
 pub fn preview(
-    screens: &Screens,
-    this: (StackAt, usize),
     screen: &Screen,
     number: Option<f64>,
     unit: &str,
     limits: Option<(i64, i64)>,
 ) -> ScreenShow {
-    let own = screen.on.into_iter().flat_map(|on| {
-        let own: Vec<&Screen> = others(screens, on, this)
-            .filter(|l| Some(l.input) == on.input())
-            .map(|l| &l.screen)
-            .collect();
-        own.into_iter().rev()
-    });
-    let (color, background) = colors(
-        std::iter::once(screen)
-            .chain(own)
-            .map(|s| (s.color, s.background)),
-    );
     let face = match &screen.shows {
         Shows::Text(t) => Face::Text(
             match (t.trim(), screen.on.and_then(|on| on.screen.number())) {
@@ -283,9 +249,7 @@ pub fn preview(
     };
     ScreenShow {
         face,
-        color,
-        background,
-        blink: (screen.blink).map(|b| b.length(&crate::default_times::now())),
+        background: screen.background,
         stays: None,
     }
 }
@@ -346,12 +310,11 @@ pub fn value_now(
     (now, "%".into(), Some(limits))
 }
 
-/// A color's word on its button: "white", "what's under". On a screen "off" is black.
-pub fn color_word(w: &Words, color: Option<Color>) -> String {
+/// A strip's color's word on its button: "white". On a screen "off" is black.
+pub fn color_word(w: &Words, color: Color) -> String {
     match color {
-        None => w.get("screen.under", &[]),
-        Some(Color::OFF) => w.get("screen.black", &[]),
-        Some(c) => crate::led_canvas::color_name(w, c),
+        Color::OFF => w.get("screen.black", &[]),
+        c => crate::led_canvas::color_name(w, c),
     }
 }
 
@@ -391,7 +354,7 @@ mod tests {
         }
     }
 
-    fn line_of(input: InputRef, screen: Screen, always: bool) -> ScreenLine {
+    fn line_of(input: InputRef, screen: Screen) -> ScreenLine {
         ScreenLine {
             screen,
             input,
@@ -399,7 +362,6 @@ mod tests {
             at: at(input),
             index: 0,
             of: ScreenValue::Axis,
-            always,
             place: input,
             mode: ItemId(0),
         }
@@ -429,7 +391,6 @@ mod tests {
     fn text(on: Option<DeviceScreen>, t: &str) -> Screen {
         Screen {
             shows: Shows::Text(t.into()),
-            held: false,
             ..Screen::new(input(1, Control::Button(1)), on)
         }
     }
@@ -443,8 +404,13 @@ mod tests {
         };
         assert_eq!(said(&s, true), "\"Trim off\"");
         assert_eq!(said(&s, false), "Loupedeck Live · Button 12, \"Trim off\"");
-        (s.held, s.blink) = (true, Some(Blink::Slow));
-        assert_eq!(said(&s, true), "\"Trim off\", while held, slow blink");
+        s.again = Some("Trim\non".into());
+        assert_eq!(said(&s, true), "\"Trim off\", then \"Trim on\"");
+        let state = line(&w, &s, None, true, ScreenValue::State).join(", ");
+        assert_eq!(state, "\"Trim off\", \"Trim on\" while it's on");
+        // Empty: the same words, only the light changes.
+        s.again = Some(" ".into());
+        assert_eq!(said(&s, true), "\"Trim off\"");
         let mut v = Screen::new(input(1, Control::Axis(Axis::Rz)), None);
         assert_eq!(said(&v, false), "no screen picked yet, what the game gets");
         v.shows = Shows::Value {
@@ -507,65 +473,44 @@ mod tests {
         assert_eq!(Screen::of(&a).unwrap().on, Some(key(12)), "not recording");
     }
 
+    /// One per key and mode: another in the same mode is said, one in another mode or turned off isn't.
     #[test]
-    fn two_always_there_on_one_screen_are_said() {
-        let (rz, speed) = (
-            input(1, Control::Axis(Axis::Rz)),
-            input(3, Control::Number(1)),
-        );
+    fn two_in_one_mode_on_one_screen_are_said() {
+        let rz = input(1, Control::Axis(Axis::Rz));
         let k12 = input(2, Control::Button(12));
         let on = Some(key(12));
-        let screens = deck(vec![
-            line_of(k12, text(on, "Key"), true),
-            line_of(speed, text(on, "Speed"), true),
-            line_of(rz, text(on, "Trim"), true),
+        let mut screens = deck(vec![
+            line_of(k12, text(on, "Key")),
+            line_of(rz, text(on, "Trim")),
         ]);
         let mut a = Action::new(ActionKind::Screen(text(on, "Trim")));
         let this = (at(rz), 0);
-        assert_eq!(hidden(&screens, key(12), this, &a).unwrap().input, speed);
-        assert_eq!(others(&screens, key(12), this).count(), 2);
-        // Off, it hides nothing.
+        assert_eq!(hidden(&screens, key(12), this, &a).unwrap().input, k12);
+        assert_eq!(others(&screens, key(12), this).count(), 1);
+        assert!(two_in_one_mode(&screens, key(12)));
         a.enabled = false;
         assert!(hidden(&screens, key(12), this, &a).is_none(), "turned off");
         a.enabled = true;
-        // In another mode, only one of them shows.
-        let mut trim = deck(vec![
-            line_of(speed, text(on, "Speed"), true),
-            line_of(rz, text(on, "Trim"), true),
-        ]);
-        assert!(two_always(&trim.lines.iter().collect::<Vec<_>>()));
-        trim.lines[0].at.mode = ModeId(1);
-        assert!(hidden(&trim, key(12), this, &a).is_none(), "another mode");
-        assert!(!two_always(&trim.lines.iter().collect::<Vec<_>>()));
-        // The key's own is the base: nothing hidden for good that the user didn't mean.
-        assert!(hidden(&screens, key(12), (at(k12), 0), &a).is_none());
-        if let ActionKind::Screen(s) = &mut a.kind {
-            s.held = true;
-        }
+        screens.lines[0].at.mode = ModeId(1);
         assert!(
             hidden(&screens, key(12), this, &a).is_none(),
-            "it comes and goes"
+            "another mode"
         );
+        assert!(!two_in_one_mode(&screens, key(12)));
     }
 
     #[test]
-    fn the_preview_has_the_keys_colors_and_the_curves_value() {
-        let blue = "medium blue".parse().unwrap();
-        let k12 = input(2, Control::Button(12));
+    fn the_preview_has_its_light_and_the_curves_value() {
+        let blue: Color = "medium blue".parse().unwrap();
         let rz = input(1, Control::Axis(Axis::Rz));
-        let mut own = text(Some(key(12)), "Trim off");
-        own.background = Some(blue);
-        let screens = deck(vec![line_of(k12, own, true)]);
-        let value = Screen::new(rz, Some(key(12)));
-        let shown = preview(
-            &screens,
-            (at(rz), 0),
-            &value,
-            Some(-12.4),
-            "%",
-            Some((-100, 100)),
-        );
-        assert_eq!(shown.background, Some(blue));
+        let mut value = Screen::new(rz, Some(key(12)));
+        assert_eq!(light(&value), None);
+        value.light.off = vec![LedLine::Show {
+            targets: vec![LedTarget::ThisKey],
+            show: sidestick_core::led::LedState::Solid(blue),
+        }];
+        assert_eq!(light(&value), Some(blue));
+        let shown = preview(&value, Some(-12.4), "%", Some((-100, 100)));
         let Face::Value { number, widest, .. } = shown.face else {
             panic!("a value")
         };

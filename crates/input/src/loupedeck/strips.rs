@@ -7,7 +7,7 @@ use std::time::Duration;
 use sidestick_core::screen::{ScreenId, ScreenShow, Side, Third};
 use sidestick_core::times::TimeOf;
 
-use super::keys::{Look, Panel, REDRAW, half_after};
+use super::keys::{Look, Panel, REDRAW};
 
 /// The strips are drawn this often at most, both together: a finger moves 70 times a second.
 const BARS: Duration = Duration::from_millis(15);
@@ -71,7 +71,7 @@ impl Strips {
         Some((n, look))
     }
 
-    /// When [`Self::next`] has a strip to draw, if nothing changes before: a part's end and a blink's half included.
+    /// When [`Self::next`] has a strip to draw, if nothing changes before: a part's end included.
     pub fn wake(
         &mut self,
         panel: &Panel,
@@ -81,12 +81,8 @@ impl Strips {
     ) -> Option<Duration> {
         self.hear(panel, down, now);
         let due = (0..2).filter_map(|n| self.due(n, levels[n], now));
-        let parts = (self.strips.iter()).flat_map(|s| s.showing(now));
-        let ends = parts.clone().map(|(p, _)| p.until);
-        let blinks = parts
-            .filter_map(|(_, s)| s.blink)
-            .map(|b| half_after(b, now));
-        due.chain(ends).chain(blinks).min()
+        let ends = (self.strips.iter()).flat_map(|s| s.showing(now).map(|p| p.until));
+        due.chain(ends).min()
     }
 
     /// What the parts are told now: one that changes, or starts to say something, shows from now on. A finger landing ends them
@@ -141,16 +137,14 @@ impl Strips {
 
 impl Strip {
     /// The parts that show now: none under a finger.
-    fn showing(&self, now: Duration) -> impl Iterator<Item = (&Part, &ScreenShow)> + Clone {
-        (self.parts.iter())
-            .filter(move |p| !self.down && now < p.until)
-            .filter_map(|p| Some((p, p.told.as_ref()?)))
+    fn showing(&self, now: Duration) -> impl Iterator<Item = &Part> {
+        (self.parts.iter()).filter(move |p| !self.down && now < p.until && p.told.is_some())
     }
 
     fn look(&self, level: u16, now: Duration) -> StripLook {
         let part = |p: &Part| {
             let show = p.told.as_ref().filter(|_| !self.down && now < p.until)?;
-            Some(Look::of(show, None, now))
+            Some(Look::of(show, None))
         };
         StripLook {
             level,
@@ -162,12 +156,10 @@ impl Strip {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sidestick_core::led::Color;
     use sidestick_core::screen::Face;
 
     const UP: [bool; 2] = [false; 2];
     const LEFT: [bool; 2] = [true, false];
-    const WHITE: Color = Color::rgb(255, 255, 255);
     const TOP: ScreenId = ScreenId::Strip(Side::Left, Third::Top);
     const LOW: ScreenId = ScreenId::Strip(Side::Left, Third::Bottom);
 
@@ -178,9 +170,7 @@ mod tests {
     fn text(t: &str) -> ScreenShow {
         ScreenShow {
             face: Face::Text(t.into()),
-            color: Some(WHITE),
             background: None,
-            blink: None,
             stays: Some(ms(3000)),
         }
     }
@@ -337,20 +327,5 @@ mod tests {
         }
         let bars = d.take().len();
         assert!((9..=11).contains(&bars), "{bars}");
-    }
-
-    /// Swapped every half, only while it shows.
-    #[test]
-    fn a_part_blinks_while_it_shows() {
-        let mut d = Deck::default();
-        let mut gear = text("Gear");
-        gear.blink = Some(ms(1000));
-        d.panel = panel(&[(TOP, gear)]);
-        d.run_to(20_000);
-        let left: Vec<u64> = (d.take().iter())
-            .filter(|x| x.1 == 0)
-            .map(|x| x.0)
-            .collect();
-        assert_eq!(left, [15, 500, 1000, 1500, 2000, 2500, 3000]);
     }
 }
