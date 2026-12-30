@@ -8,11 +8,12 @@
      One stream shows: the Screen's own input drives the number, the needle, the words. Its three parts are LEDs, each lit by any input, its own or another:
      Background, Data (the number, the needle, the icon: never the words), Ring. A light is that input's LED action, the same one seen in its stack. So any LED action can target a part.
      Look: small live pictures of this key, a click picks one; only those its input can feed. The icon is picked once; a picture of the user's can have another for the second words.
-     Per part, who lights it, the winner first (the game, a press, a list while its input is off, then the mode's color, the design's). "+" adds a source, as a condition's input is picked.
-     A color is clicked, or dragged onto the key: it goes to the light picked, and the picture shows the key with that source on.
-     "LED editor…": that source's LED action whole: waits, other LEDs, presets. The window shows a list's end, and changes that end.
+     Lights: a list per part, filled by itself: every LED action of the profile that lights it in this mode, the winner first, then the mode's color. No color is set in this window.
+     A click on a light, or on a part of the picture, opens the LED action editor on it. Pointed at, the picture shows it lit. "+": Ctrl + press a device's input, or pick a game's state or a zone; its LED action
+     is made, green on that part, and its editor opens. "×" takes this part off that LED action, which stays if it lights something else.
+     Another input's light is saved by its own editor's Done, or at once by "×" (Ctrl+Z brings it back). So Cancel here undoes the Screen only, its own light with it.
      App signals and modes light the background only.
-     A strip has a background only. Below the dashed line: SideStick's own design, drawn here in SVG; the real one is drawn by the app.
+     A strip isn't an LED: one plain color. Below the dashed line: SideStick's own design, drawn here in SVG; the real one is drawn by the app.
      Icons: Material Design Icons (Pictogrammers, Apache 2.0). The deck is only for trying. Words are drafts. Wireframe; the real GUI is egui. -->
 <style>
   :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
@@ -56,37 +57,36 @@
   .row .sp { flex: 1; }
   .body { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 18px; margin-top: 14px; }
   .pics svg { display: block; width: 130px; border-radius: 4px; outline: 1px solid var(--line); }
-  .pic { width: 130px; margin-bottom: 6px; cursor: pointer; touch-action: none; }
-  .part { position: relative; border: 1px solid var(--line); border-radius: var(--radius); padding: 5px 6px 6px 10px; margin-top: 6px; }
-  .part.sel { border-color: var(--faint); }
-  .part.hot { border-color: var(--hint); background: var(--card); }
+  .pic { width: 130px; margin-bottom: 6px; cursor: pointer; }
+  .part { position: relative; margin-bottom: 14px; border-radius: var(--radius); }
   .part b { font-weight: 600; }
-  .plus { width: 26px; text-align: center; border-radius: 4px; color: var(--muted); font-size: 16px; line-height: 22px; }
-  .plus:hover, .who:hover { background: var(--selected); }
-  .src { display: flex; align-items: center; gap: 6px; min-height: 27px; }
-  .src .sp { flex: 1; }
+  .part.hot > .row b { color: var(--hint); }
+  .plus { width: 28px; text-align: center; border-radius: 4px; color: var(--muted); font-size: 16px; line-height: 24px; }
+  .src { display: flex; align-items: center; border-top: 1px solid var(--line); }
+  .who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 5px 6px 6px; border-radius: 4px; }
+  .who > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .plus:hover, button.who:hover { background: var(--selected); }
   .src.faint { color: var(--faint); }
-  .src .gap { width: 24px; }
-  .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 4px; padding: 1px 4px; margin-left: -4px; }
-  .dot { display: inline-flex; align-items: center; gap: 5px; border: 1px solid transparent; border-radius: 5px; padding: 2px 6px; color: var(--muted); font-size: 12px; }
-  .dot:hover { background: var(--selected); }
-  .dot.on { border-color: var(--hint); color: var(--text); }
-  .nil { min-height: 22px; }
-  .menu { position: absolute; z-index: 5; right: 4px; top: 30px; background: #3a3936; border: 1px solid var(--faint); border-radius: var(--radius); padding: 6px 0; min-width: 250px; }
-  .menu > div { padding: 0 12px 4px; }
+  .src .gap { width: 28px; }
+  .src .x { width: 28px; text-align: center; opacity: 0; }
+  .src:hover .x, .src .x:focus-visible { opacity: 1; }
+  .blink-slow { animation: blink 1s steps(1) infinite; } .blink-fast { animation: blink .4s steps(1) infinite; }
+  @keyframes blink { 50% { background-color: transparent; } }
+  .menu { position: absolute; z-index: 5; right: 0; top: 28px; width: 290px; background: #3a3936; border: 1px solid var(--faint); border-radius: var(--radius); padding: 8px 0 6px; }
+  .menu > div { padding: 0 12px; }
+  .menu > .list { padding: 0; margin-top: 6px; max-height: 190px; overflow-y: auto; }
   .menu button { display: block; width: 100%; padding: 3px 12px; }
   .menu button:hover { background: var(--selected); }
+  .menu input { width: 100%; margin-top: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px 3px; }
   .txt { display: block; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 10px; resize: none; }
   .tick { display: flex; align-items: center; gap: 7px; margin: 14px 0 6px; }
   .sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--faint); flex: none; }
   .sw.none { border-style: dashed; background: none; }
   .x { color: var(--faint); padding: 0 5px; border-radius: 4px; }
   .x:hover { background: var(--selected); }
-  .paint { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: flex-start; }
   .colors { display: grid; grid-template-columns: repeat(10, 21px); gap: 4px; }
-  .colors button { width: 21px; height: 21px; border-radius: 4px; border: 1px solid var(--line); cursor: grab; touch-action: none; }
+  .colors button { width: 21px; height: 21px; border-radius: 4px; border: 1px solid var(--line); }
   .colors button.on { outline: 2px solid var(--hint); }
-  .paint > div:last-child { flex: 1; min-width: 200px; }
   .foot { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
   .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 12px 4px; background: var(--card); white-space: nowrap; }
   .btn.on { background: var(--selected); }
@@ -97,13 +97,14 @@
   .step { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 3px 0; }
   .n { width: 46px; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; text-align: right; }
   .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; margin: 4px 0 6px; }
-  .grab { position: fixed; width: 26px; height: 26px; border-radius: 6px; border: 2px solid #fff; pointer-events: none; z-index: 9; transform: translate(-50%, -50%); }
+  .mini { width: 90px; }
+  .mini svg { display: block; border-radius: 4px; outline: 1px solid var(--line); }
   @media (max-width: 940px) { .cols { grid-template-columns: minmax(0, 1fr); } .deck { max-width: 480px; } }
 </style>
 </head>
 <body><div class="page">
 <h1>A key's look and its lights</h1>
-<p>One input drives what a key shows; its background, its data and its ring are each lit by any input. Click a key to open its window.</p>
+<p>One input drives what a key shows; its background, its data and its ring are each lit by any input. Click a key to open its window, then a light to change it.</p>
 <div class="ctl">
   <span class="pick" data-of="gear"><button data-v="">Gear down</button><button data-v="1">Gear up</button></span>
   <span class="pick" data-of="arm"><button data-v="">Throttle's Button 5 off</button><button data-v="1">on</button></span>
@@ -113,7 +114,7 @@
 </div>
 <div class="cols">
   <div><div class="deck" id="deck"></div>
-    <div class="says" style="margin-top:8px">Your Loupedeck, only for trying: keys 12, 13 and 18 turn at a click. Keys 19 and 20 have no Screen.</div></div>
+    <div class="says" style="margin-top:8px">Your Loupedeck, only for trying: keys 12, 13 and 18 turn at a click. Keys 19 and 20 have no Screen. While a "+" list is open, a click on Throttle's Button 5 counts as Ctrl + press.</div></div>
   <div id="win"></div>
 </div>
 </div>
@@ -133,12 +134,15 @@
     Radio: 'M12 1c-5 0-9 4-9 9v7a3 3 0 0 0 3 3h3v-8H5v-2a7 7 0 0 1 7-7 7 7 0 0 1 7 7v2h-4v8h4v1h-7v2h6a3 3 0 0 0 3-3V10c0-5-4.03-9-9-9',
   };
   // Where a light can come from: any input that's on or off. Each has its own LED action, in its own stack.
-  const SOURCES = {
+  const never = () => false, SOURCES = {
     overspeed: { name: 'MSFS · Overspeed warning: on', short: 'Overspeed warning', data: true, is: () => at(KEYS[10].v) >= .8 },
     flapsOk: { name: 'MSFS · Airspeed, zone "Flaps range"', short: 'Airspeed in "Flaps range"', data: true, is: () => at(KEYS[10].v) > .25 && at(KEYS[10].v) < .5 },
     lowFuel: { name: 'MSFS · Fuel, zone "Low"', short: 'Fuel in "Low"', data: true, is: () => at(KEYS[15].v) < .25 },
     gearUp: { name: 'MSFS · Gear: up', short: 'Gear: up', data: true, is: () => !!S.gear },
-    arm: { name: 'Throttle · Button 5', short: 'Throttle, Button 5', is: () => !!S.arm },
+    flapsFast: { name: 'MSFS · Flaps overspeed: on', short: 'Flaps overspeed', data: true, is: () => at(KEYS[10].v) > .6 && at(KEYS[11].v) > .15 },
+    stall: { name: 'MSFS · Stall warning: on', short: 'Stall warning', data: true, is: never }, caution: { name: 'MSFS · Master caution: on', short: 'Master caution', data: true, is: never },
+    pilot: { name: 'MSFS · Autopilot: on', short: 'Autopilot', data: true, is: never }, brake: { name: 'MSFS · Parking brake: on', short: 'Parking brake', data: true, is: never },
+    arm: { name: 'Throttle · Button 5', short: 'Throttle, Button 5', pressed: true, is: () => !!S.arm },
   };
   // A list of steps: what's lit (`on`: a part of this key or another LED), or a wait. Lines last until the wait under them ends.
   const lit = (color, blink, ...on) => ({ on, color, blink });
@@ -149,7 +153,7 @@
   const FRESH = () => ({
     9: key('MSFS · Gear: up', 'on', 'Icon', ['Gear', 'Gear up'], [by('this', [lit('yellow', 'fast', 'ring', 'data'), { wait: 4 }, lit('red', '', 'ring', 'data')], [lit('green', '', 'ring')])], { icon: 'Gear' }),
     10: key('MSFS · Airspeed', '', 'Dial', ['Speed'], [by('overspeed', [lit('red', 'fast', 'ring')]), by('flapsOk', [lit('green', '', 'data')])], { v: { min: 0, max: 320, u: 'kt', ph: 0, game: true }, zone: [.8, 1] }),
-    11: key('MSFS · Flaps', '', 'Dial', ['Flaps'], [by('flapsOk', [lit('green', '', 'ring')])], { side: 1, v: { min: 0, max: 40, u: '°', ph: 1.8, game: true } }),
+    11: key('MSFS · Flaps', '', 'Dial', ['Flaps'], [by('flapsFast', [lit('red', '', 'ring')])], { side: 1, v: { min: 0, max: 40, u: '°', ph: 1.8, game: true } }),
     12: key('Button 12', 'press', 'Text', ['Trim\noff', 'Trim\non'], [by('this', [lit('medium blue', '', 'bg')])]),
     13: key('Button 13', 'press', 'Icon', ['Lights', ''], [by('this', [lit('orange', '', 'ring', 'data')])], { icon: 'Lights' }),
     14: key('Throttle · Rz axis', '', 'Dial', ['Pitch trim'], [], { side: 3, v: { min: -100, max: 100, u: '%', mid: true, ph: 2.1 } }),
@@ -161,8 +165,8 @@
   });
   const PRESETS = { Gear: { on: [lit('yellow', 'fast', 'ring', 'data'), { wait: 4 }, lit('red', '', 'ring', 'data')], off: [lit('green', '', 'ring', 'data')] }, 'Master arm': { on: [lit('red', 'slow', 'bg')], off: [] } };
   let KEYS = FRESH(), was = null;
-  // `pick`: the light being painted: a part, its source, and which of its two lists.
-  const S = { gear: '', arm: '', combat: '', val: 62, play: true, t: 0, sel: '10', open: true, turned: {}, since: {}, state: {}, pick: { part: 'ring', src: 'overspeed', two: 1 }, blink: '', menu: '', led: false, step: null, drag: null };
+  // `pick`: the light whose editor is open: its source, the part it was opened from, which of its two lists. `over`: the source pointed at in the lists.
+  const S = { gear: '', arm: '', combat: '', val: 62, play: true, t: 0, sel: '10', open: true, turned: {}, since: {}, state: {}, pick: null, over: '', menu: '', led: false, step: null };
   const isStrip = (k) => k[0] === 'L';
   const place = (k) => `Loupedeck Live · ${isStrip(k) ? `Left strip, ${['top', 'middle', 'bottom'][k[1]]}` : `Button ${k}`}`;
   const at = (v, t = S.t) => (S.play ? .5 + .49 * Math.sin(t * .55 + v.ph) : S.val / 100);
@@ -195,11 +199,13 @@
     let l = lightOf(id, src); if (!l && color) KEYS[id].lights.push(l = by(src));
     if (l) { l[which(two)] = painted(l[which(two)], part, color, blink); if (!l.on.length && !l.off.length) KEYS[id].lights = KEYS[id].lights.filter((x) => x !== l); }
   }
-  // What lights a part now, the winner first. `see`: in the window, the state shown and the source picked, at their lists' end.
+  // What lights a part now, the winner first. `see`: in the window, the state shown and the source lit, at their lists' end, or at `upto`, the step open in the editor.
   function on(id, part, see) {
     return KEYS[id].lights.map((l) => {
       const two = see ? (l.src === 'this' ? see.two : l.src === see.src) : isOn(id, l.src);
-      const line = lineOf(l[which(two)], part, see ? Infinity : performance.now() - (S.since[`${id} ${l.src}`] ?? -1e9));
+      let list = l[which(two)];
+      if (see?.upto >= 0 && l.src === S.pick.src) { const end = list.findIndex((x, i) => i > see.upto && 'wait' in x); if (end > 0) list = list.slice(0, end); }
+      const line = lineOf(list, part, see ? Infinity : performance.now() - (S.since[`${id} ${l.src}`] ?? -1e9));
       return line && { line, rank: rank(id, l.src, two) + (see && l.src === see.src && l.src !== 'this' ? 9 : 0) };
     }).filter(Boolean).sort((a, b) => b.rank - a.rank);
   }
@@ -276,7 +282,7 @@
 
   // ---- The window ----
   const choice = (name, list, now) => `<span class="pick">${list.map(([v, t]) => `<button data-do="set" data-name="${name}" data-v="${v}" class="${v === now ? 'on' : ''}">${t}</button>`).join('')}</span>`;
-  const swatch = (c) => `<span class="sw ${c ? '' : 'none'}" ${c ? `style="background:${hex(c)}"` : ''}></span>`;
+  const swatch = (c, blink, says) => `<span class="sw ${c ? '' : 'none'} ${blink ? `blink-${blink}` : ''}" ${c ? `style="background-color:${hex(c)}"` : ''} ${says ? `title="${says}"` : ''}></span>`;
   const looks = (l) => (l ? `${l.color}${l.blink ? `, ${l.blink} blink` : ''}` : 'nothing');
   const palette = (now) => Object.keys(LEVELS).map((l) => Object.keys(RGB).map((n) => {
     if (l && (n === 'black' || (l === 'dim' && (n === 'orange' || n === 'purple')))) return '<span></span>';
@@ -284,66 +290,58 @@
   }).join('')).join('');
   const WHEN = { press: 'Press again', on: "While it's on" };
   const nameOf = (id, src) => (src === 'this' ? `${KEYS[id].from.split(' · ').pop()}` : SOURCES[src].short);
-  const same = (a, b) => a.part === b.part && a.src === b.src && a.two === b.two;
-  // One source on a part: its color while it's on, then the one while it's off, if it has one or it's the Screen's own input.
-  function source(id, part, l) {
-    const own = l.src === 'this', k = KEYS[id], states = own ? (k.by ? [0, 1] : [0]) : lineOf(l.off, part) ? [1, 0] : [1];
-    const waits = l.on.concat(l.off).some((x) => 'wait' in x);
-    const dot = (two) => { const p = { part, src: l.src, two }, c = lineOf(l[which(two)], part), says = own && !k.by ? 'always' : two ? "while it's on" : "while it's off"; return `<button class="dot ${same(S.pick, p) ? 'on' : ''}" data-do="pick" data-part="${part}" data-src="${l.src}" data-two="${two}" title="${says}: ${looks(c)}">${swatch(c?.color)}${states.length > 1 ? `<span>${two ? 'on' : 'off'}</span>` : ''}${c?.blink ? '<span>blinks</span>' : ''}</button>`; };
-    return `<div class="src"><button class="who" data-do="pick" data-part="${part}" data-src="${l.src}" data-two="${states.at(own ? -1 : 0)}" title="${esc(own ? `${k.from}, this Screen's input` : SOURCES[l.src].name)}">${esc(nameOf(id, l.src))}${own ? ' <span class="says">this input</span>' : ''}</button>${l.preset ? '<span class="says">preset</span>' : ''}${waits ? '<span class="says" title="Other colors play first: see the LED editor">⏱</span>' : ''}${states.map(dot).join('')}<button class="x" data-do="off" data-part="${part}" data-src="${l.src}" aria-label="Take it off ${PARTS[part]}">×</button></div>`;
-  }
   // What lights a part, the winner first.
   const listed = (id, p) => KEYS[id].lights.filter((l) => lineOf(l.on, p) || lineOf(l.off, p)).sort((a, b) => rank(id, b.src, 1) - rank(id, a.src, 1) || (b.src === 'this') - (a.src === 'this'));
+  // A light: its input and its color, two if it has one for each state, off then on.
+  function light(id, part, l) {
+    const own = l.src === 'this', k = KEYS[id], always = own && !k.by, states = always ? [0] : lineOf(l.off, part) ? [0, 1] : [1];
+    const dots = states.map((two) => { const c = lineOf(l[which(two)], part); return swatch(c?.color, c?.blink, `${always ? 'Always' : two ? "While it's on" : "While it's off"}: ${looks(c)}`); }).join('');
+    return `<div class="src" data-src="${l.src}"><button class="who" data-do="light" data-part="${part}" data-src="${l.src}" title="${esc(own ? k.from : SOURCES[l.src].name)}"><span>${esc(nameOf(id, l.src))}</span>${dots}</button><button class="x" data-do="off" data-part="${part}" data-src="${l.src}" aria-label="Take it off ${PARTS[part]}" title="Take it off">×</button></div>`;
+  }
   function part(id, p) {
-    const k = KEYS[id], here = listed(id, p), open = S.menu === `add ${p}`;
-    const mode = p === 'bg' && S.combat && !isStrip(id) ? `<div class="src faint">${esc('mode Combat')}<span class="sp"></span>${swatch('medium purple')}<span class="gap"></span></div>` : '';
-    const choose = (src, text, sub) => `<button data-do="add" data-part="${p}" data-src="${src}">${esc(text)}${sub ? ` <span class="says">${sub}</span>` : ''}</button>`;
-    const none = !here.length && !mode ? `<div class="says nil">${{ bg: 'nothing: black', data: "nothing: the design's color", ring: k.look === 'Ring' || k.look === 'Dial' || (k.look === 'Icon' && k.icon !== 'mine') ? "nothing: the design's color" : 'nothing: no ring' }[p]}</div>` : '';
-    const left = Object.keys(SOURCES).filter((s) => !here.some((l) => l.src === s) && SOURCES[s].name !== k.from);
-    return `<div class="part ${S.pick.part === p ? 'sel' : ''}" data-slot="${p}"><div class="row"><b>${PARTS[p]}</b><span class="sp"></span>${isStrip(id) ? '' : `<button class="plus" data-do="menu" data-v="add ${p}" aria-label="Light ${PARTS[p]} from an input" title="Light it from an input">+</button>`}</div>
-      ${open ? `<div class="menu"><div class="says"><span class="link">Ctrl + press</span> an input, or pick one:</div>${here.some((l) => l.src === 'this') ? '' : choose('this', nameOf(id, 'this'), k.by ? 'this input' : 'this input, always')}${left.map((s) => choose(s, SOURCES[s].short)).join('')}${k.v ? `<button title="Opens the zones of ${esc(k.from)}">New zone on ${esc(nameOf(id, 'this'))}…</button>` : ''}</div>` : ''}
-      ${here.map((l) => source(id, p, l)).join('')}${mode}${none}</div>`;
+    const k = KEYS[id], here = listed(id, p), has = (src) => here.some((l) => l.src === src);
+    const mode = p === 'bg' && S.combat ? `<div class="src faint"><span class="who"><span>mode Combat</span>${swatch('medium purple')}</span><span class="gap"></span></div>` : '';
+    const add = (src, text) => `<button data-do="add" data-part="${p}" data-src="${src}">${esc(text)}</button>`;
+    const menu = S.menu !== `add ${p}` ? '' : `<div class="menu"><div><span class="link">Ctrl + press</span> an input, or pick:</div><div><input data-find placeholder="Find a game's state or a zone" aria-label="Find"></div>
+      <div class="list">${has('this') ? '' : add('this', `${nameOf(id, 'this')}${k.by ? '' : ', always'}`)}${Object.keys(SOURCES).filter((x) => !has(x) && !SOURCES[x].pressed && SOURCES[x].name !== k.from).map((x) => add(x, SOURCES[x].short)).join('')}</div></div>`;
+    return `<div class="part" data-slot="${p}"><div class="row"><b>${PARTS[p]}</b><span class="sp"></span><button class="plus" data-do="menu" data-v="add ${p}" aria-label="Light ${PARTS[p]} from an input" title="Light it from an input">+</button></div>${menu}${here.map((l) => light(id, p, l)).join('')}${mode}</div>`;
+  }
+  // A strip's one color.
+  function strip(id) {
+    const c = lineOf(lightOf(id, 'this')?.off || [], 'bg')?.color;
+    return `<div class="row"><b>Color</b><button data-do="menu" data-v="strip" aria-label="Color">${swatch(c)}</button></div>${S.menu === 'strip' ? `<div class="colors" style="margin-top:8px">${palette(c)}</div>` : ''}`;
   }
   function win(id) {
-    const k = KEYS[id], value = !!k.v && !['Text', 'Icon'].includes(k.look), p = S.pick, l = lightOf(id, p.src), line = l && lineOf(l[which(p.two)], p.part), other = p.src !== 'this';
+    const k = KEYS[id], value = !!k.v && !['Text', 'Icon'].includes(k.look);
     const extra = [k.look === 'Icon' && `<button class="btn" data-do="menu" data-v="icon">${k.icon === 'mine' ? 'master-arm.jpg' : k.icon} ▾</button>${k.icon === 'mine' && k.two ? `<button class="btn" data-do="other">${k.other ? 'master-arm-on.jpg ×' : '+ Another picture for the second'}</button>` : ''}`,
       k.look === 'Dial' && `<span class="says">Turned</span>${['↑', '→', '↓', '←'].map((a, i) => `<button class="btn side ${k.side === i ? 'on' : ''}" data-do="side" data-v="${i}" aria-label="Turned ${['up', 'right', 'down', 'left'][i]}">${a}</button>`).join('')}`,
       value && !k.v.game && choice('raw', [['', 'What the game gets'], ['1', 'Where it is']], k.raw), value && k.v.game && `<span class="says">Decimals</span>${choice('dec', [['0', '0'], ['1', '1'], ['2', '2']], String(k.dec))}`].filter(Boolean).join(' ');
     const words = (n) => `<textarea class="txt" data-words="${n}" rows="${k.look === 'Text' ? 2 : 1}" placeholder="${n ? 'The same' : k.look === 'Text' ? (isStrip(id) ? '' : id) : 'No name'}" aria-label="${k.look === 'Text' ? 'Text' : 'Name'}">${esc(k.words[n])}</textarea>`;
     const pic = (n) => `<div class="pic" data-pic="${n}"></div>${words(n)}`;
-    const painting = `${PARTS[p.part]}, ${other || k.by ? `while ${esc(nameOf(id, p.src))} is ${p.two ? 'on' : 'off'}` : 'always'}`;
     return `<div class="dlg" role="dialog" aria-label="Screen"><h2>Screen, on ${esc(k.from)}</h2>
       <div class="k">Show on</div><div class="field"><button class="in">${place(id)} ▾</button><button class="r" aria-label="Record"><i></i></button></div>
       <div class="k">Look</div><div class="looks">${looksOf(id).map((x) => `<button data-do="look" data-v="${x}" class="${k.look === x ? 'on' : ''}"><span data-look="${x}"></span>${x}</button>`).join('')}</div>
       ${extra ? `<div class="row" style="margin-top:10px">${extra}</div>` : ''}
       ${S.menu === 'icon' ? `<div class="panel row">${Object.keys(ICONS).map((i) => `<button class="btn ${k.icon === i ? 'on' : ''}" data-do="seticon" data-v="${i}">${i}</button>`).join('')}<button class="btn ${k.icon === 'mine' ? 'on' : ''}" data-do="seticon" data-v="mine">A picture of yours…</button></div>` : ''}
       <div class="body"><div class="pics">${pic(0)}${k.by ? `<label class="tick"><input type="checkbox" data-two ${k.two ? 'checked' : ''}>${WHEN[k.by]}</label>${k.two ? pic(1) : ''}` : ''}</div>
-        <div class="parts"><div class="says">${isStrip(id) ? 'A strip has one plain color.' : 'What lights each part, the winner first'}</div>${partsOf(id).map((x) => part(id, x)).join('')}</div></div>
-      ${l?.preset ? `<div class="row paint"><b>LED preset "${l.preset}"</b><span class="says">used by 3 inputs</span><span class="sp"></span><button class="btn" data-do="detach">Detach</button></div>`
-        : `<div class="paint"><div class="colors">${palette(line?.color)}</div><div><div><b>${painting}</b></div><div style="margin:4px 0 6px">${choice('blink', [['', 'Solid'], ['slow', 'Slow blink'], ['fast', 'Fast blink']], line ? line.blink : S.blink)}</div><div class="says">Click a color, or drag it onto a part of the key.</div></div></div>`}
-      ${other ? `<div class="says" style="margin-top:8px">This light is an LED action on ${esc(SOURCES[p.src].name)}: the same one you see there. <button class="link">Go to it</button></div>` : ''}
-      <div class="row foot">${isStrip(id) ? '' : `<button class="btn" data-do="led" title="Waits, other LEDs, presets">LED editor…</button>`}<span class="sp"></span><button class="btn sug" data-do="done">Done</button><button class="btn" data-do="cancel">Cancel</button></div></div>`;
+        <div class="parts">${isStrip(id) ? strip(id) : partsOf(id).map((x) => part(id, x)).join('')}</div></div>
+      <div class="row foot"><span class="sp"></span><button class="btn sug" data-do="done">Done</button><button class="btn" data-do="cancel">Cancel</button></div></div>`;
   }
   function editor(id) {
-    const k = KEYS[id], src = S.pick.src, l = lightOf(id, src) || by(src), own = src === 'this';
+    const k = KEYS[id], src = S.pick.src, l = lightOf(id, src), own = src === 'this';
     const step = (x, n, i) => { const d = `data-two="${n}" data-i="${i}"`, open = S.step === `${n} ${i}`, bin = `<span style="margin-left:auto"></span><button class="x" data-do="drop" ${d} aria-label="Delete">×</button>`;
       if ('wait' in x) return `<div class="step">⏱ wait <input class="n" data-wait ${d} value="${x.wait.toFixed(1)}" aria-label="Wait, seconds"> s${bin}</div>`;
       return `<div class="step">● <button class="btn" data-do="step" ${d}>${x.on.some((p) => PARTS[p]) ? `Button ${id}: ` : ''}${x.on.map((p) => PARTS[p] || p).join(', ')}</button><button class="btn" data-do="step" ${d}>${swatch(x.color)} ${looks(x)}</button>${bin}</div>${open ? `<div class="panel"><div class="row"><span class="says">Button ${id}</span>${partsOf(id).map((p) => `<button class="btn ${x.on.includes(p) ? 'on' : ''}" data-do="target" data-v="${p}" ${d}>${PARTS[p]}</button>`).join('')}</div><div class="row" style="margin-top:6px"><span class="says">Other LEDs</span>${['Fire', 'Weapons (group)', 'Button 11: Ring'].map((p) => `<button class="btn ${x.on.includes(p) ? 'on' : ''}" data-do="target" data-v="${p}" ${d}>${p}</button>`).join('')}</div><div class="colors" style="margin:8px 0" data-step>${palette(x.color)}</div>${choice('stepblink', [['', 'Solid'], ['slow', 'Slow blink'], ['fast', 'Fast blink']], x.blink)}</div>` : ''}`; };
     const card = (n, name) => `<div class="card"><div class="row"><b>${name}</b><span class="sp"></span><button class="btn" title="On the device, a few seconds">▶ Show on the device</button></div>${l[which(n)].map((x, i) => step(x, n, i)).join('') || "<div class=\"step says\">Nothing: what's under shows.</div>"}<div class="row" style="margin-top:4px"><button class="btn" data-do="addled" data-two="${n}">Add LEDs</button><button class="btn" data-do="addwait" data-two="${n}">Add wait</button></div></div>`;
-    return `<div class="shade"><div class="dlg" role="dialog" aria-label="LED"><div class="row"><h2>LED, on ${esc(own ? k.from : SOURCES[src].name)}</h2><span class="sp"></span><button class="btn" data-do="presets">Load preset</button><button class="btn">Save as preset</button></div>
-      ${S.menu === 'preset' ? `<div class="panel row">${Object.keys(PRESETS).map((p) => `<button class="btn" data-do="load" data-v="${p}">${p}</button>`).join('')}</div>` : ''}
+    return `<div class="shade"><div class="dlg" role="dialog" aria-label="LED"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div class="mini" data-mini></div><div style="flex:1"><h2>LED, on ${esc(own ? k.from : SOURCES[src].name)}</h2><div class="row" style="margin-top:8px"><button class="btn" data-do="presets">Load preset</button><button class="btn">Save as preset</button></div></div></div>
+      ${S.menu === 'preset' ? `<div class="panel row" style="margin-top:8px">${Object.keys(PRESETS).map((p) => `<button class="btn" data-do="load" data-v="${p}">${p}</button>`).join('')}</div>` : ''}
+      ${l.preset ? `<div class="row" style="margin-top:10px"><b>LED preset "${l.preset}"</b><span class="sp"></span><button class="btn" data-do="detach">Detach</button></div>` : ''}
       <div ${l.preset ? 'style="opacity:.5;pointer-events:none"' : ''}>${own && !k.by ? card(0, 'Always') : card(1, "While it's on") + card(0, "While it's off")}</div>
-      <div class="row foot"><span class="says">${l.preset ? `LED preset "${l.preset}"` : own ? "The Screen's own light" : 'The LED action of that input, as you see it in its stack'}</span><span class="sp"></span><button class="btn sug" data-do="leddone">Done</button></div></div></div>`;
-  }
-  // A pick that still makes sense: a part this look has, a light that's there, else the Screen's own input.
-  function settle(id) {
-    const k = KEYS[id], p = S.pick; if (!partsOf(id).includes(p.part)) p.part = 'bg';
-    if (p.src !== 'this' && !lightOf(id, p.src)) p.src = 'this';
-    if (p.src === 'this' && !k.by) p.two = 0;
+      <div class="row foot"><span class="sp"></span><button class="btn sug" data-do="leddone">Done</button><button class="btn" data-do="ledcancel">Cancel</button></div></div></div>`;
   }
   function draw() {
     all('[data-of]').forEach((p) => p.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === S[p.dataset.of])));
-    const id = S.sel, k = KEYS[id]; if (k) settle(id);
+    const id = S.sel, k = KEYS[id];
     $('#win').innerHTML = !k ? `<div class="dlg"><h2>${place(id)}</h2><div class="says">${isStrip(id) ? "No Screen: the strip's bar." : "No Screen: the key's number."}</div></div>` : !S.open ? `<div class="dlg"><h2>${esc(k.from)}</h2><button class="btn" data-do="open" style="margin-top:10px">Screen, ${k.look} · ${place(id)}</button></div>` : win(id) + (S.led ? editor(id) : '');
     live();
   }
@@ -359,76 +357,67 @@
       put(b, picture(id, second(id)));
     });
     if (!KEYS[S.sel] || !S.open) return;
-    const see = (two) => ({ two, src: S.pick.src === 'this' || S.pick.two ? S.pick.src : '' });
     all('[data-look]').forEach((e) => put(e, picture(S.sel, 0, { look: e.dataset.look, see: { two: 0, src: '' } })));
-    all('[data-pic]').forEach((e) => put(e, picture(S.sel, +e.dataset.pic, { see: see(+e.dataset.pic) })));
+    all('[data-pic]').forEach((e) => put(e, picture(S.sel, +e.dataset.pic, { see: { two: +e.dataset.pic, src: S.over } })));
+    if (S.led) { const [n, i] = S.step ? S.step.split(' ').map(Number) : [S.pick.two, -1]; put($('[data-mini]'), picture(S.sel, S.pick.src === 'this' ? n : 0, { see: { two: S.pick.src === 'this' ? n : 0, src: n ? S.pick.src : '', upto: i } })); }
   }
   const cur = () => KEYS[S.sel], listAt = (d) => lightOf(S.sel, S.pick.src)[which(+d.two)];
+  // The other inputs' lights are theirs: once done, this window's Cancel leaves them.
+  let wasLights = null;
+  const shut = () => { S.led = false; S.menu = ''; S.over = ''; S.step = wasLights = null; };
+  const saved = () => { const mine = (list, yes) => list.filter((l) => (l.src === 'this') === yes); was[S.sel].lights = copy([...mine(KEYS[S.sel].lights, false), ...mine(was[S.sel].lights, true)]); };
   const DO = {
     look: (d) => { const k = cur(); k.look = d.v; if (d.v === 'Icon') k.icon ||= 'Radio'; S.menu = ''; }, side: (d) => { cur().side = +d.v; },
-    set: (d) => { const k = cur(), p = S.pick; if (d.name === 'blink') { S.blink = d.v; const l = lightOf(S.sel, p.src), x = l && lineOf(l[which(p.two)], p.part); if (x) paint(S.sel, p, x.color, d.v); } else if (d.name === 'stepblink') { const [n, i] = S.step.split(' '); listAt({ two: n })[i].blink = d.v; } else k[d.name] = d.name === 'dec' ? +d.v : d.v; },
-    pick: (d) => { S.pick = { part: d.part, src: d.src, two: +d.two }; S.menu = ''; }, menu: (d) => { S.menu = S.menu === d.v ? '' : d.v; },
-    // A new source starts green, as any new LED action, and is ready to paint.
-    add: (d) => { S.pick = { part: d.part, src: d.src, two: d.src === 'this' && !cur().by ? 0 : 1 }; paint(S.sel, S.pick, 'green', ''); S.menu = ''; },
-    off: (d) => { for (const two of [0, 1]) paint(S.sel, { part: d.part, src: d.src, two }); },
+    set: (d) => { if (d.name === 'stepblink') { const [n, i] = S.step.split(' '); listAt({ two: n })[i].blink = d.v; } else cur()[d.name] = d.name === 'dec' ? +d.v : d.v; },
+    menu: (d) => { S.menu = S.menu === d.v ? '' : d.v; },
+    // Opens a light's editor, on the step that lights this part.
+    light: (d) => {
+      const l = lightOf(S.sel, d.src), two = d.two !== undefined && lineOf(l[which(+d.two)], d.part) ? +d.two : lineOf(l.on, d.part) ? 1 : 0;
+      wasLights ||= copy(cur().lights); S.pick = { part: d.part, src: d.src, two }; S.led = true; S.menu = ''; S.step = l.preset ? null : `${two} ${l[which(two)].findLastIndex((x) => x.on?.includes(d.part))}`;
+    },
+    // A new light is green, as any new LED action, and its editor opens. Cancel there takes it away.
+    add: (d) => { wasLights = copy(cur().lights); const two = d.src === 'this' && !cur().by ? 0 : 1; paint(S.sel, { part: d.part, src: d.src, two }, 'green', ''); DO.light({ ...d, two }); },
+    off: (d) => { for (const two of [0, 1]) paint(S.sel, { part: d.part, src: d.src, two }); S.over = ''; saved(); },
     seticon: (d) => { const k = cur(); k.icon = d.v; if (d.v === 'mine') k.words = ['', '']; S.menu = ''; }, other: () => { cur().other = cur().other ? '' : 'mine2'; },
-    led: () => { const p = S.pick; if (!lightOf(S.sel, p.src)) cur().lights.push(by(p.src)); S.led = true; S.menu = ''; S.step = null; }, leddone: () => { cur().lights = cur().lights.filter((l) => l.on.length || l.off.length); S.led = false; S.menu = ''; },
+    leddone: () => { cur().lights = cur().lights.filter((l) => l.on.length || l.off.length); saved(); shut(); }, ledcancel: () => { cur().lights = wasLights; shut(); },
     step: (d) => { const s = `${d.two} ${d.i}`; S.step = S.step === s ? null : s; }, drop: (d) => { listAt(d).splice(+d.i, 1); S.step = null; },
     target: (d) => { const x = listAt(d)[+d.i], left = x.on.filter((p) => p !== d.v); x.on = left.length < x.on.length ? (left.length ? left : x.on) : [...x.on, d.v]; },
     addled: (d) => { listAt(d).push(lit('green', '', S.pick.part)); S.step = null; }, addwait: (d) => { listAt(d).push({ wait: 1 }); },
     presets: () => { S.menu = S.menu === 'preset' ? '' : 'preset'; }, detach: () => { lightOf(S.sel, S.pick.src).preset = ''; },
-    load: (d) => { const k = cur(), l = lightOf(S.sel, S.pick.src), p = copy(PRESETS[d.v]); if (S.pick.src === 'this' && !k.by) l.off = p.on; else Object.assign(l, p); l.preset = d.v; S.menu = ''; S.led = false; },
-    open: () => { was = copy(KEYS); S.open = true; }, done: () => { was = copy(KEYS); S.open = S.led = false; }, cancel: () => { KEYS = was; S.open = S.led = false; },
+    load: (d) => { const k = cur(), l = lightOf(S.sel, S.pick.src), p = copy(PRESETS[d.v]); if (S.pick.src === 'this' && !k.by) l.off = p.on; else Object.assign(l, p); l.preset = d.v; S.menu = ''; S.step = null; },
+    open: () => { was = copy(KEYS); S.open = true; }, done: () => { was = copy(KEYS); S.open = false; shut(); }, cancel: () => { KEYS = was; S.open = false; shut(); },
   };
-  $('#win').addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (b && DO[b.dataset.do]) { DO[b.dataset.do](b.dataset); draw(); } });
-  $('#win').addEventListener('input', (e) => { const d = e.target.dataset; if (d.words !== undefined) { cur().words[+d.words] = e.target.value; live(); } });
+  $('#win').addEventListener('click', (e) => { const c = e.target.closest('[data-color]')?.dataset.color; if (c) { color(c); return; } const b = e.target.closest('[data-do]'); if (b && DO[b.dataset.do]) { DO[b.dataset.do](b.dataset); draw(); } });
+  $('#win').addEventListener('input', (e) => { const d = e.target.dataset; if (d.find !== undefined) all('.menu .list button').forEach((b) => { b.hidden = !b.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase()); }); if (d.words !== undefined) { cur().words[+d.words] = e.target.value; live(); } });
   $('#win').addEventListener('change', (e) => {
     const t = e.target;
     if (t.dataset.two !== undefined && t.type === 'checkbox') { cur().two = t.checked; draw(); }
     if (t.dataset.wait !== undefined) { const n = parseFloat(t.value); if (n > 0 && n <= 60) listAt(t.dataset)[+t.dataset.i].wait = n; draw(); }
   });
-  // Which light a part stands for: the one picked, else its first in the list, else the Screen's own input. `two`: the picture's state.
-  function lightAt(part, two) {
-    const id = S.sel, k = KEYS[id], p = S.pick, src = p.part === part ? p.src : listed(id, part)[0]?.src || 'this';
-    if (src === 'this') return { part, src, two: k.by ? two ?? (p.src === 'this' ? p.two : 1) : 0 };
-    return { part, src, two: p.part === part ? p.two : 1 };
-  }
-  // Where a drop would go: a part's box, or the part of a picture under the pointer.
-  function under(x, y) {
-    const e = document.elementFromPoint(x, y), slot = e?.closest('[data-slot]'), pic = e?.closest('[data-pic]');
-    if (slot) return lightAt(slot.dataset.slot);
-    if (!pic) return null;
-    const r = pic.getBoundingClientRect(), s = 90 / r.height;
-    return lightAt(partAt(S.sel, (x - r.left) * s, (y - r.top) * s), +pic.dataset.pic);
-  }
-  const locked = (p) => !!lightOf(S.sel, p.src)?.preset;
-  const hot = (to) => all('[data-slot]').forEach((s) => s.classList.toggle('hot', !!to && s.dataset.slot === to.part));
   function color(c) {
-    if (S.led && S.step) { const [n, i] = S.step.split(' '); listAt({ two: n })[i].color = c; } else { const l = lightOf(S.sel, S.pick.src), x = l && lineOf(l[which(S.pick.two)], S.pick.part); paint(S.sel, S.pick, c, x ? x.blink : S.blink); }
+    if (S.led) { const [n, i] = S.step.split(' '); listAt({ two: n })[i].color = c; } else { paint(S.sel, { part: 'bg', src: 'this', two: 0 }, c, ''); S.menu = ''; }
     draw();
   }
-  $('#win').addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-color]'); if (b) { e.preventDefault(); S.drag = { c: b.dataset.color, x: e.clientX, y: e.clientY, ghost: null, free: !b.closest('[data-step]') }; } });
-  addEventListener('pointermove', (e) => {
-    const d = S.drag;
-    if (d?.free && !d.ghost && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) { d.ghost = Object.assign(document.createElement('div'), { className: 'grab' }); d.ghost.style.background = hex(d.c); document.body.append(d.ghost); }
-    if (d?.ghost) { d.ghost.style.left = `${e.clientX}px`; d.ghost.style.top = `${e.clientY}px`; }
-    if (KEYS[S.sel] && S.open && !S.led) hot(d?.ghost || e.target.closest?.('[data-pic]') ? under(e.clientX, e.clientY) : null);
+  addEventListener('pointerdown', (e) => { if (S.menu.startsWith('add ') && !e.target.closest('.menu, .plus, [data-pic], [data-of]')) { S.menu = ''; $('.menu')?.remove(); } });
+  // The part of the picture under the pointer: its list lights up. A click opens its light, or its "+" if it has none.
+  function under(e) {
+    const pic = !S.led && S.open && KEYS[S.sel] && e.target.closest?.('[data-pic]'); if (!pic) return null;
+    const r = pic.getBoundingClientRect(), z = 90 / r.height; return { part: partAt(S.sel, (e.clientX - r.left) * z, (e.clientY - r.top) * z), two: +pic.dataset.pic };
+  }
+  addEventListener('pointermove', (e) => { const to = under(e); all('[data-slot]').forEach((x) => x.classList.toggle('hot', x.dataset.slot === to?.part)); });
+  for (const type of ['pointerover', 'focusin']) $('#win').addEventListener(type, (e) => { S.over = e.target.closest('.src')?.dataset.src || ''; });
+  $('#win').addEventListener('click', (e) => {
+    const to = under(e); if (!to) return;
+    if (isStrip(S.sel)) S.menu = 'strip'; else { const here = listed(S.sel, to.part), l = here.find((x) => x.src === 'this' && lineOf(x[which(cur().by ? to.two : 0)], to.part)) || here[0]; if (l) DO.light({ part: to.part, src: l.src, two: l.src === 'this' ? to.two : 1 }); else S.menu = `add ${to.part}`; }
+    draw();
   });
-  addEventListener('pointerup', (e) => {
-    const d = S.drag; S.drag = null;
-    if (d?.ghost) { d.ghost.remove(); const to = under(e.clientX, e.clientY); if (to && !locked(to)) { S.pick = to; paint(S.sel, to, d.c, S.blink); draw(); } } else if (d) color(d.c);
-    // A click on a part of the picture picks its light.
-    else if (e.target.closest?.('[data-pic]')) { const to = under(e.clientX, e.clientY); if (to) { S.pick = to; draw(); } }
-  });
-  addEventListener('pointercancel', () => { S.drag?.ghost?.remove(); S.drag = null; });
-  $('#win').addEventListener('keydown', (e) => { const b = e.target.closest('[data-color]'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); color(b.dataset.color); } });
   $('#deck').addEventListener('click', (e) => {
     const id = e.target.closest('[data-key]')?.dataset.key; if (!id) return;
     if (KEYS[id]?.by === 'press') S.turned[id] = !S.turned[id];
-    if (id !== S.sel || !S.open) { S.sel = id; S.open = true; S.led = false; S.menu = ''; S.step = null; const l = KEYS[id]?.lights[0]; S.pick = { part: 'bg', src: l?.src || 'this', two: 1 }; if (l) S.pick.part = Object.keys(PARTS).findLast((p) => lineOf(l.on, p) || lineOf(l.off, p)) || 'bg'; was = copy(KEYS); }
+    if (id !== S.sel || !S.open) { S.sel = id; S.open = true; shut(); was = copy(KEYS); }
     draw();
   });
-  all('[data-of]').forEach((p) => { p.onclick = (e) => { const b = e.target.closest('button'); if (b) { S[p.dataset.of] = b.dataset.v; draw(); } }; });
+  all('[data-of]').forEach((p) => { p.onclick = (e) => { const b = e.target.closest('button'); if (b && p.dataset.of === 'arm' && S.menu.startsWith('add ')) { DO.add({ part: S.menu.slice(4), src: 'arm' }); draw(); } else if (b) { S[p.dataset.of] = b.dataset.v; draw(); } }; });
   $('#val').value = S.val; $('#val').oninput = (e) => { S.val = +e.target.value; S.play = $('#play').checked = false; live(); };
   $('#play').onchange = (e) => { S.play = e.target.checked; };
   was = copy(KEYS); draw();
