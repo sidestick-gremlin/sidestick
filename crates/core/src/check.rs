@@ -4,6 +4,8 @@
 /// One check, in the doctor's fixed order (the declaration order is the order: `Check::ALL`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Check {
+    /// `bindings.toml` loads: what says which device is which. The devices' checks wait for it when it never loaded.
+    BindingsRead,
     /// Our vJoy control isn't changing vJoy now: its driver restarts meanwhile, so vJoy's other checks wait.
     VjoyChanging,
     /// (1) vJoy installed, its driver enabled, its DLL and driver the same version.
@@ -56,7 +58,8 @@ pub enum Check {
 }
 
 impl Check {
-    pub const ALL: [Check; 22] = [
+    pub const ALL: [Check; 23] = [
+        Check::BindingsRead,
         Check::VjoyChanging,
         Check::VjoyInstalled,
         Check::VjoyFork,
@@ -85,6 +88,7 @@ impl Check {
     /// page and the anchor, the check's name in kebab case. A test checks each one is there.
     pub fn guide(self) -> (&'static str, &'static str) {
         match self {
+            Check::BindingsRead => ("devices", "bindings-read"),
             Check::VjoyChanging => ("vjoy", "vjoy-changing"),
             Check::VjoyInstalled => ("vjoy", "vjoy-installed"),
             Check::VjoyFork => ("vjoy", "vjoy-fork"),
@@ -112,6 +116,7 @@ impl Check {
 
     pub fn group(self) -> Group {
         match self {
+            Check::BindingsRead => Group::Bindings,
             Check::VjoyInstalled
             | Check::VjoyChanging
             | Check::VjoyFork
@@ -143,10 +148,18 @@ impl Check {
             Check::VjoyFork | Check::VjoyFree | Check::VjoyFits | Check::Checkup => {
                 &[Check::VjoyInstalled]
             }
-            Check::Whitelisted | Check::DevicesHidden => &[Check::HidHideInstalled],
+            Check::Whitelisted => &[Check::HidHideInstalled],
+            Check::DevicesHidden => &[Check::BindingsRead, Check::HidHideInstalled],
+            Check::DevicesOnline | Check::DevicesSteady | Check::DevicesDistinct => {
+                &[Check::BindingsRead]
+            }
             // The devices' setup once both apps are sorted: HidHide hides devices and their LEDs from us until our
             // exe is on its whitelist; vJoy first anyway, for the user's order.
-            Check::DevicesSetUp | Check::LedsSetUp => &[Check::VjoyInstalled, Check::Whitelisted],
+            Check::DevicesSetUp | Check::LedsSetUp => &[
+                Check::BindingsRead,
+                Check::VjoyInstalled,
+                Check::Whitelisted,
+            ],
             _ => &[],
         }
     }
@@ -155,6 +168,8 @@ impl Check {
 /// A line of the doctor's window, in its fixed order (point 6: nothing is lifted to the top).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Group {
+    /// `bindings.toml`: a card at the top of the window while it doesn't load, never a line.
+    Bindings,
     Vjoy,
     HidHide,
     Devices,
@@ -168,7 +183,8 @@ pub enum Group {
 }
 
 impl Group {
-    pub const ALL: [Group; 8] = [
+    pub const ALL: [Group; 9] = [
+        Group::Bindings,
         Group::Vjoy,
         Group::HidHide,
         Group::Devices,

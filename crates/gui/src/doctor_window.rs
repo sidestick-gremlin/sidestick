@@ -280,6 +280,7 @@ pub(crate) fn show(
             // Room under the window's title.
             ui.add_space(20.0);
             let last_line = lines.iter().find(|l| l.group == Group::LastSession);
+            broken_bindings(ui, w, view, doc, out);
             sessions(ui, w, view, last_line, doc, out);
             ui.add_space(8.0);
             ui.separator();
@@ -290,8 +291,8 @@ pub(crate) fn show(
                 .show(ui, |ui| {
                     ui.add_space(6.0);
                     for line in &lines {
-                        // The last session sits at the top, never a line here.
-                        if line.group == Group::LastSession {
+                        // These sit at the top, never a line here.
+                        if matches!(line.group, Group::LastSession | Group::Bindings) {
                             continue;
                         }
                         row(ui, w, view, line, &label, doc, out);
@@ -697,6 +698,30 @@ fn sessions(
     }
 }
 
+/// `bindings.toml` doesn't load: a red card above the sessions, as a session's (nothing shown while it does).
+fn broken_bindings(
+    ui: &mut egui::Ui,
+    w: &Words,
+    view: &DoctorView,
+    doc: &mut DoctorUi,
+    out: &mut Vec<Command>,
+) {
+    for found in view.report.cards(Group::Bindings) {
+        let level = found.finding.level;
+        heading(
+            ui,
+            crate::look::RowSign::Level(level),
+            &dw::group_name(w, Group::Bindings),
+        );
+        let (title, detail) = crate::wording::setup(w, &found.finding.problem, &|_| String::new());
+        let helpers = dw::shown(&found.helpers, view.guide);
+        if let Some(i) = framed(ui, w, (&title, &detail), theme::level(level), &helpers) {
+            help(view, &helpers[i], doc, out);
+        }
+        ui.add_space(10.0);
+    }
+}
+
 /// A session's title: its sign and its name, as a line's but no line (nothing to open).
 fn heading(ui: &mut egui::Ui, sign: crate::look::RowSign, name: &str) {
     ui.horizontal(|ui| {
@@ -735,6 +760,37 @@ fn card(
             (title, detail, dw::shown(&helpers, view.guide))
         }
     };
+    let Some(clicked) = framed(ui, w, (&title, &detail), edge, &helpers) else {
+        return;
+    };
+    let pretend = view.pretend.contains(&sidestick_doctor::Check::LastSession);
+    match (block, &helpers[clicked]) {
+        // A stop now: its crash files (a helper crashed twice) counted as seen too, never shown again
+        // at the next start ("never a second block for them").
+        (Block::Live(_), Helper::LastSessionSeen) => {
+            doc.live.got_it();
+            out.push(Command::LastSessionSeen { live: true });
+        }
+        // The pretend switch (dev builds): its faked last session goes.
+        (Block::Last(_), Helper::LastSessionSeen) if pretend => {
+            out.push(Command::PretendFixed(sidestick_doctor::Check::LastSession))
+        }
+        // A stop's report isn't a crash's (its subject: the doctor's summary, not a crash's error).
+        (Block::Live(_), Helper::SendReport) => doc.send_report = Some(false),
+        (_, helper) => help(view, helper, doc, out),
+    }
+}
+
+/// A card at the top of the window: its title (none: the window's title says it), its sentence, its buttons at the bottom right.
+/// The one clicked, by its place in `helpers`.
+fn framed(
+    ui: &mut egui::Ui,
+    w: &Words,
+    (title, detail): (&str, &str),
+    edge: Color32,
+    helpers: &[Helper],
+) -> Option<usize> {
+    let mut clicked = None;
     Frame::new()
         .stroke(Stroke::new(OUTLINE, edge))
         .corner_radius(CornerRadius::same(RADIUS))
@@ -752,29 +808,14 @@ fn card(
             // One row's height: a right-to-left layout would take all the height left.
             let row = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
             ui.allocate_ui_with_layout(row, Layout::right_to_left(Align::Center), |ui| {
-                for helper in helpers.iter().rev() {
-                    if !ui.button(dw::helper_word(w, helper)).clicked() {
-                        continue;
-                    }
-                    let pretend = view.pretend.contains(&sidestick_doctor::Check::LastSession);
-                    match (block, helper) {
-                        // A stop now: its crash files (a helper crashed twice) counted as seen too, never shown again
-                        // at the next start ("never a second block for them").
-                        (Block::Live(_), Helper::LastSessionSeen) => {
-                            doc.live.got_it();
-                            out.push(Command::LastSessionSeen { live: true });
-                        }
-                        // The pretend switch (dev builds): its faked last session goes.
-                        (Block::Last(_), Helper::LastSessionSeen) if pretend => {
-                            out.push(Command::PretendFixed(sidestick_doctor::Check::LastSession))
-                        }
-                        // A stop's report isn't a crash's (its subject: the doctor's summary, not a crash's error).
-                        (Block::Live(_), Helper::SendReport) => doc.send_report = Some(false),
-                        _ => help(view, helper, doc, out),
+                for (i, helper) in helpers.iter().enumerate().rev() {
+                    if ui.button(dw::helper_word(w, helper)).clicked() {
+                        clicked = Some(i);
                     }
                 }
             });
         });
+    clicked
 }
 
 /// The width of a row of plain buttons with these words, their spacing included.
@@ -819,6 +860,7 @@ fn help(view: &DoctorView, helper: &Helper, doc: &mut DoctorUi, out: &mut Vec<Co
                 out.push(Command::ShowFile(file.clone()));
             }
         }
+        Helper::ShowFile(file) => out.push(Command::ShowFile(file.clone())),
         Helper::LastSessionSeen => out.push(Command::LastSessionSeen { live: false }),
         Helper::GotIt(device) => out.push(Command::DoctorGotIt(*device)),
         Helper::GotItWait(wait) => out.push(Command::DoctorGotItWait(*wait)),

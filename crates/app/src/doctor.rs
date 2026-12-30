@@ -136,6 +136,8 @@ pub struct Key {
     /// The program in front (its pid): a game, or a tool just started.
     pub front: Option<u32>,
     pub vjoy_changing: bool,
+    /// `bindings.toml` doesn't load.
+    pub bindings: Option<Problem>,
     /// The devices away for less than the grace: past it, the check runs again (orange to red).
     pub recent: Vec<DeviceId>,
     /// A device's setup applied: its card goes at once.
@@ -213,6 +215,7 @@ impl Ask {
                 checkup: kept().checkup_state(),
                 checkup_found: crate::checkup::found(bindings),
                 vjoy_changing: false,
+                bindings: bindings_unread(),
                 waits_kept: waits_kept(),
                 // The add-ons: the caller's (home while Off, the engine while On).
                 addons: Default::default(),
@@ -249,6 +252,7 @@ impl Ask {
             held: self.held(),
             front: self.game.as_ref().map(|g| g.0),
             vjoy_changing: self.told.vjoy_changing,
+            bindings: self.told.bindings.clone(),
             recent: self.recent.iter().copied().collect(),
             need_setup: self.need_setup.clone(),
             bound: self.bound.values().cloned().collect(),
@@ -794,6 +798,8 @@ pub fn notices(before: Option<&Report>, now: &Report) -> Vec<Notice> {
         matches!(
             c,
             Check::LastSession
+                // Its own notification, On or Off (`Notice::BindingsUnreadable`).
+                | Check::BindingsRead
                 | Check::Checkup
                 | Check::DevicesSteady
                 | Check::VjoySteady
@@ -914,6 +920,19 @@ fn waits() -> std::sync::MutexGuard<'static, sidestick_doctor::waits::Waits> {
     WAITS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// `bindings.toml` not loading, as home last read it ([`Problem::BindingsUnreadable`]): the checks while Off and On both say it.
+static BINDINGS_UNREAD: std::sync::Mutex<Option<Problem>> = std::sync::Mutex::new(None);
+
+pub fn set_bindings_unread(problem: Option<Problem>) {
+    *(BINDINGS_UNREAD.lock()).unwrap_or_else(std::sync::PoisonError::into_inner) = problem;
+}
+
+pub fn bindings_unread() -> Option<Problem> {
+    (BINDINGS_UNREAD.lock())
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
 }
 
 /// The waits whose card is up (the doctor's facts).
@@ -1941,6 +1960,7 @@ fn level_mark(level: Level) -> &'static str {
 
 fn group_name(g: Group) -> &'static str {
     match g {
+        Group::Bindings => "bindings.toml",
         Group::Vjoy => "vJoy",
         Group::HidHide => "HidHide",
         Group::Devices => "Devices",
@@ -2222,6 +2242,13 @@ pub fn english(problem: &Problem, label: &dyn Fn(DeviceId) -> String) -> String 
             }
         ),
         Problem::LastSession(s) => last_session_english(s),
+        // No path: a report carries this.
+        Problem::BindingsUnreadable { error, .. } => {
+            match sidestick_core::config::toml_mistake(error) {
+                Some((line, why)) => format!("bindings.toml doesn't load, line {line}: {why}."),
+                None => "bindings.toml doesn't load.".to_string(),
+            }
+        }
         Problem::CheckupNotRun => "The checkup (the deep probes and baselines) hasn't run yet.".to_string(),
         Problem::CheckupLater => "The checkup was put off (\"Later\").".to_string(),
         Problem::SlowReports { device, hz } => format!(
@@ -2730,6 +2757,7 @@ mod tests {
 
     fn facts() -> Facts {
         Facts {
+            bindings: None,
             waits_kept: Vec::new(),
             addons: Default::default(),
             vjoy: VjoyFacts::Ready {

@@ -78,6 +78,13 @@ pub enum Problem {
     HidHideUnreadable,
     /// HidHide didn't answer within the launch's wait: orange, the devices still work, only their hiding is unknown.
     HidHideNoAnswer,
+    /// `bindings.toml` (`file`) doesn't load, a hand-edit mistake most often: the devices stay as last read (`kept`: nothing stops
+    /// working, so it never blocks Switch on), or none is known (it never loaded). `error` in the CLI's English.
+    BindingsUnreadable {
+        file: String,
+        kept: bool,
+        error: String,
+    },
     /// Windows didn't list the devices within the launch's wait (DirectInput hanging, a game holding it): red.
     DevicesUnlisted,
     /// The devices' details (Windows' plugged-in list, HidHide's settings, their LEDs) not read within the time limit,
@@ -330,6 +337,7 @@ impl Problem {
             | Problem::DevicesOutOfSight { .. }
             | Problem::AppElevated
             | Problem::LastSession(_)
+            | Problem::BindingsUnreadable { .. }
             | Problem::CheckupNotRun
             | Problem::CheckupLater
             | Problem::SlowDeviceList { .. }

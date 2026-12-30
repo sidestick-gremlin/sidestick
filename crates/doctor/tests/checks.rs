@@ -43,6 +43,7 @@ fn vjoy_device(buttons: u16) -> VjoyDevice {
 /// A setup, all good: vJoy 1 and 2, HidHide hiding both devices, the checkup done.
 fn healthy() -> Facts {
     Facts {
+        bindings: None,
         waits_kept: Vec::new(),
         addons: Default::default(),
         vjoy: VjoyFacts::Ready {
@@ -86,6 +87,7 @@ fn needs() -> VjoyNeeds {
 
 fn told() -> Told {
     Told {
+        bindings: None,
         waits_kept: Vec::new(),
         addons: Default::default(),
         needs: needs(),
@@ -859,7 +861,7 @@ fn every_check_has_a_place_and_the_order_is_fixed() {
     let r = Report::evaluate(&healthy(), &needs());
     let lines: Vec<_> = r.lines().iter().map(|l| l.group).collect();
     let without_addons: Vec<_> = (Group::ALL.into_iter())
-        .filter(|g| *g != Group::Addons)
+        .filter(|g| !matches!(g, Group::Addons | Group::Bindings))
         .collect();
     assert_eq!(
         lines, without_addons,
@@ -1085,6 +1087,39 @@ fn the_app_or_the_game_as_administrator_warn() {
     // We run as admin too: our keys reach it, only the app's own warning.
     let r = run(true, Some(game(Some(true))));
     assert!(problems(&r, Check::GameElevated).is_empty());
+}
+
+/// `bindings.toml` that never loaded: one red, no device called missing (their line waits for it), Switch on refused. Broken after a
+/// good read: said too, but the devices are checked as usual and nothing is blocked.
+#[test]
+fn a_broken_bindings_file_is_the_one_thing_said() {
+    let run = |kept| {
+        let mut facts = healthy();
+        facts.devices.used[0].online = false;
+        facts.devices.used[0].required = true;
+        facts.bindings = Some(Problem::BindingsUnreadable {
+            file: "bindings.toml".into(),
+            kept,
+            error: "e".into(),
+        });
+        Report::evaluate(&facts, &needs())
+    };
+    let r = run(false);
+    assert_eq!(r.summary().to_fix, 1, "{:?}", r.to_fix());
+    assert_eq!(
+        line(&r, Group::Devices).status,
+        Status::Waits(Check::BindingsRead)
+    );
+    assert_eq!(r.switch_on(), SwitchOn::Refused { anyway: false });
+    assert_eq!(r.lines()[0].group, Group::Bindings);
+    let r = run(true);
+    assert_eq!(line(&r, Group::Bindings).status, Status::Red);
+    assert_eq!(line(&r, Group::Devices).status, Status::Red, "really away");
+    let mut facts = r.facts.clone();
+    facts.devices.used[0].online = true;
+    let r = Report::evaluate(&facts, &needs());
+    assert_eq!(r.switch_on(), SwitchOn::Go);
+    assert!(r.setup().found.is_empty() && !r.setup().hard);
 }
 
 #[test]

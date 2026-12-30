@@ -3,6 +3,18 @@
 The doctor's "Devices" line looks at the devices your profile uses: are they there, do they stay there, can
 SideStick tell them apart, are their axes calibrated.
 
+## The devices' file { #bindings-read }
+
+### "Can't read bindings.toml"
+
+SideStick keeps what it knows about your devices in `bindings.toml`: their names, calibration and LEDs. It can't read the file any more, most
+often after a change by hand. The card says on which line and why.
+
+- **"Show in folder"**, open the file with Notepad and fix that line. SideStick reads it again by itself.
+- Can't find the mistake? The file before its last change is beside it: `bindings.toml.bak`.
+- **"your devices stay as they were"**: you can fly meanwhile, only changes to a device wait.
+- **"your devices are unknown"**: SideStick started with the file broken, so it can't switch on until it's fixed.
+
 ## Devices online { #devices-online }
 
 ### "… missing"

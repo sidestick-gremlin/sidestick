@@ -1542,7 +1542,10 @@ A 2-state switch, always visible:
     Against the high end: there. None, or a notch on the way (an afterburner's): at its low end (a throttle).
   - The calibration's results are trusted as they are: the user corrects the kind and the zone there.
 - **Every mapping follows it, made before or after, in every profile** (`axis_rest.rs`): slipped into the profiles at load and at the
-  calibration's Apply, as the devices' LED groups are, never a copy in the file that counts. While `bindings.toml` doesn't load (a typo by hand while On), the last ones read well still count. A copy taken when the mapping was made went stale:
+  calibration's Apply, as the devices' LED groups are, never a copy in the file that counts. While `bindings.toml` doesn't load (a typo by hand while On), the last ones read well still count, as everything else in it: the
+  devices keep their names, calibration and LEDs. **It's a red toast** (its line and why, a link to the file), turned green once the file loads
+  again, never a text over the page, **and a red card at the top of the doctor**, above Last session and drawn as its card (the file is what's broken, not a device). Broken after a good read, it
+  never blocks Switch on. Started with it broken, no device is known: that toast alone, none is called missing, the doctor's Devices line waits for the file and Switch on is refused. A copy taken when the mapping was made went stale:
   a rest zone added later changed nothing, with nothing to say why (the owner's test).
   - **Its rest**, a curve or not: 0 % for an axis resting at an end, what the mapping gives in the middle for one resting there.
     Two mappings on one output: the rest nearest the middle.

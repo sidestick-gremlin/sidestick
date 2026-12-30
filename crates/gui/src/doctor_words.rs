@@ -30,6 +30,7 @@ fn join(w: &Words, a: &str, b: &str) -> String {
 
 pub fn group_name(w: &Words, group: Group) -> String {
     let key = match group {
+        Group::Bindings => "bindings",
         Group::Vjoy => "vjoy",
         Group::HidHide => "hidhide",
         Group::Devices => "devices",
@@ -152,6 +153,8 @@ fn fine(w: &Words, report: &Report, group: Group) -> String {
         },
         Group::Administrator => w.get("doctor.ok.administrator", &[]),
         Group::LastSession => w.get("doctor.ok.last_session", &[]),
+        // Shown only while it doesn't load.
+        Group::Bindings => w.get("doctor.ok.plain", &[]),
         Group::Checkup => w.get("doctor.ok.checkup", &[]),
     }
 }
@@ -243,6 +246,7 @@ pub fn shown(helpers: &[Helper], guide: bool) -> Vec<Helper> {
                         | Helper::CopyPathAndOpenHidHide
                         | Helper::OpenGameControllers
                         | Helper::ShowCrashFile
+                        | Helper::ShowFile(_)
                         | Helper::LastSessionSeen
                         | Helper::GotIt(_)
                         | Helper::GotItWait(_)
@@ -271,7 +275,7 @@ pub fn helper_word(w: &Words, helper: &Helper) -> String {
         Helper::OpenHidHide => "doctor.helper.hidhide",
         Helper::OpenGameControllers => "doctor.helper.game_controllers",
         Helper::CopyPathAndOpenHidHide => "doctor.helper.copy_and_hidhide",
-        Helper::ShowCrashFile => "doctor.helper.crash_file",
+        Helper::ShowCrashFile | Helper::ShowFile(_) => "doctor.helper.crash_file",
         Helper::LastSessionSeen => "doctor.helper.got_it",
         Helper::GotIt(_) => "doctor.helper.got_it",
         Helper::GotItWait(_) => "doctor.helper.got_it",
@@ -474,6 +478,7 @@ pub(crate) mod tests {
             .map(|n| (VJoyId(n), VjoyDevice::default()))
             .collect::<BTreeMap<_, _>>();
         Facts {
+            bindings: None,
             waits_kept: Vec::new(),
             addons: Default::default(),
             vjoy: VjoyFacts::Ready {

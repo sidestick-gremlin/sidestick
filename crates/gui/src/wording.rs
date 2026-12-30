@@ -415,6 +415,8 @@ pub fn word(w: &Words, notice: &Notice, label: &dyn Fn(DeviceId) -> String) -> (
             t("device_to_confirm.title", &[("device", &label(*device))]),
             t("device_to_confirm.detail", &[]),
         ),
+        Notice::BindingsUnreadable { kept, error, .. } => bindings_unreadable(w, *kept, error),
+        Notice::BindingsReadAgain => (t("bindings_read_again.title", &[]), String::new()),
         Notice::BindingsNotSaved { error } => (t("bindings_not_saved.title", &[]), error.clone()),
         Notice::TwinsNotMoved { file, error } => (
             t("twins_not_moved.title", &[("file", file)]),
@@ -767,6 +769,7 @@ pub fn setup(w: &Words, problem: &Problem, label: &dyn Fn(DeviceId) -> String) -
             },
         ),
         Problem::LastSession(s) => last_session(w, s),
+        Problem::BindingsUnreadable { kept, error, .. } => bindings_unreadable(w, *kept, error),
         Problem::CheckupNotRun => pair("checkup_not_run", &[]),
         Problem::CheckupLater => pair("checkup_later", &[]),
         Problem::SlowReports { device, hz } => pair(
@@ -818,6 +821,22 @@ pub fn numbers(w: &Words, rate: f64, numbers: Option<crate::model::Numbers>) -> 
     )
 }
 
+/// `bindings.toml` not loading: the toast's words and the doctor's card's, the same. Its line and why when it's a typing mistake.
+fn bindings_unreadable(w: &Words, kept: bool, error: &str) -> (String, String) {
+    let title = match kept {
+        true => "notice.bindings_unreadable.title",
+        false => "notice.bindings_unreadable.title_none",
+    };
+    let detail = match sidestick_core::config::toml_mistake(error) {
+        Some((line, why)) => w.get(
+            "notice.bindings_unreadable.detail",
+            &[("line", line), ("why", why)],
+        ),
+        None => error.to_string(),
+    };
+    (w.get(title, &[]), detail)
+}
+
 /// A wait's end words' key, for the findings that are waits ([`Notice::waits`]).
 fn wait_done(problem: &sidestick_core::setup::Problem) -> Option<&'static str> {
     use sidestick_core::setup::Problem as P;
@@ -851,6 +870,7 @@ pub fn held_fix(by: HeldBy) -> &'static str {
 
 #[cfg(test)]
 mod tests {
+
     use std::time::Duration;
 
     use sidestick_core::notice::Unreached;
@@ -1058,6 +1078,18 @@ mod tests {
                 restored: true,
             },
             Notice::DeviceOtherPort { device: d },
+            Notice::BindingsUnreadable {
+                file: "bindings.toml".into(),
+                kept: true,
+                error: "e".into(),
+            },
+            Notice::BindingsUnreadable {
+                file: "bindings.toml".into(),
+                kept: false,
+                error: "TOML parse error at line 5, column 5\n  |\n5 | oops\n  |     ^\nwhy\n"
+                    .into(),
+            },
+            Notice::BindingsReadAgain,
             Notice::BindingsNotSaved { error: "e".into() },
             Notice::TwinsNotMoved {
                 file: "health.toml".into(),

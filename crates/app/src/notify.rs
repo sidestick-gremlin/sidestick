@@ -382,6 +382,8 @@ pub fn words(notice: &Notice, label: impl Fn(DeviceId) -> String) -> String {
             label(*device),
             candidates.join(", ")
         ),
+        Notice::BindingsUnreadable { error, .. } => format!("bindings.toml doesn't load: {error}"),
+        Notice::BindingsReadAgain => "bindings.toml loads again".to_string(),
         Notice::BindingsNotSaved { error } => format!("can't save the bindings: {error}"),
         Notice::TwinsNotMoved { file, error } => {
             format!(

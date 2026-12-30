@@ -14,6 +14,8 @@ pub struct Facts {
     pub vjoy: VjoyFacts,
     /// Our vJoy control is changing vJoy (known by the app, not probed).
     pub vjoy_changing: bool,
+    /// `bindings.toml` doesn't load (told by the app): [`Problem::BindingsUnreadable`](crate::problem::Problem).
+    pub bindings: Option<crate::problem::Problem>,
     pub hidhide: HidHideFacts,
     /// HidHide's own window is open, so its driver refused our read: `hidhide` is what was read last
     /// ("busy", not "unreadable").
