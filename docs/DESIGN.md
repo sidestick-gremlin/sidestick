@@ -958,12 +958,14 @@ max = 30
 
 ### The Screen action
 
-**What a device's screens show, as an action in any input's stack** (sketches: [screen-light.html](gui/screen-light.html), the window and a key's light;
+**What a device's screens show, as an action in any input's stack** (sketches: [screen-looks.html](gui/screen-looks.html), the window; [screen-light.html](gui/screen-light.html), which light wins;
 [screen-action.html](gui/screen-action.html), the strips and "+ Add"). First for the Loupedeck, whose step 4 it is
 ([IDEAS.md](IDEAS.md#the-loupedeck-as-an-input-device)). A first step on purpose.
 
-**A touch key is two streams**: its **words** (a text or a value), always there; its **light**, the whole square behind them, **an LED as any other**.
-**The light, the Screen and its window are built** (steps 1 to 3 below), not yet "This key" in an LED action ([G29](EDGE_CASES.md#led-control)). The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
+**A touch key shows one stream and has three lights.** Its Screen's own input drives what it shows (a text or a value). Its **background**, its **data** and its **ring** are **each an LED**, lit by any input: the airspeed
+shown, its ring red on the overspeed warning.
+**Built**: the background's light, the Screen and its window (steps 1 to 3 below). **To build**: the two other lights, the window's lists (point 8), the looks (point 11), then "This key" in an LED action
+([G29](EDGE_CASES.md#led-control)). The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
 
 1. **As an LED action, it sits in any stack and points at the screen it shows on**: a button's, an axis's, a zone's, on any device, **a game's inputs too**.
    "Show on" is an Input field: Ctrl + press the key (or touch the strip) or the device's grid, where a dot marks a screen that already shows
@@ -994,31 +996,51 @@ max = 30
    The seconds are the action's, or [the default](#default-times), 1.5 (3 were more than enough). The other parts keep the bar meanwhile; a finger on the strip brings the whole bar back at once; a part shows once as it starts to
    hold (On, a mode), a reminder of what's where. Made for a trim or a zoom on the knob beside it (an encoder to axis). A number that
    never rests (airspeed) hides the bar for good: the user's to find out, the app says nothing.
-8. **Its LED is built in**: "+ LED" at the bottom of the window (as "+ Light" in the conditions editor), then its colors and a bin. It opens **the LED action editor** ("The LED canvas", point 16)
-   over the window: the same lines, targets, waits, blinks and presets, but **the Screen decides when**:
+8. **Its lights are three lists**, in the window beside the key's picture: **Background** (the whole square), **Data** (the number, the needle, the bar or the icon: never the words) and **Ring** (a frame on a look without one).
+   - **A list fills itself**: every LED action of the profile that lights this part in this mode, inherited ones too, the winner first ([G7](EDGE_CASES.md#led-control)), each by its input's name with its color, two if it has one for each
+     state (off, then on), a blink blinking. Under the background's, the mode's color or the device's own, with where it's from. Nothing lights it: the part's name alone.
+   - **No color is set in this window.** A click on a light, or on that part of the picture, opens **the LED action editor** ("The LED canvas", point 16) over it, on the step that lights the part, its colors open, with a small picture of the key.
+     Several on that part: the picture opens the Screen's own, else the first. None: its "+" list.
+   - **Pointed at in the list, the picture shows the key with that light on.** Otherwise it shows the Screen's own light only: the others come and go.
+   - **"+" adds one**: Ctrl + press a device's input, as in every editor, or pick a game's state or a zone from a list with a search. The Screen's own input comes first in it. The part is lit green and the editor opens; Cancel there takes it away.
+     An input has one LED action ([G13](EDGE_CASES.md#led-control)): one that's there gets a line more. Inherited in this mode: [G30](EDGE_CASES.md#led-control).
+   - **From the other side too**: any LED action can light a part of any key, picked on the small canvas (the key, then its part).
+   - **"×" takes the part off that LED action**, which stays if it lights something else.
+   - **Each light is saved where it lives.** Another input's, by its own editor's Done or at once by "×", one edit each (Ctrl+Z). So this window's Cancel undoes the Screen only, its own light with it.
+   - **A condition's light and another key's Screen's** are listed too; a click goes there, nothing of theirs is edited here.
+   - **Data and Ring are reached by LED actions, conditions' lights and Screens only**: a mode's colors, the device's own and the app signals light the background. An orange cockpit must still be readable.
+
+   **The Screen's own light** is one of them, built in the Screen: its editor is the same, but **the Screen decides when**:
    - **a card per text, named after it, in the order they show** ("Lights off", then "Lights on"); one text: one card, "Always". No toggle box and no "On each press" / "While held": a card's light is on as long as its
      text shows. "Press" and "Press again" would read the wrong way round here: an LED action's "Press" is the look after a press, a Screen's first text the one before;
-   - **a new one lights the Screen's own key, green**, on the second text when there is one (pressed, lit). **"This key" is a target of its own**: it follows "Show on". Other LEDs join as in any LED action;
+   - **a new one is green**, on the second text when there is one (pressed, lit). **"This key" is a target of its own**: it follows "Show on". Other LEDs join as in any LED action;
    - **"Press again" ticked later starts with the first card's lines**, so nothing changes until the user changes it. A linked preset's own rule wins (next line): its "Press" goes to the second
      text at once, the pictures show it;
    - **a preset's "Press" goes on the second card, its "Press again" on the first** and ticks the Screen's; on a Screen with nothing to press (a value), only its "Press" list, the editor saying so.
 
    None by default: what's under shows (a mode's colors, the device's own, else black).
-   **The text has no color of its own**: black or white, whichever reads best on the light at that moment, a blink's two halves included.
+   **The words have no color of their own**: black or white, whichever reads best on the background at that moment, a blink's two halves included. Data with no light is as the words, Ring with none isn't there (until the looks, point 11).
    **Nothing lights under a finger by itself**: it covers the key.
-   **A strip isn't an LED**: "Color…" in the same place, one plain color behind the words, black at first. No signal, mode or blink reaches it.
-   **Room for later**: "This key" may become parts of the key ([IDEAS.md](IDEAS.md#a-keys-look-and-a-games-design), point 2): `this_key = true` stays the whole background then, `this_key = "ring"` a part.
+   **A strip isn't an LED**: "Color" in place of the lists, one plain color behind the words, black at first. No signal, mode or blink reaches it.
 9. **While Off, every key shows its number** and the strips their bars: Off is when the user maps and needs to know which key is 14.
 10. **The buzz is one switch for the device**: "Buzz on each key" in its cog, since its job
     is to tell the finger that the press counted. Pattern 123, no list. Off until ticked. **Ticked, it buzzes only while On**; not ticked, never: the switch
     has the last word.
+11. **The look is picked from pictures** (after the lights, step 7): "Look", a row of small live pictures of the user's own key, a click picks one. It takes the place of "A text / Its value". Only those its input can feed:
+    **Text** and **Icon** on a button, a zone or a game's state; **Number**, **Ring** (a full circle; a centered axis fills both ways from the top), **Dial** (a needle), **Bar** and **Graph** (its last seconds) too on an axis or a number.
+    A strip's part keeps the text, the number and the bar.
+    - **To set besides**: the words, the icon, the side a dial is turned to, a game's number's decimals, "What the game gets / Where it is" on an axis, "From" and "To" only when the range can't be known (an airspeed).
+      The rest sets itself: a zone on that input shows as a mark. If people ask for more: one more look, never one more setting.
+    - **A dial's low end is always at the bottom**, its right side a mirror of the left one; turned up or down, it goes from left to right. So flaps to the right, a pitch trim to the left, a rudder trim down.
+    - **The icon is picked once**, for both texts: the states only change the words and the lights. A picture of the user's own can have another for the second text (gear up, gear down). It has no Data: nothing inside it is recolored.
+    - How a look is drawn, its colors with no light and a game's own design: [IDEAS.md](IDEAS.md#a-keys-look-and-a-games-design).
 
 **The example to test with**: a trim on the throttle's Rz, switched by the Loupedeck's key 12. Button 12: mode Trim, on then off at each press; Screen "Trim off".
 Throttle Rz, in mode Trim: its curve and a Screen on Button 12, "Trim 12 %", its LED blue. **Nothing new needed**: one Screen per mode does it
 (a condition can't read a mode, [C7](EDGE_CASES.md#conditions)). Switched off, the trim **stays where it was** ([M20](EDGE_CASES.md#modes)), as long as Default doesn't drive that axis
 itself (tested). The recipe: [My trim on a Loupedeck's key, with its value](RECIPES.md).
 
-**Not in it, for later**: an icon from a file (the very next step; the picture could be the key's, the number over it another input's), gauges, presets. **A see-through part on a strip**: the bar still seen through the
+**Not in it, for later**: a design per game, presets. **A see-through part on a strip**: the bar still seen through the
 text's background; to play with on the device.
 
 #### The keys as LEDs, to build
@@ -1049,7 +1071,7 @@ What's surest first, each step tested on the device before the next: the window 
      always there, "Gear up" would show on a gear that's down. All of it is in `config/profile/old_screen.rs`, called in one place: **deleted two public versions later**, the old form is refused from then on.
    - **"This key" in an LED action** ([G29](EDGE_CASES.md#led-control)) lights nothing yet: a preset made on a Screen brings it there, orange in the editor, its hint saying so.
    - Two on one key in one mode (by hand, an import): [G27](EDGE_CASES.md#led-control).
-3. **The window and its LED editor**, as the sketch; its new piece (a picture beside each text) goes on [the style guide](gui/style.html).
+3. **The window and its LED editor** (built; step 6 changes how the lights are reached), as the first sketch, [screen-light.html](gui/screen-light.html); its new piece (a picture beside each text) goes on [the style guide](gui/style.html).
    - **The words are built**: "Show on" across the window, then a row per text, the key's picture beside it, 130 pixels where the key has 90. The second text's box unticked keeps its words and
      its light until the window closes.
    - **The picture is the key with that text**: on the light its list ends on, a blink blinking, else on what's under, the modes' colors then the device's own. A black picture would lie about a key that
@@ -1061,9 +1083,20 @@ What's surest first, each step tested on the device before the next: the window 
      **"This key" is picked on the small canvas**, the Screen's own key outlined, or above it: the key may be on another device than the one shown.
      Its Cancel puts back the light and a second text that a toggle preset ticked. "Edit for all" with a light on the first text makes the preset a toggle, or its buttons would never play it.
      The stack's line has a swatch per text, and the orange lines of an LED action (a preset missing or deleted, an LED out of the profile).
-4. **With them**: the trim's recipe, the guide's Loupedeck and LED pages, COMMANDS.md, the app signals' recipe and hint (their dark half).
+4. **With them**: the trim's recipe, the guide's Loupedeck and LED pages, COMMANDS.md, the app signals' recipe and hint (their dark half). **After step 6**, or the pages would show a window about to change.
+5. **Data and Ring are LEDs**, in the core and on the device, with today's text and number: Data colors the number, Ring draws a frame around the key. Tried from a file, before any window.
+   - **Their addresses**: `key:9:data` and `key:9:ring`, beside `key:9`, still the whole background. On "This key": `{ this_key = "data" }` and `"ring"`, `true` still the background. Nothing to convert; an older SideStick can't read a profile that has them (the change log says so).
+   - **Not placed on the LED canvas and in no group**: that's what keeps the modes' colors, "All LEDs" and the device's own away from them, with no rule of its own.
+   - The same ranks, blinks, waits and clock as any LED, each part on its own. **A blink's dark half shows what's under**: a lower light on that part, else the number in the words' ink, no frame.
+   - The words' ink is worked out from the background only. The screen's color correction applies to all three.
+   - A part with nothing to light: [G31](EDGE_CASES.md#led-control).
+6. **The window's three lists** (point 8), as the sketch, [screen-looks.html](gui/screen-looks.html), without its "Look" row. They take the place of "+ LED", its dots and its bin, and of "What else lights this key". The LED editor stays as built, with the small picture
+   and the parts to pick; in the sketch its cards are simplified.
+   - The pictures are clickable and show the light pointed at: the new pieces for [the style guide](gui/style.html), with the list and its search.
+   - **The window stays open while another input's action is saved under it**: the Screen it edits must be found again after it (its place in its stack may have moved).
+7. **The looks** (point 11), **once resvg is measured on Windows** with the sending to the device ([IDEAS.md](IDEAS.md#a-keys-look-and-a-games-design), point 7). Number and Text first, the same as today's, then Icon, Ring and Dial, then Bar and Graph.
 
-*The three performance questions*: (1) yes, a Screen's LED per update as an LED action's: a benchmark profile gets some; (2) no new thread, wait or I/O; (3) no budget change.
+*The three performance questions*: (1) yes, a Screen's LED per update as an LED action's: a benchmark profile gets some, lights on Data and Ring too with step 5; (2) no new thread, wait or I/O; (3) no budget change.
 
 #### As built, before the light
 

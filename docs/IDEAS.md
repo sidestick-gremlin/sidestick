@@ -3625,18 +3625,13 @@ colors, a mode's colors, the LED actions, blinks, sequences and app signals reac
 
 ## A key's look and a game's design
 
-**Agreed in outline, not scheduled**: after [the keys as LEDs](DESIGN.md#the-keys-as-leds-to-build). For any device with screens, not the Loupedeck alone.
+**The looks and the lights are designed** ([DESIGN.md "The Screen action"](DESIGN.md#the-screen-action), points 8 and 11); **the designs per game are agreed in outline, not scheduled**. For any device with screens, not the Loupedeck alone.
 
-1. **The user picks a look, never builds one.** One row in the Screen window, "Look": small live pictures of their own key, a click picks one. Seven: **Text**, **Icon**, **Number** (today's), **Ring** (a full
-   circle; a centered axis fills both ways from the top), **Dial** (a needle, turned to any of four sides: flaps to the right, a pitch trim to the left, a rudder trim down; **the low end always at the bottom**, the right side a mirror of the left one; at the left on the two others), **Bar**, **Graph** (its last seconds).
-   To set besides: the name, the icon, the dial's side, "From" and "To" only when the range can't be known (an airspeed). The rest sets itself: a zone on that input shows as a mark.
-   No thickness, corner or font to set: if people ask, one more look, never one more setting. The ring and the dial first; a strip's part keeps the number and the bar.
+1. **The user picks a look, never builds one**: DESIGN.md, point 11. No thickness, corner or font to set.
 2. **A key is drawn in layers**: its light (the whole square, an LED as any other), the ornaments and the gauge or the icon, the words. **The light always wins.** The words, and an SVG icon with them,
    are in the design's light or dark ink, whichever reads best on the light; a user's own picture keeps its colors, the light in place of its black (point 9).
    **The ring and the ornaments have the design's own color**, the same on any light; on one too close to it, a thin edge in the words' ink keeps them readable.
-   **A Screen's light on parts of its key** (agreed on a sketch, not seen on the device). In the Screen's LED editor "This key" becomes three targets, **Background** (today's, the default), **Data** (the number, the icon, the needle or the bar: never the
-   words) and **Ring** (a frame on a look without one), one color on several if wanted, dropped on the key's picture or picked by a click. Each is an LED as any other (blink, waits, the game first);
-   one with no light shows the design's. A mode's colors, the device's own and the app signals reach the background only. Known weakness: a colored number reads worse than a black or white one (red on blue), an edge or not.
+   **Its lights** (DESIGN.md, point 8) are on the background, the data or the ring; a part with no light shows the design's color. Known weakness: a colored number reads worse than a black or white one (red on blue), an edge or not.
 3. **A design is a set of files**: a font, two inks, a fixed color, line styles, frames, the drawings of each look, icons. No code in it. It never changes what a key says nor where: the name, the value and the zones
    keep their places, so a deck learned in one game is learned in all.
 4. **One per game, in its add-on**, SideStick reads and draws it; **SideStick's own is the first one**, in the same format: the default, and what fills in for a look an older design lacks.

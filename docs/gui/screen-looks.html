@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SideStick screen looks sketch</title>
-<!-- DRAFT, not validated. The Screen's window once a key has a look and lights on its parts (IDEAS.md "A key's look and a game's design"). To replace the window of screen-light.html.
+<!-- Validated. The Screen's window, a key with a look and a light on each of its parts (DESIGN.md "The Screen action", points 8 and 11). It replaces screen-light.html's window. Where the two differ, DESIGN.md wins.
+     The LED editor is simplified here: in the app a Screen's own cards are named after its texts, another input's have "On each press" / "While held".
      One stream shows: the Screen's own input drives the number, the needle, the words. Its three parts are LEDs, each lit by any input, its own or another:
      Background, Data (the number, the needle, the icon: never the words), Ring. A light is that input's LED action, the same one seen in its stack. So any LED action can target a part.
      Look: small live pictures of this key, a click picks one; only those its input can feed. The icon is picked once; a picture of the user's can have another for the second words.
@@ -13,7 +14,7 @@
      is made, green on that part, and its editor opens. "×" takes this part off that LED action, which stays if it lights something else.
      Another input's light is saved by its own editor's Done, or at once by "×" (Ctrl+Z brings it back). So Cancel here undoes the Screen only, its own light with it.
      App signals and modes light the background only.
-     A strip isn't an LED: one plain color. Below the dashed line: SideStick's own design, drawn here in SVG; the real one is drawn by the app.
+     A strip isn't an LED: one plain color. The keys are drawn here in SVG, in SideStick's own design; the real ones are drawn by the app.
      Icons: Material Design Icons (Pictogrammers, Apache 2.0). The deck is only for trying. Words are drafts. Wireframe; the real GUI is egui. -->
 <style>
   :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
