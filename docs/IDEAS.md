@@ -3628,7 +3628,7 @@ colors, a mode's colors, the LED actions, blinks, sequences and app signals reac
 **Agreed in outline, not scheduled**: after [the keys as LEDs](DESIGN.md#the-keys-as-leds-to-build). For any device with screens, not the Loupedeck alone.
 
 1. **The user picks a look, never builds one.** One row in the Screen window, "Look": small live pictures of their own key, a click picks one. Seven: **Text**, **Icon**, **Number** (today's), **Ring** (a full
-   circle; a centered axis fills both ways from the top), **Dial** (a needle, turned to any of four sides: flaps to the right, a pitch trim to the left, a rudder trim down), **Bar**, **Graph** (its last seconds).
+   circle; a centered axis fills both ways from the top), **Dial** (a needle, turned to any of four sides: flaps to the right, a pitch trim to the left, a rudder trim down; **the low end always at the bottom**, the right side a mirror of the left one; at the left on the two others), **Bar**, **Graph** (its last seconds).
    To set besides: the name, the icon, the dial's side, "From" and "To" only when the range can't be known (an airspeed). The rest sets itself: a zone on that input shows as a mark.
    No thickness, corner or font to set: if people ask, one more look, never one more setting. The ring and the dial first; a strip's part keeps the number and the bar.
 2. **A key is drawn in layers**: its light (the whole square, an LED as any other), the ornaments and the gauge or the icon, the words. **The light always wins.** The words, and an SVG icon with them,
