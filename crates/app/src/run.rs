@@ -2447,13 +2447,13 @@ fn live_output(
             Some(LiveDevice {
                 vjoy: id.0,
                 axes: (holds.axes.into_iter())
-                    // vJoy's own number is read but no longer shown.
-                    .filter_map(|(axis, _raw, value)| {
+                    .filter_map(|(axis, value, rest)| {
                         let one_sided =
                             *driven.get(&sidestick_core::output::VJoyAxis { device: id, axis })?;
                         Some(LiveAxis {
                             axis,
                             value,
+                            rest,
                             one_sided,
                         })
                     })

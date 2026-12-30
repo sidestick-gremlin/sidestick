@@ -513,7 +513,8 @@ impl VJoyOutput {
             .map(|&axis| {
                 let (min, max) = held.ranges.get(&axis).copied().unwrap_or((0, 0x7FFF));
                 let raw = held.axes.get(&axis).copied().unwrap_or((min + max) / 2);
-                (axis, raw, raw_to_axis(raw, min, max))
+                let rest = (self.rest.get(&VJoyAxis { device: id, axis })).copied();
+                (axis, raw_to_axis(raw, min, max), rest.unwrap_or(0.0))
             })
             .collect();
         Some(Holds {

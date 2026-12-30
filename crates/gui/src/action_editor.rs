@@ -32,6 +32,8 @@ pub struct Editor {
     pub driven: Vec<sidestick_core::game::command::GameAxis>,
     /// The Range its axis's calibration gives a plain mapping (each frame).
     pub range_followed: Option<sidestick_core::axis::AxisRange>,
+    /// Its calibration says where it rests: Range's hints then don't.
+    pub rest_calibrated: bool,
     /// A value's numbers while another choice is looked at.
     value: crate::value_form::Kept,
     action: Action,
@@ -95,6 +97,7 @@ impl Editor {
             addons: Default::default(),
             driven: Vec::new(),
             range_followed: None,
+            rest_calibrated: false,
             value: Default::default(),
             sent,
             action,
@@ -674,7 +677,7 @@ fn body(
             &mut ed.axis,
             &mut ed.pending,
             live,
-            ed.range_followed,
+            (ed.range_followed, ed.rest_calibrated),
         );
         return;
     }

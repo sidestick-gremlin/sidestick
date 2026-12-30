@@ -278,6 +278,8 @@ pub fn build(
         reading,
         range_followed: (device.zip(input))
             .and_then(|(device, control)| p.range_followed(InputRef { device, control })),
+        rest_calibrated: (device.zip(input))
+            .is_some_and(|(device, control)| p.rest_at(InputRef { device, control }).is_some()),
         splits,
         driven: p
             .stacks

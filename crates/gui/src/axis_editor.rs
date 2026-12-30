@@ -74,7 +74,7 @@ pub fn whole(
     state: &mut AxisState,
     pending: &mut Vec<Command>,
     live: Option<f64>,
-    range_followed: Option<AxisRange>,
+    (range_followed, rest_calibrated): (Option<AxisRange>, bool),
 ) {
     let ActionKind::Axis { target, .. } = &action.kind else {
         return;
@@ -263,9 +263,12 @@ pub fn whole(
     let editable = action.preset.is_none() || state.preset_edit.is_some();
     // A preset's Range is the preset's, a part's its own (T1).
     let own = action.preset.is_none() && action.part.is_none();
-    let followed = range_followed.filter(|_| own);
+    let calibration = (
+        range_followed.filter(|_| own),
+        rest_calibrated && action.part.is_none(),
+    );
     if let ActionKind::Axis { setup, .. } = &mut action.kind {
-        ui.add_enabled_ui(editable, |ui| body(ui, w, setup, state, live, followed))
+        ui.add_enabled_ui(editable, |ui| body(ui, w, setup, state, live, calibration))
             .response
             .disabled_hint(w.get("device.axis_editor.linked_hint", &[]));
         if let Some(edit) = &mut state.preset_edit {
@@ -476,7 +479,7 @@ pub fn body(
     setup: &mut AxisSetup,
     state: &mut AxisState,
     live: Option<f64>,
-    range_followed: Option<AxisRange>,
+    calibration: (Option<AxisRange>, bool),
 ) {
     state.walk_curve = None;
     let card = ui.horizontal_top(|ui| {
@@ -492,7 +495,7 @@ pub fn body(
         });
         state.walk_graph = Some(left.response.rect);
         ui.add_space(14.0);
-        let right = ui.vertical(|ui| setup_lines(ui, w, setup, state, range_followed));
+        let right = ui.vertical(|ui| setup_lines(ui, w, setup, state, calibration));
         state.walk_lines = Some(right.response.rect);
     });
     state.walk_card = Some(card.response.rect);
@@ -726,11 +729,23 @@ fn setup_lines(
     w: &Words,
     s: &mut AxisSetup,
     state: &mut AxisState,
-    range_followed: Option<AxisRange>,
+    (range_followed, rest_calibrated): (Option<AxisRange>, bool),
 ) {
     let mut refused = None;
     // The calibration's while nothing is drawn on it (DESIGN.md "Engine states: Off / On"): shown, not a choice.
     let follows = lines::follow_range(s, range_followed);
+    // Range says where an axis rests only when no calibration does.
+    let (centered, one_sided) = match rest_calibrated {
+        true => (
+            "device.axis_editor.centered_reads_hint",
+            "device.axis_editor.one_sided_reads_hint",
+        ),
+        false => (
+            "device.axis_editor.centered_hint",
+            "device.axis_editor.one_sided_hint",
+        ),
+    };
+    let range_hint = |key: &str| w.get(key, &[]);
     line(ui, w, "device.axis_editor.range", None, |ui| {
         let hint = w.get("device.axis_editor.range_followed_hint", &[]);
         ui.add_enabled_ui(!follows, |ui| {
@@ -739,14 +754,14 @@ fn setup_lines(
                 AxisRange::Centered,
                 w.get("device.axis_editor.centered", &[]),
             )
-            .hint(w.get("device.axis_editor.centered_hint", &[]))
+            .hint(range_hint(centered))
             .disabled_hint(&hint);
             ui.radio_value(
                 &mut s.range,
                 AxisRange::OneSided,
                 w.get("device.axis_editor.one_sided", &[]),
             )
-            .hint(w.get("device.axis_editor.one_sided_hint", &[]))
+            .hint(range_hint(one_sided))
             .disabled_hint(&hint);
         });
         if follows {

@@ -158,6 +158,7 @@ pub fn outputs(old: &LiveOutput, new: &LiveOutput, steps: &Steps) -> Change {
                 && o.axes.iter().zip(&n.axes).all(|(a, b)| {
                     a.axis == b.axis
                         && a.one_sided == b.one_sided
+                        && a.rest == b.rest
                         && near(a.value, b.value, steps.output(n.vjoy, b.axis))
                 })
         });
@@ -237,6 +238,7 @@ mod tests {
                 axes: vec![LiveAxis {
                     axis: Axis::X,
                     value: x,
+                    rest: 0.0,
                     one_sided: false,
                 }],
                 buttons,

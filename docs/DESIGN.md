@@ -1537,13 +1537,14 @@ A 2-state switch, always visible:
     Against the high end: there. None, or a notch on the way (an afterburner's): at its low end (a throttle).
   - The calibration's results are trusted as they are: the user corrects the kind and the zone there.
 - **Every mapping follows it, made before or after, in every profile** (`axis_rest.rs`): slipped into the profiles at load and at the
-  calibration's Apply, as the devices' LED groups are, never a copy in the file that counts. A copy taken when the mapping was made went stale:
+  calibration's Apply, as the devices' LED groups are, never a copy in the file that counts. While `bindings.toml` doesn't load (a typo by hand while On), the last ones read well still count. A copy taken when the mapping was made went stale:
   a rest zone added later changed nothing, with nothing to say why (the owner's test).
   - **Its rest**, a curve or not: 0 % for an axis resting at an end, what the mapping gives in the middle for one resting there.
     Two mappings on one output: the rest nearest the middle.
   - **Its Range**, while it has no curve, no deadzone and no limit: what the game gets is then the same at both Ranges. The editor shows it
     grayed, "calibration" beside it. A mapping with one of these keeps the Range it was drawn on, the user's to change. So does an axis something else
-    counts from: one in a merge or under a saturation.
+    counts from: one in a merge or under a saturation. There the hints say only how it counts (from the middle or from one end) and that its rest is its calibration's:
+    Range moves it no more.
   - **Inverted isn't followed**: it changes what the game gets. Only a new mapping of an axis resting at its high end starts Inverted, else it
     would read 100 % at rest.
   - A merge rests at its low end when both its levers rest at an end, in the middle when both rest there and it counts from there. How it adds
@@ -5472,7 +5473,7 @@ What the app outputs, seen from inside the app: otherwise only `monitor --vjoy`,
      it, Default has no line and no word ("Combat + Missile", not "Default + Combat + Missile"); with nothing over
      it, "Default" and its line, so the mix is never empty. The editor keeps Default as it is. A profile without
      modes shows no mix.
-  5. **While Off**: it stays open, showing what vJoy holds (axes at their rest: a one-sided one at its low end, the others in the middle; no chips), grayed, "Live output · Off" in its
+  5. **While Off**: it stays open, showing what vJoy holds (axes at their rest, as ["Engine states: Off / On"](#engine-states-off--on) says it: a calibrated throttle at 0 % whatever its Range; no chips), grayed, "Live output · Off" in its
      header; its ✕ closes it (the on-air button can't, grayed).
   6. **As a window**: resizable, **always above the main window** (no pin), its place and size
      remembered across launches (`[gui] live_window` in `settings.toml`, saved as it closes or the app does; a place
