@@ -111,7 +111,7 @@ fn all_leds_is_every_placed_led_of_every_device_set_up() {
 }
 
 #[test]
-fn the_default_blinks_orange_to_dark_on_every_led() {
+fn the_default_blinks_orange_on_every_led() {
     let b = bindings();
     let plan = plan(&b, &AppSignal::InputsHeld.default_lines());
     assert_eq!(plan.len(), 3);
@@ -123,7 +123,7 @@ fn the_default_blinks_orange_to_dark_on_every_led() {
         else {
             panic!("{show:?}")
         };
-        assert_eq!(*between, Some(Color::OFF), "the dark half is dark");
+        assert_eq!(*between, None, "what's under");
         assert_eq!(*period, crate::times::Period::Slow);
     }
 }

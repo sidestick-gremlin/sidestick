@@ -123,7 +123,6 @@ fn panels<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sidestick_core::led::Color;
     use sidestick_core::screen::{Face, ScreenId, Side, Third};
 
     fn id(n: u128) -> DeviceId {
@@ -161,8 +160,8 @@ mod tests {
     fn a_device_out_of_the_profile_shows_nothing_and_never_hums() {
         let show = ScreenShow {
             face: Face::Text("Gear".into()),
-            color: Color::OFF,
-            background: Color::OFF,
+            color: None,
+            background: None,
             blink: None,
             stays: None,
         };

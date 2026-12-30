@@ -132,10 +132,7 @@ fn a_trim_shows_on_its_keys_own_background() {
     let k12 = Control::Button(12);
     let out = e.step(&p, &there(0.4, &[]), ms(0));
     assert_eq!(said(&out, 12).unwrap(), "Trim\noff");
-    assert_eq!(
-        (shown(&out, 12).color, shown(&out, 12).background),
-        (WHITE, Color::OFF)
-    );
+    assert_eq!(shown(&out, 12).colors(None), (WHITE, Color::OFF));
     e.step(&p, &there(0.4, &[k12]), ms(10));
     e.step(&p, &there(0.4, &[]), ms(20));
     // The output eases in: the number follows what the game gets, not the hand.
@@ -147,7 +144,7 @@ fn a_trim_shows_on_its_keys_own_background() {
     let out = e.step(&p, &there(0.4, &[]), ms(500));
     assert_eq!(said(&out, 12).unwrap(), "Trim|40|%");
     assert_eq!(
-        (shown(&out, 12).color, shown(&out, 12).background),
+        shown(&out, 12).colors(None),
         (WHITE, BLUE),
         "the button's blue"
     );
@@ -291,7 +288,7 @@ fn colors_come_from_the_key_alone() {
     assert_eq!(said(&out, 12).as_deref(), Some("Top"));
     assert_eq!(
         (top.color, top.background, top.blink),
-        (Color::rgb(255, 255, 0), Color::OFF, None)
+        (Some(Color::rgb(255, 255, 0)), None, None)
     );
     let own = profile(&stack(
         &deck(12),
@@ -331,7 +328,7 @@ fn a_strips_part_has_its_seconds_and_no_base() {
             ..
         }
     ));
-    assert_eq!((show.color, show.background), (WHITE, Color::OFF));
+    assert_eq!(show.colors(None), (WHITE, Color::OFF));
     assert_eq!(show.stays, Some(ms(5000)));
     // Empty while held: the bar meanwhile, not the value under it.
     let empty = stack(

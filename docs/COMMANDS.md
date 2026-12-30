@@ -502,7 +502,7 @@ Opens **home**, as in `docs/gui/home-review-fixes.html`:
   profile's list, each stack naming one a link, then each mode whose colors name one; Switch on still works.
 - **The stack's LED action**: **+ Add → LED** on a button's or a zone's stack (one per stack, above the mode switch;
   grayed with a word when the stack has one or no device is set up). It starts green on the input's device's first
-  placed LED, "On each press", its editor open (Cancel takes it out). The editor: a list of steps, top to bottom; a
+  placed LED, "On each press" (on a game's state, "While held"), its editor open (Cancel takes it out). The editor: a list of steps, top to bottom; a
   step's LED chips open a small picture of the device under it (a device switcher, click an LED or a group's name),
   its look opens the picker (Solid, **Slow 1 s** or **Fast 0.4 s** blink, the seconds as in Settings, Default times: its dark half shows what's under); **+ Step
   (LEDs · wait)**; drag a step by any empty part, right click: Move up, Move down, Delete. **Press**: **On each press**
@@ -521,7 +521,7 @@ Opens **home**, as in `docs/gui/home-review-fixes.html`:
   still works.
 - **App signals**: **App signals…** in the doctor's footer, beside Startup options (the doctor steps aside, back once
   you close them). A list
-  (today "Inputs held": by default **All LEDs**, medium orange, slow blink to dark, while inputs are held), each
+  (today "Inputs held": by default **All LEDs**, medium orange, slow blink over what each LED shows, while inputs are held), each
   opening the LED editor trimmed (no Press again, no presets; **Reset to default**). Changes apply at once, Cancel
   puts them all back. An edited one is a file in `profiles\presets\signals\`. What to expect: Ctrl+Shift+A while On,
   every placed LED blinks orange over everything (Find my LEDs too); let go, each LED shows what it would show now.
@@ -1171,7 +1171,7 @@ quick check from a terminal, or when the app's LEDs do something strange (with t
   numbered as in Virpil's VPC_LED_Control. The numbers don't follow where the LEDs sit: `identify` finds them.
 - `led set` sets one LED to `red`, `green`, `blue`, `yellow`, `cyan`, `magenta`, `white`, `orange`, `off`
   or `#RRGGBB` (4 levels per channel on Virpil). It stays until `led reset` or Virpil's software changes it. On a Loupedeck
-  (`round:0` to `round:7`) only `led identify` is worth it: its lights go back when the command ends.
+  (`round:0` to `round:7`, `key:9` to `key:20`) only `led identify` is worth it: its lights go back when the command ends.
 - Doesn't touch vJoy: safe with Joystick Gremlin running. Needs the exe on HidHide's whitelist (like `run`).
 - `led baseline <device>` shows the device's baseline (in the app: the device's own colors, set in Set up LEDs):
   the colors shown when no action and no mode drives an LED.
@@ -1498,8 +1498,10 @@ back full; so does it after a crash, On or Off (below full, a second `sidestick 
 
 **The Screen action** (DESIGN.md "The Screen action"), with a Loupedeck Live in the profile: **+ Add** › **Screen** on any input. Expect: its window opens; Ctrl + press on a
 touch key fills "Show on", a round button is refused in orange, a click on the field opens the 12 keys between the strips' six parts, with a dot on those that show something; the picture on the left is what the key
-shows, its value live. On: the key shows it, its colors swapped under a finger, a running number redrawn 20 times a second at most; its cable pulled and back, the same again; Off,
-every key its number. "This key also shows" on the key's own page. "Buzz on each key" in its cog: a short hum per press while On, ticked or not at once.
+shows, its value live. On: the key shows it on its light, nothing changes under a finger, a running number redrawn 20 times a second at most; its cable pulled and back, the same again; Off,
+every key its number, white on black.
+**The keys' lights**: the 12 keys are on the Loupedeck's LED canvas, over its round buttons, a device set up before too. A mode's color, an LED action, a blink or a sequence on one: the whole square
+lights, its words black or white, whichever reads best; a Screen with a background of its own covers it. "This key also shows" on the key's own page. "Buzz on each key" in its cog: a short hum per press while On, ticked or not at once.
 On a strip (Ctrl + touch one of its thirds): On, the part shows its value once, then as it changes and 1.5 s more ("Stays after a change"), the strip's bar in the others and after; a finger on the strip brings the
 whole bar back at once; no white line left behind; Off, the bars alone.
 

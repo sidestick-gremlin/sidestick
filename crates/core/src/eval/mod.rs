@@ -432,6 +432,8 @@ pub struct Evaluator {
     /// while its device is briefly offline (D15): no LED changes during a dropout, so nothing replays after it.
     /// The same look at the next step keeps its start: its whole list on one clock (G14).
     led_shown: Vec<Option<LedShown>>,
+    /// Per stack: its input is a game's (a state, a zone on its value), so its LEDs beat a press (G7).
+    game_stacks: Vec<bool>,
     /// Per action: an LED action's lines worked out per LED (DESIGN.md "The LED canvas", point 16), at prepare.
     led_plans: Vec<Option<LedPlan>>,
     /// Per action, then per stack: its conditions' light (DESIGN.md "A condition's light"), worked out per LED at
@@ -478,11 +480,13 @@ impl Evaluator {
     }
 }
 
-/// How strongly an LED action sets an LED at a step, strongest first: its own action held, its group's held, its
-/// own `off`, its group's `off` (EDGE_CASES G7: a pressed one beats a released one, then an LED's own setting
-/// beats its group's). Among equals the last one wins (C10).
-fn led_rank(group: bool, held: bool) -> u8 {
-    u8::from(held) * 2 + u8::from(!group)
+/// How strongly an LED action sets an LED at a step, strongest first: a game's input that's on (`game`, not a look kept
+/// after it: "On each press", a toggle), its own action
+/// held, its group's held, its own `off`, its group's `off` (EDGE_CASES G7: the game beats a press, a pressed one beats a
+/// released one, then an LED's own setting beats its group's). A game's `off` is as any `off`. Among equals the last one
+/// wins (C10).
+fn led_rank(group: bool, held: bool, game: bool) -> u8 {
+    u8::from(held && game) * 4 + u8::from(held) * 2 + u8::from(!group)
 }
 
 /// What an LED action showed at a step: held or its `off` (`settled`: an `off` before it was ever on, its last
@@ -491,6 +495,8 @@ fn led_rank(group: bool, held: bool) -> u8 {
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct LedShown {
     held: bool,
+    /// A game's input that's on plays it: it beats a press (G7). Read again at each step, kept while its device is offline.
+    game: bool,
     settled: bool,
     since: Duration,
     segment: usize,
@@ -504,6 +510,7 @@ impl LedShown {
             Some(b) if b.held == held && b.settled == settled => b,
             _ => LedShown {
                 held,
+                game: false,
                 settled,
                 since: now,
                 segment: 0,
@@ -568,7 +575,7 @@ struct LightState {
 #[allow(clippy::too_many_arguments)] // the step's LED parts, as `put_plan`
 fn light_step(
     state: &mut LightState,
-    plan: &[PlanLed],
+    (plan, game): (&[PlanLed], bool),
     holds: bool,
     runs: bool,
     now: Duration,
@@ -585,7 +592,8 @@ fn light_step(
         Some(s) => s.settled,
         None => was_true != Some(false),
     };
-    let shown = LedShown::next(state.shown, true, settled, now);
+    let mut shown = LedShown::next(state.shown, true, settled, now);
+    shown.game = game;
     put_plan(out, set, plan, shown, now, wake);
     state.shown = Some(shown);
 }
@@ -637,7 +645,7 @@ fn shows_under(show: &LedState) -> bool {
 }
 
 /// An LED action sets each LED of its plan whose first line's time has come, unless a stronger one set it at this
-/// step (its rank from the line it comes through, G7); one still to come leaves its LED to what's under and goes
+/// step (its rank from the line it comes through and from what plays it, G7); one still to come leaves its LED to what's under and goes
 /// into `wake`.
 fn put_plan(
     out: &mut Outputs,
@@ -674,7 +682,7 @@ fn put_plan(
             }
             (p.show.clone(), start)
         };
-        let rank = led_rank(p.group, shown.held);
+        let rank = led_rank(p.group, shown.held, shown.game);
         // One lookup in the claims, one in the outputs: this runs for every LED an action sets, every update.
         let top = match set.rank.entry(p.led) {
             std::collections::hash_map::Entry::Occupied(mut e) => {
@@ -816,6 +824,7 @@ impl Evaluator {
         }
         for (s, stack) in profile.stacks.iter().enumerate() {
             let first = self.first[s];
+            let game = self.game_stacks[s];
             // Every condition is looked at on every step, so hysteresis stays right.
             let stack_holds = self.holds(&stack.when, (s, None), inputs);
             let stack_ok = stack_holds && effective[s];
@@ -823,7 +832,7 @@ impl Evaluator {
             if let Some(plan) = &self.stack_light_plans[s] {
                 light_step(
                     &mut self.stack_lights[s],
-                    plan,
+                    (plan, game),
                     stack_holds,
                     effective[s],
                     now,
@@ -907,7 +916,7 @@ impl Evaluator {
                 if let Some(plan) = &self.light_plans[slot] {
                     light_step(
                         &mut self.lights[slot],
-                        plan,
+                        (plan, game),
                         action_ok,
                         stack_ok && action.enabled,
                         now,
@@ -1267,13 +1276,15 @@ impl Evaluator {
                                     out.mouse.insert(*button, true);
                                 }
                                 // Several actions holding one LED: the last one wins (C10).
-                                // A pressed one beats a released one, then an LED's own action beats its group's (G7).
+                                // The game beats a press, a pressed one a released one, an LED's own action its group's (G7).
                                 ActionKind::Led { .. } => {
                                     // Pressed at a start: its end, kept so while it stays on; a real press (its look
                                     // cleared above, or released before) plays the list in full.
                                     let settled = led_at_start
                                         || led_before.is_some_and(|b| b.held && b.settled);
                                     let mut shown = LedShown::next(led_before, true, settled, now);
+                                    // Not a look kept once the game's input is off: any press shows over it.
+                                    shown.game = game && on;
                                     if let Some(plan) = &self.led_plans[slot] {
                                         if !plan.on_waits.is_empty() {
                                             shown.advance(

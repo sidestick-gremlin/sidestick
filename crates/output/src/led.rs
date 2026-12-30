@@ -58,6 +58,8 @@ pub struct LedPlanner {
     /// What's under an LED that blinks with no second-half color of its own (the engine's `led_under`): shown in
     /// that half before its baseline.
     under: BTreeMap<DeviceLed, Color>,
+    /// What an app signal covers, with its start: what the signal's blink shows in its other half ([`LedPlanner::cover_with`]).
+    covered: BTreeMap<DeviceLed, (LedState, Duration)>,
     /// The cockpit's brightness (DESIGN.md "Brightness"), applied last, to the LEDs that follow it.
     level: Level,
 }
@@ -130,6 +132,12 @@ impl LedPlanner {
         }
     }
 
+    /// The looks an app signal covers from now on: a blink of its own shows their color in its other half, a blink under it its
+    /// lit one (the two in step would hide it), a sequence the step it's at.
+    pub fn cover_with(&mut self, covered: BTreeMap<DeviceLed, (LedState, Duration)>) {
+        self.covered = covered;
+    }
+
     /// The cockpit's brightness from now on: the next [`LedPlanner::changes`] sends each LED that follows it and shows
     /// something else for it, no other.
     pub fn set_level(&mut self, level: Level) {
@@ -141,8 +149,11 @@ impl LedPlanner {
     pub fn changes(&mut self, now: Duration) -> BTreeMap<DeviceId, Vec<(LedId, Color)>> {
         let mut out: BTreeMap<DeviceId, Vec<(LedId, Color)>> = BTreeMap::new();
         for (&led, (state, since)) in &self.wanted {
-            let fallback = (self.under.get(&led).or(self.baseline.get(&led)))
-                .copied()
+            let covered = (self.covered.get(&led))
+                .map(|(state, since)| state.own_color_at(now.saturating_sub(*since)));
+            let fallback = covered
+                .or_else(|| self.under.get(&led).copied())
+                .or_else(|| self.baseline.get(&led).copied())
                 .unwrap_or(Color::OFF);
             let color = state.color_at(now.saturating_sub(*since), fallback);
             let color = match crate::brand::least(led.led) {
@@ -159,8 +170,7 @@ impl LedPlanner {
 
     /// When an LED changes next by itself (a blink), so the LED thread wakes in time.
     pub fn next_change(&self, now: Duration) -> Option<Duration> {
-        self.wanted
-            .values()
+        (self.wanted.values().chain(self.covered.values()))
             .filter_map(|(state, since)| {
                 let since = *since;
                 state
@@ -205,6 +215,7 @@ impl LedPlanner {
         self.wanted.retain(|l, _| l.device != device);
         self.sent.retain(|l, _| l.device != device);
         self.baseline.retain(|l, _| l.device != device);
+        self.covered.retain(|l, _| l.device != device);
     }
 
     /// The devices with LEDs to show: the ones the LED thread needs open.
@@ -222,6 +233,62 @@ mod tests {
             device: DeviceId(uuid::Uuid::from_u128(device)),
             led: s.parse().unwrap(),
         }
+    }
+
+    /// A signal's blink: what it covers in its other half, the step a sequence is at, its device's own color under nothing.
+    #[test]
+    fn a_signals_blink_shows_what_it_covers() {
+        use sidestick_core::led::{LedSequence, LedStep};
+        let ms = Duration::from_millis;
+        let (red, green, orange) = (
+            Color::rgb(255, 0, 0),
+            Color::rgb(0, 255, 0),
+            Color::rgb(170, 85, 0),
+        );
+        let (gear, blinks, own) = (
+            device_led(1, "onboard:1"),
+            device_led(1, "onboard:2"),
+            device_led(1, "onboard:3"),
+        );
+        let blink = |color, length| LedState::Blink {
+            color,
+            period: Period::Own(ms(length)),
+            between: None,
+        };
+        let step = |color, length| LedStep {
+            show: LedState::Solid(color),
+            length,
+        };
+        let going_down = LedState::Sequence(std::sync::Arc::new(LedSequence {
+            name: String::new(),
+            steps: vec![step(red, Some(ms(700))), step(green, None)],
+        }));
+        let mut p = LedPlanner::new([(own, green)].into());
+        let signal = [gear, blinks, own].map(|l| (l, Some(blink(orange, 1000))));
+        p.update(&signal.into(), &BTreeMap::new(), &BTreeMap::new(), ms(0));
+        p.cover_with(
+            [
+                (gear, (going_down, ms(0))),
+                (blinks, (blink(red, 1000), ms(0))),
+            ]
+            .into(),
+        );
+        let first = p.changes(ms(0));
+        assert!(first[&gear.device].iter().all(|(_, c)| *c == orange));
+        assert_eq!(p.next_change(ms(10)), Some(ms(500)));
+        let half = p.changes(ms(500));
+        assert_eq!(
+            half[&gear.device],
+            [(gear.led, red), (blinks.led, red), (own.led, green)]
+        );
+        // The gear is down meanwhile: seen as it comes, not at the next blink.
+        assert_eq!(p.next_change(ms(510)), Some(ms(700)));
+        assert_eq!(p.changes(ms(700))[&gear.device], [(gear.led, green)]);
+        assert!(
+            p.changes(ms(1000))[&gear.device]
+                .iter()
+                .all(|(_, c)| *c == orange)
+        );
     }
 
     /// The level applies last (point 4) to the LEDs that follow it, and a new one sends those only.

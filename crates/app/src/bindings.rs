@@ -3,11 +3,13 @@
 //! The file lives in `%APPDATA%\SideStick\bindings.toml` (per user and machine, never shared with a
 //! profile, D8). `--bindings <file>` uses another one, for tests.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use sidestick_core::bindings::{Bindings, Fingerprint, Match, match_devices};
+use sidestick_core::bindings::{Bindings, Fingerprint, LedPlace, Match, match_devices};
 use sidestick_core::config::{axis_name, parse_bindings, write_bindings};
 use sidestick_core::input::{Axis, DeviceId};
+use sidestick_core::led::{LedId, LoupedeckLed};
 use sidestick_input::devices::Devices;
 use sidestick_input::{DeviceInfo, InputBackend};
 use uuid::Uuid;
@@ -66,11 +68,15 @@ fn placed_already(mut bindings: Bindings) -> Bindings {
 /// [`placed_already`] on bindings in memory: a pad bound mid-session gets its layout at once, not at the next start.
 pub(crate) fn place_fixed(bindings: &mut Bindings) {
     for b in &mut bindings.devices {
-        if !b.led_layout.is_empty() || b.no_leds {
+        if b.no_leds {
             continue;
         }
         let f = &b.fingerprint;
         if let Some(layout) = sidestick_output::brand::fixed_layout(f.vid, f.pid) {
+            if !b.led_layout.is_empty() {
+                place_touch_keys(&mut b.led_layout, layout);
+                continue;
+            }
             for (led, at) in layout {
                 b.led_layout.insert(
                     led,
@@ -80,6 +86,38 @@ pub(crate) fn place_fixed(bindings: &mut Bindings) {
                     },
                 );
             }
+        }
+    }
+}
+
+/// A Loupedeck set up while only its round buttons were LEDs gets its touch keys too. The round buttons go to their row under
+/// them when nobody moved one; else they stay, the keys under everything. Any other device: nothing.
+fn place_touch_keys(layout: &mut BTreeMap<LedId, LedPlace>, fixed: Vec<(LedId, (i32, i32))>) {
+    let is = |led: &LedId, key| match led {
+        LedId::Loupedeck(LoupedeckLed::Key(_)) => key,
+        LedId::Loupedeck(LoupedeckLed::Round(_)) => !key,
+        _ => false,
+    };
+    if !layout.keys().any(|l| is(l, false)) || layout.keys().any(|l| is(l, true)) {
+        return;
+    }
+    let first = |led: &LedId| match led {
+        LedId::Loupedeck(LoupedeckLed::Round(n)) => Some((i32::from(*n), 0)),
+        _ => None,
+    };
+    let as_placed = (layout.iter()).all(|(led, place)| place.at == first(led));
+    let low = layout.values().filter_map(|p| p.at).map(|at| at.1).max();
+    let down = if as_placed {
+        0
+    } else {
+        low.map_or(0, |y| y + 1)
+    };
+    for (led, (x, y)) in fixed {
+        if is(&led, true) {
+            let at = Some((x, y + down));
+            layout.insert(led, LedPlace { name: None, at });
+        } else if as_placed && let Some(place) = layout.get_mut(&led) {
+            place.at = Some((x, y));
         }
     }
 }
@@ -494,6 +532,47 @@ mod place_tests {
             buttons: 14,
             hats: 1,
         }
+    }
+
+    /// A Loupedeck set up before its touch keys were LEDs: they join, over its round buttons, names kept; under them all when the
+    /// user moved one. Once.
+    #[test]
+    fn a_loupedeck_already_set_up_gets_its_touch_keys() {
+        let led = |s: &str| s.parse::<LedId>().unwrap();
+        let place = |layout: &mut BTreeMap<LedId, LedPlace>| {
+            let fixed = sidestick_output::brand::fixed_layout(0x2EC2, 0x0004).unwrap();
+            place_touch_keys(layout, fixed);
+        };
+        let old = || -> BTreeMap<LedId, LedPlace> {
+            (0..8)
+                .map(|n| {
+                    let place = LedPlace {
+                        name: (n == 2).then(|| "Gear".into()),
+                        at: Some((n, 0)),
+                    };
+                    (led(&format!("round:{n}")), place)
+                })
+                .collect()
+        };
+        let mut plain = old();
+        place(&mut plain);
+        assert_eq!(plain.len(), 20);
+        assert_eq!(plain[&led("round:2")].at, Some((2, 3)));
+        assert_eq!(plain[&led("round:2")].name.as_deref(), Some("Gear"));
+        assert_eq!(plain[&led("key:9")].at, Some((2, 0)));
+        let once = plain.clone();
+        place(&mut plain);
+        assert_eq!(plain, once);
+
+        let mut moved = old();
+        moved.get_mut(&led("round:7")).unwrap().at = Some((3, 4));
+        place(&mut moved);
+        assert_eq!(moved[&led("round:0")].at, Some((0, 0)), "where they were");
+        assert_eq!(moved[&led("key:9")].at, Some((2, 5)));
+        let mut spots: Vec<_> = moved.values().map(|p| p.at).collect();
+        spots.sort_unstable();
+        spots.dedup();
+        assert_eq!(spots.len(), 20, "one LED per spot");
     }
 
     /// A DualSense added mid-session gets its LEDs placed at once; one already set up, or said to have none, is left

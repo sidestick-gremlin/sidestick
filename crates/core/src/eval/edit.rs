@@ -259,6 +259,7 @@ impl Evaluator {
             cond_held,
             first: _,          // prepared again
             neutral: _,        // prepared again
+            game_stacks: _,    // prepared again
             driven_axes: _,    // prepared again
             merge_rests: _,    // prepared again
             number_margins: _, // prepared again

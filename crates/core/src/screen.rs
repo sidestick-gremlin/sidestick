@@ -220,13 +220,13 @@ impl Screen {
     }
 }
 
-/// What a screen shows now, its colors settled: the text swaps with the background while a finger is on the screen or on the
-/// blink's second half, the device's thread's to time.
+/// What a screen shows now: the text swaps with the background on the blink's second half, the device's thread's to time.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScreenShow {
     pub face: Face,
-    pub color: Color,
-    pub background: Color,
+    /// As the user set them ([`colors`]); what's drawn: [`ScreenShow::colors`].
+    pub color: Option<Color>,
+    pub background: Option<Color>,
     /// One blink's length, on and off.
     pub blink: Option<Duration>,
     /// It goes this long after its last change (a strip's part). None: it's there as long as it holds.
@@ -234,6 +234,15 @@ pub struct ScreenShow {
 }
 
 impl ScreenShow {
+    /// The text's color and the background's on `light`, its key's own (None: no light, black). A background of its own covers the
+    /// light; without one the text is black or white, whichever reads best on it, so a light never eats the words.
+    pub fn colors(&self, light: Option<Color>) -> (Color, Color) {
+        let light = light.filter(|l| *l != Color::OFF);
+        let background = self.background.or(light).unwrap_or(Color::OFF);
+        let color = (self.color).filter(|_| self.background.is_some() || light.is_none());
+        (color.unwrap_or_else(|| readable_on(background)), background)
+    }
+
     /// Whether the user would see a change from `old`: what brings a strip's part back. The size a number is made for says nothing.
     pub fn says_as(&self, old: &Self) -> bool {
         let face = match (&self.face, &old.face) {
@@ -313,9 +322,11 @@ pub fn readable_on(background: Color) -> Color {
 }
 
 /// The text's color and the background's, from what the one that shows sets, then the key's own actions under it, the top one
-/// first: each the first that's set. A background set above any text's color gets black or white, never the key's (yellow on
-/// yellow otherwise). Nothing set: black, and white on it.
-pub fn colors(from_top: impl Iterator<Item = (Option<Color>, Option<Color>)>) -> (Color, Color) {
+/// first: each the first that's set. A background set above any text's color leaves it unset (black or white then), never the key's
+/// (yellow on yellow otherwise).
+pub fn colors(
+    from_top: impl Iterator<Item = (Option<Color>, Option<Color>)>,
+) -> (Option<Color>, Option<Color>) {
     let (mut color, mut background) = (None, None);
     for (c, b) in from_top {
         if color.is_none() && background.is_none() {
@@ -323,8 +334,7 @@ pub fn colors(from_top: impl Iterator<Item = (Option<Color>, Option<Color>)>) ->
         }
         background = background.or(b);
     }
-    let background = background.unwrap_or(Color::OFF);
-    (color.unwrap_or_else(|| readable_on(background)), background)
+    (color, background)
 }
 
 /// Two inputs showing on one screen in one mode with nothing to tell them apart: one hides the other for good.

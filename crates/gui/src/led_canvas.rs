@@ -209,6 +209,7 @@ pub fn short_address(w: &Words, led: LedId) -> String {
         LedId::Sony(SonyLed::Player(n)) => ("leds.short.player", n),
         LedId::Sony(SonyLed::Lightbar) => ("leds.short.lightbar", 0),
         LedId::Loupedeck(LoupedeckLed::Round(n)) => ("leds.short.round", n),
+        LedId::Loupedeck(LoupedeckLed::Key(n)) => ("leds.short.key", n),
         // A brand to come: its address whole until it gets a short form.
         _ => return led.to_string(),
     };

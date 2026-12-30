@@ -216,7 +216,7 @@ impl LedId {
 impl FromStr for LedId {
     type Err = String;
 
-    /// Virpil's `onboard:5`; Sony's `lightbar`, `player:1`; the Loupedeck's `round:1`.
+    /// Virpil's `onboard:5`; Sony's `lightbar`, `player:1`; the Loupedeck's `round:1`, `key:9`.
     fn from_str(s: &str) -> Result<LedId, String> {
         let t = s.trim();
         if t.eq_ignore_ascii_case("lightbar")
@@ -226,7 +226,7 @@ impl FromStr for LedId {
             return t.parse().map(LedId::Sony);
         }
         if t.split_once(':')
-            .is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case("round"))
+            .is_some_and(|(k, _)| ["round", "key"].contains(&&*k.trim().to_ascii_lowercase()))
         {
             return t.parse().map(LedId::Loupedeck);
         }
@@ -307,53 +307,62 @@ impl fmt::Display for SonyLed {
     }
 }
 
-/// A Loupedeck Live's light, by the digit printed on it: a round button. Its touch keys' colors are the screen action's
-/// (IDEAS.md "The Loupedeck as an input device").
+/// A Loupedeck Live's light: a round button, by the digit printed on it, or a touch key, the whole square behind its words
+/// (DESIGN.md "The Screen action").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum LoupedeckLed {
     /// 0 ..= 7, left to right, as printed on them. Its button's number is the same, 8 for the 0.
     Round(u8),
+    /// 9 ..= 20, its button's number: four in a row, from the top left.
+    Key(u8),
 }
 
 impl LoupedeckLed {
-    pub const COUNT: usize = 8;
+    /// The round buttons, first in [`LoupedeckLed::all`]; the touch keys follow.
+    pub const ROUNDS: usize = 8;
+    pub const COUNT: usize = 20;
 
-    /// Its lights, left to right.
+    /// Its lights: the round buttons left to right, then the touch keys by their numbers.
     pub fn all() -> impl Iterator<Item = LoupedeckLed> {
-        (0..8).map(LoupedeckLed::Round)
+        (0..8)
+            .map(LoupedeckLed::Round)
+            .chain((9..=20).map(LoupedeckLed::Key))
     }
 
     /// Its place in [`LoupedeckLed::all`]. None: a number it doesn't have.
     pub fn index(self) -> Option<usize> {
-        let LoupedeckLed::Round(n) = self;
-        (n < 8).then_some(usize::from(n))
+        match self {
+            LoupedeckLed::Round(n) => (n < 8).then_some(usize::from(n)),
+            LoupedeckLed::Key(n) => (9..=20).contains(&n).then(|| usize::from(n) - 1),
+        }
     }
 }
 
 impl FromStr for LoupedeckLed {
     type Err = String;
 
-    /// `round:0` … `round:7`. `round:8` is read as the 0, button 8: an early build saved it, and an LED
+    /// `round:0` … `round:7`, `key:9` … `key:20`. `round:8` is read as the 0, button 8: an early build saved it, and an LED
     /// unknown would make the whole file unreadable.
     fn from_str(s: &str) -> Result<LoupedeckLed, String> {
-        let bad = || format!("unknown LED `{s}`: use round:0 to round:7");
+        let bad = || format!("unknown LED `{s}`: use round:0 to round:7 or key:9 to key:20");
         let (kind, number) = s.trim().split_once(':').ok_or_else(bad)?;
-        if !kind.trim().eq_ignore_ascii_case("round") {
-            return Err(bad());
-        }
-        let number = match number.trim().parse().map_err(|_| bad())? {
-            8 => 0,
-            n => n,
+        let number = number.trim().parse().map_err(|_| bad())?;
+        let led = match kind.trim().to_ascii_lowercase().as_str() {
+            "round" if number == 8 => LoupedeckLed::Round(0),
+            "round" => LoupedeckLed::Round(number),
+            "key" => LoupedeckLed::Key(number),
+            _ => return Err(bad()),
         };
-        let led = LoupedeckLed::Round(number);
         led.index().map(|_| led).ok_or_else(bad)
     }
 }
 
 impl fmt::Display for LoupedeckLed {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let LoupedeckLed::Round(n) = self;
-        write!(f, "round:{n}")
+        match self {
+            LoupedeckLed::Round(n) => write!(f, "round:{n}"),
+            LoupedeckLed::Key(n) => write!(f, "key:{n}"),
+        }
     }
 }
 
@@ -623,7 +632,9 @@ mod tests {
             assert_eq!(led.index(), Some(i));
             assert_eq!(led.to_string().parse(), Ok(LedId::Loupedeck(led)));
         }
-        for bad in ["round:9", "round:-1", "round:", "round", "key:1"] {
+        for bad in [
+            "round:9", "round:-1", "round:", "round", "key:8", "key:21", "key",
+        ] {
             assert!(bad.parse::<LedId>().is_err(), "{bad}");
         }
         assert_eq!("round:8".parse::<LedId>(), "round:0".parse(), "button 8");

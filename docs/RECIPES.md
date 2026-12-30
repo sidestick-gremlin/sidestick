@@ -1500,7 +1500,7 @@ Yes: press **F3**, or click the cog at the top right and pick the **App signals*
 editor, shorter: steps, LEDs, colors, blinks and waits, with ▶ Show on the device. **All LEDs** means every placed
 LED of every device set up, one set up later too. **Reset to default** gives the app's own back.
 
-A signal is on top of everything, so its blink's dark half is dark. When it ends, each LED shows what it would show
+A signal is on top of everything. Between two blinks each LED shows its own color, so you still see where the gear is. When it ends, each LED shows what it would show
 now: a gear light that finished its blink meanwhile comes back green.
 
 Nothing goes in the profile file: a signal belongs to this PC, for every profile.

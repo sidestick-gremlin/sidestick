@@ -1782,3 +1782,38 @@ fn a_new_axis_output_starts_where_the_axis_rests() {
         .unwrap();
     assert_eq!(starts(&p, x), (AxisRange::Centered, false), "in a merge");
 }
+
+/// A new LED on a game's state follows it ("While held"); a button's stays until the next press ("On each press").
+#[test]
+fn a_new_led_on_a_games_state_starts_on_while_held() {
+    let mut p = crate::config::parse_profile(
+        r#"format = 1
+[profile]
+name = "Gear"
+[[game]]
+name = "fake"
+[[stack]]
+from = { game = "fake", state = "gear", is = "down" }
+[[stack.action]]
+to = { device = "00000000-0000-0000-0000-000000000002", led = "onboard:1", color = "blue" }
+[[stack]]
+from = { device = "00000000-0000-0000-0000-000000000001", button = 1 }
+[[stack.action]]
+to = { device = "00000000-0000-0000-0000-000000000002", led = "onboard:2", color = "blue" }
+"#,
+    )
+    .unwrap();
+    let led = crate::profile::LedTarget::Led(crate::led::DeviceLed {
+        device: DeviceId(uuid::Uuid::from_u128(2)),
+        led: "onboard:3".parse().unwrap(),
+    });
+    for (stack, latches) in [(0, false), (1, true)] {
+        let at = p.stack_at(stack).unwrap();
+        p.stacks[stack].actions.clear();
+        p.edit_stack(at, StackEdit::Add(NewAction::Led(led)))
+            .unwrap();
+        assert!(
+            matches!(p.stacks[stack].actions[0].kind, ActionKind::Led { on_press, .. } if on_press == latches)
+        );
+    }
+}

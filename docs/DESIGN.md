@@ -963,8 +963,8 @@ max = 30
 ([IDEAS.md](IDEAS.md#the-loupedeck-as-an-input-device)). A first step on purpose.
 
 **A touch key is two streams**: its **words** (a text or a value), always there; its **light**, the whole square behind them, **an LED as any other**.
-**The light isn't built yet**, nor what points 4, 6 and 8 say with it: the app still has the version before (two colors and a blink on the Screen, "Shows", conditions on it,
-several Screens on a key, the finger's swap). The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
+**The light is built** (step 1 below), not what points 4, 6 and 8 say of the Screen itself: it still has the version before (two colors and a blink of its own, "Shows", conditions,
+several Screens on a key). The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
 
 1. **As an LED action, it sits in any stack and points at the screen it shows on**: a button's, an axis's, a zone's, on any device, **a game's inputs too**.
    "Show on" is an Input field: Ctrl + press the key (or touch the strip) or the device's grid, where a dot marks a screen that already shows
@@ -1022,13 +1022,18 @@ text's background; to play with on the device.
 #### The keys as LEDs, to build
 
 What's surest first, each step tested on the device before the next: the window may still change once the keys light up for real.
-1. **The 12 keys are LEDs**, beside the round buttons ([IDEAS.md](IDEAS.md#step-2-as-built-its-lights)) and **placed already** on the LED canvas, 4 by 3, with no groups, as those are. So a mode's colors, LED actions,
-   blinks, sequences, app signals ("All LEDs") and the device's own colors reach them with nothing new. A key with no Screen shows its number on its light. The finger's swap goes. With it, for every LED:
+1. **The 12 keys are LEDs** (built, to try on the device), `key:9` to `key:20`, over the round buttons ([IDEAS.md](IDEAS.md#step-2-as-built-its-lights)) and **placed already** on the LED canvas, 4 by 3, with no groups, as those are.
+   A Loupedeck set up before gets them at the next load (its round buttons go to their row under them; if the user moved one, they stay and the keys go under everything). So a mode's colors, LED actions,
+   blinks, sequences, app signals ("All LEDs") and the device's own colors reach them with nothing new. A key with no Screen shows its number on its light. The finger's swap is gone. With it, for every LED:
    **the game beats a press** ([G7](EDGE_CASES.md#led-control)) and **a signal's blink shows what's under** ("The LED canvas", point 17).
-   - The LED thread hands a key's color to the thread holding the port, as a round button's. **A new color redraws the whole key**, words included, within the 20 pictures a second.
-     To measure: the 12 keys on a fast blink at once (about 60 pictures a second; the port took 800).
+   - The LED thread hands a key's color to the thread holding the port, as a round button's. **A new color redraws the whole key**, words included, **at once**: only the words wait for their
+     20 pictures a second, or a blink would limp on a key whose number runs. To measure: the 12 keys on a fast blink at once (about 60 pictures a second; the port took 800).
    - **The brightness level isn't applied to a key's color**: its screen has the level already (`0x09`), it would count twice.
    - At Off a key is its white number on black, whatever its own colors (point 9).
+   - **Until step 2, a Screen's own background covers the light**, so today's profiles look the same; without one the light shows and the words are black or white on it, a text color
+     set there or not (it counts on black or on the Screen's own background).
+   - **What a signal covers** is worked out by the LED thread as it plays: a light that blinks shows its lit color in the signal's other half (in step with it, its dark half would hide the light for good),
+     a sequence the step it's at. ▶ Show on the device plays a signal over the device's own colors.
 2. **The Screen in the core**: the second text and the LED in it, one per key and mode, no text color, no conditions.
    - **Its LED plays as an LED action that's a toggle**: the second text's list its lines, the first's its `off`, the same ranks (so the first text's light gives way to any press but covers the modes' colors), clock and starts
      ("The LED canvas", point 16). **One state for the text and the light**, so they can't disagree.
@@ -1042,7 +1047,7 @@ What's surest first, each step tested on the device before the next: the window 
 
 #### As built, before the light
 
-What's here about colors, conditions, "Always" / "While held" and the finger's swap goes with the steps above; the rest stays.
+What's here about colors, conditions and "Always" / "While held" goes with the steps above, the finger's swap is gone already; the rest stays.
 - **Two steps, each tested: the keys, then the strips.** The strips' timing is the part to try by hand.
 - **Nothing in it names the Loupedeck** (the [Stream Deck](IDEAS.md#the-stream-deck-as-an-input-device) will use it): a device lists its screens (a button's or a strip's part, its size,
   whether it goes back to something of its own); the engine says per screen what it shows (a text, or a name with a value and its unit; its colors resolved, a blink, its seconds); the device's own thread draws it.
@@ -1053,7 +1058,7 @@ What's here about colors, conditions, "Always" / "While held" and the finger's s
   still flickers: accepted (that much noise "starts to be a problem in its own way", the game gets it too). To tune on a devices.
 - **"What the game gets" is the output's own value**, read after `drive_axes`: the ease, a value kept (M20) and another input driving it are in it. A merged axis: its own stack doesn't run, so the
   Screen sits on the merge's.
-- **The number drawn is a whole number of last digits, kept in the engine** with its margin: no text made on an update. The finger's swap doesn't wait for the 20 a second.
+- **The number drawn is a whole number of last digits, kept in the engine** with its margin: no text made on an update. Its colors don't wait for the 20 a second.
 - **A strip is always sent whole**, its bar and its parts in one picture: a part alone left a white line on the real device (`bar.rs`). A part with an empty text shows nothing, the bar stays.
 - **Touching a strip for "Show on"**: press to find sees an axis that moved by 15 %, never where the finger landed, so the device's thread says where it did. Only "Show on" hears it: a finger
   brushing a strip lights and fills nothing else.
@@ -1067,12 +1072,12 @@ What's here about colors, conditions, "Always" / "While held" and the finger's s
 - **Nothing under the plastic**: the device's cover hides a key's edges, so words keep 3 pixels more from each; the background goes to the edge. **Not on the strips**, tried and taken back: they don't need it and are "already small", so their bars and their three parts keep every pixel.
 - **As built, the device and the window** (`loupedeck/keys.rs`, `screen/layout.rs`, `app/src/screens.rs`, `screen_editor.rs`). No thread of its own: the engine leaves each
   device's thread what to show, a lock and a wake, and that thread keeps it through a cable pulled and back. The words are placed by one function, for the device and the window's
-  preview. A finger swaps the colors at once, even while a number runs, On or Off. Tried on the Live: a number running for 6 s asked for 1,118 pictures and drew 73 (at 10 a second). "Buzz on each key" is the
+  preview. Tried on the Live: a number running for 6 s asked for 1,118 pictures and drew 73 (at 10 a second). "Buzz on each key" is the
   device's (`buzz = true` in `bindings.toml`), followed at once while On. A new Screen on a game's value starts with that value's name above it.
 - **A short dropout keeps what was shown** (D15). Gone: a value says "—", an "Always" text stays, a "While held" one goes.
 - **Screens pointed at a device that isn't in the profile** (removed or its last mapping deleted): **a finding, orange**, as for a button gone from its device, naming each place with its link. Switch on isn't refused,
   nothing shows there. Nothing is kept or added by itself: a device only pointed at isn't in the profile (`Profile::members`). A draft, as an add-on's: "{device} isn't in this profile, so these show nothing (add it on its card or change them):".
-- An output reads as the app's own view of it does (centered or one-sided). The blink, the finger's swap and the seconds are the device
+- An output reads as the app's own view of it does (centered or one-sided). The blink and the seconds are the device
   thread's: no engine update for them.
 - An older build refuses a profile that has one: a line in the change log.
   A pattern of the motor can't be cut short; 118 never.
@@ -2257,7 +2262,7 @@ modes able to carry LED states, and an LED backend trait next to the input / out
       my LEDs, "This device has no LEDs", the groups and "Back to Not placed" (they make no sense for a
       pad). Still to check in a game: a rumble uncut while we paint the lightbar.
   - **The Loupedeck Live, the third brand** (built): its 8 round buttons, over the
-    serial port its inputs come from ([IDEAS.md](IDEAS.md#step-2-as-built-its-lights)). **Its 12 touch keys next**
+    serial port its inputs come from ([IDEAS.md](IDEAS.md#step-2-as-built-its-lights)). **Its 12 touch keys too**
     (["The keys as LEDs, to build"](#the-keys-as-leds-to-build)).
 - **Unknown devices**: an unknown device's LEDs are **never worked out by sending it
   test reports** (its vendor interface also carries its configuration, sometimes its firmware update). Instead:
@@ -2424,8 +2429,9 @@ modes able to carry LED states, and an LED backend trait next to the input / out
     `group = "g3"` instead of `led` (`LedTarget` in the model: an LED, or a group with its device).
   - **Pressed first, then own beats group (G7)**: at each update an LED set by an action keeps how strongly it was
     set, strongest first: its own action held, its group's held, its own `off`, its group's `off`; among equals the
-    last wins (C10). **To build: the game's go first**, over any press, own then group: an LED action in the stack of a game's
-    input (a state that's on, a zone it's in). A game's `off` ranks as any `off`.
+    last wins (C10). **The game's go first**, over any press, own then group: an LED action (or a condition's light) in the stack of a game's
+    input (a state that's on, a zone it's in), only while it's on: a look kept after it ("On each press", a toggle) ranks as a
+    press's, so any press shows over it and the game's other state beats it. A game's `off` ranks as any `off`.
     In a mode's colors: per mode,
     its own color before its group's; across modes the first in the search order that sets the LED wins, through
     its group or itself (Combat painting group Weapons covers Default's own color for an LED in it).
@@ -4854,7 +4860,7 @@ only where one choice is clearly the better default.
      most, groups aren't nested, a group moves with its LEDs. A group is **a target like an LED**: a mode's color
      on a group paints each of its LEDs, and an LED action in a stack takes an LED or a group. **An LED's own
      setting beats its group's** in a layer (the LED's own color over the group's). Between actions, **the game beats a press
-     (not built yet), a pressed one beats a released one, then own beats group**:
+     (a state that's on, a zone its value is in), a pressed one beats a released one, then own beats group**:
      its own action pressed, its
      group's pressed, its own released (its `off`), its group's released; then the usual order (the last live
      action wins, C10). Master Arm held lights group Weapons red, Fire included; Fire pressed shows its own white. The
@@ -5005,7 +5011,8 @@ only where one choice is clearly the better default.
        LEDs" (G12), devices with "no LEDs" not shown.
      - **Not a toggle: "On each press" or "While held"**, a choice on the "Press" card (following
        the stack's input alone, a quick press of a push button would cut the gear's
-       sequence short). **On each press** (the default for a new one): a press plays the list from its start to its
+       sequence short). **On each press** (the default for a new one, except on a game's state: **While held**, or a
+       key lit by "gear down" would stay lit once the gear is up): a press plays the list from its start to its
        end, released or not, its last look staying until the next press, which plays it again. **While held**: it
        follows the button (the zone entered), released: **what's under** (the mode's colors, the device's own);
        a switch that stays on (Master Arm on a latch) needs it. No short / long press of its own. No `off` list
@@ -5067,7 +5074,7 @@ only where one choice is clearly the better default.
      - **As built**:
        - "+ Add → LED" (a button's and a zone's stack; in an axis's zone submenu grayed "+ Add to zone" as the other
          kinds) starts on the input's device's top-left placed LED (a zone: its axis's device), else the first device
-         set up, green, "On each press"; its editor opens at once, Cancel takes it out. Grayed with a word when the
+         set up, green, "On each press" (on a game's state, "While held"); its editor opens at once, Cancel takes it out. Grayed with a word when the
          stack has one already or no device has its LEDs set up.
        - The editor sits in the action editors' overlay (`led_action_editor.rs`), its pure parts in `led_steps.rs`,
          the steps list in `steps_list.rs` (the macro editor kept its own, `macro_steps.rs`, for its groups). A line's chips open the small
@@ -5109,7 +5116,7 @@ only where one choice is clearly the better default.
        later is in it (a frozen list would miss it). Lit on the active profile's devices only, as every target of a
        signal (a device out of the active profile isn't driven). Devices without a setup get nothing (their real LEDs unknown);
        unplaced addresses get nothing. Offered in signals only for now ("All LEDs" in an LED action: IDEAS.md).
-     - **A signal's blink shows what's under in its other half**, as any blink: a glance still says where the gear is (built dark: to change). A signal over a light of nearly its own color hardly
+     - **A signal's blink shows what's under in its other half**, as any blink: a glance still says where the gear is. A signal over a light of nearly its own color hardly
        blinks: accepted ([G28](EDGE_CASES.md#led-control)).
      - **The first signal, "Inputs held"** (Hold inputs, Ctrl+Shift+A): by default All LEDs, medium orange, a slow
        blink, while inputs are held. With its two-note sound (Hold inputs).
