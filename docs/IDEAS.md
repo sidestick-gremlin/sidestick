@@ -369,9 +369,9 @@ at before we build one. CIG's example is linked in the
    [G5](EDGE_CASES.md#led-control) ("the LED shows what we sent, not what the game did"): LEDs from the game's state.
 2. **Curves and modes from the game's state**: gear down → soft precise curves; ship vs on foot → its mode. Fits
    "a condition on the mode itself" above: a game state as one more thing a mode's condition reads.
-3. **Macros that wait for a state**, not a timer: **for LED macros only** in Star Citizen (CIG's
+3. **Macros that wait for a state**, not a timer: **none in Star Citizen** (CIG's
    rules: a step the game state releases never sends game input; "wait until the engines are ready, then gear up" is
-   out, "blink until the engines are ready" in). **A check at the press is in**: "engines
+   out; "blink until the engines are ready" is an LED action on that state). **A check at the press is in**: "engines
    ready? gear up, else nothing (or a warning LED)", the state read once, when the player presses.
 4. **The keyboard follows** through its game-device mode, nothing of its own to design here.
 5. **A companion screen**: a small local web page (a tablet beside the sticks) showing the game's state.
@@ -694,8 +694,8 @@ the MSFS add-on is the first, not a special case. What SideStick sees (the wire,
 8c. **An add-on can carry its game maker's limits**:
 what the game's maker allows is the add-on's
    to declare in its `addon.toml`, SideStick enforces it, game-agnostic. Star Citizen's (IDEAS.md "Star Citizen's
-   telemetry", CIG's rules): its inputs drive no output (LEDs, modes and conditions only), a macro waits on its state
-   for LEDs only, its commands only from the player's press. MSFS has none: it reads and pushes commands (SimConnect
+   telemetry", CIG's rules): its inputs drive no output (LEDs, modes and conditions only), no macro waits on its
+   state, its commands only from the player's press. MSFS has none: it reads and pushes commands (SimConnect
    output: "Output to the game: the planning pass" below). A new add-on's design starts with its maker's terms.
 9. **No profile swap from the game** (the aircraft, the ship): **the game state layer** (below) does it: the profile stays the game's (game detection as is), the aircraft or ship picks a mode.
 10. **The companion's life**: the app starts it when the linked game is detected and stops it with the game. On
@@ -1118,8 +1118,8 @@ example, the words are any game's.
    [CIG's rule 1](#star-citizens-telemetry-reading-the-game) ("who decided that something happens now"):
    - **allowed**: on a press or a release, **in a macro started by a press** (timed steps: the player's own decision
      played out), with a condition read at the press;
-   - **grayed**: after a wait on the game in a macro (**in Star Citizen a wait on the game drives LEDs only**, never
-     actions), on an input of the game's own (a zone on the shields), from a condition with no press, **on a
+   - **grayed**: after a wait on the game in a macro (what the game releases is **never an action** in Star Citizen),
+     on an input of the game's own (a zone on the shields), from a condition with no press, **on a
      repeat or an auto-fire**: "Star Citizen allows no repeats from its add-on: use a vJoy button for this".
    **Why vJoy may repeat and the SDK may not**:
    CIG's terms govern their SDK, where SideStick is a guest with a key that can be taken back; a vJoy button on repeat
@@ -3623,18 +3623,13 @@ colors, a mode's colors, the LED actions, blinks, sequences and app signals reac
 
 ## A key's look and a game's design
 
-**Agreed in outline, not scheduled**: after [the keys as LEDs](DESIGN.md#the-keys-as-leds-to-build). For any device with screens, not the Loupedeck alone.
+**The looks and the lights are designed** ([DESIGN.md "The Screen action"](DESIGN.md#the-screen-action), points 8 and 11); **the designs per game are agreed in outline, not scheduled**. For any device with screens, not the Loupedeck alone.
 
-1. **The user picks a look, never builds one.** One row in the Screen window, "Look": small live pictures of their own key, a click picks one. Seven: **Text**, **Icon**, **Number** (today's), **Ring** (a full
-   circle; a centered axis fills both ways from the top), **Dial** (a needle, turned to any of four sides: flaps to the right, a pitch trim to the left, a rudder trim down; **the low end always at the bottom**, the right side a mirror of the left one; at the left on the two others), **Bar**, **Graph** (its last seconds).
-   To set besides: the name, the icon, the dial's side, "From" and "To" only when the range can't be known (an airspeed). The rest sets itself: a zone on that input shows as a mark.
-   No thickness, corner or font to set: if people ask, one more look, never one more setting. The ring and the dial first; a strip's part keeps the number and the bar.
+1. **The user picks a look, never builds one**: DESIGN.md, point 11. No thickness, corner or font to set.
 2. **A key is drawn in layers**: its light (the whole square, an LED as any other), the ornaments and the gauge or the icon, the words. **The light always wins.** The words, and an SVG icon with them,
    are in the design's light or dark ink, whichever reads best on the light; a user's own picture keeps its colors, the light in place of its black (point 9).
    **The ring and the ornaments have the design's own color**, the same on any light; on one too close to it, a thin edge in the words' ink keeps them readable.
-   **A Screen's light on parts of its key** (agreed on a sketch, not seen on the device). In the Screen's LED editor "This key" becomes three targets, **Background** (today's, the default), **Data** (the number, the icon, the needle or the bar: never the
-   words) and **Ring** (a frame on a look without one), one color on several if wanted, dropped on the key's picture or picked by a click. Each is an LED as any other (blink, waits, the game first);
-   one with no light shows the design's. A mode's colors, the device's own and the app signals reach the background only. Known weakness: a colored number reads worse than a black or white one (red on blue), an edge or not.
+   **Its lights** (DESIGN.md, point 8) are on the background, the data or the ring; a part with no light shows the design's color. Known weakness: a colored number reads worse than a black or white one (red on blue), an edge or not.
 3. **A design is a set of files**: a font, two inks, a fixed color, line styles, frames, the drawings of each look, icons. No code in it. It never changes what a key says nor where: the name, the value and the zones
    keep their places, so a deck learned in one game is learned in all.
 4. **One per game, in its add-on**, SideStick reads and draws it; **SideStick's own is the first one**, in the same format: the default, and what fills in for a look an older design lacks.
