@@ -110,6 +110,7 @@ fn body(
         input: String::new(),
         device: first,
         signal: true,
+        this_key: None,
         wait_addons: &[],
     };
     let mut ends = Ends::default();

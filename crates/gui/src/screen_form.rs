@@ -4,8 +4,11 @@
 use sidestick_core::input::{Control, InputRef};
 use sidestick_core::led::{Color, DeviceLed, LedState};
 use sidestick_core::led_preset::LedPreset;
+use sidestick_core::preset_store::PresetLink;
 use sidestick_core::profile::{Action, ActionKind, ItemId, LedLine, LedTarget, part_travel};
-use sidestick_core::screen::{DeviceScreen, Face, Screen, ScreenId, ScreenShow, Shows};
+use sidestick_core::screen::{
+    DeviceScreen, Face, Screen, ScreenId, ScreenLight, ScreenShow, Shows,
+};
 use sidestick_core::stack_edit::StackAt;
 use sidestick_core::times::TimeOf;
 use sidestick_core::travel::{Reading, Travel};
@@ -23,9 +26,25 @@ pub struct ScreenState {
     /// Why the last pick wasn't taken.
     pub refused: Option<Refused>,
     /// The second text and its light, while its box is unticked: ticked again before the window closes, they're back.
-    kept: Option<(String, Vec<LedLine>)>,
+    kept: Kept,
+    /// Its LED's editor, open over the window.
+    pub light: Option<LightEdit>,
     /// A link clicked: the window closes and the view goes there.
     pub go: Option<(ItemId, InputRef)>,
+}
+
+/// A second text put aside, and its light's list when the Screen had a light then.
+type Kept = Option<(String, Option<Vec<LedLine>>)>;
+
+/// The LED editor open over the window: what its Cancel puts back.
+#[derive(Debug, Clone)]
+pub struct LightEdit {
+    light: ScreenLight,
+    /// A toggle preset loaded ticks the second text.
+    again: Option<String>,
+    kept: Kept,
+    /// Just opened: put on top of the window.
+    pub fresh: bool,
 }
 
 /// Why a pick wasn't taken for "Show on".
@@ -83,12 +102,13 @@ impl ScreenState {
     /// changes it. Its light a preset's (`preset`): the preset's lists as it's read ([`LedPreset`] on a Screen).
     pub fn set_again(&mut self, s: &mut Screen, on: bool, preset: Option<&LedPreset>) {
         if on {
-            let (text, lines) =
-                (self.kept.take()).unwrap_or_else(|| (String::new(), s.light.off.clone()));
+            let (text, lines) = self.kept.take().unwrap_or_default();
             s.again = Some(text);
-            s.light.lines = lines;
+            s.light.lines = lines.unwrap_or_else(|| s.light.off.clone());
         } else if let Some(text) = s.again.take() {
-            self.kept = Some((text, std::mem::take(&mut s.light.lines)));
+            let had = has_light(s);
+            let lines = std::mem::take(&mut s.light.lines);
+            self.kept = Some((text, had.then_some(lines)));
         }
         if let Some(p) = preset {
             (s.light.lines, s.light.off) = match s.again {
@@ -96,6 +116,70 @@ impl ScreenState {
                 None => (Vec::new(), p.lines.clone()),
             };
         }
+    }
+
+    /// "+ LED", or its light's button: its editor opens. A new one lights its own key, green, on the second text when there is one
+    /// (pressed, lit).
+    pub fn open_light(&mut self, s: &mut Screen) {
+        (self.recording, self.refused) = (false, None);
+        self.light = Some(LightEdit {
+            light: s.light.clone(),
+            again: s.again.clone(),
+            kept: self.kept.clone(),
+            fresh: true,
+        });
+        if !has_light(s) {
+            let list = match s.again {
+                Some(_) => &mut s.light.lines,
+                None => &mut s.light.off,
+            };
+            list.push(LedLine::Show {
+                targets: vec![LedTarget::ThisKey],
+                show: LedState::Solid(crate::led_steps::NEW_COLOR),
+            });
+        }
+    }
+
+    /// Its LED editor closes. `cancel`: the light and the second text as they were.
+    pub fn close_light(&mut self, s: &mut Screen, cancel: bool) {
+        let Some(mut was) = self.light.take() else {
+            return;
+        };
+        if cancel {
+            keep_name(&s.light, &mut was.light);
+            (s.light, s.again, self.kept) = (was.light, was.again, was.kept);
+        } else if s.light.preset.is_none()
+            && !(s.light.lines.iter().chain(&s.light.off)).any(|l| !l.targets().is_empty())
+        {
+            // Waits alone light nothing.
+            s.light = ScreenLight::default();
+        }
+    }
+
+    /// The bin beside its light's button.
+    pub fn remove_light(&mut self, s: &mut Screen) {
+        s.light = ScreenLight::default();
+        if let Some((_, lines)) = &mut self.kept {
+            *lines = None;
+        }
+    }
+
+    /// "Load preset": its "Press" goes with the second text, its "Press again" with the first; a toggle's ticks the second text where the
+    /// input can have one (`again`). With one text, its "Press" only.
+    pub fn load_preset(&mut self, s: &mut Screen, preset: &LedPreset, again: bool) {
+        if preset.toggle && again && s.again.is_none() {
+            s.again = Some(self.kept.take().unwrap_or_default().0);
+        }
+        let (lines, off) = match s.again {
+            Some(_) => (preset.lines.clone(), preset.off.clone()),
+            None => (Vec::new(), preset.lines.clone()),
+        };
+        s.light = ScreenLight {
+            lines,
+            off,
+            preset: Some(PresetLink::of(preset)),
+            was_preset: None,
+        };
     }
 
     /// Ctrl + press on `input`: the blue field takes it when it has a screen. Only a press says "no screen": an axis that moves
@@ -135,6 +219,49 @@ impl ScreenState {
     }
 }
 
+/// Whether it has a light of its own, a missing preset's too.
+pub fn has_light(s: &Screen) -> bool {
+    let l = &s.light;
+    l.preset.is_some() || !l.lines.is_empty() || !l.off.is_empty()
+}
+
+/// A light put back (`was`) keeps its preset's name as it is `now`: renamed meanwhile, every link followed.
+pub fn keep_name(now: &ScreenLight, was: &mut ScreenLight) {
+    if let (Some(now), Some(was)) = (&now.preset, &mut was.preset)
+        && now == was
+    {
+        was.clone_from(now);
+    }
+}
+
+/// Its texts' lists, in the order they show: the first's, then the second's when it has one.
+pub fn lists(s: &Screen) -> impl Iterator<Item = &[LedLine]> {
+    let second = s.again.is_some().then_some(s.light.lines.as_slice());
+    std::iter::once(s.light.off.as_slice()).chain(second)
+}
+
+/// The LED editor's cards, in the order they show: each named after its text, then when it's lit. One text: one card, "Always".
+pub fn cards(w: &Words, at: StackAt, s: &Screen) -> Vec<(String, String)> {
+    let Some(again) = &s.again else {
+        return vec![(w.get("screen.led_always", &[]), String::new())];
+    };
+    let first = match &s.shows {
+        Shows::Text(t) => t.as_str(),
+        Shows::Value { .. } => "",
+    };
+    let second = if again.trim().is_empty() {
+        first
+    } else {
+        again
+    };
+    let whens = match again_word(at) {
+        "screen.while_on" => ["screen.led_while_off", "screen.led_while_on"],
+        _ => ["screen.led_first", "screen.led_pressed"],
+    };
+    let card = |text, when| (quoted(w, s, text), w.get(when, &[]));
+    vec![card(first, whens[0]), card(second, whens[1])]
+}
+
 /// Whether it shows on a strip's part: as it changes, then the strip's own bar again.
 pub fn on_strip(s: &Screen) -> bool {
     s.on.is_some_and(|on| on.screen.is_strip())
@@ -163,16 +290,21 @@ pub fn place(w: &Words, device: &str, screen: ScreenId) -> String {
     w.get("merge.axis", &[("device", device), ("input", &input)])
 }
 
-/// What it shows, in a few words: `"Trim off"`, `"Trim", what the game gets`.
-pub fn what(w: &Words, s: &Screen, of: ScreenValue) -> String {
-    let words = |t: &str| match t.trim().is_empty() {
+/// A text of its, quoted on one line; empty, what shows instead.
+fn quoted(w: &Words, s: &Screen, text: &str) -> String {
+    match text.trim().is_empty() {
         true if on_strip(s) => w.get("screen.its_bar", &[]),
         true => w.get("screen.its_number", &[]),
         false => {
-            let text = t.split_whitespace().collect::<Vec<_>>().join(" ");
+            let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
             w.get("screen.quoted", &[("text", &text)])
         }
-    };
+    }
+}
+
+/// What it shows, in a few words: `"Trim off"`, `"Trim", what the game gets`.
+pub fn what(w: &Words, s: &Screen, of: ScreenValue) -> String {
+    let words = |t: &str| quoted(w, s, t);
     match &s.shows {
         Shows::Text(t) => match s.again.as_deref().filter(|a| !a.trim().is_empty()) {
             Some(again) => {
@@ -701,6 +833,97 @@ mod tests {
         assert_eq!((s.light.lines.len(), &s.light.off), (0, &preset.lines));
         state.set_again(&mut s, true, Some(&preset));
         assert_eq!((&s.light.lines, s.light.off.len()), (&preset.lines, 0));
+    }
+
+    /// "+ LED" lights its own key, on the second text when there is one; Cancel and the bin take it off. A toggle preset ticks the second
+    /// text where there can be one, its "Press" on it.
+    #[test]
+    fn its_led_editor() {
+        let show = |c: &str| LedLine::Show {
+            targets: vec![LedTarget::ThisKey],
+            show: LedState::Solid(c.parse().unwrap()),
+        };
+        let mut state = ScreenState::default();
+        let mut s = text(Some(key(9)), "Lights\noff");
+        state.open_light(&mut s);
+        assert_eq!(
+            (s.light.lines.len(), &s.light.off),
+            (0, &vec![show("green")])
+        );
+        state.close_light(&mut s, true);
+        assert!(!has_light(&s) && state.light.is_none());
+        s.again = Some("Lights\non".into());
+        state.open_light(&mut s);
+        assert_eq!(
+            (&s.light.lines, s.light.off.len()),
+            (&vec![show("green")], 0)
+        );
+        state.close_light(&mut s, false);
+        assert!(has_light(&s));
+        // Its bin, the second text put aside: it doesn't come back with it.
+        state.set_again(&mut s, false, None);
+        state.remove_light(&mut s);
+        state.set_again(&mut s, true, None);
+        assert_eq!(
+            (s.again.as_deref(), has_light(&s)),
+            (Some("Lights\non"), false)
+        );
+        // A light made while the second text was aside: it starts there too.
+        state.set_again(&mut s, false, None);
+        s.light.off = vec![show("red")];
+        state.set_again(&mut s, true, None);
+        assert_eq!(s.light.lines, s.light.off);
+        // Waits alone light nothing.
+        state.open_light(&mut s);
+        (s.light.lines, s.light.off) = (vec![LedLine::Wait(None, None)], Vec::new());
+        state.close_light(&mut s, false);
+        assert!(!has_light(&s));
+
+        let gear = LedPreset {
+            id: sidestick_core::preset_store::new_id(),
+            name: "Gear".into(),
+            lines: vec![show("red")],
+            off: vec![show("green")],
+            toggle: true,
+            on_press: false,
+        };
+        let mut s = text(Some(key(9)), "Gear");
+        let was = s.clone();
+        state.open_light(&mut s);
+        state.load_preset(&mut s, &gear, true);
+        assert_eq!(s.again.as_deref(), Some(""));
+        assert_eq!((&s.light.lines, &s.light.off), (&gear.lines, &gear.off));
+        assert!(s.light.preset.as_ref().is_some_and(|l| l.is(&gear)));
+        state.close_light(&mut s, true);
+        assert_eq!(s, was);
+        // A value has no second text: its "Press" only.
+        state.load_preset(&mut s, &gear, false);
+        assert_eq!((&s.again, s.light.lines.len()), (&None, 0));
+        assert_eq!(s.light.off, gear.lines);
+    }
+
+    #[test]
+    fn its_led_editors_cards_are_its_texts() {
+        let w = Words::english();
+        let mut s = text(Some(key(9)), "Lights\noff");
+        let button = at(input(2, Control::Button(9)));
+        let names = |s: &Screen, at| {
+            cards(&w, at, s)
+                .into_iter()
+                .map(|c| c.0)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(&s, button), ["Always"]);
+        s.again = Some(String::new());
+        assert_eq!(names(&s, button), ["\"Lights off\"", "\"Lights off\""]);
+        s.again = Some("Lights\non".into());
+        assert_eq!(names(&s, button), ["\"Lights off\"", "\"Lights on\""]);
+        assert_eq!(cards(&w, button, &s)[1].1, "after a press");
+        let state = at(InputRef {
+            device: DeviceId::game("msfs"),
+            control: Control::Button(1),
+        });
+        assert_eq!(cards(&w, state, &s)[1].1, "while it's on");
     }
 
     #[test]

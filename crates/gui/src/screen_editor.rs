@@ -1,5 +1,6 @@
 //! The Screen action's window (DESIGN.md "The Screen action"; sketch `docs/gui/screen-light.html`): where it shows,
-//! a text or its value and a second text, each beside a picture of the key, what else lights it, a strip's color. Its body, in the action editor's frame; its rules are in [`crate::screen_form`].
+//! a text or its value and a second text, each beside a picture of the key, what else lights it, a strip's color; its LED's editor
+//! over it. Its body, in the action editor's frame; its rules are in [`crate::screen_form`].
 
 use std::time::Duration;
 
@@ -17,7 +18,8 @@ use sidestick_core::times::TimeOf;
 
 use crate::i18n::Words;
 use crate::input_field::{self, Asked};
-use crate::model::{DeviceView, LiveInputs, SCREENS_PER_ROW, ScreenValue};
+use crate::led_action_editor::{LedEditState, LedView};
+use crate::model::{Command, DeviceView, LiveInputs, SCREENS_PER_ROW, ScreenValue};
 use crate::screen_form::{self as form, Refused, ScreenState};
 use crate::theme::{self, DARK, Hint, OUTLINE, RADIUS};
 
@@ -430,23 +432,14 @@ fn shows(ui: &mut egui::Ui, w: &Words, v: &ScreenView, s: &mut Screen) {
     }
 }
 
-/// On a strip: the color behind its words, and how long it stays.
+/// On a strip: how long it stays.
 fn strips(ui: &mut egui::Ui, w: &Words, s: &mut Screen) {
     if !form::on_strip(s) {
         return;
     }
     ui.add_space(GAP);
-    ui.horizontal_top(|ui| {
-        ui.spacing_mut().item_spacing.x = 12.0;
-        ui.vertical(|ui| {
-            faint(ui, w, "screen.background");
-            color_button(ui, w, &mut s.background);
-        });
-        ui.vertical(|ui| {
-            faint(ui, w, "screen.stays");
-            crate::time_box::show(ui, w, &mut s.stays, TimeOf::Strip);
-        });
-    });
+    faint(ui, w, "screen.stays");
+    crate::time_box::show(ui, w, &mut s.stays, TimeOf::Strip);
     ui.add_space(4.0);
     faint(ui, w, "screen.preview_strip");
 }
@@ -511,10 +504,153 @@ fn also_lit(
     }
 }
 
-/// A color's button: its swatch and its word, its menu the LEDs' picker. None: black.
+/// The window's foot, beside Done: "+ LED", or its light with its bin; on a strip, "Color…".
+pub fn foot(ui: &mut egui::Ui, w: &Words, action: &mut Action, state: &mut ScreenState) {
+    let ActionKind::Screen(s) = &mut action.kind else {
+        return;
+    };
+    if form::on_strip(s) {
+        color_button(ui, w, &mut s.background);
+        return;
+    }
+    let has = form::has_light(s);
+    let mut job = egui::text::LayoutJob::default();
+    let mut add = |text: &str, color| {
+        let font = theme::font(crate::look::TextSize::Body);
+        job.append(text, 0.0, egui::TextFormat::simple(font, color));
+    };
+    let hint = if has {
+        // A dot per text, in the order they show; an empty one: no light, what's under shows.
+        for list in form::lists(s) {
+            match crate::led_steps::swatch(list).map(crate::led_steps::first_color) {
+                Some(c) if c != Color::OFF => add("● ", theme::device(c)),
+                _ => add("○ ", DARK.muted),
+            }
+        }
+        let words = match &s.light.preset {
+            Some(l) => w.get("screen.led_named", &[("name", &l.name)]),
+            None => w.get("screen.led", &[]),
+        };
+        add(&words, DARK.text);
+        "screen.led_edit_hint"
+    } else {
+        add(&w.get("screen.led_add", &[]), DARK.text);
+        "screen.led_hint"
+    };
+    // No key picked yet: nothing for "This key" to be.
+    let r = ui.add_enabled(s.key_light().is_some(), egui::Button::new(job));
+    let r = r.hint(w.get(hint, &[]));
+    if r.disabled_hint(w.get("screen.led_no_key", &[])).clicked() {
+        state.open_light(s);
+    }
+    if has && (theme::bin(ui).hint(w.get("screen.led_remove", &[]))).clicked() {
+        state.remove_light(s);
+    }
+}
+
+/// Its LED's editor, over the window ([`crate::led_action_editor::screen_body`]): changes apply at once, Cancel puts the light back.
+#[allow(clippy::too_many_arguments)]
+pub fn light_editor(
+    ctx: &egui::Context,
+    w: &Words,
+    v: &ScreenView,
+    this: (StackAt, usize),
+    action: &mut Action,
+    sent: &mut Action,
+    state: &mut ScreenState,
+    st: &mut LedEditState,
+    out: &mut Vec<Command>,
+) {
+    let Some(fresh) = state.light.as_mut().map(|l| std::mem::take(&mut l.fresh)) else {
+        return;
+    };
+    let on = Screen::of(action).and_then(|s| Some((s.on?, s.key_light()?)));
+    let Some((on, key)) = on else {
+        // Its key taken off by an undo: nothing left to light.
+        state.light = None;
+        st.stop(out);
+        *st = LedEditState::default();
+        return;
+    };
+    let device = v.view.devices.iter().find(|d| d.id == on.device);
+    let device = device.map_or_else(|| w.get("screen.device_away", &[]), |d| d.label.clone());
+    let place = form::place(w, &device, on.screen);
+    let led = LedView {
+        canvases: &v.view.leds,
+        presets: &v.view.led_presets,
+        input: place.clone(),
+        device: on.device,
+        signal: false,
+        this_key: Some(key),
+        wait_addons: &v.view.wait_addons,
+    };
+    let id = egui::Id::unique("screen-light");
+    let own = egui::LayerId::new(egui::Order::Foreground, id);
+    // Escape is a preset name's while one is typed.
+    let mut cancel = !st.typing() && theme::escape_closes_layer(ctx, Some(own));
+    let mut done = false;
+    crate::action_editor::shade(ctx, None, "screen-light-shade");
+    let area = egui::Area::new(id)
+        .order(egui::Order::Foreground)
+        .pivot(Align2::CENTER_CENTER)
+        .fixed_pos(ctx.content_rect().center())
+        .show(ctx, |ui| {
+            egui::Frame::new()
+                .fill(DARK.card)
+                .stroke(Stroke::new(OUTLINE * 0.5, DARK.muted))
+                .corner_radius(CornerRadius::same(RADIUS))
+                .inner_margin(egui::Margin::symmetric(18, 16))
+                .show(ui, |ui| {
+                    ui.set_width(crate::led_action_editor::WIDTH);
+                    let title = w.get("screen.led_title", &[("place", &place)]);
+                    ui.label(RichText::new(title).strong());
+                    ui.add_space(8.0);
+                    let again = form::has_again(v.control);
+                    crate::led_action_editor::screen_body(
+                        ui, w, &led, this, again, action, sent, state, st, out,
+                    );
+                    ui.add_space(10.0);
+                    ui.separator();
+                    ui.horizontal(|ui| {
+                        let (go, no) =
+                            crate::dialog::buttons(ui, w.get("device.editor.cancel", &[]), |ui| {
+                                ui.button(w.get("device.editor.done", &[])).clicked()
+                            });
+                        done |= go;
+                        cancel |= no;
+                    });
+                });
+        });
+    if fresh {
+        ctx.move_to_top(area.response.layer_id);
+    }
+    // The window under it takes no click while it's open.
+    theme::block_under(ctx, area.response.layer_id);
+    if !(done || cancel) {
+        return;
+    }
+    let editing = st.editing_preset();
+    if cancel {
+        // A preset edited for all back too (its file, outside the profiles' Ctrl+Z).
+        out.extend(st.cancel_preset());
+    }
+    let linked = Screen::of(action).and_then(|s| s.light.preset.clone());
+    if let ActionKind::Screen(s) = &mut action.kind {
+        state.close_light(s, cancel);
+    }
+    // Still that preset: its lists come back through its file, not as this Screen's edit.
+    if editing && Screen::of(action).is_some_and(|s| s.light.preset == linked) {
+        *sent = action.clone();
+    }
+    st.stop(out);
+    *st = LedEditState::default();
+}
+
+/// A strip's "Color…", its swatch before it, its menu the LEDs' picker. None: black.
 fn color_button(ui: &mut egui::Ui, w: &Words, color: &mut Option<Color>) {
     let now = color.unwrap_or(Color::OFF);
-    let r = ui.button(format!("      {} ▾", form::color_word(w, now)));
+    let r = ui.button(format!("      {}", w.get("screen.color", &[])));
+    let r = r.hint(w.get("screen.color_hint", &[("color", &form::color_word(w, now))]));
     let at = Pos2::new(r.rect.left() + 14.0, r.rect.center().y);
     let square = Rect::from_center_size(at, Vec2::splat(12.0));
     let round = CornerRadius::same(3);

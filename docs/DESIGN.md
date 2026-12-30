@@ -963,7 +963,7 @@ max = 30
 ([IDEAS.md](IDEAS.md#the-loupedeck-as-an-input-device)). A first step on purpose.
 
 **A touch key is two streams**: its **words** (a text or a value), always there; its **light**, the whole square behind them, **an LED as any other**.
-**The light and the Screen are built** (steps 1 and 2 below) and the window's words (step 3), not yet the window's side of point 8 ("+ LED": in the file only). The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
+**The light, the Screen and its window are built** (steps 1 to 3 below), not yet "This key" in an LED action ([G29](EDGE_CASES.md#led-control)). The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
 
 1. **As an LED action, it sits in any stack and points at the screen it shows on**: a button's, an axis's, a zone's, on any device, **a game's inputs too**.
    "Show on" is an Input field: Ctrl + press the key (or touch the strip) or the device's grid, where a dot marks a screen that already shows
@@ -1007,6 +1007,7 @@ max = 30
    **The text has no color of its own**: black or white, whichever reads best on the light at that moment, a blink's two halves included.
    **Nothing lights under a finger by itself**: it covers the key.
    **A strip isn't an LED**: "Color…" in the same place, one plain color behind the words, black at first. No signal, mode or blink reaches it.
+   **Room for later**: "This key" may become parts of the key ([IDEAS.md](IDEAS.md#a-keys-look-and-a-games-design), point 2): `this_key = true` stays the whole background then, `this_key = "ring"` a part.
 9. **While Off, every key shows its number** and the strips their bars: Off is when the user maps and needs to know which key is 14.
 10. **The buzz is one switch for the device**: "Buzz on each key" in its cog, since its job
     is to tell the finger that the press counted. Pattern 123, no list. Off until ticked. **Ticked, it buzzes only while On**; not ticked, never: the switch
@@ -1045,7 +1046,7 @@ What's surest first, each step tested on the device before the next: the window 
      `{ all = true }` is; `background` on a strip only. The old form (`color`, `blink`, `held`, a key's `background`, a `when` on the action) is refused, each with what to write instead.
    - **0.9.2's Screens are converted as the file is read, for a grace period** (owner): refused, a profile made there wouldn't load at all. A key's background becomes its light, blinking if it did; the text's color,
      "While held" and its conditions go. All of it is in `config/profile/old_screen.rs`, called in one place: **deleted two public versions later**, the old form is refused from then on.
-   - **"This key" in an LED action** ([G29](EDGE_CASES.md#led-control)) lights nothing yet: with step 3, whose editor loads the presets that name it.
+   - **"This key" in an LED action** ([G29](EDGE_CASES.md#led-control)) lights nothing yet: a preset made on a Screen brings it there, orange in the editor, its hint saying so.
    - Two on one key in one mode (by hand, an import): [G27](EDGE_CASES.md#led-control).
 3. **The window and its LED editor**, as the sketch; its new piece (a picture beside each text) goes on [the style guide](gui/style.html).
    - **The words are built**: "Show on" across the window, then a row per text, the key's picture beside it, 130 pixels where the key has 90. The second text's box unticked keeps its words and
@@ -1055,6 +1056,10 @@ What's surest first, each step tested on the device before the next: the window 
    - **"What else lights this key"**, under the texts: each LED action, condition's light or other key's Screen that lights it in this mode, its look and where it's from, a link (four, then "+N
      others"), then the color under them all ("medium purple, from mode Combat"): so a color the user didn't ask for says where it comes from. Nothing else lights it: no line.
      The picture itself leaves those lights out: they come and go. Not on a strip.
+   - **The LED editor is built** (point 8): "+ LED" beside Done, then a dot per text (an empty one: nothing of its own) with the preset's name, and a bin. Grayed until a key is picked.
+     **"This key" is picked on the small canvas**, the Screen's own key outlined, or above it: the key may be on another device than the one shown.
+     Its Cancel puts back the light and a second text that a toggle preset ticked. "Edit for all" with a light on the first text makes the preset a toggle, or its buttons would never play it.
+     The stack's line has a swatch per text, and the orange lines of an LED action (a preset missing or deleted, an LED out of the profile).
 4. **With them**: the trim's recipe, the guide's Loupedeck and LED pages, COMMANDS.md, the app signals' recipe and hint (their dark half).
 
 *The three performance questions*: (1) yes, a Screen's LED per update as an LED action's: a benchmark profile gets some; (2) no new thread, wait or I/O; (3) no budget change.

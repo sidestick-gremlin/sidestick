@@ -220,6 +220,33 @@ pub fn leds_of(canvases: &[LedCanvas], t: &LedTarget) -> Vec<DeviceLed> {
     }
 }
 
+/// A list as a Screen plays it, "This key" the LED it is (`key`: the light of the key it shows on).
+pub fn on_key(list: &[LedLine], key: Option<DeviceLed>) -> Vec<LedLine> {
+    let mut list = list.to_vec();
+    for line in &mut list {
+        if let LedLine::Show { targets, .. } = line {
+            for t in targets {
+                *t = t.on_key(key);
+            }
+        }
+    }
+    list
+}
+
+/// What a click on `led` picks on the small canvas: "This key" on the Screen's own key (it follows "Show on"), unless the line names
+/// that LED itself.
+pub fn spot_target(
+    targets: &[LedTarget],
+    led: DeviceLed,
+    this_key: Option<DeviceLed>,
+) -> LedTarget {
+    let itself = LedTarget::Led(led);
+    match this_key == Some(led) && !targets.contains(&itself) {
+        true => LedTarget::ThisKey,
+        false => itself,
+    }
+}
+
 /// A target in words: an LED by its name on the canvas (else its address), a group by its name; with the device's
 /// label when it isn't `here` (the input's device). None for a group gone (G16). `all`: "All LEDs" in the GUI's words.
 pub fn target_name(
@@ -698,6 +725,27 @@ mod tests {
         let (cover, until) = show_cover(&list, &c);
         assert_eq!(cover.leds.len(), 2);
         assert_eq!(until, Duration::from_secs(13) + SHOW_LAST);
+    }
+
+    /// A Screen's own key is picked as "This key"; named by itself in the file, a click takes that name off. Played, it's its LED.
+    #[test]
+    fn a_screens_own_key_is_this_key() {
+        let key = Some(led(3));
+        let own = LedTarget::Led(led(3));
+        assert_eq!(spot_target(&[], led(3), key), LedTarget::ThisKey);
+        assert_eq!(spot_target(&[own], led(3), key), own);
+        assert_eq!(spot_target(&[], led(1), key), LedTarget::Led(led(1)));
+        assert_eq!(spot_target(&[], led(3), None), own);
+        let list = [LedLine::Show {
+            targets: vec![LedTarget::ThisKey, LedTarget::Led(led(1))],
+            show: LedState::Solid(NEW_COLOR),
+        }];
+        assert_eq!(
+            on_key(&list, key)[0].targets(),
+            [own, LedTarget::Led(led(1))]
+        );
+        let (cover, _) = show_cover(&on_key(&list, key), &[canvas()]);
+        assert_eq!(cover.leds.len(), 2);
     }
 
     #[test]
