@@ -3972,6 +3972,20 @@ fn mark(
                 };
                 continue;
             }
+            // A Screen's light, as an LED action.
+            if let Some(s) = sidestick_core::screen::Screen::of(&a.full) {
+                a.warning = match (&s.light.preset, &s.light.was_preset) {
+                    (Some(l), _) if !presets.leds.knows(l) => {
+                        Some(LineWarning::LedPresetMissing(l.name.clone()))
+                    }
+                    (None, Some(name)) => Some(LineWarning::CopiedFromDeletedPreset(name.clone())),
+                    _ => (s.light.lines.iter().chain(&s.light.off))
+                        .flat_map(sidestick_core::profile::LedLine::targets)
+                        .find_map(|t| t.device().and_then(out))
+                        .map(LineWarning::LedNotInProfile),
+                };
+                continue;
+            }
             a.warning = match (&a.full.preset, &a.full.was_preset) {
                 (Some(l), _) if presets.curves.find(l).is_none() => {
                     Some(LineWarning::PresetMissing(l.name.clone()))

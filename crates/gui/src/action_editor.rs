@@ -87,6 +87,9 @@ impl Editor {
         if let ActionKind::Saturation(s) = &mut action.kind {
             s.was_preset = None;
         }
+        if let ActionKind::Screen(s) = &mut action.kind {
+            s.light.was_preset = None;
+        }
         let original = action.clone();
         Self {
             sat: crate::saturation_form::SaturationState::open(&action),
@@ -163,6 +166,11 @@ impl Editor {
             && was.is_some()
         {
             was.clone_from(now);
+        }
+        if let (ActionKind::Screen(now), ActionKind::Screen(was)) =
+            (&self.action.kind, &mut self.original.kind)
+        {
+            crate::screen_form::keep_name(&now.light, &mut was.light);
         }
         self.action = self.original.clone();
         self.restoring = true;
@@ -452,7 +460,8 @@ pub fn show(
     // Cancel puts back the cycle as the editor opened it.
     // Read from the rows themselves, never last frame's reason: Cancel's restore goes out the frame it's clicked.
     let cycle_waits = |editor: &Editor| matches!(&editor.action.kind, ActionKind::Cycle { rows } if crate::cycle_sync::waits(rows));
-    let mut open = editor.axis.renaming()
+    let mut open = editor.scr.light.is_some()
+        || editor.axis.renaming()
         || editor.led.typing()
         || editor.mac.typing()
         || cyc_typing
@@ -564,6 +573,7 @@ pub fn show(
                         {
                             editor.conditions_asked = true;
                         }
+                        crate::screen_editor::foot(ui, w, &mut editor.action, &mut editor.scr);
                         if editor.fresh.is_some() {
                             ui.checkbox(
                                 &mut editor.as_default,
@@ -607,6 +617,23 @@ pub fn show(
                     });
                 });
         });
+    // A Screen's LED editor, over its window: it closes first.
+    if let Some(v) = scr
+        && editor.scr.light.is_some()
+    {
+        crate::screen_editor::light_editor(
+            ctx,
+            w,
+            v,
+            (editor.at, editor.index),
+            &mut editor.action,
+            &mut editor.sent,
+            &mut editor.scr,
+            &mut editor.led,
+            &mut editor.pending,
+        );
+        open = true;
+    }
     let held = ctx.input(|i| i.pointer.any_down());
     // A cycle the file can't hold waits in the editor: nothing sent until it can be (or Cancel puts it back).
     if editor.action != editor.sent && (!held || !open) && !cycle_waits(editor) {

@@ -4081,6 +4081,14 @@ fn block_body(
                     ed.funnel(ui, w, r.rect, &a.full.when, block.at, Some(a.index), || {
                         title
                     });
+                    // A Screen's light: a swatch per text, in the order they show.
+                    if let Some(s) = sidestick_core::screen::Screen::of(&a.full)
+                        && crate::screen_form::has_light(s)
+                    {
+                        for list in crate::screen_form::lists(s) {
+                            led_swatch(ui, crate::led_steps::swatch(list));
+                        }
+                    }
                     // "Now active" while On, only where the axis is contested: two or more actions
                     // on it, here or in other stacks; a lone curve always wins.
                     let contested = axis && (g.actions.len() > 1 || !g.also.is_empty());
@@ -5199,6 +5207,7 @@ fn led_view<'a>(
         input,
         device,
         signal: false,
+        this_key: None,
         wait_addons: &view.wait_addons,
     }
 }

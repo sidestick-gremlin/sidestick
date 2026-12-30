@@ -147,7 +147,9 @@ pub fn rows(
         ui.horizontal(|ui| {
             ui.set_min_height(ROW);
             ui.add_space(6.0);
-            ui.label(RichText::new(w.get(empty, &[])).color(DARK.faint));
+            let words = RichText::new(w.get(empty, &[])).color(DARK.faint);
+            // Wrapped: a longer language would widen the whole window.
+            ui.add(egui::Label::new(words).wrap());
         });
     }
     line(ui, width);

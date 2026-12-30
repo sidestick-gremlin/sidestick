@@ -22,6 +22,7 @@ use crate::i18n::Words;
 use crate::led_steps::{self as logic, Blink, PresetEdit};
 use crate::look::TextSize;
 use crate::model::{Command, LedCanvas, LedCover, LedPresetLine};
+use crate::screen_form::ScreenState;
 use crate::steps_list::{self, ListEdit};
 use crate::theme::{self, DARK, Hint, OUTLINE, RADIUS, ZONE, level as level_color};
 
@@ -99,6 +100,8 @@ pub struct LedView<'a> {
     pub device: DeviceId,
     /// An app signal's editor (point 17): "All LEDs" offered, a blink's dark half dark.
     pub signal: bool,
+    /// A Screen's light: its key's LED, "This key". None: not offered, a line that names it lights nothing.
+    pub this_key: Option<DeviceLed>,
     /// What a wait line can be linked to (IDEAS.md "The waits on the game"): the profile's add-ons' inputs; none for an app
     /// signal.
     pub wait_addons: &'a [crate::wait_link::WaitAddon],
@@ -377,34 +380,18 @@ pub fn light_body(
         }
     }
     ui.add_space(6.0);
-    egui::Frame::new()
-        // The window's own grey, outlined as the window.
-        .stroke(Stroke::new(OUTLINE, DARK.line))
-        .corner_radius(CornerRadius::same(RADIUS))
-        .inner_margin(egui::Margin::symmetric(10, 8))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(label).strong().color(DARK.muted));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let play = ui
-                        .add_enabled(
-                            !work.lines.is_empty(),
-                            egui::Button::new(w.get("leds_action.show", &[])),
-                        )
-                        .hint(w.get("leds_action.show_hint", &[]));
-                    if play.clicked() {
-                        let (cover, until) = logic::show_cover(&work.lines, v.canvases);
-                        pending.push(Command::LedCanvas(true));
-                        pending.push(Command::LedCover(cover));
-                        st.player = Some((Instant::now(), until));
-                    }
-                });
-            });
-            ui.add_enabled_ui(editable, |ui| {
-                steps(ui, w, v, Which::Press, &mut work, st);
-            });
-        });
+    let head = (label, "");
+    named_card(
+        ui,
+        w,
+        v,
+        Which::Press,
+        head,
+        &mut work,
+        editable,
+        st,
+        pending,
+    );
     if let Some(edit) = &mut st.preset_edit {
         preset_undo(ui, w, edit, &mut work, found.map(|p| &p.preset), pending);
     }
@@ -437,6 +424,207 @@ pub fn light_body(
         }
         None => {}
     }
+}
+
+/// A Screen's light's editor body (DESIGN.md "The Screen action", point 8): the presets header, then a card per text, named after it, in
+/// the order they show: the Screen decides when each is lit, so no toggle and no "On each press". The second text's list is a preset's
+/// "Press". `again`: its input can have a second text.
+#[allow(clippy::too_many_arguments)]
+pub fn screen_body(
+    ui: &mut egui::Ui,
+    w: &Words,
+    v: &LedView,
+    (at, index): (StackAt, usize),
+    again: bool,
+    action: &mut Action,
+    sent: &mut Action,
+    scr: &mut ScreenState,
+    st: &mut LedEditState,
+    pending: &mut Vec<Command>,
+) {
+    let ActionKind::Screen(s) = &mut action.kind else {
+        return;
+    };
+    let linked = s.light.preset.clone();
+    let found = (linked.as_ref()).and_then(|l| v.presets.iter().find(|p| l.is(&p.preset)));
+    let two = s.again.is_some();
+    // With one text it's a preset's "Press" that shows: its other parts ride along untouched, as in a condition's light.
+    let (lines, off) = match two {
+        true => (s.light.lines.clone(), s.light.off.clone()),
+        false => (
+            s.light.off.clone(),
+            found.map(|p| p.preset.off.clone()).unwrap_or_default(),
+        ),
+    };
+    let mut work = LedPreset {
+        id: found.map(|p| p.preset.id).unwrap_or_default(),
+        name: found.map_or_else(
+            || linked.clone().map(|l| l.name).unwrap_or_default(),
+            |p| p.preset.name.clone(),
+        ),
+        lines,
+        off,
+        toggle: found.is_some_and(|p| p.preset.toggle),
+        on_press: found.is_some_and(|p| p.preset.on_press),
+    };
+    let mut todo = None;
+    header(ui, w, v, true, linked.as_ref(), st, &mut todo, pending);
+    if let Some(edit) = &st.preset_edit
+        && let Some(l) = &mut s.light.preset
+    {
+        l.name = edit.name.clone();
+    }
+    if !two && found.is_some_and(|p| p.preset.toggle || !p.preset.off.is_empty()) {
+        ui.label(RichText::new(w.get("screen.led_only_press", &[])).color(DARK.faint))
+            .hint(w.get("screen.led_only_press_hint", &[]));
+    }
+    let editable = linked.is_none() || st.preset_edit.is_some();
+    if let Some((since, until)) = st.player {
+        if since.elapsed() >= until {
+            st.stop(pending);
+        } else {
+            ui.ctx().request_repaint_after(Duration::from_millis(100));
+        }
+    }
+    let cards = crate::screen_form::cards(w, at, s);
+    let which: &[Which] = match two {
+        true => &[Which::Again, Which::Press],
+        false => &[Which::Press],
+    };
+    for (&which, (name, when)) in which.iter().zip(&cards) {
+        ui.add_space(6.0);
+        named_card(
+            ui,
+            w,
+            v,
+            which,
+            (name, when),
+            &mut work,
+            editable,
+            st,
+            pending,
+        );
+    }
+    ui.add_space(8.0);
+    ui.horizontal_wrapped(|ui| {
+        let lit = match s.shows.is_value() {
+            true => "screen.led_lit_value",
+            false => "screen.led_lit",
+        };
+        ui.label(RichText::new(w.get(lit, &[])).color(DARK.muted));
+        ui.label(RichText::new(w.get("leds_action.footer_waits", &[])).color(DARK.faint));
+    });
+    if let Some(edit) = &mut st.preset_edit {
+        // A first text's light is a toggle's "Press again": without it the preset's buttons would never play it.
+        if two && !work.off.is_empty() {
+            (work.toggle, work.on_press) = (true, false);
+        }
+        preset_undo(ui, w, edit, &mut work, found.map(|p| &p.preset), pending);
+    }
+    (s.light.lines, s.light.off) = match two {
+        true => (work.lines.clone(), work.off.clone()),
+        false => (Vec::new(), work.lines.clone()),
+    };
+    if st.preset_edit.is_some() {
+        // The preset's changes go out as preset edits, never as this Screen's: the profile only links it.
+        *sent = action.clone();
+    }
+    let ActionKind::Screen(s) = &mut action.kind else {
+        return;
+    };
+    match todo {
+        Some(Do::Load(p)) => {
+            scr.load_preset(s, &p.preset, again);
+            st.preset_edit = None;
+            st.open = None;
+        }
+        Some(Do::SaveAs(name)) => {
+            // The lists as they are now first (the preset is made from the profile's action), then the preset.
+            let id = sidestick_core::preset_store::new_id();
+            let name = name.trim().to_string();
+            let now = action.clone();
+            if now != *sent {
+                pending.push(Command::StackEdit {
+                    at,
+                    edit: StackEdit::Replace(index, Box::new(now)),
+                });
+            }
+            pending.push(Command::SaveLedPreset {
+                at,
+                index,
+                id,
+                name: name.clone(),
+            });
+            if let ActionKind::Screen(s) = &mut action.kind {
+                s.light.preset = Some(PresetLink { id: Some(id), name });
+            }
+            *sent = action.clone();
+        }
+        Some(Do::Detach) => {
+            s.light.preset = None;
+            st.preset_edit = None;
+        }
+        Some(Do::EditPreset) => {
+            st.preset_edit = Some(PresetEdit::start(work));
+        }
+        None => {}
+    }
+}
+
+/// A card that plays when something else decides (a condition, a Screen's text): its name, when it's lit, ▶ Show on the device, its steps.
+#[allow(clippy::too_many_arguments)]
+fn named_card(
+    ui: &mut egui::Ui,
+    w: &Words,
+    v: &LedView,
+    which: Which,
+    (name, when): (&str, &str),
+    work: &mut LedPreset,
+    editable: bool,
+    st: &mut LedEditState,
+    pending: &mut Vec<Command>,
+) {
+    egui::Frame::new()
+        // The window's own grey, outlined as the window.
+        .stroke(Stroke::new(OUTLINE, DARK.line))
+        .corner_radius(CornerRadius::same(RADIUS))
+        .inner_margin(egui::Margin::symmetric(10, 8))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let list = match which {
+                        Which::Press => &work.lines,
+                        Which::Again => &work.off,
+                    };
+                    let play = ui
+                        .add_enabled(
+                            !list.is_empty(),
+                            egui::Button::new(w.get("leds_action.show", &[])),
+                        )
+                        .hint(w.get("leds_action.show_hint", &[]));
+                    if play.clicked() {
+                        let list = logic::on_key(list, v.this_key);
+                        let (cover, until) = logic::show_cover(&list, v.canvases);
+                        pending.push(Command::LedCanvas(true));
+                        pending.push(Command::LedCover(cover));
+                        st.player = Some((Instant::now(), until));
+                    }
+                    // What's left is the name's, a long text cut short.
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        let name = RichText::new(name).strong().color(DARK.muted);
+                        ui.add(egui::Label::new(name).truncate());
+                        if !when.is_empty() {
+                            let when = RichText::new(format!("· {when}")).color(DARK.faint);
+                            ui.add(egui::Label::new(when).truncate());
+                        }
+                    });
+                });
+            });
+            ui.add_enabled_ui(editable, |ui| {
+                steps(ui, w, v, which, work, st);
+            });
+        });
 }
 
 /// The title, Load preset and Save as preset; a linked button's line ("Gear · used by 2 buttons", Detach, Edit for
@@ -933,8 +1121,8 @@ fn steps(
         shown.len(),
         (
             match which {
-                Which::Press => "steps.empty",
-                Which::Again => "leds_action.again_empty",
+                Which::Press if !other_targets => "steps.empty",
+                _ => "leds_action.again_empty",
             },
             "leds_action.keep_one",
         ),
@@ -986,7 +1174,8 @@ fn steps(
     // the end, then drags where it belongs.
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        let first = logic::first_target(v.canvases, v.device, v.signal);
+        let first = (v.this_key.map(|_| LedTarget::ThisKey))
+            .or_else(|| logic::first_target(v.canvases, v.device, v.signal));
         let new = logic::new_show(list, other, first);
         let leds = ui.add_enabled(
             new.is_some(),
@@ -1024,6 +1213,24 @@ fn line_row(
             let mut folded: Vec<String> = Vec::new();
             for (k, t) in targets.iter().enumerate() {
                 let all = w.get("leds_action.all_leds", &[]);
+                if *t == LedTarget::ThisKey {
+                    let text = RichText::new(w.get("leds_action.this_key", &[]));
+                    let (text, hint) = match v.this_key {
+                        Some(_) => (text, "leds_action.targets_hint"),
+                        None => (
+                            text.color(level_color(Level::Orange)),
+                            "leds_action.this_key_none",
+                        ),
+                    };
+                    if ui
+                        .add(egui::Button::new(text))
+                        .hint(w.get(hint, &[]))
+                        .clicked()
+                    {
+                        *open = toggled(*open, (which, i, Panel::Targets));
+                    }
+                    continue;
+                }
                 let (name, gone) = match logic::target_name(v.canvases, t, Some(v.device), &all) {
                     Some(n) => (n, false),
                     None => (w.get("leds_action.group_gone", &[]), true),
@@ -1300,14 +1507,38 @@ fn targets_panel(
                 logic::flip_target(targets, LedTarget::All);
             }
         }
+        // "This key" (a Screen's light): said here too, its key may be on another device than the one shown. On an input with no key, only
+        // to take it off.
+        let this = targets.contains(&LedTarget::ThisKey);
+        if this || v.this_key.is_some() {
+            let text = RichText::new(w.get("leds_action.this_key", &[]));
+            let text = if this { text.color(ZONE) } else { text };
+            let hint = match v.this_key {
+                Some(_) => "leds_action.this_key_hint",
+                None => "leds_action.this_key_none",
+            };
+            if (ui.selectable_label(this, text))
+                .hint(w.get(hint, &[]))
+                .clicked()
+            {
+                logic::flip_target(targets, LedTarget::ThisKey);
+            }
+        }
         if let Some(c) = shown.and_then(|d| v.canvases.iter().find(|c| c.device == d)) {
-            board(ui, w, c, targets);
+            board(ui, w, c, v.this_key, targets);
         }
     });
 }
 
 /// The small read-only canvas of one device: its placed LEDs, its groups (as the profile reads them) as frames.
-fn board(ui: &mut egui::Ui, w: &Words, c: &LedCanvas, targets: &mut Vec<LedTarget>) {
+/// `this_key`: a Screen's own key, outlined, picked as "This key".
+fn board(
+    ui: &mut egui::Ui,
+    w: &Words,
+    c: &LedCanvas,
+    this_key: Option<DeviceLed>,
+    targets: &mut Vec<LedTarget>,
+) {
     let placed: Vec<_> = c.spots.iter().filter_map(|s| Some((s, s.at?))).collect();
     if placed.is_empty() {
         ui.label(RichText::new(w.get("leds_action.none_placed", &[])).color(DARK.faint));
@@ -1389,7 +1620,8 @@ fn board(ui: &mut egui::Ui, w: &Words, c: &LedCanvas, targets: &mut Vec<LedTarge
     // The LEDs.
     for (s, at) in &placed {
         let rect = Rect::from_center_size(center(*at), Vec2::splat(SQUARE));
-        let target = LedTarget::Led(DeviceLed { device, led: s.led });
+        let led = DeviceLed { device, led: s.led };
+        let target = logic::spot_target(targets, led, this_key);
         let own = targets.contains(&target);
         let through = all || logic::group_of(c, s.led).is_some_and(in_group);
         let fill = if own {
@@ -1400,7 +1632,14 @@ fn board(ui: &mut egui::Ui, w: &Words, c: &LedCanvas, targets: &mut Vec<LedTarge
             DARK.line
         };
         ui.painter().rect_filled(rect, CornerRadius::same(3), fill);
-        let name = s.name.clone().unwrap_or_else(|| s.led.to_string());
+        let mut name = s.name.clone().unwrap_or_else(|| s.led.to_string());
+        if this_key == Some(led) {
+            let edge = Stroke::new(OUTLINE, DARK.text);
+            let round = CornerRadius::same(4);
+            (ui.painter()).rect_stroke(rect.expand(1.0), round, edge, egui::StrokeKind::Outside);
+            let this = w.get("leds_action.this_key", &[]);
+            name = format!("{this} ({name})");
+        }
         let r = ui
             .interact(
                 rect,
