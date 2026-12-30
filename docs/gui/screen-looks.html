@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick screen looks sketch</title>
+<!-- DRAFT, not validated. The Screen's window once a key has a look and lights on its parts (IDEAS.md "A key's look and a game's design"). To replace the window of screen-light.html.
+     Look: small live pictures of this key, a click picks one; only those its input can feed. It takes the place of "A text / Its value".
+     Under it, a row per text: the key as it shows, its words, its three lights: Background, Data (the number, the needle, the icon: never the words), Ring.
+     One palette for the window: drag a color onto a part, on the picture or on its name; or click a part, then a color. The blink goes with the color.
+     An input with a value has no second text: its second row is "In its zone", other colors while the value is in one of its zones. NEW, to agree.
+     "LED editor…": the LED action editor, for the rest: waits, other LEDs, presets. The window shows a list's end, and changes that end.
+     A strip has a background only. Below the dashed line: SideStick's own design, drawn here in SVG; the real one is drawn by the app.
+     Icons: Material Design Icons (Pictogrammers, Apache 2.0). The deck is only for trying. Words are drafts. Wireframe; the real GUI is egui. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --line: #444441; --selected: #504f4b; --hint: #85b7eb; --orange: #f0a35e; --radius: 6px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.5 system-ui, sans-serif; }
+  .page { max-width: 1120px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0 0 2px; font-weight: 600; }
+  h2 { font-size: 15px; margin: 0; font-weight: 600; }
+  p { margin: 0 0 14px; color: var(--muted); }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+  button:disabled { cursor: default; opacity: .45; }
+  :focus-visible { outline: 1px solid var(--hint); outline-offset: 1px; }
+  .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 14px; color: var(--muted); }
+  .ctl label { display: inline-flex; align-items: center; gap: 8px; }
+  .ctl input[type=range] { width: 90px; accent-color: var(--muted); }
+  .pick { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .pick button { padding: 2px 11px 3px; color: var(--muted); }
+  .pick button.on { background: var(--selected); color: var(--text); }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 600px); gap: 18px; align-items: start; }
+  .deck { background: #0b0b0a; border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; grid-template-columns: 2fr repeat(4, 3fr); gap: 4px; }
+  .deck button svg { display: block; width: 100%; height: auto; border-radius: 3px; }
+  .deck button.on { outline: 2px solid var(--hint); outline-offset: 1px; border-radius: 3px; }
+  .says { color: var(--faint); font-size: 12px; }
+  #win { display: grid; }
+  #win > * { grid-area: 1 / 1; min-width: 0; }
+  .dlg { align-self: start; background: var(--panel); border: 1px solid var(--muted); border-radius: 8px; padding: 14px 16px; }
+  .shade { background: rgba(0, 0, 0, .6); border-radius: 8px; padding: 40px 14px 14px; }
+  .k { color: var(--faint); margin: 12px 0 4px; }
+  .field { display: flex; align-items: center; gap: 6px; }
+  .field .in { flex: 1; border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 10px 4px; }
+  .r { border: 1px solid var(--line); border-radius: 3px; padding: 5px; }
+  .r i { display: block; width: 10px; height: 10px; border-radius: 50%; background: #ff2d2d; }
+  .looks { display: flex; flex-wrap: wrap; gap: 8px; }
+  .looks button { width: 66px; text-align: center; color: var(--faint); font-size: 12px; }
+  .looks svg { display: block; width: 66px; height: 66px; border-radius: 4px; margin-bottom: 2px; }
+  .looks .on { color: var(--text); }
+  .looks .on svg { outline: 2px solid var(--hint); outline-offset: 1px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .row .sp { flex: 1; }
+  .face { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 16px; margin-top: 14px; align-items: start; }
+  .face > .pic { width: 130px; cursor: pointer; touch-action: none; }
+  .face svg { display: block; width: 100%; border-radius: 4px; outline: 1px solid var(--line); }
+  .txt { display: block; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 10px; resize: none; }
+  .tick { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 4px; }
+  .slots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .slot { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 5px 3px 9px; color: var(--muted); min-height: 28px; }
+  .slot > button:first-child { display: inline-flex; align-items: center; gap: 7px; }
+  .slot.lit { color: var(--text); }
+  .slot.on { border-color: var(--hint); }
+  .slot.hot { background: var(--selected); border-color: var(--hint); }
+  .sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--faint); flex: none; }
+  .sw.none { border-style: dashed; background: none; }
+  .x { color: var(--faint); padding: 0 5px; border-radius: 4px; }
+  .x:hover { background: var(--selected); }
+  .paint { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: flex-start; }
+  .colors { display: grid; grid-template-columns: repeat(10, 21px); gap: 4px; }
+  .colors button { width: 21px; height: 21px; border-radius: 4px; border: 1px solid var(--line); cursor: grab; touch-action: none; }
+  .colors button.on { outline: 2px solid var(--hint); }
+  .paint > div:last-child { flex: 1; min-width: 200px; }
+  .foot { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 12px 4px; background: var(--card); white-space: nowrap; }
+  .btn.on { background: var(--selected); }
+  .btn.sug { border-color: var(--muted); background: #3a3936; }
+  .side { width: 28px; text-align: center; padding: 2px 0 3px; }
+  .link { color: var(--hint); }
+  .card { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; margin-top: 10px; }
+  .step { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 3px 0; }
+  .n { width: 46px; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; text-align: right; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; margin: 4px 0 6px; }
+  .grab { position: fixed; width: 26px; height: 26px; border-radius: 6px; border: 2px solid #fff; pointer-events: none; z-index: 9; transform: translate(-50%, -50%); }
+  @media (max-width: 940px) { .cols { grid-template-columns: minmax(0, 1fr); } .deck { max-width: 480px; } }
+</style>
+</head>
+<body><div class="page">
+<h1>A key's look and its lights</h1>
+<p>Click a key to open its window. Then drag a color onto its background, its data or its ring.</p>
+<div class="ctl">
+  <span class="pick" data-of="gear"><button data-v="">Gear down</button><button data-v="1">Gear up</button></span>
+  <span class="pick" data-of="combat"><button data-v="">Default</button><button data-v="1">Combat (purple)</button></span>
+  <label>All values <input type="range" id="val" min="0" max="100"></label>
+  <label><input type="checkbox" id="play" checked> moving</label>
+</div>
+<div class="cols">
+  <div><div class="deck" id="deck"></div>
+    <div class="says" style="margin-top:8px">Your Loupedeck, only for trying: keys 12, 13 and 18 turn at a click. Keys 19 and 20 have no Screen.</div></div>
+  <div id="win"></div>
+</div>
+</div>
+<script>
+  const $ = (s) => document.querySelector(s), all = (s) => document.querySelectorAll(s);
+  const RGB = { red: [1, 0, 0], green: [0, 1, 0], blue: [0, 0, 1], yellow: [1, 1, 0], cyan: [0, 1, 1], magenta: [1, 0, 1], white: [1, 1, 1], orange: [1, .5, 0], purple: [.5, 0, 1], black: [0, 0, 0] };
+  const LEVELS = { '': 255, medium: 170, dim: 85 };
+  const rgb = (c) => { const [l, n] = c.includes(' ') ? c.split(' ') : ['', c]; return RGB[n].map((x) => Math.round(x * LEVELS[l])); };
+  const hex = (c) => (c[0] === '#' ? c : `#${rgb(c).map((x) => x.toString(16).padStart(2, '0')).join('')}`);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
+  const copy = (x) => JSON.parse(JSON.stringify(x));
+  const PARTS = { bg: 'Background', data: 'Data', ring: 'Ring' };
+  const ICONS = {
+    Gear: 'M2.5 19h19v2h-19zm7.18-5.73 4.35 1.16 5.31 1.42c.8.21 1.62-.26 1.84-1.06.21-.79-.26-1.62-1.06-1.84l-5.31-1.42-2.76-9.03-1.93-.5v8.28L5.15 8.95l-.93-2.32-1.45-.39v5.17l1.6.43z',
+    Lights: 'M13 4.8c-4 0-4 14.4 0 14.4s9-2.7 9-7.2-5-7.2-9-7.2m.1 12.4C12.7 16.8 12 15 12 12s.7-4.8 1.1-5.2C16 6.9 20 8.7 20 12s-4 5.1-6.9 5.2M2 5h7.5c-.2.4-.5.8-.6 1.4-.1.2-.1.4-.2.6H2zm6 6H2V9h6.2c-.1.6-.1 1.3-.2 2m.7 6c.2.8.5 1.4.9 2H2.1v-2zm-.5-2H2v-2h6c.1.7.1 1.4.2 2',
+    Engine: 'M7 4v2h3v2H7l-2 2v3H3v-3H1v8h2v-3h2v3h3l2 2h8v-4h2v3h3V9h-3v3h-2V8h-6V6h3V4z',
+    Radio: 'M12 1c-5 0-9 4-9 9v7a3 3 0 0 0 3 3h3v-8H5v-2a7 7 0 0 1 7-7 7 7 0 0 1 7 7v2h-4v8h4v1h-7v2h6a3 3 0 0 0 3-3V10c0-5-4.03-9-9-9',
+  };
+  // A list of steps: what's lit (`on`: a part of this key or another LED), or a wait. Lines last until the wait under them ends.
+  const lit = (color, blink, ...on) => ({ on, color, blink });
+  const face = (words, list = [], o) => ({ words, list, icon: '', ...o });
+  // `by`: what brings the second row. `v`: what the input reads.
+  const key = (from, by, look, first, second, o) => ({ from, by, look, t: [first, second || face('')], two: !!second, side: 0, raw: '', dec: 0, preset: '', ...o });
+  const FRESH = () => ({
+    9: key('MSFS · Gear: up', 'on', 'Icon', face('Gear', [lit('green', '', 'ring')], { icon: 'Gear' }), face('Gear up', [lit('yellow', 'fast', 'ring', 'data'), { wait: 4 }, lit('red', '', 'ring', 'data')], { icon: 'Gear' })),
+    10: key('MSFS · Airspeed', 'zone', 'Dial', face('Speed'), face('', [lit('medium red', '', 'bg')]), { v: { min: 0, max: 320, u: 'kt', ph: 0, game: true }, zone: ['Overspeed', .8, 1] }),
+    11: key('MSFS · Flaps', '', 'Dial', face('Flaps'), null, { side: 1, v: { min: 0, max: 40, u: '°', ph: 1.8, game: true } }),
+    12: key('Button 12', 'press', 'Text', face('Trim\noff'), face('Trim\non', [lit('medium blue', '', 'bg')])),
+    13: key('Button 13', 'press', 'Icon', face('Lights', [], { icon: 'Lights' }), face('Lights', [lit('orange', '', 'ring', 'data')], { icon: 'Lights' })),
+    14: key('Throttle · Rz axis', '', 'Dial', face('Pitch trim'), null, { side: 3, v: { min: -100, max: 100, u: '%', mid: true, ph: 2.1 } }),
+    15: key('MSFS · Fuel', 'zone', 'Ring', face('Fuel'), face('', [lit('red', 'slow', 'ring'), lit('red', '', 'data')]), { v: { min: 0, max: 100, u: '%', ph: 3.4, game: true }, zone: ['Low', 0, .25] }),
+    16: key('MSFS · Altitude', '', 'Graph', face('Altitude'), null, { v: { min: 0, max: 12000, u: 'ft', ph: 1.1, game: true } }),
+    17: key('Throttle · Z axis', '', 'Bar', face('Throttle'), null, { v: { min: 0, max: 100, u: '%', ph: .6 } }),
+    18: key('Button 18', 'press', 'Icon', face('', [], { icon: 'mine' }), face('', [lit('medium red', '', 'bg')], { icon: 'mine' })),
+    L0: key('Loupedeck Live · Axis of knob 1', '', 'Number', face('Zoom', [lit('medium blue', '', 'bg')]), null, { v: { min: 0, max: 100, u: '%', ph: .2 } }),
+  });
+  const PRESETS = { Gear: [[lit('yellow', 'fast', 'ring', 'data'), { wait: 4 }, lit('green', '', 'ring', 'data')], [lit('yellow', 'fast', 'ring', 'data'), { wait: 4 }, lit('red', '', 'ring', 'data')]], 'Master arm': [[], [lit('red', 'slow', 'bg')]] };
+  let KEYS = FRESH(), was = null;
+  const S = { gear: '', combat: '', val: 62, play: true, t: 0, sel: '9', open: true, turned: {}, since: {}, row: 0, part: 'ring', blink: '', menu: '', led: false, step: null, drag: null };
+  const isStrip = (k) => k[0] === 'L';
+  const place = (k) => `Loupedeck Live · ${isStrip(k) ? `Left strip, ${['top', 'middle', 'bottom'][k[1]]}` : `Button ${k}`}`;
+  const at = (v, t = S.t) => (S.play ? .5 + .49 * Math.sin(t * .55 + v.ph) : S.val / 100);
+  const inZone = (k) => k.zone && at(k.v) >= k.zone[1] && at(k.v) <= k.zone[2];
+  const second = (id) => { const k = KEYS[id]; return k.two && (k.by === 'press' ? !!S.turned[id] : k.by === 'on' ? !!S.gear : k.by === 'zone' ? !!inZone(k) : false); };
+  const looksOf = (id) => (isStrip(id) ? ['Text', 'Number', 'Bar'] : KEYS[id].v ? ['Number', 'Ring', 'Dial', 'Bar', 'Graph', 'Text', 'Icon'] : ['Text', 'Icon']);
+  const partsOf = (id, look) => (isStrip(id) ? ['bg'] : look === 'Text' ? ['bg', 'ring'] : ['bg', 'data', 'ring']);
+
+  // The lines playing `ms` after its text came; at its end by default.
+  function playing(list, ms = Infinity) {
+    const parts = [[]], waits = [];
+    for (const x of list) if ('wait' in x) { waits.push(x.wait * 1000); parts.push([]); } else parts.at(-1).push(x);
+    let i = 0, end = 0; while (i < waits.length && ms >= (end += waits[i])) i++;
+    return parts[i];
+  }
+  const lineOf = (list, part, ms) => playing(list, ms).findLast((l) => l.on.includes(part));
+  // Puts a color on a part, in the list's last stretch. No color: takes it off.
+  function paint(f, part, color, blink) {
+    const from = f.list.findLastIndex((x) => 'wait' in x) + 1, before = f.list.slice(0, from);
+    const end = f.list.slice(from).map((l) => ({ ...l, on: l.on.filter((p) => p !== part) })).filter((l) => l.on.length);
+    const same = color && end.find((l) => l.color === color && l.blink === blink);
+    if (same) same.on.push(part); else if (color) end.push(lit(color, blink, part));
+    f.list = end.length || before.some((x) => x.on) ? [...before, ...end] : [];
+  }
+
+  // ---- SideStick's own design ----
+  const HI = '#ffffff', LO = '#000000', ACC = '#24bd8d', FONT = `font-family="'Segoe UI', system-ui, sans-serif" font-weight="600"`;
+  const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)).reduce((s, c, i) => s + c * [.2126, .7152, .0722][i], 0);
+  const con = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const P = (r, deg, x, y) => { const a = (deg - 90) * Math.PI / 180; return [(x + r * Math.cos(a)).toFixed(2), (y + r * Math.sin(a)).toFixed(2)]; };
+  const arc = (r, a, b, x, y) => { if (b < a) [a, b] = [b, a]; b = Math.min(b, a + 359.9); return `M${P(r, a, x, y)}A${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${P(r, b, x, y)}`; };
+  const DIAL = [{ x: 45, y: 58, r: 33, h: 72, nx: 45, ny: 82 }, { x: 17, y: 52, r: 42, h: 42, nx: 71, ny: 83 }, { x: 45, y: 30, r: 33, h: 62, nx: 45, ny: 83 }, { x: 73, y: 52, r: 42, h: 42, nx: 19, ny: 83 }];
+  const pen = document.createElement('canvas').getContext('2d');
+  const wide = (t, px) => { pen.font = `600 ${px}px "Segoe UI", system-ui, sans-serif`; return pen.measureText(t).width; };
+  const fit = (t, px, room) => Math.min(px, px * room / Math.max(1, wide(t, px)));
+  function picture(id, row, { look = KEYS[id].look, ms = Infinity, sample } = {}) {
+    const k = KEYS[id], f = k.t[row], w = isStrip(id) ? 60 : 90, mid = w / 2, now = performance.now(), v = k.v, out = [];
+    let u = v ? at(v) : 0;
+    // In the window, the zone's row shows a value in the zone.
+    if (sample && row && k.zone && !inZone(k)) u = (k.zone[1] + k.zone[2]) / 2;
+    const led = (p) => { const l = partsOf(id, look).includes(p) && lineOf(f.list, p, ms); return l && !(l.blink && now % (l.blink === 'slow' ? 1000 : 400) >= (l.blink === 'slow' ? 500 : 200)) ? hex(l.color) : ''; };
+    const light = led('bg') || (S.combat && !isStrip(id) ? hex('medium purple') : LO), ink = con(HI, light) >= con(LO, light) ? HI : LO;
+    const D = led('data'), R = led('ring'), G = D || ACC, N = D || ink, ring = R || ACC, round = 'stroke-linecap="round"';
+    const line = (p, sw, c, x = '') => out.push((c !== ink && con(c, light) < 1.9 ? `<path d="${p}" fill="none" stroke="${ink}" stroke-width="${sw + 2.2}" ${x}/>` : '') + `<path d="${p}" fill="none" stroke="${c}" stroke-width="${sw}" ${x}/>`);
+    const dim = (p, sw, o = .24, x = '') => out.push(`<path d="${p}" fill="none" stroke="${ink}" stroke-opacity="${o}" stroke-width="${sw}" ${x}/>`);
+    const text = (s, x, y, px, c = ink) => out.push(`<text x="${x}" y="${y}" font-size="${px.toFixed(1)}" ${FONT} style="font-variant-numeric:tabular-nums" text-anchor="middle" fill="${c}" ${c !== ink && con(c, light) < 3 ? `stroke="${ink}" stroke-width="2" paint-order="stroke"` : ''}>${esc(s)}</text>`);
+    const words = f.words.trim() || k.t[0].words.trim(), one = words.replace(/\s*\n\s*/g, ' '), name = () => one && text(one, mid, 17, fit(one, 14, w - 12));
+    const frame = () => R && line('M10 3.5H80Q86.5 3.5 86.5 10V80Q86.5 86.5 80 86.5H10Q3.5 86.5 3.5 80V10Q3.5 3.5 10 3.5Z', 3.6, R);
+    const n = v ? v.min + (v.max - v.min) * u : 0, num = `${n < -.5 ? '−' : ''}${Math.abs(n).toFixed(k.dec)}`, deg = v?.u === '°' ? '°' : '', unit = v && !deg ? v.u : '';
+    const widest = v ? [v.min, v.max].map((x) => `${x < 0 ? '−' : ''}${Math.abs(x).toFixed(k.dec)}`).reduce((a, b) => (a.length > b.length ? a : b)) + deg : '';
+    const zone = k.zone, number = (x, y, px, room) => text(num + deg, x, y, fit(widest, px, room), N);
+    if (look === 'Text') {
+      frame(); const rows = (words || (isStrip(id) ? '' : id)).split('\n').slice(0, 3); let px = 40; for (const r of rows) px = fit(r, px, w - 14); px = Math.min(px, 66 / rows.length);
+      rows.forEach((r, i) => text(r, mid, 45 + px * .35 + (i - (rows.length - 1) / 2) * px * 1.1, px));
+    }
+    if (look === 'Icon') {
+      if (f.icon === 'mine') { // A finished picture of the user's: the light in place of its black. No name: it fills the key.
+        frame(); const s = words ? .78 : 1, c = D || '#a9ccd3';
+        out.push(`<g transform="translate(${45 - 45 * s} ${words ? 18 : 0}) scale(${s})"><path d="M20 8H9V82H20M70 8H81V82H70" fill="none" stroke="${c}" stroke-width="2.4"/><path d="M45 14 66 50H24Z" fill="none" stroke="#f2b705" stroke-width="5" stroke-linejoin="round"/><path d="M45 26V38M45 42.500V45" stroke="#f2b705" stroke-width="4.500"/><text x="45" y="73" font-size="17" ${FONT} text-anchor="middle" fill="${c}">ARM</text></g>`);
+        name();
+      } else { name(); line(arc(27.5, 0, 360, 45, 54), 3.4, ring); out.push(`<g transform="translate(29 38) scale(1.34)"><path d="${ICONS[f.icon] || ICONS.Radio}" fill="${N}" ${N !== ink && con(N, light) < 1.9 ? `stroke="${ink}"` : ''}/></g>`); }
+    }
+    if (look === 'Number') { frame(); name(); number(mid, 60, 44, w - 14); text(unit, mid, 79, 14); }
+    if (look === 'Ring') {
+      name(); const a = (x) => 360 * (v.mid ? x - .5 : x), to = a(u); dim(arc(28, 0, 360, 45, 54), 6);
+      if (Math.abs(to) > 1) line(arc(28, 0, to, 45, 54), 6, ring, round);
+      if (zone) out.push(`<path d="${arc(33.6, a(zone[1]), a(zone[2]), 45, 54)}" fill="none" stroke="${ink}" stroke-width="1.8"/>`);
+      out.push(`<path d="M45 30V21" stroke="${ink}" stroke-width="1.4"/>`); number(45, 59, 23, 36); text(unit, 45, 72, 13);
+    }
+    if (look === 'Dial') {
+      name(); const q = DIAL[k.side], { x, y, r, h } = q, m = k.side * 90, sg = k.side === 1 || k.side === 2 ? -1 : 1, a = (z) => m + sg * h * (2 * z - 1), e = a(u);
+      for (let i = 0; i <= 4; i++) dim(`M${P(r - 7, a(i / 4), x, y)}L${P(r, a(i / 4), x, y)}`, 1.6, .7);
+      if (R) line(arc(r + 1, m - h, m + h, x, y), 3.6, R, round); else dim(arc(r, m - h, m + h, x, y), 2.4, .3, round);
+      if (zone) out.push(`<path d="${arc(r - 2.6, a(zone[1]), a(zone[2]), x, y)}" fill="none" stroke="${ink}" stroke-width="3.2"/>`);
+      if (v.mid) out.push(`<path d="M${P(r - 10, m, x, y)}L${P(r + 3, m, x, y)}" stroke="${ink}" stroke-width="2"/>`);
+      line(`M${x} ${y}L${P(r - 3, e, x, y)}`, 3.6, G, round); out.push(`<circle cx="${x}" cy="${y}" r="4.4" fill="${ink}"/>`); number(q.nx, q.ny, k.side % 2 ? 17 : 19, k.side % 2 ? 32 : 50);
+    }
+    if (look === 'Bar') {
+      frame(); name(); number(mid, 54, 34, w - 16); const x = w * .17, l = w * .66, o = v.mid ? .5 : 0; dim(`M${x} 70H${x + l}`, 8, .24, round);
+      if (Math.abs(u - o) > .02) line(`M${x + l * Math.min(o, u)} 70H${x + l * Math.max(o, u)}`, 8, G, round);
+      if (zone) out.push(`<path d="M${x + l * zone[1]} 79H${x + l * zone[2]}" stroke="${ink}" stroke-width="2"/>`);
+    }
+    if (look === 'Graph') {
+      frame(); name(); number(45, 42, 27, 60); const p = Array.from({ length: 40 }, (_, i) => [(11 + 68 * i / 39).toFixed(1), (79 - 27 * (S.play ? at(v, S.t - (39 - i) * .16) : S.val / 100)).toFixed(1)]), s = `M${p.join('L')}`;
+      out.push(`<path d="${s}L79 82L11 82Z" fill="${G}" fill-opacity=".22"/>`); line(s, 2.6, G, `stroke-linejoin="round" ${round}`); out.push(`<circle cx="79" cy="${p[39][1]}" r="3.200" fill="${ink}"/>`);
+    }
+    return `<svg viewBox="0 0 ${w} 90" aria-hidden="true"><rect width="${w}" height="90" fill="${light}"/>${out.join('')}</svg>`;
+  }
+  // Which part of the key a point is on.
+  function partAt(id, x, y) {
+    const k = KEYS[id], l = k.look, far = (a, b) => Math.hypot(x - a, y - b);
+    if (isStrip(id)) return 'bg';
+    if (l === 'Ring' || (l === 'Icon' && k.t[0].icon !== 'mine')) { const r = far(45, 54); return r > 35 ? 'bg' : r > 22 ? 'ring' : 'data'; }
+    if (l === 'Dial') { const q = DIAL[k.side], r = far(q.x, q.y); if (far(q.nx, q.ny - 6) < 13) return 'data'; const a = ((Math.atan2(x - q.x, q.y - y) * 180 / Math.PI - k.side * 90 + 900) % 360) - 180; return Math.abs(a) > q.h + 8 || r > q.r + 7 ? 'bg' : r > q.r - 6 ? 'ring' : 'data'; }
+    return Math.min(x, y, 90 - x, 90 - y) < 10 ? 'ring' : l === 'Text' || y < 22 || Math.abs(x - 45) > 32 ? 'bg' : 'data';
+  }
+
+  // ---- The window ----
+  const choice = (name, list, now) => `<span class="pick">${list.map(([v, t]) => `<button data-do="set" data-name="${name}" data-v="${v}" class="${v === now ? 'on' : ''}">${t}</button>`).join('')}</span>`;
+  const swatch = (c) => `<span class="sw ${c ? '' : 'none'}" ${c ? `style="background:${hex(c)}"` : ''}></span>`;
+  const looks = (l) => (l ? `${l.color}${l.blink ? `, ${l.blink} blink` : ''}` : 'none');
+  const palette = (now) => Object.keys(LEVELS).map((l) => Object.keys(RGB).map((n) => {
+    if (l && (n === 'black' || (l === 'dim' && (n === 'orange' || n === 'purple')))) return '<span></span>';
+    const c = l ? `${l} ${n}` : n; return `<button data-color="${c}" class="${c === now ? 'on' : ''}" style="background:${hex(c)}" aria-label="${c}" title="${c}"></button>`;
+  }).join('')).join('');
+  function slots(id, row) {
+    const k = KEYS[id], f = k.t[row], steps = f.list.some((x) => 'wait' in x), others = [...new Set(f.list.flatMap((x) => x.on || []).filter((p) => !PARTS[p]))];
+    const more = [steps && 'Other colors play first.', others.length && `Also lights ${others.join(', ')}.`].filter(Boolean).join(' ');
+    return `<div class="slots" ${k.preset ? 'style="opacity:.5;pointer-events:none"' : ''}>${partsOf(id, k.look).map((p) => { const l = lineOf(f.list, p); return `<span class="slot ${l ? 'lit' : ''} ${S.row === row && S.part === p ? 'on' : ''}" data-slot="${p}" data-row="${row}"><button data-do="part" data-v="${p}" data-row="${row}" title="${PARTS[p]}: ${looks(l)}">${swatch(l?.color)}${PARTS[p]}${l?.blink ? ' <span class="says">blinks</span>' : ''}</button>${l ? `<button class="x" data-do="off" data-v="${p}" data-row="${row}" aria-label="Take the light off ${PARTS[p]}">×</button>` : '<span></span>'}</span>`; }).join('')}</div>
+      ${more ? `<div class="says" style="margin-top:4px">${more} <button class="link" data-do="led">See</button></div>` : ''}`;
+  }
+  const TWO = { press: 'Press again', on: "While it's on" };
+  function row(id, n) {
+    const k = KEYS[id], f = k.t[n], value = !!k.v && !['Text', 'Icon'].includes(k.look), pic = `<div class="pic" data-pic="${n}"></div>`;
+    const icon = k.look === 'Icon' ? `<div class="row" style="margin-top:6px"><button class="btn" data-do="icon" data-row="${n}">${f.icon === 'mine' ? 'master-arm.jpg' : f.icon || 'Radio'} ▾</button></div>${S.menu === `icon${n}` ? `<div class="panel row">${Object.keys(ICONS).map((i) => `<button class="btn ${f.icon === i ? 'on' : ''}" data-do="seticon" data-row="${n}" data-v="${i}">${i}</button>`).join('')}<button class="btn ${f.icon === 'mine' ? 'on' : ''}" data-do="seticon" data-row="${n}" data-v="mine">A picture of yours…</button></div>` : ''}` : '';
+    const field = `<textarea class="txt" data-words="${n}" rows="${k.look === 'Text' ? 2 : 1}" placeholder="${n ? 'The same' : k.look === 'Text' ? (isStrip(id) ? '' : id) : 'No name'}" aria-label="${value || k.look === 'Icon' ? 'Name' : 'Text'}">${esc(f.words)}</textarea>`;
+    if (!n) return `<div class="face">${pic}<div>${field}${icon}${slots(id, 0)}</div></div>`;
+    if (!k.by) return '';
+    const label = k.by === 'zone' ? `While in its zone "${k.zone[0]}"` : TWO[k.by];
+    return `<div class="face">${k.two ? pic : '<span></span>'}<div><label class="tick"><input type="checkbox" data-two ${k.two ? 'checked' : ''}>${label}</label>${k.two ? (k.by === 'zone' ? '' : field + icon) + slots(id, 1) : ''}</div></div>`;
+  }
+  function win(id) {
+    const k = KEYS[id], value = !!k.v && !['Text', 'Icon'].includes(k.look), l = lineOf(k.t[S.row].list, S.part);
+    const extra = [k.look === 'Dial' && `<span class="says">Turned</span>${['↑', '→', '↓', '←'].map((a, i) => `<button class="btn side ${k.side === i ? 'on' : ''}" data-do="side" data-v="${i}" aria-label="Turned ${['up', 'right', 'down', 'left'][i]}">${a}</button>`).join('')}`,
+      value && !k.v.game && choice('raw', [['', 'What the game gets'], ['1', 'Where it is']], k.raw), value && k.v.game && `<span class="says">Decimals</span>${choice('dec', [['0', '0'], ['1', '1'], ['2', '2']], String(k.dec))}`].filter(Boolean).join(' ');
+    return `<div class="dlg" role="dialog" aria-label="Screen"><h2>Screen, on ${esc(k.from)}</h2>
+      <div class="k">Show on</div><div class="field"><button class="in">${place(id)} ▾</button><button class="r" aria-label="Record"><i></i></button></div>
+      <div class="k">Look</div><div class="looks">${looksOf(id).map((x) => `<button data-do="look" data-v="${x}" class="${k.look === x ? 'on' : ''}"><span data-look="${x}"></span>${x}</button>`).join('')}</div>
+      ${extra ? `<div class="row" style="margin-top:10px">${extra}</div>` : ''}
+      ${row(id, 0)}${row(id, 1)}
+      ${k.preset ? `<div class="row paint"><b>LED preset "${k.preset}"</b><span class="says">used by 3 inputs</span><span class="sp"></span><button class="btn" data-do="detach">Detach</button></div>`
+        : `<div class="paint"><div class="colors" id="pal">${palette(l?.color)}</div><div><div style="margin-bottom:6px">${choice('blink', [['', 'Solid'], ['slow', 'Slow blink'], ['fast', 'Fast blink']], l ? l.blink : S.blink)}</div><div class="says">Drag a color onto the key${isStrip(id) ? '' : `: ${partsOf(id, k.look).map((p) => PARTS[p].toLowerCase()).join(', ').replace(/, (\w+)$/, ' or $1')}`}. Or click a part, then a color.</div></div></div>`}
+      <div class="row foot">${isStrip(id) ? '' : '<button class="btn" data-do="led" title="Waits, other LEDs, presets">LED editor…</button>'}<span class="sp"></span><button class="btn sug" data-do="done">Done</button><button class="btn" data-do="cancel">Cancel</button></div></div>`;
+  }
+  function editor(id) {
+    const k = KEYS[id], name = (n) => (k.by === 'zone' ? (n ? `In "${k.zone[0]}"` : 'Always') : !k.two ? 'Always' : `"${(k.t[n].words || k.t[0].words).replace(/\n/g, ' ') || id}"${n ? `, ${TWO[k.by].toLowerCase()}` : ''}`);
+    const target = (p) => PARTS[p] || p;
+    const step = (x, n, i) => { const d = `data-row="${n}" data-i="${i}"`, open = S.step === `${n} ${i}`, bin = `<span style="margin-left:auto"></span><button class="x" data-do="drop" ${d} aria-label="Delete">🗑</button>`;
+      if ('wait' in x) return `<div class="step">⏱ wait <input class="n" data-wait ${d} value="${x.wait.toFixed(1)}" aria-label="Wait, seconds"> s${bin}</div>`;
+      return `<div class="step">● <button class="btn" data-do="step" ${d}>${x.on.some((p) => PARTS[p]) ? 'This key: ' : ''}${x.on.map(target).join(', ')}</button><button class="btn" data-do="step" ${d}>${swatch(x.color)} ${looks(x)}</button>${bin}</div>${open ? `<div class="panel"><div class="row"><span class="says">This key</span>${partsOf(id, k.look).map((p) => `<button class="btn ${x.on.includes(p) ? 'on' : ''}" data-do="target" data-v="${p}" ${d}>${PARTS[p]}</button>`).join('')}</div><div class="row" style="margin-top:6px"><span class="says">Other LEDs</span>${['Button 14', 'Fire', 'Weapons (group)'].map((p) => `<button class="btn ${x.on.includes(p) ? 'on' : ''}" data-do="target" data-v="${p}" ${d}>${p}</button>`).join('')}</div><div class="colors" style="margin:8px 0" data-step>${palette(x.color)}</div>${choice('stepblink', [['', 'Solid'], ['slow', 'Slow blink'], ['fast', 'Fast blink']], x.blink)}</div>` : ''}`; };
+    const card = (n) => `<div class="card"><div class="row"><b>${esc(name(n))}</b><span class="sp"></span><button class="btn" title="On the device, a few seconds">▶ Show on the device</button></div>${k.t[n].list.map((x, i) => step(x, n, i)).join('') || "<div class=\"step says\">Nothing: what's under shows.</div>"}<div class="row" style="margin-top:4px"><button class="btn" data-do="addled" data-row="${n}">Add LEDs</button><button class="btn" data-do="addwait" data-row="${n}">Add wait</button></div></div>`;
+    return `<div class="shade"><div class="dlg" role="dialog" aria-label="LED"><div class="row"><h2>LED of the Screen on ${isStrip(id) ? place(id) : `Button ${id}`}</h2><span class="sp"></span><button class="btn" data-do="presets">Load preset</button><button class="btn">Save as preset</button></div>
+      ${S.menu === 'preset' ? `<div class="panel row">${Object.keys(PRESETS).map((p) => `<button class="btn" data-do="load" data-v="${p}">${p}</button>`).join('')}</div>` : ''}
+      <div ${k.preset ? 'style="opacity:.5;pointer-events:none"' : ''}>${card(0)}${k.two ? card(1) : ''}</div><div class="row foot"><span class="says">${k.preset ? `LED preset "${k.preset}"` : ''}</span><span class="sp"></span><button class="btn sug" data-do="leddone">Done</button></div></div></div>`;
+  }
+  function draw() {
+    all('[data-of]').forEach((p) => p.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === S[p.dataset.of])));
+    const id = S.sel, k = KEYS[id];
+    if (k && !partsOf(id, k.look).includes(S.part)) S.part = 'bg';
+    if (k && !k.two) S.row = 0;
+    $('#win').innerHTML = !k ? `<div class="dlg"><h2>${place(id)}</h2><div class="says">${isStrip(id) ? "No Screen: the strip's bar." : "No Screen: the key's number."}</div></div>` : !S.open ? `<div class="dlg"><h2>${esc(k.from)}</h2><button class="btn" data-do="open" style="margin-top:10px">Screen, ${k.look} · ${place(id)}</button></div>` : win(id) + (S.led ? editor(id) : '');
+    live();
+  }
+  const cell = (id) => `<button data-key="${id}" class="${S.sel === id ? 'on' : ''}" aria-label="${place(id)}"></button>`;
+  $('#deck').innerHTML = [0, 1, 2].map((r) => cell(`L${r}`) + [0, 1, 2, 3].map((c) => cell(String(9 + r * 4 + c))).join('')).join('');
+  const shown = {};
+  const put = (e, svg) => { if (e && e.innerHTML !== svg) e.innerHTML = svg; };
+  function live() {
+    const now = performance.now();
+    all('[data-key]').forEach((b) => {
+      const id = b.dataset.key, w = isStrip(id) ? 60 : 90; b.classList.toggle('on', S.sel === id);
+      if (!KEYS[id]) { put(b, `<svg viewBox="0 0 ${w} 90"><rect width="${w}" height="90" fill="${S.combat && w === 90 ? hex('medium purple') : '#000'}"/>${w === 60 ? '<path d="M30 0V90" stroke="#777" stroke-width="18"/>' : `<text x="45" y="60" font-size="42" ${FONT} text-anchor="middle" fill="#fff">${id}</text>`}</svg>`); return; }
+      const n = second(id) ? 1 : 0; if (shown[id] === undefined) S.since[id] = -1e9; else if (shown[id] !== n) S.since[id] = now; shown[id] = n;
+      put(b, picture(id, n, { ms: now - S.since[id] }));
+    });
+    if (!KEYS[S.sel]) return;
+    all('[data-look]').forEach((e) => put(e, picture(S.sel, 0, { look: e.dataset.look })));
+    all('[data-pic]').forEach((e) => put(e, picture(S.sel, +e.dataset.pic, { sample: true })));
+  }
+  const cur = () => KEYS[S.sel], faceOf = (d) => cur().t[+d.row];
+  const DO = {
+    look: (d) => { const k = cur(); k.look = d.v; if (d.v === 'Icon') k.t.forEach((f) => { f.icon ||= 'Radio'; }); S.menu = ''; },
+    side: (d) => { cur().side = +d.v; },
+    set: (d) => { const k = cur(); if (d.name === 'blink') { S.blink = d.v; const f = k.t[S.row], l = lineOf(f.list, S.part); if (l) paint(f, S.part, l.color, d.v); } else if (d.name === 'stepblink') { const [n, i] = S.step.split(' '); k.t[n].list[i].blink = d.v; } else k[d.name] = d.name === 'dec' ? +d.v : d.v; },
+    part: (d) => { S.row = +d.row; S.part = d.v; }, off: (d) => { S.row = +d.row; S.part = d.v; paint(faceOf(d), d.v); },
+    icon: (d) => { S.menu = S.menu === `icon${d.row}` ? '' : `icon${d.row}`; }, seticon: (d) => { faceOf(d).icon = d.v; if (d.v === 'mine') faceOf(d).words = ''; S.menu = ''; },
+    led: () => { S.led = true; S.menu = ''; S.step = null; }, leddone: () => { S.led = false; S.menu = ''; },
+    step: (d) => { const at = `${d.row} ${d.i}`; S.step = S.step === at ? null : at; }, drop: (d) => { faceOf(d).list.splice(+d.i, 1); S.step = null; },
+    target: (d) => { const x = faceOf(d).list[+d.i], left = x.on.filter((p) => p !== d.v); x.on = left.length < x.on.length ? (left.length ? left : x.on) : [...x.on, d.v]; },
+    addled: (d) => { faceOf(d).list.push(lit('green', '', 'bg')); S.step = null; }, addwait: (d) => { faceOf(d).list.push({ wait: 1 }); },
+    presets: () => { S.menu = S.menu === 'preset' ? '' : 'preset'; }, detach: () => { cur().preset = ''; },
+    load: (d) => { const k = cur(), p = PRESETS[d.v]; k.preset = d.v; if (k.two) k.t.forEach((f, i) => { f.list = copy(p[i]); }); else k.t[0].list = copy(p[1]); S.menu = ''; S.led = false; },
+    open: () => { was = copy(KEYS); S.open = true; }, done: () => { was = copy(KEYS); S.open = S.led = false; }, cancel: () => { KEYS = was; S.open = S.led = false; },
+  };
+  $('#win').addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (b && DO[b.dataset.do]) { DO[b.dataset.do](b.dataset); draw(); } });
+  $('#win').addEventListener('input', (e) => { const d = e.target.dataset; if (d.words !== undefined) { cur().t[+d.words].words = e.target.value; live(); } });
+  $('#win').addEventListener('change', (e) => {
+    const t = e.target, k = cur();
+    // Ticked: it starts as the first row, so nothing changes until the user changes it.
+    if (t.dataset.two !== undefined) { k.two = t.checked; if (k.two && !k.t[1].list.length) { k.t[1].list = copy(k.t[0].list); k.t[1].icon = k.t[0].icon; } S.row = k.two ? 1 : 0; draw(); }
+    if (t.dataset.wait !== undefined) { const n = parseFloat(t.value); if (n > 0 && n <= 60) faceOf(t.dataset).list[+t.dataset.i].wait = n; draw(); }
+  });
+  // Where a drop would go: a part's name, or the part of a picture under the pointer.
+  function under(x, y) {
+    const e = document.elementFromPoint(x, y), slot = e?.closest('[data-slot]'), pic = e?.closest('[data-pic]');
+    if (slot) return { row: +slot.dataset.row, part: slot.dataset.slot };
+    if (!pic || cur().preset) return null;
+    const r = pic.getBoundingClientRect(), s = 90 / r.height;
+    return { row: +pic.dataset.pic, part: partAt(S.sel, (x - r.left) * s, (y - r.top) * s) };
+  }
+  const hot = (to) => all('[data-slot]').forEach((s) => s.classList.toggle('hot', !!to && +s.dataset.row === to.row && s.dataset.slot === to.part));
+  function color(c) {
+    if (S.led && S.step) { const [n, i] = S.step.split(' '); cur().t[n].list[i].color = c; } else { const f = cur().t[S.row], l = lineOf(f.list, S.part); paint(f, S.part, c, l ? l.blink : S.blink); }
+    draw();
+  }
+  $('#win').addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-color]'); if (b) { e.preventDefault(); S.drag = { c: b.dataset.color, x: e.clientX, y: e.clientY, ghost: null, free: !b.closest('[data-step]') }; } });
+  addEventListener('pointermove', (e) => {
+    const d = S.drag;
+    if (d?.free && !d.ghost && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) { d.ghost = Object.assign(document.createElement('div'), { className: 'grab' }); d.ghost.style.background = hex(d.c); document.body.append(d.ghost); }
+    if (d?.ghost) { d.ghost.style.left = `${e.clientX}px`; d.ghost.style.top = `${e.clientY}px`; }
+    if (KEYS[S.sel] && S.open && !S.led) hot(!d || d.ghost ? under(e.clientX, e.clientY) : null);
+  });
+  addEventListener('pointerup', (e) => {
+    const d = S.drag; S.drag = null;
+    if (d?.ghost) { d.ghost.remove(); const to = under(e.clientX, e.clientY); if (to) { S.row = to.row; S.part = to.part; paint(cur().t[to.row], to.part, d.c, S.blink); draw(); } } else if (d) color(d.c);
+    else if (e.target.closest?.('[data-pic]')) { const to = under(e.clientX, e.clientY); if (to) { S.row = to.row; S.part = to.part; draw(); } }
+  });
+  addEventListener('pointercancel', () => { S.drag?.ghost?.remove(); S.drag = null; });
+  // The keyboard's way: a part, then a color.
+  $('#win').addEventListener('keydown', (e) => { const b = e.target.closest('[data-color]'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); color(b.dataset.color); } });
+  $('#deck').addEventListener('click', (e) => {
+    const id = e.target.closest('[data-key]')?.dataset.key; if (!id) return;
+    if (KEYS[id]?.by === 'press') S.turned[id] = !S.turned[id];
+    if (id !== S.sel || !S.open) { S.sel = id; S.open = true; S.led = false; S.menu = ''; S.step = null; S.row = 0; S.part = 'bg'; was = copy(KEYS); }
+    draw();
+  });
+  all('[data-of]').forEach((p) => { p.onclick = (e) => { const b = e.target.closest('button'); if (b) { S[p.dataset.of] = b.dataset.v; draw(); } }; });
+  $('#val').value = S.val; $('#val').oninput = (e) => { S.val = +e.target.value; S.play = $('#play').checked = false; live(); };
+  $('#play').onchange = (e) => { S.play = e.target.checked; };
+  was = copy(KEYS); draw();
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches; if (still) S.play = $('#play').checked = false;
+  let last = performance.now();
+  setInterval(() => { const n = performance.now(); if (S.play) S.t += (n - last) / 1000; last = n; live(); }, 60);
+</script>
+</body>
+</html>
