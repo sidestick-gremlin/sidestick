@@ -11,6 +11,7 @@ mod draw;
 pub mod hub;
 pub mod keys;
 pub mod pad;
+pub mod panel;
 #[cfg(windows)]
 mod port;
 pub mod strips;

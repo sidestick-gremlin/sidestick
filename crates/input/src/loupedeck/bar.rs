@@ -11,8 +11,8 @@ const MARGIN: u16 = 10;
 /// The outline's thickness: it shows how far the bar goes.
 const LINE: u16 = 2;
 
-/// RGB565: the filled part, as white as the keys' numbers, the outline, a gray, and the rest, as black as the keys.
-const FILLED: u16 = 0xFFFF;
+/// RGB565: the filled part, as white as the keys' numbers ([`super::panel`]), the outline, a gray, and the rest, as black as the keys.
+pub const FILLED: u16 = 0xFF1A;
 const OUTLINE: u16 = 0x52AA;
 const BLACK: u16 = 0;
 

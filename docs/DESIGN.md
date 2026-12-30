@@ -1030,6 +1030,8 @@ What's surest first, each step tested on the device before the next: the window 
      20 pictures a second, or a blink would limp on a key whose number runs. To measure: the 12 keys on a fast blink at once (about 60 pictures a second; the port took 800).
    - **The brightness level isn't applied to a key's color**: its screen has the level already (`0x09`), it would count twice.
    - At Off a key is its white number on black, whatever its own colors (point 9).
+   - **The screen's own colors are corrected** (`panel.rs`), by eye on a Live: it shows red as orange, orange as yellow, purple as blue and white too cold. Only what's drawn on the screen
+     (the keys, the strips): the profiles, the window and the other lights keep the plain colors, the round buttons too. A color typed as `#RRGGBB` is corrected as well: it's shown as it was meant.
    - **Until step 2, a Screen's own background covers the light**, so today's profiles look the same; without one the light shows and the words are black or white on it, a text color
      set there or not (it counts on black or on the Screen's own background).
    - **What a signal covers** is worked out by the LED thread as it plays: a light that blinks shows its lit color in the signal's other half (in step with it, its dark half would hide the light for good),
