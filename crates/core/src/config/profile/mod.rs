@@ -10,6 +10,8 @@ pub(in crate::config) fn parse_group_id(text: &str) -> Result<crate::profile::It
     ids::parse_id(ids::Kind::Group, text)
 }
 mod macros;
+// Temporary: see its first line.
+mod old_screen;
 mod setups;
 mod write;
 

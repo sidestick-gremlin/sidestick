@@ -137,13 +137,19 @@ fn a_screen_action_is_checked() {
         ("screen = { text = \"a\\nb\\nc\\nd\" }", "3 lines"),
         ("screen = { value = \"output\", decimals = 4 }", "0 to 3"),
         ("screen = { text = \"a\", background = \"beige\" }", "beige"),
-        // The version before its light: refused, saying what to write.
-        ("screen = { text = \"a\", color = \"red\" }", "no `color`"),
+        // Parts of the version before its light among today's: refused, saying what to write.
         (
-            "screen = { text = \"a\", blink = \"slow\" }",
+            "screen = { text = \"a\", leds = [], color = \"red\" }",
+            "no `color`",
+        ),
+        (
+            "screen = { text = \"a\", leds = [], blink = \"slow\" }",
             "its key's light blinks",
         ),
-        ("screen = { text = \"a\", held = true }", "no `held`"),
+        (
+            "screen = { text = \"a\", leds = [], held = true }",
+            "no `held`",
+        ),
         (
             "screen = { value = \"output\", again = { text = \"b\" } }",
             "goes with a `text`",
@@ -162,7 +168,7 @@ fn a_screen_action_is_checked() {
         ),
         ("screen = { text = \"a\" }\ntoggle = true", "nothing else"),
         (
-            "screen = { text = \"a\" }\nwhen = [{ device = \"0b1c2d3e-0000-4000-8000-000000000001\", button = 2 }]",
+            "screen = { text = \"a\", leds = [] }\nwhen = [{ device = \"0b1c2d3e-0000-4000-8000-000000000001\", button = 2 }]",
             "no `when` of its own",
         ),
         (
@@ -180,7 +186,11 @@ fn a_screen_action_is_checked() {
         assert!(e.contains(says), "{text}: {e}");
     }
     for (to, rest, says) in [
-        ("button = 9", "background = \"blue\"", "a key has its light"),
+        (
+            "button = 9",
+            "leds = [], background = \"blue\"",
+            "a key has its light",
+        ),
         (
             "strip = \"left\", part = \"top\"",
             "leds = [{ targets = [{ this_key = true }], color = \"red\" }]",
