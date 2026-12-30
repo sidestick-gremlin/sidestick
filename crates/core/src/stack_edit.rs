@@ -1081,8 +1081,9 @@ impl Profile {
                     off: Vec::new(),
                     preset: None,
                     was_preset: None,
-                    // "On each press": the GUI's default.
-                    on_press: true,
+                    // "On each press": the GUI's default. A game's state starts on "While held": kept lit once the
+                    // state is off, a key would say what the game no longer does.
+                    on_press: !at.input.device.is_game(),
                 })
             }
             NewAction::Macro => {

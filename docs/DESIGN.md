@@ -2430,7 +2430,8 @@ modes able to carry LED states, and an LED backend trait next to the input / out
   - **Pressed first, then own beats group (G7)**: at each update an LED set by an action keeps how strongly it was
     set, strongest first: its own action held, its group's held, its own `off`, its group's `off`; among equals the
     last wins (C10). **The game's go first**, over any press, own then group: an LED action (or a condition's light) in the stack of a game's
-    input (a state that's on, a zone it's in). A game's `off` ranks as any `off`.
+    input (a state that's on, a zone it's in), only while it's on: a look kept after it ("On each press", a toggle) ranks as a
+    press's, so any press shows over it and the game's other state beats it. A game's `off` ranks as any `off`.
     In a mode's colors: per mode,
     its own color before its group's; across modes the first in the search order that sets the LED wins, through
     its group or itself (Combat painting group Weapons covers Default's own color for an LED in it).
@@ -5010,7 +5011,8 @@ only where one choice is clearly the better default.
        LEDs" (G12), devices with "no LEDs" not shown.
      - **Not a toggle: "On each press" or "While held"**, a choice on the "Press" card (following
        the stack's input alone, a quick press of a push button would cut the gear's
-       sequence short). **On each press** (the default for a new one): a press plays the list from its start to its
+       sequence short). **On each press** (the default for a new one, except on a game's state: **While held**, or a
+       key lit by "gear down" would stay lit once the gear is up): a press plays the list from its start to its
        end, released or not, its last look staying until the next press, which plays it again. **While held**: it
        follows the button (the zone entered), released: **what's under** (the mode's colors, the device's own);
        a switch that stays on (Master Arm on a latch) needs it. No short / long press of its own. No `off` list
@@ -5072,7 +5074,7 @@ only where one choice is clearly the better default.
      - **As built**:
        - "+ Add → LED" (a button's and a zone's stack; in an axis's zone submenu grayed "+ Add to zone" as the other
          kinds) starts on the input's device's top-left placed LED (a zone: its axis's device), else the first device
-         set up, green, "On each press"; its editor opens at once, Cancel takes it out. Grayed with a word when the
+         set up, green, "On each press" (on a game's state, "While held"); its editor opens at once, Cancel takes it out. Grayed with a word when the
          stack has one already or no device has its LEDs set up.
        - The editor sits in the action editors' overlay (`led_action_editor.rs`), its pure parts in `led_steps.rs`,
          the steps list in `steps_list.rs` (the macro editor kept its own, `macro_steps.rs`, for its groups). A line's chips open the small

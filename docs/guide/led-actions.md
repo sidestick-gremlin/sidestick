@@ -28,7 +28,8 @@ Here is the same button, pressed twice, with a green LED:
 
 ![Two presses and the LED with each choice](img/led-actions-when.svg)
 
-- **While held**: lit as long as the button is pressed. **The one for a switch that stays on**, like a master arm.
+- **While held**: lit as long as the button is pressed. **The one for a switch that stays on**, like a master arm. It's also
+  how a new LED on a game's state starts: green while the gear is down.
 - **On each press**: the press starts it and it doesn't stop when you let go. A single color stays lit for good: add a
   wait (below) or tick "Press again".
 - **"Press again"** ticked: one press lights it, the next one plays the second list. Leave that list empty to turn the

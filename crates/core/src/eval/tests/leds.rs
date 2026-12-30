@@ -1347,3 +1347,75 @@ to = { device = "00000000-0000-0000-0000-000000000002", led = "onboard:2", color
     assert_eq!(at(10, false, false, true), [solid(BLUE), solid(BLUE)]);
     assert_eq!(at(20, false, false, false), [solid(RED), None]);
 }
+
+/// Only while the game says it (G7): a look "On each press" kept once the game's input is off is a press's, so any press
+/// shows over it, and the game's other state beats it whatever the order in the file.
+#[test]
+fn a_look_kept_after_the_games_state_gives_way_to_a_press() {
+    use crate::game::GameInput;
+    let gear_led = |is: &str, color: &str| {
+        format!(
+            "[[stack]]\nfrom = {{ game = \"fake\", state = \"gear\", is = \"{is}\" }}\n[[stack.action]]\non_press = true\n\
+             to = {{ device = \"00000000-0000-0000-0000-000000000002\", led = \"onboard:1\", color = \"{color}\" }}\n"
+        )
+    };
+    let button = r#"[[stack]]
+from = { device = "00000000-0000-0000-0000-000000000001", button = 1 }
+[[stack.action]]
+to = { device = "00000000-0000-0000-0000-000000000002", led = "onboard:1", color = "blue" }
+"#;
+    let head = "format = 1\n[profile]\nname = \"Gear\"\n[[game]]\nname = \"fake\"\n";
+    let p = crate::config::parse_profile(
+        &(head.to_string() + &gear_led("down", "green") + &gear_led("up", "red") + button),
+    )
+    .unwrap();
+    let fake = p.games.iter().find(|g| g.signature == "fake").unwrap();
+    let is = |is| (fake.input_of(&GameInput::State { state: "gear", is })).unwrap();
+    let (down, up) = (is("down"), is("up"));
+    let mut e = Evaluator::default();
+    // `gear`: down, up, or neither (moving); None: the game's device briefly away.
+    let mut at = |t: u64, gear: Option<(bool, bool)>, pressed: bool| {
+        let mut s = state(&[b(1, pressed)]);
+        if let Some((d, u)) = gear {
+            s.insert(down, InputValue::Button(d));
+            s.insert(up, InputValue::Button(u));
+        }
+        e.step(&p, &s, ms(t)).leds[&led(1)].clone()
+    };
+    let solid = |c| Some(LedState::Solid(c));
+    let (is_down, is_up, moving) = (
+        Some((true, false)),
+        Some((false, true)),
+        Some((false, false)),
+    );
+    assert_eq!(at(0, moving, false), None);
+    assert_eq!(
+        at(10, is_down, true),
+        solid(GREEN),
+        "the game beats the press"
+    );
+    assert_eq!(
+        at(20, None, true),
+        solid(GREEN),
+        "and briefly away, as it was"
+    );
+    assert_eq!(at(30, is_down, true), solid(GREEN));
+    assert_eq!(
+        at(40, moving, true),
+        solid(BLUE),
+        "the state off: the press shows"
+    );
+    assert_eq!(at(50, None, true), solid(BLUE), "briefly away too");
+    assert_eq!(
+        at(60, moving, false),
+        solid(GREEN),
+        "let go: the kept look again"
+    );
+    assert_eq!(at(70, is_up, true), solid(RED));
+    assert_eq!(at(80, moving, false), solid(RED));
+    assert_eq!(
+        at(90, is_down, false),
+        solid(GREEN),
+        "what the game says now, not the last in the file"
+    );
+}

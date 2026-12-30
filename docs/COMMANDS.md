@@ -502,7 +502,7 @@ Opens **home**, as in `docs/gui/home-review-fixes.html`:
   profile's list, each stack naming one a link, then each mode whose colors name one; Switch on still works.
 - **The stack's LED action**: **+ Add → LED** on a button's or a zone's stack (one per stack, above the mode switch;
   grayed with a word when the stack has one or no device is set up). It starts green on the input's device's first
-  placed LED, "On each press", its editor open (Cancel takes it out). The editor: a list of steps, top to bottom; a
+  placed LED, "On each press" (on a game's state, "While held"), its editor open (Cancel takes it out). The editor: a list of steps, top to bottom; a
   step's LED chips open a small picture of the device under it (a device switcher, click an LED or a group's name),
   its look opens the picker (Solid, **Slow 1 s** or **Fast 0.4 s** blink, the seconds as in Settings, Default times: its dark half shows what's under); **+ Step
   (LEDs · wait)**; drag a step by any empty part, right click: Move up, Move down, Delete. **Press**: **On each press**
