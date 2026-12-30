@@ -1033,7 +1033,7 @@ The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
     A strip's part keeps the text, the number and the bar.
     - **To set besides**: the words, the icon, the side a dial is turned to, a game's number's decimals, "What the game gets / Where it is" on an axis, "From" and "To" only when the range can't be known (an airspeed).
       The rest sets itself: a zone on that input shows as a mark. If people ask for more: one more look, never one more setting.
-    - **A dial's low end is always at the bottom**, its right side a mirror of the left one; turned up or down, it goes from left to right. So flaps to the right, a pitch trim to the left, a rudder trim down.
+    - **Which end is where, by the side a dial is turned to**: to the right, the low end is at the top, as flaps go down; to the left, it's at the bottom (a pitch trim); up or down, it goes from left to right (a rudder trim).
     - **The icon is picked once**, for both texts: the states only change the words and the lights. A picture of the user's own can have another for the second text (gear up, gear down). It has no Data: nothing inside it is recolored.
     - How a look is drawn, its colors with no light and a game's own design: [IDEAS.md](IDEAS.md#a-keys-look-and-a-games-design).
 
