@@ -140,7 +140,7 @@ fn an_leds_own_line_beats_all_leds_and_a_wait_delays_it() {
             targets: vec![LedTarget::All],
             show: LedState::Solid(Color::rgb(255, 0, 0)),
         },
-        LedLine::Wait(Some(Duration::from_secs(2)), None),
+        LedLine::Wait(Some(Duration::from_secs(2))),
         LedLine::Show {
             targets: vec![LedTarget::Led(one)],
             show: LedState::Solid(Color::rgb(0, 255, 0)),
@@ -156,7 +156,7 @@ fn an_leds_own_line_beats_all_leds_and_a_wait_delays_it() {
 #[test]
 fn a_signal_file_reads_back_and_reset_is_no_file() {
     let mut lines = AppSignal::InputsHeld.default_lines();
-    lines.push(LedLine::Wait(Some(Duration::from_millis(500)), None));
+    lines.push(LedLine::Wait(Some(Duration::from_millis(500))));
     lines.push(LedLine::Show {
         targets: vec![LedTarget::Group {
             device: dev(1),

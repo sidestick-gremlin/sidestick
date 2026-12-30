@@ -413,7 +413,7 @@ fn an_led_actions_lines_read_and_write_back() {
     assert_eq!(lines.len(), 4);
     assert_eq!(
         lines[1],
-        crate::profile::LedLine::Wait(Some(Duration::from_secs(4)), None)
+        crate::profile::LedLine::Wait(Some(Duration::from_secs(4)))
     );
     assert!(
         matches!(one(off).1, LedState::Blink { period, .. } if *period == Period::Own(Duration::from_millis(250)))

@@ -111,7 +111,6 @@ fn body(
         device: first,
         signal: true,
         this_key: None,
-        wait_addons: &[],
     };
     let mut ends = Ends::default();
     ui.label(RichText::new(w.get("signals.intro", &[])).color(DARK.faint));

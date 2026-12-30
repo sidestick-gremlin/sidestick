@@ -1,14 +1,14 @@
-//! The waits on the game (IDEAS.md "The waits on the game: the planning pass"): a macro's or an LED action's wait linked
-//! to what an add-on reports, "Until Gear is down, or 3 s".
+//! The waits on the game (IDEAS.md "The waits on the game: the planning pass"): a macro's wait linked to what an add-on
+//! reports, "Until Gear is down, or 3 s". Never an LED list's: a light on the game's own state follows it.
 //!
-//! A link is kept by name ([`Until`]), so a macro or LED preset mounted in another profile still means it: here it's
+//! A link is kept by name ([`Until`]), so a macro preset mounted in another profile still means it: here it's
 //! found in the profile (numbered, [`Profile::number_waits`]), and the game whose silence runs its fallback found with it.
 //! The evaluator plays it ([`crate::eval`]): the game answering passes it, quiet freezes it, lost or gone runs its time.
 
 use crate::game::GameInput;
 use crate::input::{DeviceId, InputRef};
 use crate::macros::{Until, UntilReads};
-use crate::profile::{ActionKind, LedLine, Profile, merge_of, zone_input, zone_of};
+use crate::profile::{ActionKind, Profile, merge_of, zone_input, zone_of};
 
 impl Profile {
     /// The input a wait's link reads in this profile: a game state's value it numbers, a zone of that name (case aside).
@@ -51,7 +51,7 @@ impl Profile {
     }
 
     /// Every wait linked to the game, in its macros (a button's own, a preset's mounted copy; not a cycle's rows, which
-    /// never offer one) and its LED actions' two lists.
+    /// never offer one).
     pub fn waits(&self) -> impl Iterator<Item = &Until> {
         (self.stacks.iter().flat_map(|s| &s.actions)).flat_map(|a| action_waits(&a.kind))
     }
@@ -61,25 +61,15 @@ impl Profile {
         self.waits().filter_map(|u| self.until_input(u))
     }
 
-    /// Every wait's link, to change (a zone renamed, a name of the user's renamed): its own macros and LED lists, and the
-    /// mounted copies of presets (the preset itself isn't changed: a link reads the preset again at the next load, as a
+    /// Every wait's link, to change (a zone renamed, a name of the user's renamed): its own macros and the mounted copies of
+    /// presets (the preset itself isn't changed: a link reads the preset again at the next load, as a
     /// command renamed in a macro preset).
     pub(crate) fn edit_waits(&mut self, mut edit: impl FnMut(&mut Until)) {
         for a in self.stacks.iter_mut().flat_map(|s| &mut s.actions) {
-            match &mut a.kind {
-                ActionKind::Macro { steps, .. } if !steps.game_waits().is_empty() => {
-                    steps.edit_waits(&mut edit);
-                }
-                kind => {
-                    let Some((lines, off)) = kind.led_lists_mut() else {
-                        continue;
-                    };
-                    for l in lines.iter_mut().chain(off) {
-                        if let LedLine::Wait(_, Some(u)) = l {
-                            edit(u);
-                        }
-                    }
-                }
+            if let ActionKind::Macro { steps, .. } = &mut a.kind
+                && !steps.game_waits().is_empty()
+            {
+                steps.edit_waits(&mut edit);
             }
         }
     }
@@ -101,18 +91,13 @@ impl Profile {
     }
 }
 
-/// The waits linked to the game in one action: a macro's, an LED action's two lists, a Screen's light's.
-pub fn action_waits(kind: &ActionKind) -> Box<dyn Iterator<Item = &Until> + '_> {
-    match kind {
-        ActionKind::Macro { steps, .. } => Box::new(steps.game_waits().iter().map(|w| &w.until)),
-        _ => {
-            let (lines, off) = kind.led_lists();
-            Box::new(lines.iter().chain(off).filter_map(|l| match l {
-                LedLine::Wait(_, Some(u)) => Some(u),
-                _ => None,
-            }))
-        }
-    }
+/// The waits linked to the game in one action: a macro's.
+pub fn action_waits(kind: &ActionKind) -> impl Iterator<Item = &Until> {
+    let waits = match kind {
+        ActionKind::Macro { steps, .. } => steps.game_waits(),
+        _ => &[],
+    };
+    waits.iter().map(|w| &w.until)
 }
 
 #[cfg(test)]

@@ -992,11 +992,11 @@ struct FileLedLine {
     blink_ms: Option<u64>,
     blink_off: Option<String>,
     wait_ms: Option<FileTime>,
-    /// A wait linked to the game ([`FileWait`]), as a macro's.
-    wait: Option<FileWait>,
+    /// 0.9.2's wait linked to the game, a macro's only since: refused with what to do instead, whatever it holds.
+    wait: Option<serde::de::IgnoredAny>,
 }
 
-/// A wait linked to the game (IDEAS.md "The waits on the game"): `wait = { ms = 3000, until = { game = "msfs", state =
+/// A macro's wait linked to the game (IDEAS.md "The waits on the game"): `wait = { ms = 3000, until = { game = "msfs", state =
 /// "gear", is = "down" } }`, its time the fallback; `until` reads what a condition reads, by name (`zone = "Fast"`, a zone
 /// of the profile by its name: a preset's wait finds it in the profile it's used in), `not = true` for "is not".
 #[derive(Deserialize)]

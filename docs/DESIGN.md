@@ -1089,8 +1089,6 @@ What's surest first, each step tested on the device before the next: the window 
      The stack's line has a swatch per text, and the orange lines of an LED action (a preset missing or deleted, an LED out of the profile).
 4. **With them**: the trim's recipe, the guide's Loupedeck and LED pages, COMMANDS.md, the app signals' recipe and hint (their dark half). **After step 6**, or the pages would show a window about to change.
 5. **Data and Ring are LEDs**, in the core and on the device, with today's text and number: Data colors the number, Ring draws a frame around the key. Tried from a file, before any window.
-   - **First, in a pull request of its own: no LED list has a wait linked to the game any more** (owner), only waits in seconds: two streams on one light get in each other's way, and a light on each of the game's states does the same.
-     Every LED list: an LED action's, a Screen's, a condition's light, a preset's. Macros keep both. A file from 0.9.2 with one is refused, saying what to write instead ([IDEAS.md](IDEAS.md#the-waits-on-the-game-the-planning-pass)).
    - **Their addresses**: `key:9:data` and `key:9:ring`, beside `key:9`, still the whole background. On "This key": `{ this_key = "data" }` and `"ring"`, `true` still the background. Nothing to convert; an older SideStick can't read a profile that has them (the change log says so).
    - **Not placed on the LED canvas and in no group**: that's what keeps the modes' colors, "All LEDs" and the device's own away from them.
      A file can still name one there (a mode's color, the device's own, a group, an app signal): refused at load, as an address that doesn't exist.
@@ -2514,7 +2512,7 @@ modes able to carry LED states, and an LED backend trait next to the input / out
     group: real-sized and crazy user within ~5 % of before (noisy PC), the budget unchanged.
 - **The LED action as lines, as built** ("The LED canvas", point 16; G14-G16):
   - `ActionKind::Led { setup, lines, off }`: `LedLine::Show { targets, show }` (LEDs and groups, any device) or
-    `LedLine::Wait`; `off` plays while the action isn't on (a toggle's "Press again"; empty: what's under). Never
+    `LedLine::Wait` (a time, never the game: a light on the game's own state follows it); `off` plays while the action isn't on (a toggle's "Press again"; empty: what's under). Never
     without a target.
   - **One plan per LED, at prepare** (`eval/led_plan.rs`, worked out again on every profile edit, groups resolved
     there): per LED its own lines if it has any, else its group's, for the whole action; a later line replaces what

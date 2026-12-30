@@ -309,7 +309,7 @@ impl Evaluator {
         let light_plan = |lines: &[crate::profile::LedLine], input| {
             (!lines.is_empty()).then(|| {
                 let own = profile.own_light(input);
-                super::led_plan::LedPlan::plain(profile, &timed(lines, own))
+                super::led_plan::plan(profile, &timed(lines, own))
             })
         };
         self.light_plans = actions()

@@ -243,7 +243,7 @@ fn map_groups(
     lines
         .iter()
         .map(|line| match line {
-            LedLine::Wait(d, u) => Some(LedLine::Wait(*d, u.clone())),
+            LedLine::Wait(d) => Some(LedLine::Wait(*d)),
             LedLine::Show { targets, show } => Some(LedLine::Show {
                 targets: targets
                     .iter()

@@ -490,8 +490,7 @@ fn led_rank(group: bool, held: bool, game: bool) -> u8 {
 }
 
 /// What an LED action showed at a step: held or its `off` (`settled`: an `off` before it was ever on, its last
-/// step at once), and since when (G15). A list with waits linked to the game: the segment it's in, `since` that segment's
-/// start, and the clock of the wait it stands at.
+/// step at once), and since when (G15).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct LedShown {
     held: bool,
@@ -499,8 +498,6 @@ struct LedShown {
     game: bool,
     settled: bool,
     since: Duration,
-    segment: usize,
-    clock: waits::WaitClock,
 }
 
 impl LedShown {
@@ -513,48 +510,7 @@ impl LedShown {
                 game: false,
                 settled,
                 since: now,
-                segment: 0,
-                clock: waits::WaitClock::default(),
             },
-        }
-    }
-
-    /// Moves it through its list's waits linked to the game (IDEAS.md "The waits on the game"): a wait passed starts the
-    /// next segment then (the game's answer, its fallback's end). The list's end at a start (`settled`) stands at its
-    /// first wait at once and waits there, never jumped past; each segment shows its end. Wakes for a wait to come or a
-    /// fallback running out; a frozen wait waits for the game's news (an input).
-    fn advance(
-        &mut self,
-        waits: &[led_plan::PlanWait],
-        inputs: Inputs,
-        now: Duration,
-        wake: &mut Option<Duration>,
-    ) {
-        let mut wake_at = |t: Duration| *wake = Some(wake.map_or(t, |w| w.min(t)));
-        while let Some(w) = waits.get(self.segment) {
-            let starts = if self.settled {
-                self.since
-            } else {
-                self.since + w.at
-            };
-            if starts > now {
-                wake_at(starts);
-                return;
-            }
-            let from = if self.clock.looked { now } else { starts };
-            match self.clock.step(w.check.now(inputs), w.fallback, from, now) {
-                Some(over) => {
-                    self.segment += 1;
-                    self.since = over;
-                    self.clock = waits::WaitClock::default();
-                }
-                None => {
-                    if let Some(end) = self.clock.end(w.fallback) {
-                        wake_at(end);
-                    }
-                    return;
-                }
-            }
         }
     }
 }
@@ -656,10 +612,6 @@ fn put_plan(
     wake: &mut Option<Duration>,
 ) {
     for p in plan {
-        // Only its segment's lines: an earlier one ended with the wait after it (IDEAS.md "The waits on the game").
-        if p.segment != shown.segment {
-            continue;
-        }
         let (show, start) = if shown.settled {
             // The list's end: a stretch that ends (a blink, at its wait's end) is over by then.
             if p.until.is_some() {
@@ -1315,14 +1267,6 @@ impl Evaluator {
                                     // Not a look kept once the game's input is off: any press shows over it.
                                     shown.game = game && on;
                                     if let Some(plan) = &self.led_plans[slot] {
-                                        if !plan.on_waits.is_empty() {
-                                            shown.advance(
-                                                &plan.on_waits,
-                                                inputs,
-                                                now,
-                                                &mut led_wake,
-                                            );
-                                        }
                                         put_plan(
                                             &mut out,
                                             &mut leds_held,
@@ -1345,10 +1289,7 @@ impl Evaluator {
                             // An `off` sequence plays only after the LED was on: before, its last step (a start
                             // doesn't play "gear going up").
                             let settled = !self.led_was_on[slot];
-                            let mut shown = LedShown::next(led_before, false, settled, now);
-                            if !plan.off_waits.is_empty() {
-                                shown.advance(&plan.off_waits, inputs, now, &mut led_wake);
-                            }
+                            let shown = LedShown::next(led_before, false, settled, now);
                             put_plan(
                                 &mut out,
                                 &mut leds_held,
@@ -1483,7 +1424,6 @@ impl Evaluator {
             let mut lights = screens::Lights {
                 set: &mut leds_held,
                 wake: &mut led_wake,
-                inputs,
                 now,
             };
             self.show_screens(&mut showing, &mut out, &mut lights);
