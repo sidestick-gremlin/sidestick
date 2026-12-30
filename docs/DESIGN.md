@@ -963,7 +963,7 @@ max = 30
 ([IDEAS.md](IDEAS.md#the-loupedeck-as-an-input-device)). A first step on purpose.
 
 **A touch key is two streams**: its **words** (a text or a value), always there; its **light**, the whole square behind them, **an LED as any other**.
-**The light and the Screen are built** (steps 1 and 2 below), not yet the window's side of points 6 and 8 (the second text and "+ LED": in the file only). The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
+**The light and the Screen are built** (steps 1 and 2 below) and the window's words (step 3), not yet the window's side of point 8 ("+ LED": in the file only). The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
 
 1. **As an LED action, it sits in any stack and points at the screen it shows on**: a button's, an axis's, a zone's, on any device, **a game's inputs too**.
    "Show on" is an Input field: Ctrl + press the key (or touch the strip) or the device's grid, where a dot marks a screen that already shows
@@ -979,14 +979,15 @@ max = 30
    A value has a name small on top (the user's to type) and its unit small under it. Its game or its device away: "—".
 4. **One Screen per key in each mode**, a strip's part the same (several streams of data on one screen get mixed up). A mode that wants the key to say something else has a Screen
    of its own there, whichever input it sits on: that's how a trim's value takes the place of "Trim off". **The one that shows** is the top mode's that has one running, own or inherited, as for every
-   action; none: the key's number. In the window a key already taken in this mode can't be picked: a line says by what, with a link to go there.
+   action; none: the key's number. In the window a key already taken in this mode can't be picked, clicked or pressed: the field stays as it was, a line says by what, with a link to go there.
+   A Screen added on such a key starts with no key picked and says so too.
    The key's stack lists what another input shows on it, with a link.
 5. **The number never changes size**: when what it can read is known, it's sized for the widest of it. If that goes below zero the minus always keeps its place,
    drawn only when negative. Range unknown (airspeed): sized for the widest read since On.
    **It doesn't tremble either**: a margin on what's drawn, on keys and strips, never on what the game gets ("As built, before the light").
 6. **It shows as long as its stack runs, pressed or not**: a label is there before the press. **No conditions on a Screen**: one per mode, so the mode does that job; its stack's own still count.
    It comes and goes with its stack, as an LED action: a mode with its own stack for that input doesn't show the one under it (else the key would lie about what it does).
-   **A second text, optional**: "Press again" on a button (each press shows the other one), "While it's up" on a game's state, "While it's on" on a zone. Left empty, it says the same as the first.
+   **A second text, optional**: "Press again" on a button (each press shows the other one), "While it's on" on a game's state or a zone. Left empty, it says the same as the first.
    No text only while a button is held: the finger is on it.
    **On a zone it goes when the zone does**: its axis's stack out of charge or a gate closed; its axis offline takes nothing away. One turned off counts nowhere: not in the findings, not in the window's lists.
 7. **Each strip is three screens**, one beside each knob: 18 with the 12 keys. **A part shows its value as it changes and 1.5 s more, then the strip's own bar again**.
@@ -998,7 +999,8 @@ max = 30
    - **a card per text, named after it, in the order they show** ("Lights off", then "Lights on"); one text: one card, "Always". No toggle box and no "On each press" / "While held": a card's light is on as long as its
      text shows. "Press" and "Press again" would read the wrong way round here: an LED action's "Press" is the look after a press, a Screen's first text the one before;
    - **a new one lights the Screen's own key, green**, on the second text when there is one (pressed, lit). **"This key" is a target of its own**: it follows "Show on". Other LEDs join as in any LED action;
-   - **"Press again" ticked later starts with the first card's lines**, so nothing changes until the user changes it;
+   - **"Press again" ticked later starts with the first card's lines**, so nothing changes until the user changes it. A linked preset's own rule wins (next line): its "Press" goes to the second
+     text at once, the pictures show it;
    - **a preset's "Press" goes on the second card, its "Press again" on the first** and ticks the Screen's; on a Screen with nothing to press (a value), only its "Press" list, the editor saying so.
 
    None by default: what's under shows (a mode's colors, the device's own, else black).
@@ -1046,6 +1048,13 @@ What's surest first, each step tested on the device before the next: the window 
    - **"This key" in an LED action** ([G29](EDGE_CASES.md#led-control)) lights nothing yet: with step 3, whose editor loads the presets that name it.
    - Two on one key in one mode (by hand, an import): [G27](EDGE_CASES.md#led-control).
 3. **The window and its LED editor**, as the sketch; its new piece (a picture beside each text) goes on [the style guide](gui/style.html).
+   - **The words are built**: "Show on" across the window, then a row per text, the key's picture beside it, 130 pixels where the key has 90. The second text's box unticked keeps its words and
+     its light until the window closes.
+   - **The picture is the key with that text**: on the light its list ends on, a blink blinking, else on what's under, the modes' colors then the device's own. A black picture would lie about a key that
+     a mode colors.
+   - **"What else lights this key"**, under the texts: each LED action, condition's light or other key's Screen that lights it in this mode, its look and where it's from, a link (four, then "+N
+     others"), then the color under them all ("medium purple, from mode Combat"): so a color the user didn't ask for says where it comes from. Nothing else lights it: no line.
+     The picture itself leaves those lights out: they come and go. Not on a strip.
 4. **With them**: the trim's recipe, the guide's Loupedeck and LED pages, COMMANDS.md, the app signals' recipe and hint (their dark half).
 
 *The three performance questions*: (1) yes, a Screen's LED per update as an LED action's: a benchmark profile gets some; (2) no new thread, wait or I/O; (3) no budget change.

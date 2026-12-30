@@ -1391,6 +1391,23 @@ pub struct Screens {
     pub devices: Vec<ScreenDevice>,
     /// The Screen actions in charge in this mode, on or not, in the profile's order.
     pub lines: Vec<ScreenLine>,
+    /// What lights their keys in this mode, in the profile's order.
+    pub lit: Vec<KeyLit>,
+}
+
+/// Something that lights a screen's key: an LED action, a condition's light or another key's Screen.
+#[derive(Debug, Clone, PartialEq)]
+pub struct KeyLit {
+    pub on: sidestick_core::screen::DeviceScreen,
+    /// Its last look on that key.
+    pub show: sidestick_core::led::LedState,
+    pub from: Driver,
+    pub at: StackAt,
+    /// Its action's place; None: its stack's own conditions' light.
+    pub index: Option<usize>,
+    /// Where a click on it goes.
+    pub place: sidestick_core::input::InputRef,
+    pub mode: ItemId,
 }
 
 #[derive(Debug, Clone, PartialEq)]

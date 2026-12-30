@@ -2,23 +2,39 @@
 //! shows (DESIGN.md "The Screen action"; sketch `docs/gui/screen-action.html`).
 
 use sidestick_core::input::{Control, InputRef};
-use sidestick_core::led::Color;
-use sidestick_core::profile::{Action, ActionKind, LedLine, LedTarget, part_travel};
+use sidestick_core::led::{Color, DeviceLed, LedState};
+use sidestick_core::led_preset::LedPreset;
+use sidestick_core::profile::{Action, ActionKind, ItemId, LedLine, LedTarget, part_travel};
 use sidestick_core::screen::{DeviceScreen, Face, Screen, ScreenId, ScreenShow, Shows};
 use sidestick_core::stack_edit::StackAt;
 use sidestick_core::times::TimeOf;
 use sidestick_core::travel::{Reading, Travel};
 
 use crate::i18n::Words;
-use crate::model::{DeviceView, Driver, LiveInputs, ScreenLine, ScreenValue, Screens};
+use crate::model::{
+    DeviceView, Driver, KeyLit, LedPaint, LiveInputs, PaintFrom, ScreenLine, ScreenValue, Screens,
+};
 
 /// What the window remembers between frames.
 #[derive(Debug, Clone, Default)]
 pub struct ScreenState {
     /// The field is blue: Ctrl + press fills it.
     pub recording: bool,
-    /// The last input pressed has no screen.
-    pub refused: bool,
+    /// Why the last pick wasn't taken.
+    pub refused: Option<Refused>,
+    /// The second text and its light, while its box is unticked: ticked again before the window closes, they're back.
+    kept: Option<(String, Vec<LedLine>)>,
+    /// A link clicked: the window closes and the view goes there.
+    pub go: Option<(ItemId, InputRef)>,
+}
+
+/// Why a pick wasn't taken for "Show on".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refused {
+    /// What was pressed has no screen.
+    NoScreen,
+    /// It has a Screen already in this mode: one per key and mode.
+    Taken(DeviceScreen),
 }
 
 impl ScreenState {
@@ -26,44 +42,95 @@ impl ScreenState {
     pub fn open(action: &Action) -> Self {
         Self {
             recording: Screen::of(action).is_some_and(|s| s.on.is_none()),
-            refused: false,
+            ..Self::default()
         }
     }
 
     pub fn record(&mut self) {
         self.recording = !self.recording;
-        self.refused = false;
+        self.refused = None;
+    }
+
+    /// A pick for "Show on", clicked or pressed: refused when another has it in this mode, the field left as it was.
+    pub fn pick(
+        &mut self,
+        screens: &Screens,
+        this: (StackAt, usize),
+        on: DeviceScreen,
+        action: &mut Action,
+    ) {
+        let ActionKind::Screen(s) = &mut action.kind else {
+            return;
+        };
+        if s.on != Some(on) && taken(screens, on, this).is_some() {
+            self.refused = Some(Refused::Taken(on));
+            return;
+        }
+        s.on = Some(on);
+        (self.recording, self.refused) = (false, None);
+    }
+
+    /// Its window opens just added, with no key: when its own is another input's in this mode, it says so.
+    pub fn opened_on_taken(&mut self, screens: &Screens, this: (StackAt, usize), action: &Action) {
+        let input = this.0.input;
+        self.refused = (Screen::of(action).filter(|s| s.on.is_none()))
+            .and_then(|_| screen_at(screens, input))
+            .filter(|on| taken(screens, *on, this).is_some_and(|l| l.input != input))
+            .map(Refused::Taken);
+    }
+
+    /// The second text's box ticked or not. Ticked, it says the same as the first, on the same light: nothing changes until the user
+    /// changes it. Its light a preset's (`preset`): the preset's lists as it's read ([`LedPreset`] on a Screen).
+    pub fn set_again(&mut self, s: &mut Screen, on: bool, preset: Option<&LedPreset>) {
+        if on {
+            let (text, lines) =
+                (self.kept.take()).unwrap_or_else(|| (String::new(), s.light.off.clone()));
+            s.again = Some(text);
+            s.light.lines = lines;
+        } else if let Some(text) = s.again.take() {
+            self.kept = Some((text, std::mem::take(&mut s.light.lines)));
+        }
+        if let Some(p) = preset {
+            (s.light.lines, s.light.off) = match s.again {
+                Some(_) => (p.lines.clone(), p.off.clone()),
+                None => (Vec::new(), p.lines.clone()),
+            };
+        }
     }
 
     /// Ctrl + press on `input`: the blue field takes it when it has a screen. Only a press says "no screen": an axis that moves
     /// under the hand is let by.
-    pub fn touched(&mut self, screens: &Screens, input: InputRef, action: &mut Action) {
-        let ActionKind::Screen(s) = &mut action.kind else {
-            return;
-        };
-        if !self.recording {
+    pub fn touched(
+        &mut self,
+        screens: &Screens,
+        this: (StackAt, usize),
+        input: InputRef,
+        action: &mut Action,
+    ) {
+        if !self.recording || Screen::of(action).is_none() {
             return;
         }
         match screen_at(screens, input) {
-            Some(on) => {
-                s.on = Some(on);
-                self.recording = false;
-                self.refused = false;
+            Some(on) => self.pick(screens, this, on, action),
+            None if matches!(input.control, Control::Button(_)) => {
+                self.refused = Some(Refused::NoScreen);
             }
-            None => self.refused |= matches!(input.control, Control::Button(_)),
+            None => {}
         }
     }
 
     /// Ctrl + a finger on a strip's part: the blue field takes it.
-    pub fn landed(&mut self, screens: &Screens, on: DeviceScreen, action: &mut Action) {
+    pub fn landed(
+        &mut self,
+        screens: &Screens,
+        this: (StackAt, usize),
+        on: DeviceScreen,
+        action: &mut Action,
+    ) {
         let has =
             |d: &crate::model::ScreenDevice| d.id == on.device && d.screens.contains(&on.screen);
-        if let ActionKind::Screen(s) = &mut action.kind
-            && self.recording
-            && screens.devices.iter().any(has)
-        {
-            s.on = Some(on);
-            (self.recording, self.refused) = (false, false);
+        if self.recording && screens.devices.iter().any(has) {
+            self.pick(screens, this, on, action);
         }
     }
 }
@@ -133,8 +200,8 @@ pub fn what(w: &Words, s: &Screen, of: ScreenValue) -> String {
 }
 
 /// Where a Screen action is: "Throttle Rz axis", a game's input by its name ("MSFS Airspeed").
-pub fn from(w: &Words, view: &DeviceView, l: &ScreenLine) -> String {
-    match (&l.from, crate::game_lines::find(&view.games, l.input)) {
+pub fn from(w: &Words, view: &DeviceView, from: &Driver, input: InputRef) -> String {
+    match (from, crate::game_lines::find(&view.games, input)) {
         (Driver::Input { device, .. }, Some(g)) => {
             let input = crate::game_lines::name(w, g);
             w.get("device.by_input", &[("device", device), ("input", &input)])
@@ -190,14 +257,54 @@ pub fn others(
         .filter(move |l| l.screen.on == Some(on) && (l.at, l.index) != (at, index))
 }
 
-/// Another on this one's screen in the same mode: one hides the other for good.
-pub fn hidden<'a>(
-    screens: &'a Screens,
+/// Another that has this screen in the same mode: the window lets no second one be pointed there (one made by hand or imported: one
+/// hides the other for good, G27).
+pub fn taken(screens: &Screens, on: DeviceScreen, this: (StackAt, usize)) -> Option<&ScreenLine> {
+    others(screens, on, this).find(|l| l.at.mode == this.0.mode)
+}
+
+/// What else lights this one's key in this mode, in the profile's order.
+pub fn lit(
+    screens: &Screens,
     on: DeviceScreen,
-    this: (StackAt, usize),
-    action: &Action,
-) -> Option<&'a ScreenLine> {
-    others(screens, on, this).find(|l| action.enabled && l.at.mode == this.0.mode)
+    (at, index): (StackAt, usize),
+) -> impl Iterator<Item = &KeyLit> {
+    (screens.lit.iter()).filter(move |l| l.on == on && (l.at, l.index) != (at, Some(index)))
+}
+
+/// The color under every light of its key: the modes', else the device's own. None: black.
+pub fn under(view: &DeviceView, on: DeviceScreen) -> Option<&LedPaint> {
+    let light = on.light()?;
+    let canvas = view.leds.iter().find(|c| c.device == light.device)?;
+    let spot = canvas.spots.iter().find(|s| s.led == light.led)?;
+    spot.mode.as_ref()
+}
+
+/// "medium purple, from mode Combat", "blue, the device's own color".
+pub fn under_words(w: &Words, view: &DeviceView, paint: &LedPaint) -> String {
+    let look = crate::led_steps::look_words(w, &paint.show);
+    let mode = match &paint.from {
+        PaintFrom::AllProfiles => return w.get("screen.under_device", &[("look", &look)]),
+        PaintFrom::Mode(m) => Some(m.name.as_str()),
+        PaintFrom::Here => (view.modes.iter())
+            .find(|m| m.mode.id == view.mode)
+            .map(|m| m.mode.name.as_str()),
+    };
+    let mode = mode.unwrap_or_default();
+    w.get("screen.under_mode", &[("look", &look), ("mode", mode)])
+}
+
+/// Whether its input can have a second text: anything pressed or on, not what has a value.
+pub fn has_again(control: Control) -> bool {
+    !control.reads_as_axis()
+}
+
+/// The second text's box: "Press again" on what's pressed, "While it's on" on a zone or a game's state.
+pub fn again_word(at: StackAt) -> &'static str {
+    match sidestick_core::profile::zone_of(at.input).is_some() || at.input.device.is_game() {
+        true => "screen.while_on",
+        false => "device.led_press_again",
+    }
 }
 
 /// Whether two of those showing on a screen are in one mode.
@@ -206,29 +313,30 @@ pub fn two_in_one_mode(screens: &Screens, on: DeviceScreen) -> bool {
     all().any(|l| all().any(|o| o.at.mode == l.at.mode && (o.at, o.index) != (l.at, l.index)))
 }
 
-/// The color its key ends on while its first text shows. None: no light of its own there.
-pub fn light(s: &Screen) -> Option<Color> {
-    let last = s.light.off.iter().rev().find_map(|l| match l {
-        LedLine::Show { targets, show } if targets.contains(&LedTarget::ThisKey) => Some(show),
-        _ => None,
-    })?;
-    match last.settled() {
-        sidestick_core::led::LedState::Solid(c)
-        | sidestick_core::led::LedState::Blink { color: c, .. } => Some(c),
-        sidestick_core::led::LedState::Sequence(_) => None,
-    }
+/// What its key ends on while its `second` text shows, or its first. None: no light of its own there, what's under shows.
+pub fn light(view: &DeviceView, s: &Screen, second: bool) -> Option<LedState> {
+    let key: DeviceLed = s.key_light()?;
+    let list = if second { &s.light.lines } else { &s.light.off };
+    let on =
+        |t: &LedTarget| crate::led_steps::leds_of(&view.leds, &t.on_key(Some(key))).contains(&key);
+    crate::led_steps::ends_on(list, on).map(LedState::settled)
 }
 
-/// The screen's words while its action is edited.
+/// The screen's words while its action is edited, its `second` text's or its first's.
 pub fn preview(
     screen: &Screen,
+    second: bool,
     number: Option<f64>,
     unit: &str,
     limits: Option<(i64, i64)>,
 ) -> ScreenShow {
+    let again = (screen.again.as_deref()).filter(|a| second && !a.trim().is_empty());
     let face = match &screen.shows {
         Shows::Text(t) => Face::Text(
-            match (t.trim(), screen.on.and_then(|on| on.screen.number())) {
+            match (
+                again.unwrap_or(t).trim(),
+                screen.on.and_then(|on| on.screen.number()),
+            ) {
                 ("", Some(n)) => n.to_string().into(),
                 (t, _) => t.into(),
             },
@@ -385,7 +493,13 @@ mod tests {
                     .collect(),
             }],
             lines,
+            lit: Vec::new(),
         }
+    }
+
+    /// A Screen on another input, in Default.
+    fn this() -> (StackAt, usize) {
+        (at(input(1, Control::Axis(Axis::Rz))), 0)
     }
 
     fn text(on: Option<DeviceScreen>, t: &str) -> Screen {
@@ -442,17 +556,22 @@ mod tests {
             device: id(7),
             ..part()
         };
-        state.landed(&screens, other, &mut a);
+        state.landed(&screens, this(), other, &mut a);
         assert!(state.recording, "a device out of the profile");
-        state.landed(&screens, part(), &mut a);
+        state.landed(&screens, this(), part(), &mut a);
         assert_eq!(Screen::of(&a).unwrap().on, Some(part()));
         assert!(!state.recording);
-        state.touched(&screens, input(2, Control::Button(12)), &mut a);
+        state.touched(&screens, this(), input(2, Control::Button(12)), &mut a);
         state.record();
-        state.touched(&screens, input(2, Control::Axis(Axis::Slider0)), &mut a);
+        state.touched(
+            &screens,
+            this(),
+            input(2, Control::Axis(Axis::Slider0)),
+            &mut a,
+        );
         assert_eq!(Screen::of(&a).unwrap().on, Some(part()));
-        state.touched(&screens, input(2, Control::Button(12)), &mut a);
-        state.landed(&screens, part(), &mut a);
+        state.touched(&screens, this(), input(2, Control::Button(12)), &mut a);
+        state.landed(&screens, this(), part(), &mut a);
         assert_eq!(Screen::of(&a).unwrap().on, Some(key(12)), "not recording");
     }
 
@@ -462,14 +581,20 @@ mod tests {
         let mut a = Action::new(ActionKind::Screen(text(None, "a")));
         let mut state = ScreenState::open(&a);
         assert!(state.recording, "nothing picked: it waits for a press");
-        state.touched(&screens, input(2, Control::Axis(Axis::Slider0)), &mut a);
-        assert!(!state.refused, "a strip brushed on the way");
-        state.touched(&screens, input(2, Control::Button(3)), &mut a);
-        assert!(state.refused && state.recording, "a round button has none");
-        state.touched(&screens, input(2, Control::Button(12)), &mut a);
+        state.touched(
+            &screens,
+            this(),
+            input(2, Control::Axis(Axis::Slider0)),
+            &mut a,
+        );
+        assert_eq!(state.refused, None, "a strip brushed on the way");
+        state.touched(&screens, this(), input(2, Control::Button(3)), &mut a);
+        assert_eq!(state.refused, Some(Refused::NoScreen), "a round button");
+        assert!(state.recording);
+        state.touched(&screens, this(), input(2, Control::Button(12)), &mut a);
         assert_eq!(Screen::of(&a).unwrap().on, Some(key(12)));
-        assert!(!state.recording && !state.refused);
-        state.touched(&screens, input(2, Control::Button(13)), &mut a);
+        assert!(!state.recording && state.refused.is_none());
+        state.touched(&screens, this(), input(2, Control::Button(13)), &mut a);
         assert_eq!(Screen::of(&a).unwrap().on, Some(key(12)), "not recording");
     }
 
@@ -483,20 +608,99 @@ mod tests {
             line_of(k12, text(on, "Key")),
             line_of(rz, text(on, "Trim")),
         ]);
-        let mut a = Action::new(ActionKind::Screen(text(on, "Trim")));
         let this = (at(rz), 0);
-        assert_eq!(hidden(&screens, key(12), this, &a).unwrap().input, k12);
+        assert_eq!(taken(&screens, key(12), this).unwrap().input, k12);
         assert_eq!(others(&screens, key(12), this).count(), 1);
         assert!(two_in_one_mode(&screens, key(12)));
-        a.enabled = false;
-        assert!(hidden(&screens, key(12), this, &a).is_none(), "turned off");
-        a.enabled = true;
         screens.lines[0].at.mode = ModeId(1);
-        assert!(
-            hidden(&screens, key(12), this, &a).is_none(),
-            "another mode"
-        );
+        assert!(taken(&screens, key(12), this).is_none(), "another mode");
         assert!(!two_in_one_mode(&screens, key(12)));
+    }
+
+    /// One Screen per key and mode: a taken key isn't picked, clicked or pressed; a link says who has it.
+    #[test]
+    fn a_taken_key_is_refused_and_says_by_whom() {
+        let k12 = input(2, Control::Button(12));
+        let mut screens = deck(vec![line_of(k12, text(Some(key(12)), "Key"))]);
+        let mut a = Action::new(ActionKind::Screen(text(Some(key(9)), "Trim")));
+        let mut state = ScreenState::open(&a);
+        let on = |a: &Action| Screen::of(a).unwrap().on;
+        state.pick(&screens, this(), key(12), &mut a);
+        assert_eq!(
+            (on(&a), state.refused),
+            (Some(key(9)), Some(Refused::Taken(key(12))))
+        );
+        state.record();
+        assert_eq!(state.refused, None);
+        state.touched(&screens, this(), k12, &mut a);
+        assert_eq!(
+            (on(&a), state.refused),
+            (Some(key(9)), Some(Refused::Taken(key(12))))
+        );
+        assert!(state.recording, "another press may fill it");
+        // Another mode's isn't in the way.
+        screens.lines[0].at.mode = ModeId(1);
+        state.pick(&screens, this(), key(12), &mut a);
+        assert_eq!(
+            (on(&a), state.refused, state.recording),
+            (Some(key(12)), None, false)
+        );
+        // Added on a key another input has: no key, and it says so.
+        screens.lines[0] = line_of(
+            input(1, Control::Axis(Axis::Rz)),
+            text(Some(key(12)), "Trim"),
+        );
+        let new = Action::new(ActionKind::Screen(text(None, "")));
+        let mut state = ScreenState::open(&new);
+        state.opened_on_taken(&screens, (at(k12), 0), &new);
+        assert_eq!(state.refused, Some(Refused::Taken(key(12))));
+        assert!(state.recording);
+    }
+
+    /// Ticked, nothing changes: the same words on the same light. Unticked and ticked again, what was there is back. A preset's
+    /// "Press" goes with the second text.
+    #[test]
+    fn the_second_text_starts_as_the_first() {
+        let show = |c: &str| LedLine::Show {
+            targets: vec![LedTarget::ThisKey],
+            show: LedState::Solid(c.parse().unwrap()),
+        };
+        let mut s = text(Some(key(9)), "Lights");
+        s.light.off = vec![show("green")];
+        let mut state = ScreenState::default();
+        state.set_again(&mut s, true, None);
+        assert_eq!(s.again.as_deref(), Some(""));
+        assert_eq!(s.light.lines, s.light.off);
+        let view = DeviceView::default();
+        assert_eq!(light(&view, &s, true), light(&view, &s, false));
+        assert_eq!(
+            preview(&s, true, None, "", None).face,
+            Face::Text("Lights".into())
+        );
+        s.again = Some("On".into());
+        s.light.lines = vec![show("red")];
+        assert_eq!(
+            preview(&s, true, None, "", None).face,
+            Face::Text("On".into())
+        );
+        let was = s.clone();
+        state.set_again(&mut s, false, None);
+        assert_eq!((&s.again, s.light.lines.len()), (&None, 0));
+        assert_eq!(s.light.off, was.light.off);
+        state.set_again(&mut s, true, None);
+        assert_eq!(s, was);
+        let preset = LedPreset {
+            id: Default::default(),
+            name: "Gear".into(),
+            lines: vec![show("yellow")],
+            off: Vec::new(),
+            toggle: false,
+            on_press: false,
+        };
+        state.set_again(&mut s, false, Some(&preset));
+        assert_eq!((s.light.lines.len(), &s.light.off), (0, &preset.lines));
+        state.set_again(&mut s, true, Some(&preset));
+        assert_eq!((&s.light.lines, s.light.off.len()), (&preset.lines, 0));
     }
 
     #[test]
@@ -504,13 +708,14 @@ mod tests {
         let blue: Color = "medium blue".parse().unwrap();
         let rz = input(1, Control::Axis(Axis::Rz));
         let mut value = Screen::new(rz, Some(key(12)));
-        assert_eq!(light(&value), None);
+        let view = DeviceView::default();
+        assert_eq!(light(&view, &value, false), None);
         value.light.off = vec![LedLine::Show {
             targets: vec![LedTarget::ThisKey],
-            show: sidestick_core::led::LedState::Solid(blue),
+            show: LedState::Solid(blue),
         }];
-        assert_eq!(light(&value), Some(blue));
-        let shown = preview(&value, Some(-12.4), "%", Some((-100, 100)));
+        assert_eq!(light(&view, &value, false), Some(LedState::Solid(blue)));
+        let shown = preview(&value, false, Some(-12.4), "%", Some((-100, 100)));
         let Face::Value { number, widest, .. } = shown.face else {
             panic!("a value")
         };

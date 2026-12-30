@@ -260,6 +260,21 @@ impl Editor {
         }
     }
 
+    /// A Screen just added on a key another input's Screen has in this mode: it starts with no key and says who has it.
+    pub fn key_taken(&mut self, view: &crate::model::DeviceView) {
+        (self.scr).opened_on_taken(&view.screens, (self.at, self.index), &self.action);
+    }
+
+    /// A link of the Screen's window clicked: the mode and the input to go to, the window closed.
+    pub fn take_go(
+        &mut self,
+    ) -> Option<(
+        sidestick_core::profile::ItemId,
+        sidestick_core::input::InputRef,
+    )> {
+        self.scr.go.take()
+    }
+
     /// A Screen's window: Ctrl + press fills its field, the view stays.
     pub fn is_screen(&self) -> bool {
         matches!(self.action.kind, ActionKind::Screen(_))
@@ -271,7 +286,8 @@ impl Editor {
         view: &crate::model::DeviceView,
         on: sidestick_core::screen::DeviceScreen,
     ) {
-        self.scr.landed(&view.screens, on, &mut self.action);
+        let this = (self.at, self.index);
+        (self.scr).landed(&view.screens, this, on, &mut self.action);
     }
 
     /// Ctrl + move or turn on an input, for a saturation's window.
@@ -280,7 +296,8 @@ impl Editor {
         view: &crate::model::DeviceView,
         input: sidestick_core::input::InputRef,
     ) {
-        self.scr.touched(&view.screens, input, &mut self.action);
+        let this = (self.at, self.index);
+        (self.scr).touched(&view.screens, this, input, &mut self.action);
         self.sat
             .touched(view, self.at.input, input, &mut self.action);
     }
@@ -492,6 +509,8 @@ pub fn show(
                                 &mut editor.action,
                                 &mut editor.scr,
                             );
+                            // A link of it: the window closes as with Done, what changed kept.
+                            open &= editor.scr.go.is_none();
                         }
                         (ActionKind::Cycle { .. }, _, _) if let Some(v) = cyc => {
                             crate::cycle_editor::whole(
