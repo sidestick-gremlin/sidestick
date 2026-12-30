@@ -95,6 +95,8 @@ pub struct HomeUi {
     renaming: Option<(DeviceId, String, bool)>,
     /// "Delete" clicked on a profile of the list (by its place): the question is up.
     delete_profile: Option<usize>,
+    /// A profile that doesn't load, picked in the list (by its file): the window that says why.
+    broken: Option<String>,
     /// The problems the footer and go / no-go show: the profile's last check, what "Dismiss all" hid.
     pub issues: Issues,
     /// The device's file open over home (its stethoscope clicked, or its spikes' toast): DESIGN.md "Live health, its
@@ -120,7 +122,8 @@ pub fn header(
             .or_else(|| home.selected.map(|i| home.profiles[i].name.clone()))
             .unwrap_or_else(|| w.get("home.no_profile", &[]));
         // While On the profile follows the game in front: picked only while Off.
-        ui.add_enabled_ui(off && !home.profiles.is_empty(), |ui| {
+        let some = !(home.profiles.is_empty() && home.broken.is_empty());
+        ui.add_enabled_ui(off && some, |ui| {
             egui::ComboBox::from_id_salt("profile")
                 .selected_text(shown)
                 .width(220.0)
@@ -169,6 +172,33 @@ pub fn header(
                         );
                         if line.clicked() {
                             out.push(Command::SelectProfile(i));
+                            ui.close();
+                        }
+                    }
+                    // Those that don't load, last: a click says why, the profile picked stays (EDGE_CASES P24).
+                    for b in &home.broken {
+                        let orange = theme::level(Level::Orange);
+                        let line = theme::list_row(
+                            ui,
+                            ("broken", &b.file),
+                            PROFILE_LIST,
+                            false,
+                            true,
+                            |ui| {
+                                crate::games_dialog::dot(ui, orange);
+                                let name = RichText::new(&b.name).color(orange);
+                                ui.add(egui::Label::new(name).selectable(false));
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    // In line with the icons above.
+                                    ui.add_space(8.0);
+                                    let says = RichText::new(w.get("home.broken", &[]));
+                                    let says = says.color(DARK.faint);
+                                    ui.add(egui::Label::new(says).selectable(false));
+                                });
+                            },
+                        );
+                        if line.hint(w.get("home.broken_hint", &[])).clicked() {
+                            homeui.broken = Some(b.file.clone());
                             ui.close();
                         }
                     }
@@ -348,6 +378,85 @@ pub(crate) fn state_label(
     ui.add(theme::Signed::new(worst, text));
 }
 
+/// The profile used last doesn't load (EDGE_CASES P24): said over home and the device view, with the way to why. The others are only in
+/// the list.
+pub fn broken_last(ui: &mut egui::Ui, w: &Words, home: &HomeView, homeui: &mut HomeUi) {
+    let Some(b) = home.broken_last() else {
+        return;
+    };
+    ui.horizontal_wrapped(|ui| {
+        let shown = home.selected.and_then(|i| home.profiles.get(i));
+        let text = match shown {
+            Some(p) => w.get("home.broken_last", &[("name", &b.name), ("other", &p.name)]),
+            None => w.get("home.broken_last_alone", &[("name", &b.name)]),
+        };
+        ui.label(RichText::new(text).color(theme::level(Level::Orange)));
+        if ui.button(w.get("home.broken_why", &[])).clicked() {
+            homeui.broken = Some(b.file.clone());
+        }
+    });
+    ui.add_space(12.0);
+}
+
+/// Why a profile doesn't load (EDGE_CASES P24): each problem by its input and its place in the file, then the file itself. Fixed, it's back in
+/// the list by itself and its window closes.
+fn broken_dialog(
+    ctx: &egui::Context,
+    w: &Words,
+    home: &HomeView,
+    homeui: &mut HomeUi,
+    out: &mut Vec<Command>,
+) {
+    let open = homeui.broken.as_ref();
+    let Some(b) = open.and_then(|f| home.broken.iter().find(|b| b.file == *f)) else {
+        homeui.broken = None;
+        return;
+    };
+    let kind = crate::dialog::Kind::Overlay;
+    let edge = theme::level(Level::Orange);
+    let open = crate::dialog::show(ctx, "broken-profile", edge, 520.0, kind, |ui| {
+        crate::dialog::title(ui, w.get("home.broken_title", &[("name", &b.name)]));
+        ui.add_space(8.0);
+        egui::ScrollArea::vertical()
+            .max_height((ctx.content_rect().height() - 260.0).max(120.0))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                for (i, p) in b.problems.iter().enumerate() {
+                    if i > 0 {
+                        ui.add_space(12.0);
+                    }
+                    if let Some(input) = &p.input {
+                        ui.label(RichText::new(input).strong());
+                    }
+                    let place = match (&p.place, p.line) {
+                        (Some(at), _) => Some(w.get("home.broken_place", &[("place", at)])),
+                        (None, Some(n)) => {
+                            Some(w.get("home.broken_line", &[("line", &n.to_string())]))
+                        }
+                        (None, None) => None,
+                    };
+                    if let Some(place) = place {
+                        ui.label(RichText::new(place).color(DARK.faint));
+                    }
+                    crate::dialog::text(ui, p.says.clone());
+                }
+            });
+        ui.add_space(12.0);
+        ui.label(RichText::new(w.get("home.broken_fix", &[])).color(DARK.muted));
+        ui.add_space(12.0);
+        let (_, close) = crate::dialog::buttons(ui, w.get("home.broken_close", &[]), |ui| {
+            let show = w.get("home.broken_show", &[]);
+            if ui.button(show).hint(b.file.as_str()).clicked() {
+                out.push(Command::ShowFile(b.file.clone()));
+            }
+        });
+        !close
+    });
+    if !open {
+        homeui.broken = None;
+    }
+}
+
 /// The main part: go / no-go (while Off), then the cards.
 pub fn body(
     ui: &mut egui::Ui,
@@ -357,6 +466,7 @@ pub fn body(
     off: bool,
     out: &mut Vec<Command>,
 ) {
+    broken_last(ui, w, home, homeui);
     if let Some(problem) = &home.problem {
         ui.label(RichText::new(problem).color(theme::level(Level::Orange)));
         ui.add_space(12.0);
@@ -1929,6 +2039,7 @@ fn dialogs(
     remove(ctx, w, home, homeui, out);
     rename(ctx, w, home, homeui, out);
     delete_profile(ctx, w, home, homeui, out);
+    broken_dialog(ctx, w, home, homeui, out);
     if let Some(name) = &mut homeui.new_profile {
         // A name already taken says so here, the field outlined in orange, and Create waits (else it isn't clear
         // whether a profile was made).

@@ -1107,7 +1107,7 @@ plain wait). The link's menu: "Wait until it's not" (ticked before a pick too, t
 value nobody reaches (a zone "Very fast" above 400 kt on the airspeed, the fake tops at 300: **Zones** in the menu): the
 button pressed again starts the macro anew (Q12); with the fake dead it does nothing, a plain wait; with "repeats" (toggled), pressed again it stops. **A mode change** (Q12): the same macro on a button that has another action in a mode (a second stack in that mode, say vJoy 1 button 3), pressed so it waits, then that mode switched on: the macro ends (`waiting 0` in `run --stats`), nothing after its wait comes, the button now gives button 3; on a button the mode has nothing for, it keeps waiting. A macro repeating (toggled) stops after its run when a "while held" mode is let go (Q6). In a "held while"
 group the row reads "held until …": the group's key stays held while it waits. **An LED list** (an LED action's, a Screen's light, a
-condition's, an app signal's) has no link, a time only; a file that has one there is refused, saying what to do.
+condition's, an app signal's) has no link, a time only; a file from 0.9.2 that has one there keeps its time, a plain wait.
 `run --stats` shows `waiting 1` while a macro stands at its wait. Removing the add-on from the profile (its card's
 "Remove from profile") lists the waiting button as a place (P23).
 **The MSFS add-on's own tools** (the measuring probe, the radio check, the throttles, the names probe…) are in [its repo](https://github.com/sidestick-gremlin/sidestick-msfs/blob/main/docs/COMMANDS.md).

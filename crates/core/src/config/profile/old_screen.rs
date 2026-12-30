@@ -3,7 +3,9 @@
 //! The Screen action as SideStick 0.9.2 wrote it, turned into today's as the file is read (DESIGN.md "The Screen action"): so a
 //! profile made there still loads. It's written in today's form at its next save.
 //! To take it out: delete this file, its `mod old_screen;`, the one call to [`update`] and the test
-//! `an_old_while_held_text_follows_its_zone_or_state` (`eval/tests/screens.rs`). The old form is then refused, each part with what to
+//! `an_old_while_held_text_follows_its_zone_or_state` (`eval/tests/screens.rs`). With it go an LED list's old wait on the game
+//! (`FileOldLedWait`, its field and its match in `actions::led_lines`) and the test
+//! `an_led_lists_old_wait_on_the_game_is_a_plain_one` (`waits/tests.rs`). The old form is then refused, each part with what to
 //! write instead (`actions::screen`, whose tests stay).
 
 use super::{FileAction, FileBlink, FileLedLine, FileLedRef, FileScreenAgain};

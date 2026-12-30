@@ -1510,6 +1510,8 @@ pub fn list_row(
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
             ui.set_width(width);
+            // One with no icon too: measured shorter, the list would be too short for its lines.
+            ui.set_min_height(row.y);
             contents(ui);
         },
     );

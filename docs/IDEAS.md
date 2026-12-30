@@ -2225,7 +2225,7 @@ and its `--write`):
 
 **Macros only since the version after 0.9.2** (owner). The LED lists had the link too; it's out: a light on each of the game's states does the same
 and is right without the user's press, where a list standing at the game's answer mixed what the game says with what was pressed, on a key several inputs light.
-An LED list waits a time, nothing else. A file with the link there is refused with what to do instead, not converted. **What the reviews below say of LED lists is history.**
+An LED list waits a time, nothing else. A 0.9.2 file with the link there keeps its time as a plain wait (the change log says it), read so until `old_screen.rs` goes. **What the reviews below say of LED lists is history.**
 
 Point 4 above made concrete, the step right after "Output to the game". Its rules are the
 ones already decided: the fallback, lost and quiet (M15: a wait gives up when the game stops answering), a newer press
@@ -2365,7 +2365,7 @@ after held commands** (all commands first).
    command renamed in a macro preset). A zone gone: the wait reads nothing, its time runs (no
    finding of its own yet).
 2. **The file**: `{ wait = { ms = 3000, until = { game = "msfs", state = "gear", is = "down" } } }`, `zone = "Fast"`
-   instead of the game's three, `not = true`; refused in an LED line, saying what to do. Build 11 refuses the step (unknown field), so the
+   instead of the game's three, `not = true`; in an LED line only its time is kept. Build 11 refuses the step (unknown field), so the
    profile, as decided (answer 11).
 3. **Macros: no segment lists**: the flat timeline is kept, a linked wait in it at its fallback's length (so
    `Macro::length` counts it, answer 10, with nothing more). A run keeps an anchor and its place on the timeline there:

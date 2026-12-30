@@ -57,17 +57,28 @@ fn a_linked_wait_reads_and_writes_back_the_same() {
     assert_eq!(parse_profile(&written).unwrap(), p, "round trip");
 }
 
-/// 0.9.2 offered the link in the LED lists too: every one refuses it, saying what to do instead.
+/// 0.9.2 offered the link in the LED lists too: read as a plain wait of its time, and saved so.
 #[test]
-fn an_led_list_refuses_a_wait_on_the_game() {
+fn an_led_lists_old_wait_on_the_game_is_a_plain_one() {
     let red = format!(
         "{{ targets = [{{ device = \"{LEDS}\", led = \"onboard:1\" }}], color = \"red\" }}"
     );
     let list = format!("[{red}, {{ wait = {{ ms = 4000, until = {{ zone = \"Fast\" }} }} }}]");
     let on = format!("[[stack]]\nfrom = {{ device = \"{STICK}\", button = 1 }}\n");
-    let says = |what: &str, err: String| {
-        assert!(err.contains("only macros can do now"), "{what}: {err}");
-        assert!(err.contains("`wait_ms = 3000`"), "{what}: {err}");
+    let same = |what: &str, old: &str, now: &str| {
+        let (old, now) = (parse_profile(old), parse_profile(now));
+        let old = old.unwrap_or_else(|e| panic!("{what}: {e}"));
+        assert_eq!(old, now.unwrap(), "{what}");
+        assert_eq!(old.waits().count(), 0, "{what}");
+        let written = write_profile(&old);
+        assert!(written.contains("wait_ms = 4000"), "{what}: {written}");
+        assert!(!written.contains("until"), "{what}: {written}");
+    };
+    let plain = |s: &str| {
+        s.replace(
+            "wait = { ms = 4000, until = { zone = \"Fast\" } }",
+            "wait_ms = 4000",
+        )
     };
     for (what, body) in [
         ("held", format!("{on}[[stack.action]]\nleds = {list}\n")),
@@ -82,22 +93,17 @@ fn an_led_list_refuses_a_wait_on_the_game() {
             ),
         ),
     ] {
-        says(
-            what,
-            parse_profile(&profile(&body)).unwrap_err().to_string(),
-        );
+        same(what, &profile(&body), &profile(&plain(&body)));
     }
-    let preset = crate::config::parse_led_preset(&format!(
-        "format = 1\n[led_preset]\nid = \"00000000-0000-0000-0000-000000000009\"\nname = \"Gear\"\nleds = {list}\n"
-    ));
-    says("a preset's", preset.unwrap_err().to_string());
-    // A time still waits.
-    let plain = list.replace(
-        "wait = { ms = 4000, until = { zone = \"Fast\" } }",
-        "wait_ms = 4000",
+    let preset = |list: &str| {
+        crate::config::parse_led_preset(&format!(
+            "format = 1\n[led_preset]\nid = \"00000000-0000-0000-0000-000000000009\"\nname = \"Gear\"\nleds = {list}\n"
+        ))
+    };
+    assert_eq!(
+        preset(&list).unwrap().lines,
+        preset(&plain(&list)).unwrap().lines
     );
-    let p = parse_profile(&profile(&format!("{on}[[stack.action]]\nleds = {plain}\n"))).unwrap();
-    assert_eq!(p.waits().count(), 0);
 }
 
 #[test]

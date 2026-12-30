@@ -93,6 +93,8 @@ pub struct Home {
     pub checkup_progress: sidestick_gui::model::CheckupProgress,
     /// The checkup's dialog shows: the programs running are looked at for it.
     pub checkup_open: bool,
+    /// The profiles that don't load, from the last read.
+    broken: Vec<profiles::Broken>,
     problem: Option<String>,
     /// The last device scan's failure, if it failed.
     scan_problem: Option<String>,
@@ -262,6 +264,7 @@ impl Home {
             checkup_running: false,
             checkup_progress: Default::default(),
             checkup_open: false,
+            broken: Vec::new(),
             problem: None,
             scan_problem: None,
             failed: None,
@@ -491,7 +494,7 @@ impl Home {
                 error: e.clone(),
             }
         }));
-        let (mut loaded, problems) = profiles::load_folder_seeded(&dir, &self.seeds());
+        let (mut loaded, left_out) = profiles::load_folder_seeded(&dir, &self.seeds());
         // The devices' LED groups, in each profile that has no copy of its own (DESIGN.md "The LED canvas", 13), and where
         // the axes rest.
         for l in &mut loaded {
@@ -509,7 +512,8 @@ impl Home {
             .map(|l| l.file.clone())
             .collect();
         self.profiles = loaded;
-        self.problem = problems.into_iter().next();
+        self.broken = left_out.profiles;
+        self.problem = left_out.presets.into_iter().next();
         self.archives.clear();
         for l in &self.profiles {
             match profiles::load_archive(&l.file) {
@@ -523,6 +527,31 @@ impl Home {
         self.presets = crate::presets::load().0;
         self.signals = crate::presets::load_signals().0;
         self.stamp = Some(stamp);
+    }
+
+    /// The profiles that don't load, in words (EDGE_CASES P24).
+    fn broken_view(&self) -> Vec<sidestick_gui::model::BrokenProfile> {
+        if self.broken.is_empty() {
+            return Vec::new();
+        }
+        let last = profiles::last_used_of(self.broken.iter().map(|b| b.file.as_path()));
+        (self.broken.iter().enumerate())
+            .map(|(i, b)| sidestick_gui::model::BrokenProfile {
+                name: b.outline.name.clone().unwrap_or_else(|| {
+                    (b.file.file_stem())
+                        .map(|s| s.to_string_lossy().into_owned())
+                        .unwrap_or_default()
+                }),
+                file: b.file.display().to_string(),
+                problems: (b.problems.iter())
+                    .map(|p| {
+                        let outline = b.outline.stacks.as_ref();
+                        crate::device_view::broken_problem(p, outline, &self.bindings_read)
+                    })
+                    .collect(),
+                last: last == Some(i),
+            })
+            .collect()
     }
 
     /// Each game's builds, looked for on disk once per session, on a thread of its own (a walk of the fixed
@@ -928,6 +957,7 @@ impl Home {
             cards,
             verdict,
             profile_check,
+            broken: self.broken_view(),
             problem: self
                 .failed
                 .clone()

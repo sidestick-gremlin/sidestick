@@ -12,6 +12,7 @@ pub(in crate::config) fn parse_group_id(text: &str) -> Result<crate::profile::It
 mod macros;
 // Temporary: see its first line.
 mod old_screen;
+mod outline;
 mod setups;
 mod write;
 
@@ -30,6 +31,7 @@ use crate::profile::Profile;
 use crate::times::Period;
 
 use convert::convert;
+pub use outline::{Outline, profile_outline};
 use setups::axis_setup;
 pub use write::{
     write_led_preset, write_macro_preset, write_preset, write_profile, write_saturation_preset,
@@ -992,8 +994,17 @@ struct FileLedLine {
     blink_ms: Option<u64>,
     blink_off: Option<String>,
     wait_ms: Option<FileTime>,
-    /// 0.9.2's wait linked to the game, a macro's only since: refused with what to do instead, whatever it holds.
-    wait: Option<serde::de::IgnoredAny>,
+    /// 0.9.2's wait linked to the game, a macro's only since: read as a plain one. **To delete with [`old_screen`].**
+    wait: Option<FileOldLedWait>,
+}
+
+/// `wait = { ms = 3000, until = … }` in an LED list: its time is kept, what it waited for isn't looked at.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FileOldLedWait {
+    ms: FileTime,
+    #[allow(dead_code)] // read and dropped
+    until: serde::de::IgnoredAny,
 }
 
 /// A macro's wait linked to the game (IDEAS.md "The waits on the game"): `wait = { ms = 3000, until = { game = "msfs", state =

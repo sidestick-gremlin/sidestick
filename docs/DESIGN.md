@@ -5893,7 +5893,8 @@ touches no mapping, and switching picks it up at once.
    overrides that link"); Link moves it (the other profile loses that pattern; Ctrl+Z on each profile).
 8. **The profile list shows each profile's link** (the app's colors): a dot by its name, **gray**
    no game, **green** linked, **orange** linked but never used: every build its patterns find on this PC is taken by
-   another profile first (hand-written overlaps, a pattern made too wide).
+   another profile first (hand-written overlaps, a pattern made too wide). **A profile that doesn't load is there too**, last, its name orange
+   ([P24](EDGE_CASES.md#profiles-and-executables)).
 
 ### Switching, as built
 

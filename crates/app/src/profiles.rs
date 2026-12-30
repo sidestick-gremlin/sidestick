@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use sidestick_core::config::parse_profile_seeded;
+use sidestick_core::config::{ConfigError, Outline, parse_profile_seeded, profile_outline};
 use sidestick_core::game::GameInputs;
 use sidestick_core::preset::{self, Presets};
 use sidestick_core::profile::Profile;
@@ -30,9 +30,60 @@ pub struct Loaded {
     pub profile: Profile,
 }
 
+/// A profile that doesn't load (EDGE_CASES P24): each problem in the file, and what can still be told of it.
+#[derive(Debug)]
+pub struct Broken {
+    pub file: PathBuf,
+    pub problems: Vec<String>,
+    pub outline: Outline,
+}
+
+impl Broken {
+    fn unread(file: &Path, e: std::io::Error) -> Self {
+        Self {
+            file: file.to_path_buf(),
+            problems: vec![format!("can't read it: {e}")],
+            outline: Outline::default(),
+        }
+    }
+
+    fn new(file: &Path, text: &str, e: ConfigError) -> Self {
+        Self {
+            file: file.to_path_buf(),
+            problems: match e {
+                ConfigError::Invalid(problems) => problems,
+                e => vec![e.to_string()],
+            },
+            outline: profile_outline(text),
+        }
+    }
+}
+
+/// As the command line and the log say it.
+impl std::fmt::Display for Broken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}:\n{}", self.file.display(), self.problems.join("\n"))
+    }
+}
+
+/// What a folder's reading left out.
+#[derive(Debug, Default)]
+pub struct LeftOut {
+    pub profiles: Vec<Broken>,
+    /// The preset files, a line each.
+    pub presets: Vec<String>,
+}
+
+impl LeftOut {
+    /// All of it, as the command line and the log say it.
+    pub fn lines(&self) -> impl Iterator<Item = String> + '_ {
+        (self.presets.iter().cloned()).chain(self.profiles.iter().map(ToString::to_string))
+    }
+}
+
 /// A profile, with the presets it uses mounted (from the presets folder).
 pub fn load(file: &Path) -> Result<Loaded, String> {
-    load_with(file, &presets::load().0, &[])
+    load_with(file, &presets::load().0, &[]).map_err(|b| b.to_string())
 }
 
 /// Home's copy (the GUI's): each add-on it reads numbered in its own list's order (`seeds`: [`AddonFile::seed`]), so a
@@ -41,14 +92,13 @@ pub fn load(file: &Path) -> Result<Loaded, String> {
 ///
 /// [`AddonFile::seed`]: sidestick_core::game::addon::AddonFile::seed
 pub fn load_seeded(file: &Path, seeds: &[GameInputs]) -> Result<Loaded, String> {
-    load_with(file, &presets::load().0, seeds)
+    load_with(file, &presets::load().0, seeds).map_err(|b| b.to_string())
 }
 
-fn load_with(file: &Path, presets: &Presets, seeds: &[GameInputs]) -> Result<Loaded, String> {
-    let text =
-        std::fs::read_to_string(file).map_err(|e| format!("can't read {}: {e}", file.display()))?;
+fn load_with(file: &Path, presets: &Presets, seeds: &[GameInputs]) -> Result<Loaded, Box<Broken>> {
+    let text = std::fs::read_to_string(file).map_err(|e| Broken::unread(file, e))?;
     let mut profile =
-        parse_profile_seeded(&text, seeds).map_err(|e| format!("{}:\n{e}", file.display()))?;
+        parse_profile_seeded(&text, seeds).map_err(|e| Broken::new(file, &text, e))?;
     // A preset missing: the profile still loads, that axis runs straight (its setup stays the default), and the GUI
     // marks its line; `check` and the session log say it.
     for missing in preset::mount(&mut profile, presets) {
@@ -110,13 +160,17 @@ pub fn stamp(dirs: &[PathBuf], files: &[PathBuf]) -> Stamp {
 
 /// Every profile in the folder, by file name. A file that can't be read is left out and reported, and so
 /// is a preset file that can't be read.
-pub fn load_folder(dir: &Path) -> (Vec<Loaded>, Vec<String>) {
+pub fn load_folder(dir: &Path) -> (Vec<Loaded>, LeftOut) {
     load_folder_seeded(dir, &[])
 }
 
 /// [`load_folder`] for home's copies, as [`load_seeded`].
-pub fn load_folder_seeded(dir: &Path, seeds: &[GameInputs]) -> (Vec<Loaded>, Vec<String>) {
-    let (presets, mut problems) = presets::load();
+pub fn load_folder_seeded(dir: &Path, seeds: &[GameInputs]) -> (Vec<Loaded>, LeftOut) {
+    let (presets, problems) = presets::load();
+    let mut left_out = LeftOut {
+        presets: problems,
+        ..Default::default()
+    };
     let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
         .map(|entries| {
             entries
@@ -133,21 +187,22 @@ pub fn load_folder_seeded(dir: &Path, seeds: &[GameInputs]) -> (Vec<Loaded>, Vec
     for file in files {
         match load_with(&file, &presets, seeds) {
             Ok(l) => loaded.push(l),
-            Err(e) => problems.push(e),
+            Err(broken) => left_out.profiles.push(*broken),
         }
     }
-    (loaded, problems)
+    (loaded, left_out)
 }
 
 /// Which of these profiles was used last (by file name), if any.
 pub fn last_used(profiles: &[Loaded]) -> Option<usize> {
+    last_used_of(profiles.iter().map(|l| l.file.as_path()))
+}
+
+/// Which of these files is the profile used last, if any.
+pub fn last_used_of<'a>(mut files: impl Iterator<Item = &'a Path>) -> Option<usize> {
     let name = std::fs::read_to_string(last_used_file()).ok()?;
     let name = name.trim();
-    profiles.iter().position(|l| {
-        l.file
-            .file_name()
-            .is_some_and(|f| f.to_string_lossy() == name)
-    })
+    files.position(|f| f.file_name().is_some_and(|f| f.to_string_lossy() == name))
 }
 
 pub fn remember(profile: &Loaded) {
