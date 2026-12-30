@@ -3644,8 +3644,10 @@ colors, a mode's colors, the LED actions, blinks, sequences and app signals reac
 5. **A design ships fixed**: not opened to users, no editor. A designer who wants to help works with us, and the result ships inside the add-on.
    **The format is the real cost** (an add-on and SideStick are updated apart, so a design out there is read for good): private until SideStick's own and one game's exist.
 6. **Fonts and icons**: from free sets, their licenses checked (Material Design Icons, Lucide: neither has a landing gear), not drawn by us; a game maker's own only in that game's add-on, as its license allows, never in SideStick.
-7. **How to draw it**: [resvg](https://github.com/linebender/resvg) (["The Stream Deck"](#the-stream-deck-as-an-input-device), point 5), so the window's preview and the key are one picture. **To measure first, on Windows**: a key's
-   drawing time against the 20 pictures a second and 12 keys blinking; and how thin lines come out on the key's 90 × 90 pixels. The keys' pictures can then be tested without a device, a tool of ours only.
+7. **How to draw it**: [resvg](https://github.com/linebender/resvg) (["The Stream Deck"](#the-stream-deck-as-an-input-device), point 5), so the window's preview and the key are one picture. **Measured on a Mac** (Apple's chip, one thread, resvg 0.51, fonts in memory,
+   36 keys in three designs, 4,320 pictures at 90 × 90): **0.09 ms a key on average**, read, drawn and turned into the device's 16-bit colors; 0.17 ms for all but 1 in 100, 0.5 ms the worst. 12 keys: 1.1 ms; 12 keys at 20
+   pictures a second: about 2 % of a core, on the device's own thread. Nothing to cache. **To measure on Windows** before adding it, with the sending to the device, likely the slower part.
+   **At 90 × 90 pixels** the lines hold from 1.5 pixels up; thinner ticks fade, and so does a thin font under 14 pixels. To judge on the device. The keys' pictures can then be tested without one, a tool of ours only.
 8. **Later, maybe**: a key grayed while its game is away or its press can't work.
 
 ## The Stream Deck as an input device
