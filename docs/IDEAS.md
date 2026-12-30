@@ -369,9 +369,9 @@ at before we build one. CIG's example is linked in the
    [G5](EDGE_CASES.md#led-control) ("the LED shows what we sent, not what the game did"): LEDs from the game's state.
 2. **Curves and modes from the game's state**: gear down → soft precise curves; ship vs on foot → its mode. Fits
    "a condition on the mode itself" above: a game state as one more thing a mode's condition reads.
-3. **Macros that wait for a state**, not a timer: **for LED macros only** in Star Citizen (CIG's
+3. **Macros that wait for a state**, not a timer: **none in Star Citizen** (CIG's
    rules: a step the game state releases never sends game input; "wait until the engines are ready, then gear up" is
-   out, "blink until the engines are ready" in). **A check at the press is in**: "engines
+   out; "blink until the engines are ready" is an LED action on that state). **A check at the press is in**: "engines
    ready? gear up, else nothing (or a warning LED)", the state read once, when the player presses.
 4. **The keyboard follows** through its game-device mode, nothing of its own to design here.
 5. **A companion screen**: a small local web page (a tablet beside the sticks) showing the game's state.
@@ -694,8 +694,8 @@ the MSFS add-on is the first, not a special case. What SideStick sees (the wire,
 8c. **An add-on can carry its game maker's limits**:
 what the game's maker allows is the add-on's
    to declare in its `addon.toml`, SideStick enforces it, game-agnostic. Star Citizen's (IDEAS.md "Star Citizen's
-   telemetry", CIG's rules): its inputs drive no output (LEDs, modes and conditions only), a macro waits on its state
-   for LEDs only, its commands only from the player's press. MSFS has none: it reads and pushes commands (SimConnect
+   telemetry", CIG's rules): its inputs drive no output (LEDs, modes and conditions only), no macro waits on its
+   state, its commands only from the player's press. MSFS has none: it reads and pushes commands (SimConnect
    output: "Output to the game: the planning pass" below). A new add-on's design starts with its maker's terms.
 9. **No profile swap from the game** (the aircraft, the ship): **the game state layer** (below) does it: the profile stays the game's (game detection as is), the aircraft or ship picks a mode.
 10. **The companion's life**: the app starts it when the linked game is detected and stops it with the game. On
@@ -1118,8 +1118,8 @@ example, the words are any game's.
    [CIG's rule 1](#star-citizens-telemetry-reading-the-game) ("who decided that something happens now"):
    - **allowed**: on a press or a release, **in a macro started by a press** (timed steps: the player's own decision
      played out), with a condition read at the press;
-   - **grayed**: after a wait on the game in a macro (**in Star Citizen a wait on the game drives LEDs only**, never
-     actions), on an input of the game's own (a zone on the shields), from a condition with no press, **on a
+   - **grayed**: after a wait on the game in a macro (what the game releases is **never an action** in Star Citizen),
+     on an input of the game's own (a zone on the shields), from a condition with no press, **on a
      repeat or an auto-fire**: "Star Citizen allows no repeats from its add-on: use a vJoy button for this".
    **Why vJoy may repeat and the SDK may not**:
    CIG's terms govern their SDK, where SideStick is a guest with a key that can be taken back; a vJoy button on repeat
@@ -2222,6 +2222,10 @@ and its `--write`):
 - **Performance**: nothing on the engine's path; the menus carry the add-on's values once per view, shared.
 
 ### The waits on the game: the planning pass
+
+**Changed after 0.9.2 (owner), to build: macros only.** An LED list keeps its waits in seconds and loses the link to the game: with a light on each part of a key and every input able to light it, two streams on one light get in each
+other's way, and an LED action on each of the game's states does the same. The seconds stay for the games that tell us nothing. No conversion: a list with a linked wait is refused, saying what to write instead. What's said of LED lists below is 0.9.2's,
+to take out with the build, in [Q14](EDGE_CASES.md#macros) and [P23](EDGE_CASES.md#profiles-and-executables) too.
 
 Point 4 above made concrete, the step right after "Output to the game". Its rules are the
 ones already decided: the fallback, lost and quiet (M15: a wait gives up when the game stops answering), a newer press

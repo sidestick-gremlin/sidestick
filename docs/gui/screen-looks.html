@@ -11,8 +11,8 @@
      Look: small live pictures of this key, a click picks one; only those its input can feed. The icon is picked once; a picture of the user's can have another for the second words.
      Lights: a list per part, filled by itself: every LED action of the profile that lights it in this mode, the winner first, then the mode's color. No color is set in this window.
      A click on a light, or on a part of the picture, opens the LED action editor on it. Pointed at, the picture shows it lit. "+": Ctrl + press a device's input, or pick a game's state or a zone; its LED action
-     is made, green on that part, and its editor opens. "×" takes this part off that LED action, which stays if it lights something else.
-     Another input's light is saved by its own editor's Done, or at once by "×" (Ctrl+Z brings it back). So Cancel here undoes the Screen only, its own light with it.
+     is made, green on that part, and its editor opens. "×" takes this part off that LED action, which stays if it lights something else. No "×" on a light from a group or a preset: a click opens its editor.
+     Another input's light is saved as it's changed, its own editor's Cancel puts it back (Ctrl+Z too). So Cancel here undoes the Screen only, its own light with it.
      App signals and modes light the background only.
      A strip isn't an LED: one plain color. The keys are drawn here in SVG, in SideStick's own design; the real ones are drawn by the app.
      Icons: Material Design Icons (Pictogrammers, Apache 2.0). The deck is only for trying. Words are drafts. Wireframe; the real GUI is egui. -->
@@ -297,7 +297,7 @@
   function light(id, part, l) {
     const own = l.src === 'this', k = KEYS[id], always = own && !k.by, states = always ? [0] : lineOf(l.off, part) ? [0, 1] : [1];
     const dots = states.map((two) => { const c = lineOf(l[which(two)], part); return swatch(c?.color, c?.blink, `${always ? 'Always' : two ? "While it's on" : "While it's off"}: ${looks(c)}`); }).join('');
-    return `<div class="src" data-src="${l.src}"><button class="who" data-do="light" data-part="${part}" data-src="${l.src}" title="${esc(own ? k.from : SOURCES[l.src].name)}"><span>${esc(nameOf(id, l.src))}</span>${dots}</button><button class="x" data-do="off" data-part="${part}" data-src="${l.src}" aria-label="Take it off ${PARTS[part]}" title="Take it off">×</button></div>`;
+    return `<div class="src" data-src="${l.src}"><button class="who" data-do="light" data-part="${part}" data-src="${l.src}" title="${esc(own ? k.from : SOURCES[l.src].name)}"><span>${esc(nameOf(id, l.src))}</span>${dots}</button>${l.preset ? '<span class="gap"></span>' : `<button class="x" data-do="off" data-part="${part}" data-src="${l.src}" aria-label="Take it off ${PARTS[part]}" title="Take it off">×</button>`}</div>`;
   }
   function part(id, p) {
     const k = KEYS[id], here = listed(id, p), has = (src) => here.some((l) => l.src === src);
@@ -377,7 +377,7 @@
       wasLights ||= copy(cur().lights); S.pick = { part: d.part, src: d.src, two }; S.led = true; S.menu = ''; S.step = l.preset ? null : `${two} ${l[which(two)].findLastIndex((x) => x.on?.includes(d.part))}`;
     },
     // A new light is green, as any new LED action, and its editor opens. Cancel there takes it away.
-    add: (d) => { wasLights = copy(cur().lights); const two = d.src === 'this' && !cur().by ? 0 : 1; paint(S.sel, { part: d.part, src: d.src, two }, 'green', ''); DO.light({ ...d, two }); },
+    add: (d) => { wasLights = copy(cur().lights); const two = d.src === 'this' && !cur().by ? 0 : 1; if (!cur().lights.find((l) => l.src === d.src)?.preset) paint(S.sel, { part: d.part, src: d.src, two }, 'green', ''); DO.light({ ...d, two }); },
     off: (d) => { for (const two of [0, 1]) paint(S.sel, { part: d.part, src: d.src, two }); S.over = ''; saved(); },
     seticon: (d) => { const k = cur(); k.icon = d.v; if (d.v === 'mine') k.words = ['', '']; S.menu = ''; }, other: () => { cur().other = cur().other ? '' : 'mine2'; },
     leddone: () => { cur().lights = cur().lights.filter((l) => l.on.length || l.off.length); saved(); shut(); }, ledcancel: () => { cur().lights = wasLights; shut(); },

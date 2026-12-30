@@ -192,7 +192,7 @@ For the commands themselves, see [COMMANDS.md](COMMANDS.md).
 | encoder to axis | An axis SideStick keeps itself, moved by steps: an encoder's clicks or two buttons (`[[stepped_axis]]`, "stepped axis" in the code; DESIGN.md "Encoder to axis"; the parked trim of EDGE_CASES T5, T6 widened). On a game output a click is just a step sent to the game. |
 | saturation | The point of an axis's stroke where its output is full, moved while flying by another axis (a knob): up, full comes earlier; down, the full stroke gives less. An action in the axis's stack, beside its curve (Star Citizen's word; DESIGN.md "Saturation"). |
 | Screen action | An action in any input's stack that shows that input on a device's screen (the Loupedeck's touch keys and its strips' three parts): its value or a text, as long as its stack runs. One per key in each mode. On a key its LED is built in, the whole square behind the words (DESIGN.md "The Screen action"). |
-| This key | An LED target: the key the Screen shows on, whichever it is (DESIGN.md "The Screen action", point 8). |
+| This key | An LED target. In a Screen's light, the key it shows on, whichever it is; in any other light, its input's own: a Loupedeck's touch key's or round button's (DESIGN.md "The Screen action", point 8; EDGE_CASES G29). |
 | cue | The sound a red flag plays: lost, back, alert, profile (Windows' "Device Disconnect", "Device Connect", "Critical Stop", "Notification"). |
 | in game | For notifications: the profile's linked game is in front, or the profile is linked to no game. Only then do red flags play their sound. |
 | settings.toml | The app-wide settings file (`%APPDATA%\SideStick\settings.toml`), optional: notification sounds on / off, the GUI's scale. |

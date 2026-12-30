@@ -60,6 +60,8 @@ pub struct Profile {
     pub shared: Vec<crate::shared::SharedCondition>,
     /// Where this PC's calibrated axes rest, slipped in at load ([`crate::axis_rest::mount`]): never written to the profile.
     pub axis_rests: std::collections::BTreeMap<InputRef, crate::calibration::Rest>,
+    /// This PC's devices whose buttons each have a light of their own, slipped in with the rests: never written to the profile.
+    pub lit_buttons: std::collections::BTreeSet<DeviceId>,
     /// The next hidden ID to give ([`Profile::new_id`]): IDs are never reused in a profile (EDGE_CASES Z11 a).
     pub next_id: u32,
 }
@@ -83,6 +85,7 @@ impl Default for Profile {
             own_led_groups: Default::default(),
             shared: Vec::new(),
             axis_rests: Default::default(),
+            lit_buttons: Default::default(),
             device_list: Vec::new(),
             // As a file with no ID reads: 0 is the default mode's.
             next_id: 1,
@@ -139,7 +142,8 @@ pub enum LedTarget {
     /// when it plays, so a device set up later is in it. App signals only for now: a profile refuses it at load.
     All,
     /// "This key": in a Screen action's light, the key it shows on, whichever that is (DESIGN.md "The Screen action", point 8),
-    /// so it follows "Show on" and goes in a preset. Nothing anywhere else.
+    /// so it follows "Show on"; in any other light, its input's own ([`Profile::own_light`]; none: nothing). In a preset, each lights
+    /// its own.
     ThisKey,
 }
 
@@ -153,7 +157,7 @@ impl LedTarget {
         }
     }
 
-    /// "This key" as the LED it is, on a Screen whose key has that `light`; any other target as it is.
+    /// "This key" as the LED it is, that `light` ([`Profile::this_key`]); any other target as it is.
     pub fn on_key(self, light: Option<DeviceLed>) -> Self {
         match (self, light) {
             (LedTarget::ThisKey, Some(led)) => LedTarget::Led(led),
@@ -912,6 +916,26 @@ impl Profile {
         targets: impl IntoIterator<Item = T> + 'a,
     ) -> impl Iterator<Item = DeviceLed> + 'a {
         (targets.into_iter()).flat_map(|t| self.target_list(*t.borrow()))
+    }
+
+    /// The light on the input itself: a Loupedeck's round button's or touch key's. None: a stick's button, an axis, a zone.
+    pub fn own_light(&self, input: InputRef) -> Option<DeviceLed> {
+        let Control::Button(n) = input.control else {
+            return None;
+        };
+        let led = crate::led::LoupedeckLed::of_button(n)?;
+        (self.lit_buttons.contains(&input.device)).then_some(DeviceLed {
+            device: input.device,
+            led: crate::led::LedId::Loupedeck(led),
+        })
+    }
+
+    /// "This key" in an action on `input`: the key a Screen shows on, else the input's own light (EDGE_CASES G29).
+    pub fn this_key(&self, input: InputRef, action: &ActionKind) -> Option<DeviceLed> {
+        match action {
+            ActionKind::Screen(s) => s.key_light(),
+            _ => self.own_light(input),
+        }
     }
 
     /// Whether a target sets this LED.
@@ -2295,6 +2319,7 @@ mod tests {
             device_list: vec![],
             shared: vec![],
             axis_rests: Default::default(),
+            lit_buttons: Default::default(),
             next_id: 1,
             stacks: vec![
                 Stack {
@@ -2351,6 +2376,7 @@ mod tests {
             device_list: vec![],
             shared: vec![],
             axis_rests: Default::default(),
+            lit_buttons: Default::default(),
             next_id: 1,
             stacks: vec![
                 Stack {

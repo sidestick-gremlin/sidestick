@@ -650,7 +650,7 @@ pub(super) struct FileLedRef {
     group: Option<String>,
     /// "All LEDs" (`all = true`): app signals only.
     all: Option<bool>,
-    /// "This key" (`this_key = true`): the key a Screen shows on.
+    /// "This key" (`this_key = true`): the key a Screen shows on; in any other light, its input's own light.
     this_key: Option<bool>,
 }
 
