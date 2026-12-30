@@ -550,9 +550,8 @@ pub enum LedLine {
         targets: Vec<LedTarget>,
         show: LedState,
     },
-    /// A wait (None: this PC's default LED wait); linked to the game (IDEAS.md "The waits on the game"), its time is the
-    /// fallback ([`crate::macros::Wait`]).
-    Wait(Option<std::time::Duration>, Option<crate::macros::Until>),
+    /// A wait (None: this PC's default LED wait). A time only: what follows the game is a light on the game's own state.
+    Wait(Option<std::time::Duration>),
 }
 
 impl LedLine {
@@ -570,10 +569,7 @@ impl LedLine {
                 targets: targets.clone(),
                 show: show.timed(times),
             },
-            Self::Wait(d, until) => Self::Wait(
-                Some(times.or(*d, crate::times::TimeOf::LedWait)),
-                until.clone(),
-            ),
+            Self::Wait(d) => Self::Wait(Some(times.or(*d, crate::times::TimeOf::LedWait))),
         }
     }
 }

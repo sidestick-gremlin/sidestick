@@ -875,7 +875,7 @@ mod tests {
         assert_eq!(s.light.lines, s.light.off);
         // Waits alone light nothing.
         state.open_light(&mut s);
-        (s.light.lines, s.light.off) = (vec![LedLine::Wait(None, None)], Vec::new());
+        (s.light.lines, s.light.off) = (vec![LedLine::Wait(None)], Vec::new());
         state.close_light(&mut s, false);
         assert!(!has_light(&s));
 

@@ -526,21 +526,12 @@ shared_condition = \"c9999\""
                     };
                     if leds % 10 == 7 {
                         // Every tenth as lines (the GUI's form): its LED and its device's group
-                        // blinking, a wait (every other one on the game: IDEAS.md "The waits on the game"), the next
-                        // device's LED green.
-                        let wait = if leds % 20 == 7 {
-                            format!(
-                                "wait = {{ ms = 4000, until = {{ game = \"{GAME}\", state = \"s0\", is = \"{}\" }} }}",
-                                STATE_VALUES[2]
-                            )
-                        } else {
-                            "wait_ms = 4000".to_string()
-                        };
+                        // blinking, a wait, the next device's LED green.
                         writeln!(
                             t,
                             "[[stack.action]]\nleds = [\n  {{ targets = [{{ device = \"{0}\", led = \"{board}:{n}\" }}, \
                              {{ device = \"{0}\", group = \"g{1}\" }}], color = \"red\", blink = \"fast\" }},\n  \
-                             {{ {wait} }},\n  {{ targets = [{{ device = \"{2}\", led = \"onboard:{n}\" }}], \
+                             {{ wait_ms = 4000 }},\n  {{ targets = [{{ device = \"{2}\", led = \"onboard:{n}\" }}], \
                              color = \"green\" }},\n]\n",
                             device(d),
                             90000 + d,

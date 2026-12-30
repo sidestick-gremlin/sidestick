@@ -8,7 +8,7 @@ use std::cmp::Reverse;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{AxisKey, Evaluator, Inputs, LedClaims, LedShown, Outputs, put_plan};
+use super::{AxisKey, Evaluator, LedClaims, LedShown, Outputs, put_plan};
 use crate::input::{Control, InputRef, InputValue};
 use crate::led::Color;
 use crate::profile::{ActionKind, ModeId, Profile, zone_of};
@@ -99,7 +99,6 @@ pub(super) struct Turn {
 pub(super) struct Lights<'a> {
     pub set: &'a mut LedClaims,
     pub wake: &'a mut Option<Duration>,
-    pub inputs: Inputs<'a>,
     pub now: Duration,
 }
 
@@ -250,13 +249,6 @@ impl Evaluator {
                         };
                         let mut shown = LedShown::next(top.light, turn.second, settled, lights.now);
                         shown.game = turn.game;
-                        let waits = match turn.second {
-                            true => &lists.on_waits,
-                            false => &lists.off_waits,
-                        };
-                        if !waits.is_empty() {
-                            shown.advance(waits, lights.inputs, lights.now, lights.wake);
-                        }
                         Some(shown)
                     }
                 };

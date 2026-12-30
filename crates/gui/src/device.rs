@@ -1064,15 +1064,7 @@ pub fn body(
                 &dui.live,
                 form,
                 line,
-                // A light offers no link to the game: it plays a linked wait as a plain one (IDEAS.md "The waits on the
-                // game", point 8).
-                (
-                    &crate::led_action_editor::LedView {
-                        wait_addons: &[],
-                        ..led_view(w, view, form.at)
-                    },
-                    &mut dui.condition_light,
-                ),
+                (&led_view(w, view, form.at), &mut dui.condition_light),
                 &mut dui.conditions_walk,
                 out,
             )
@@ -5208,7 +5200,6 @@ fn led_view<'a>(
         device,
         signal: false,
         this_key: crate::led_steps::own_light(&view.leds, at.input),
-        wait_addons: &view.wait_addons,
     }
 }
 

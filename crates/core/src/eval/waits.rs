@@ -69,8 +69,7 @@ impl WaitCheck {
     }
 }
 
-/// Where a run (a macro's, an LED list's) is in one wait linked to the game: how much of its fallback has run, and since
-/// when it runs now. Small and `Copy`: an LED list's look carries it.
+/// Where a macro's run is in one wait linked to the game: how much of its fallback has run, and since when it runs now.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct WaitClock {
     /// Its time run so far, before `since`.
@@ -110,10 +109,5 @@ impl WaitClock {
                 (end <= now).then_some(end)
             }
         }
-    }
-
-    /// When its fallback runs out, if it runs.
-    pub fn end(self, fallback: Duration) -> Option<Duration> {
-        self.since.map(|s| s + fallback.saturating_sub(self.ran))
     }
 }

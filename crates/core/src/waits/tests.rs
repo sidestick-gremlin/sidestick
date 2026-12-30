@@ -57,23 +57,47 @@ fn a_linked_wait_reads_and_writes_back_the_same() {
     assert_eq!(parse_profile(&written).unwrap(), p, "round trip");
 }
 
+/// 0.9.2 offered the link in the LED lists too: every one refuses it, saying what to do instead.
 #[test]
-fn an_led_line_waits_the_same_way() {
-    let text = profile(&format!(
-        "[[stack]]\nfrom = {{ device = \"{STICK}\", button = 1 }}\n[[stack.action]]\nleds = [\n\
-         {{ targets = [{{ device = \"{LEDS}\", led = \"onboard:1\" }}], color = \"red\" }},\n\
-         {{ wait = {{ ms = 4000, until = {{ game = \"fake\", state = \"gear\", is = \"down\" }} }} }},\n]\n"
-    ));
-    let p = parse_profile(&text).unwrap();
-    let written = write_profile(&p);
-    assert!(
-        written.contains(
-            r#"{ wait = { ms = 4000, until = { game = "fake", state = "gear", is = "down" } } }"#
-        ),
-        "{written}"
+fn an_led_list_refuses_a_wait_on_the_game() {
+    let red = format!(
+        "{{ targets = [{{ device = \"{LEDS}\", led = \"onboard:1\" }}], color = \"red\" }}"
     );
-    assert_eq!(parse_profile(&written).unwrap(), p);
-    assert_eq!(p.waits().count(), 1);
+    let list = format!("[{red}, {{ wait = {{ ms = 4000, until = {{ zone = \"Fast\" }} }} }}]");
+    let on = format!("[[stack]]\nfrom = {{ device = \"{STICK}\", button = 1 }}\n");
+    let says = |what: &str, err: String| {
+        assert!(err.contains("only macros can do now"), "{what}: {err}");
+        assert!(err.contains("`wait_ms = 3000`"), "{what}: {err}");
+    };
+    for (what, body) in [
+        ("held", format!("{on}[[stack.action]]\nleds = {list}\n")),
+        (
+            "released",
+            format!("{on}[[stack.action]]\nleds = [{red}]\nleds_off = {list}\n"),
+        ),
+        (
+            "a Screen's",
+            format!(
+                "{on}[[stack.action]]\nscreen = {{ on = {{ device = \"{LEDS}\", button = 12 }}, text = \"Gear\", leds = {list} }}\n"
+            ),
+        ),
+    ] {
+        says(
+            what,
+            parse_profile(&profile(&body)).unwrap_err().to_string(),
+        );
+    }
+    let preset = crate::config::parse_led_preset(&format!(
+        "format = 1\n[led_preset]\nid = \"00000000-0000-0000-0000-000000000009\"\nname = \"Gear\"\nleds = {list}\n"
+    ));
+    says("a preset's", preset.unwrap_err().to_string());
+    // A time still waits.
+    let plain = list.replace(
+        "wait = { ms = 4000, until = { zone = \"Fast\" } }",
+        "wait_ms = 4000",
+    );
+    let p = parse_profile(&profile(&format!("{on}[[stack.action]]\nleds = {plain}\n"))).unwrap();
+    assert_eq!(p.waits().count(), 0);
 }
 
 #[test]
@@ -212,32 +236,6 @@ fn a_wait_its_games_only_reader_is_numbered_from_the_seed() {
     );
     assert_eq!(p.games.len(), 1);
     assert_eq!(p.games[0].marks, seed.marks, "the seed's, whole");
-}
-
-#[test]
-fn an_led_presets_wait_is_numbered_at_its_mount_too() {
-    let preset = crate::led_preset::LedPreset {
-        id: uuid::Uuid::from_u128(7),
-        name: "Gear".into(),
-        lines: vec![LedLine::Wait(
-            Some(Duration::from_secs(2)),
-            Some(Until::state("fake", "gear", "down")),
-        )],
-        off: Vec::new(),
-        toggle: false,
-        on_press: false,
-    };
-    let mut p = parse_profile(&profile(&format!(
-        "[[stack]]\nfrom = {{ device = \"{STICK}\", button = 1 }}\n[[stack.action]]\nled_preset = \"Gear\"\n"
-    )))
-    .unwrap();
-    let presets = crate::preset::Presets {
-        leds: crate::preset_store::Store::new(vec![preset]),
-        ..Default::default()
-    };
-    assert!(crate::led_preset::mount(&mut p, &presets).is_empty());
-    let down = p.until_input(&Until::state("fake", "gear", "down"));
-    assert!(down.is_some_and(|d| p.game_reads().contains(&d)));
 }
 
 #[test]

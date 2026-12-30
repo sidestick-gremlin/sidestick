@@ -2474,7 +2474,7 @@ modes able to carry LED states, and an LED backend trait next to the input / out
     group: real-sized and crazy user within ~5 % of before (noisy PC), the budget unchanged.
 - **The LED action as lines, as built** ("The LED canvas", point 16; G14-G16):
   - `ActionKind::Led { setup, lines, off }`: `LedLine::Show { targets, show }` (LEDs and groups, any device) or
-    `LedLine::Wait`; `off` plays while the action isn't on (a toggle's "Press again"; empty: what's under). Never
+    `LedLine::Wait` (a time, never the game: a light on the game's own state follows it); `off` plays while the action isn't on (a toggle's "Press again"; empty: what's under). Never
     without a target.
   - **One plan per LED, at prepare** (`eval/led_plan.rs`, worked out again on every profile edit, groups resolved
     there): per LED its own lines if it has any, else its group's, for the whole action; a later line replaces what
