@@ -140,7 +140,7 @@ pub fn addons_away(profile: &Profile) -> Vec<AddonAway> {
                 }
                 _ => {}
             }
-            // A wait linked to the game, in a macro or an LED list (P23: a finding like any read).
+            // A macro's wait linked to the game (P23: a finding like any read).
             uses.extend(crate::waits::action_waits(&a.kind).filter_map(|u| profile.until_game(u)));
         }
         let place = (stack.mode, shown_on(profile, stack.input));

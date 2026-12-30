@@ -921,8 +921,7 @@ fn target_list(list: &[LedTarget]) -> String {
 /// `{ targets = [...], color = "red", blink = "fast" }` or `{ wait_ms = 4000 }`.
 fn led_line(line: &LedLine) -> String {
     match line {
-        LedLine::Wait(d, None) => format!("{{ wait_ms = {} }}", file_time::text(*d)),
-        LedLine::Wait(d, Some(u)) => format!("{{ {} }}", wait_until_text(*d, u)),
+        LedLine::Wait(d) => format!("{{ wait_ms = {} }}", file_time::text(*d)),
         LedLine::Show { targets, show } => {
             let shown = match show {
                 LedState::Solid(c) => format!("color = \"{c}\""),

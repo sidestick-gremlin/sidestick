@@ -102,9 +102,6 @@ pub struct LedView<'a> {
     pub signal: bool,
     /// "This key": the LED of the key a Screen shows on, else the input's own. None: not offered, a line that names it lights nothing.
     pub this_key: Option<DeviceLed>,
-    /// What a wait line can be linked to (IDEAS.md "The waits on the game"): the profile's add-ons' inputs; none for an app
-    /// signal.
-    pub wait_addons: &'a [crate::wait_link::WaitAddon],
 }
 
 /// Something clicked this frame, done once the lists are written back.
@@ -1187,7 +1184,7 @@ fn steps(
             st.open = Some((which, list.len() - 1, Panel::Look));
         }
         if ui.button(w.get("leds_action.add_wait", &[])).clicked() {
-            list.push(LedLine::Wait(None, None));
+            list.push(LedLine::Wait(None));
         }
     });
 }
@@ -1295,22 +1292,9 @@ fn line_row(
                 *open = toggled(*open, (which, i, Panel::Look));
             }
         }
-        LedLine::Wait(d, until) => {
-            // Linked to the game (IDEAS.md "The waits on the game"): "until Gear is down or 4 s".
-            match until.as_ref() {
-                Some(u) => {
-                    let what = crate::wait_link::words(w, u, v.wait_addons);
-                    ui.label(RichText::new(
-                        w.get("leds_action.until", &[("what", &what)]),
-                    ))
-                    .hint(w.get("wait_link.linked_hint", &[]));
-                }
-                None => {
-                    ui.label(RichText::new(w.get("leds_action.wait", &[])));
-                }
-            }
+        LedLine::Wait(d) => {
+            ui.label(RichText::new(w.get("leds_action.wait", &[])));
             crate::time_box::show(ui, w, d, TimeOf::LedWait);
-            crate::wait_link_ui::link(ui, w, v.wait_addons, until);
         }
     }
 }

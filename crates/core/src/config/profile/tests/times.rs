@@ -50,7 +50,7 @@ fn read(
     let LedLine::Show { show, .. } = &lines[0] else {
         panic!()
     };
-    let LedLine::Wait(led_wait, _) = lines[1] else {
+    let LedLine::Wait(led_wait) = lines[1] else {
         panic!()
     };
     (
@@ -165,7 +165,7 @@ fn an_old_preset_follows_too() {
     );
     let led = "format = 1\n\n[led_preset]\nname = \"L\"\nleds = [{ targets = [{ device = \"00000000-0000-0000-0000-000000000001\", led = \"onboard:1\" }], color = \"red\" }, { wait_ms = 1000 }]\n";
     let l = crate::config::parse_led_preset(led).unwrap();
-    assert_eq!(l.lines[1], LedLine::Wait(None, None));
+    assert_eq!(l.lines[1], LedLine::Wait(None));
 }
 
 #[test]

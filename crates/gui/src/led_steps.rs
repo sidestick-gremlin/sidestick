@@ -550,7 +550,7 @@ mod tests {
         let own = LedTarget::Led(led(3));
         let on = |t: &LedTarget| leds_of(&[canvas()], t).contains(&led(3));
         let end = |l: &[LedLine]| ends_on(l, on).cloned();
-        let wait = || LedLine::Wait(None, None);
+        let wait = || LedLine::Wait(None);
         assert_eq!(
             end(&[line(own, red), wait(), line(own, green)]),
             Some(LedState::Solid(green))
@@ -626,7 +626,7 @@ mod tests {
             targets: vec![gear],
             show: LedState::Solid(Color::OFF),
         }];
-        let new = new_show(&[LedLine::Wait(None, None)], &first, None).unwrap();
+        let new = new_show(&[LedLine::Wait(None)], &first, None).unwrap();
         assert_eq!(new.targets(), [gear], "from the other list");
         assert_eq!(
             new_show(&[], &[], None),
@@ -634,7 +634,7 @@ mod tests {
             "never a line with no target"
         );
         assert_eq!(swatch(&first), Some(&LedState::Solid(Color::OFF)));
-        assert_eq!(swatch(&[LedLine::Wait(None, None)]), None);
+        assert_eq!(swatch(&[LedLine::Wait(None)]), None);
     }
 
     #[test]
@@ -729,13 +729,13 @@ mod tests {
                 }],
                 show: LedState::Solid(Color::rgb(255, 0, 0)),
             },
-            LedLine::Wait(Some(Duration::from_secs(4)), None),
+            LedLine::Wait(Some(Duration::from_secs(4))),
             LedLine::Show {
                 targets: vec![LedTarget::Led(led(3))],
                 show: LedState::Solid(NEW_COLOR),
             },
             // A wait at the end ends the line above it (every line lasts until the next wait): counted.
-            LedLine::Wait(Some(Duration::from_secs(9)), None),
+            LedLine::Wait(Some(Duration::from_secs(9))),
         ];
         let (cover, until) = show_cover(&list, &c);
         assert_eq!(cover.leds.len(), 2);

@@ -582,7 +582,6 @@ pub fn light_editor(
         device: on.device,
         signal: false,
         this_key: Some(key),
-        wait_addons: &v.view.wait_addons,
     };
     let id = egui::Id::unique("screen-light");
     let own = egui::LayerId::new(egui::Order::Foreground, id);

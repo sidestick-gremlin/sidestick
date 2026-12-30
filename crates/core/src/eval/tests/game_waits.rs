@@ -7,7 +7,6 @@ use crate::game::command::GameSend;
 
 /// Button 1: "Gear": vJoy 1 (0-90), until Gear is down or 3 s (180-3180), vJoy 2 (3180-3270), `lights` (one-shot, at 3360).
 /// Button 2: "Not": until Gear is *not* down or 1 s (0-1000), vJoy 3. Button 3: "Gear" repeated every second, toggled.
-/// Button 4: an LED action: LED 1 blinks amber until Gear is down or 3 s, then green.
 /// Button 5: "Last" repeated every second, toggled: vJoy 1, then until Gear is down or 1 s, its last step.
 const PROFILE: &str = r#"
 format = 1
@@ -62,15 +61,6 @@ from = { device = "00000000-0000-0000-0000-000000000001", button = 5 }
 [[stack.action]]
 to = { macro = "Last" }
 repeat_ms = 1000
-
-[[stack]]
-from = { device = "00000000-0000-0000-0000-000000000001", button = 4 }
-[[stack.action]]
-leds = [
-  { targets = [{ device = "00000000-0000-0000-0000-000000000002", led = "onboard:1" }], color = "orange", blink = "slow" },
-  { wait = { ms = 3000, until = { game = "fake", state = "gear", is = "down" } } },
-  { targets = [{ device = "00000000-0000-0000-0000-000000000002", led = "onboard:1" }], color = "green" },
-]
 "#;
 
 fn parse() -> Profile {
@@ -318,72 +308,6 @@ fn a_linked_wait_counts_its_fallback_in_the_length() {
     assert_eq!(gear.game_waits()[0].end, ms(3180));
 }
 
-fn led1(out: &Outputs) -> Option<crate::led::LedState> {
-    let led = crate::led::DeviceLed {
-        device: device(2),
-        led: "onboard:1".parse().unwrap(),
-    };
-    out.leds.get(&led).cloned().flatten()
-}
-
-fn led_since(out: &Outputs) -> Option<Duration> {
-    (out.led_since.iter().rev())
-        .find(|(l, _)| l.led.to_string() == "onboard:1")
-        .map(|(_, t)| *t)
-}
-
-#[test]
-fn an_led_list_blinks_until_the_game_answers_its_blink_on_one_clock() {
-    let p = parse();
-    let mut e = fresh(&p);
-    let out = e.step(&p, &inputs(&p, &[4], UP), ms(0));
-    assert!(matches!(
-        led1(&out),
-        Some(crate::led::LedState::Blink { .. })
-    ));
-    assert_eq!(led_since(&out), Some(ms(0)));
-    // Ten seconds on, the game still talking: the same blink, its start never moved (its beat kept).
-    let out = e.step(&p, &inputs(&p, &[4], UP), ms(10_000));
-    assert!(matches!(
-        led1(&out),
-        Some(crate::led::LedState::Blink { .. })
-    ));
-    assert_eq!(led_since(&out), Some(ms(0)));
-    // The gear down: green from then on.
-    let out = e.step(&p, &inputs(&p, &[4], DOWN), ms(10_010));
-    assert!(matches!(led1(&out), Some(crate::led::LedState::Solid(_))));
-    assert_eq!(led_since(&out), Some(ms(10_010)));
-}
-
-#[test]
-fn an_led_list_runs_its_fallback_while_the_game_is_away() {
-    let p = parse();
-    let mut e = fresh(&p);
-    e.step(&p, &inputs(&p, &[4], Game::Away), ms(0));
-    assert_eq!(e.next_change(ms(0)), Some(ms(3_000)));
-    let out = e.step(&p, &inputs(&p, &[4], Game::Away), ms(2_999));
-    assert!(matches!(
-        led1(&out),
-        Some(crate::led::LedState::Blink { .. })
-    ));
-    let out = e.step(&p, &inputs(&p, &[4], Game::Away), ms(3_000));
-    assert!(matches!(led1(&out), Some(crate::led::LedState::Solid(_))));
-}
-
-#[test]
-fn an_led_list_at_a_start_stands_at_its_first_wait() {
-    // Its end at once (held at the start), never jumped past a wait on the game (the first review, point 5).
-    let p = parse();
-    let mut e = Evaluator::default();
-    let out = e.step(&p, &inputs(&p, &[4], UP), ms(0));
-    let out2 = e.step(&p, &inputs(&p, &[4], UP), ms(5_000));
-    // Held at the very first step is a start: the blink shown (its end before the wait), the green not.
-    assert!(!matches!(led1(&out), Some(crate::led::LedState::Solid(_))));
-    assert!(!matches!(led1(&out2), Some(crate::led::LedState::Solid(_))));
-    let out = e.step(&p, &inputs(&p, &[4], DOWN), ms(5_010));
-    assert!(matches!(led1(&out), Some(crate::led::LedState::Solid(_))));
-}
-
 #[test]
 fn the_waits_away_add_on_is_a_finding_with_its_places() {
     // P23: a linked wait on an add-on not in the profile is a finding like any read.
@@ -392,11 +316,7 @@ fn the_waits_away_add_on_is_a_finding_with_its_places() {
     assert!(p.addons_away().contains(&DeviceId::game("fake")));
     let away = crate::go::addons_away(&p);
     assert_eq!(away.len(), 1);
-    assert_eq!(
-        away[0].places.len(),
-        5,
-        "the four macros' buttons and the LED action's"
-    );
+    assert_eq!(away[0].places.len(), 4, "the four macros' buttons");
     // At runtime its wait just runs its time: the add-on's news never reaches the engine.
     let mut e = fresh(&p);
     step(&mut e, &p, &[1], DOWN, 0);
@@ -408,8 +328,7 @@ fn the_waits_away_add_on_is_a_finding_with_its_places() {
 }
 
 /// Button 1: two waits on the game in a row (500 ms each), then `lights`. Button 2: vJoy 1 held while the run waits until
-/// the airspeed is Fast (a zone on a game number) or 2 s, then vJoy 2. Button 3: LED 1 red, a plain 1 s, then green until
-/// Gear is down or 2 s, then off.
+/// the airspeed is Fast (a zone on a game number) or 2 s, then vJoy 2.
 const MORE: &str = r#"
 format = 1
 
@@ -442,22 +361,11 @@ steps = [
     { up = { vjoy = 1, button = 1 } },
     { vjoy = 1, button = 2 },
 ]
-
-[[stack]]
-from = { device = "00000000-0000-0000-0000-000000000001", button = 3 }
-[[stack.action]]
-leds = [
-  { targets = [{ device = "00000000-0000-0000-0000-000000000002", led = "onboard:1" }], color = "red" },
-  { wait_ms = 1000 },
-  { targets = [{ device = "00000000-0000-0000-0000-000000000002", led = "onboard:1" }], color = "green" },
-  { wait = { ms = 2000, until = { game = "fake", state = "gear", is = "down" } } },
-  { targets = [{ device = "00000000-0000-0000-0000-000000000002", led = "onboard:1" }], color = "blue" },
-]
 "#;
 
 /// The game: None away, else the airspeed in knots and the gear down or not.
 fn more_inputs(p: &Profile, buttons: &[u16], game: Option<(f64, bool)>) -> InputState {
-    let mut s: InputState = (1..=3).map(|n| b(n, buttons.contains(&n))).collect();
+    let mut s: InputState = (1..=2).map(|n| b(n, buttons.contains(&n))).collect();
     if let Some((knots, down)) = game {
         let fake = DeviceId::game("fake");
         s.insert(
@@ -484,14 +392,6 @@ fn more() -> (Profile, Evaluator) {
     let mut e = Evaluator::default();
     e.step(&p, &more_inputs(&p, &[], None), ms(0));
     (p, e)
-}
-
-/// LED 1's color by its name at `now` (a sequence plays from its start).
-fn color(out: &Outputs, now: u64) -> Option<&'static str> {
-    let ran = ms(now).saturating_sub(led_since(out).unwrap_or_default());
-    led1(out)
-        .and_then(|s| s.color_at(ran, crate::led::Color::OFF).named())
-        .map(|(name, _)| name)
 }
 
 #[test]
@@ -539,25 +439,6 @@ fn a_wait_on_a_zone_follows_its_game_and_a_group_stays_held_while_it_waits() {
 }
 
 #[test]
-fn an_led_lists_fallback_adds_up_its_time_away() {
-    let (p, mut e) = more();
-    let away = |e: &mut Evaluator, t| e.step(&p, &more_inputs(&p, &[3], None), ms(t));
-    let talking =
-        |e: &mut Evaluator, t| e.step(&p, &more_inputs(&p, &[3], Some((0.0, false))), ms(t));
-    // Red for the plain second, then green at the wait.
-    assert_eq!(color(&away(&mut e, 10), 10), Some("red"));
-    assert_eq!(color(&away(&mut e, 1_010), 1_010), Some("green"));
-    // 0.5 s away, then talking 10 s (frozen), then away again: 1.5 s more.
-    assert_eq!(color(&talking(&mut e, 1_510), 1_510), Some("green"));
-    assert_eq!(color(&talking(&mut e, 11_510), 11_510), Some("green"));
-    assert_eq!(e.next_change(ms(11_510)), None, "frozen: no clock");
-    away(&mut e, 12_000);
-    assert_eq!(e.next_change(ms(12_000)), Some(ms(13_500)));
-    assert_eq!(color(&away(&mut e, 13_499), 13_499), Some("green"));
-    assert_eq!(color(&away(&mut e, 13_500), 13_500), Some("blue"));
-}
-
-#[test]
 fn the_step_skip_wakes_for_a_fallback_running_out() {
     let (p, mut e) = more();
     let mut gate = crate::eval::StepGate::default();
@@ -565,28 +446,19 @@ fn the_step_skip_wakes_for_a_fallback_running_out() {
         let mut i = more_inputs(&p, buttons, None);
         gate.step(e, &p, &mut i, ms(t), true);
         let (_, out) = gate.parts().unwrap();
-        (out.buttons[&vbutton(1, 2)], color(out, t))
+        out.buttons[&vbutton(1, 2)]
     };
     feed(&mut e, &mut gate, &[], 5);
-    feed(&mut e, &mut gate, &[2, 3], 10);
-    // The same inputs every 50 ms: skipped steps until a fallback runs out, never a missed one.
-    let mut tapped = None;
-    let mut blue = None;
-    for t in (50..=4_000).step_by(50) {
-        let (b2, c) = feed(&mut e, &mut gate, &[2, 3], t);
-        if b2 && tapped.is_none() {
-            tapped = Some(t);
-        }
-        if c == Some("blue") && blue.is_none() {
-            blue = Some(t);
-        }
-    }
+    feed(&mut e, &mut gate, &[2], 10);
+    // The same inputs every 50 ms: skipped steps until the fallback runs out, never a missed one.
+    let tapped = (50..=4_000)
+        .step_by(50)
+        .find(|t| feed(&mut e, &mut gate, &[2], *t));
     assert_eq!(
         tapped,
         Some(2_050),
         "the 2 s fallback from 10 ms, at the next update"
     );
-    assert_eq!(blue, Some(3_050), "1 s, then 2 s, from 10 ms");
     assert!(gate.take_counts().1 > 0, "some steps skipped");
 }
 

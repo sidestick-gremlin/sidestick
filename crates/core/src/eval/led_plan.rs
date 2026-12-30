@@ -1,15 +1,10 @@
 //! An LED action's lines worked out per LED, once per profile (DESIGN.md "The LED canvas", point 16): each LED it
 //! names gets one look (a color, a blink or a sequence) and the time from the press when it starts, so a step only
 //! picks among plans, as it picked among looks before. Nothing new on the update path.
-//!
-//! **A wait linked to the game** (IDEAS.md "The waits on the game") cuts a list into segments: each line's times count
-//! from its segment's start, known only once the wait before it is over (the game answered, or its fallback ran out while
-//! the game was away). A line before the wait ends with it, as with any wait. A list with none is one segment, as before.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::waits::WaitCheck;
 use crate::led::{DeviceLed, LedSequence, LedState, LedStep};
 use crate::profile::{LedLine, LedTarget, Profile};
 
@@ -19,59 +14,30 @@ pub(super) struct PlanLed {
     pub led: DeviceLed,
     /// Set through its group (G7: an LED's own line beats its group's, between actions too).
     pub group: bool,
-    /// The segment it's in: 0 before the list's first wait linked to the game.
-    pub segment: usize,
-    /// Its first line's time, from its segment's start: before it the action leaves the LED to what's under.
+    /// Its first line's time: before it the action leaves the LED to what's under.
     pub at: Duration,
     /// When it ends and the action leaves the LED to what's under again: every line at the end of the first wait after
-    /// it. None: it stays (in a segment before a wait linked to the game: until that wait is over). An LED can have
-    /// several, one after the other.
+    /// it. None: it stays. An LED can have several, one after the other.
     pub until: Option<Duration>,
     pub show: LedState,
-}
-
-/// A wait linked to the game in an LED list, the end of its segment.
-#[derive(Debug, Clone, PartialEq)]
-pub(super) struct PlanWait {
-    /// When it starts, from its segment's start.
-    pub at: Duration,
-    pub fallback: Duration,
-    pub check: WaitCheck,
 }
 
 /// A default wait nobody filled in ([`LedLine::timed`]): the app's own.
 const LED_WAIT: Duration = crate::times::TimeOf::LedWait.built_in();
 
-/// An LED action's two lists, per LED, and their waits linked to the game (none: the fast path, as before).
+/// An LED action's two lists, per LED.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(super) struct LedPlan {
     pub on: Vec<PlanLed>,
     pub off: Vec<PlanLed>,
-    pub on_waits: Vec<PlanWait>,
-    pub off_waits: Vec<PlanWait>,
 }
 
 impl LedPlan {
     pub fn new(profile: &Profile, lines: &[LedLine], off: &[LedLine]) -> Self {
-        let (on, on_waits) = plan(profile, lines);
-        let (off, off_waits) = plan(profile, off);
         Self {
-            on,
-            off,
-            on_waits,
-            off_waits,
+            on: plan(profile, lines),
+            off: plan(profile, off),
         }
-    }
-
-    /// A condition's light: one segment, a wait linked to the game played as a plain one (its fallback). Only an LED
-    /// action's lists offer the link (IDEAS.md "The waits on the game", the second review's point 8); a light linked to
-    /// an LED preset holding one plays it so.
-    pub fn plain(profile: &Profile, lines: &[LedLine]) -> Vec<PlanLed> {
-        plan_with(
-            lines,
-            &|t| profile.list_leds(std::slice::from_ref(t)).collect(),
-            true,
-        )
     }
 }
 
@@ -80,65 +46,32 @@ type Events = Vec<((DeviceLed, bool), Vec<(Duration, Option<LedState>)>)>;
 
 /// Per LED: its own lines if it has any, else its group's, for the whole action; in time order, a later line replacing
 /// what an earlier one shows from its time on (a sequence cut short there). **Every line ends with the first wait after
-/// it**: then the LED shows what's under; a line with no wait after it stays. Cut into segments at each wait linked to
-/// the game.
-fn plan(profile: &Profile, lines: &[LedLine]) -> (Vec<PlanLed>, Vec<PlanWait>) {
-    let leds_of = |t: &LedTarget| profile.list_leds(std::slice::from_ref(t)).collect();
-    let mut waits = Vec::new();
-    let mut segments: Vec<Events> = Vec::new();
-    let mut from = 0;
-    for (i, line) in lines.iter().enumerate() {
-        if let LedLine::Wait(fallback, Some(until)) = line {
-            let chunk = &lines[from..i];
-            waits.push(PlanWait {
-                at: chunk.iter().map(wait_of).sum(),
-                fallback: fallback.unwrap_or(LED_WAIT),
-                check: WaitCheck::new(profile, until),
-            });
-            segments.push(events(chunk, &leds_of, true));
-            from = i + 1;
-        }
-    }
-    segments.push(events(&lines[from..], &leds_of, true));
-    let own = own_leds(segments.iter().flatten());
-    let leds = (segments.into_iter().enumerate())
-        .flat_map(|(segment, events)| finish(events, segment, &own))
-        .collect();
-    (leds, waits)
+/// it**: then the LED shows what's under; a line with no wait after it stays. An LED action's lists, a condition's light.
+pub(super) fn plan(profile: &Profile, lines: &[LedLine]) -> Vec<PlanLed> {
+    plan_with(
+        lines,
+        &|t| profile.list_leds(std::slice::from_ref(t)).collect(),
+        true,
+    )
 }
 
-/// A line's time: a wait's (linked or not), nothing for a line that shows.
-fn wait_of(line: &LedLine) -> Duration {
-    match line {
-        LedLine::Wait(d, _) => d.unwrap_or(LED_WAIT),
-        LedLine::Show { .. } => Duration::ZERO,
-    }
-}
-
-/// [`plan`] in one segment (a wait linked to the game played as a plain one), the LEDs of each target found by
-/// `leds_of`; `lines_end`: every line ends with the wait after it (an LED action), or stays until the next line naming
-/// its LED (an app signal, played over everything).
+/// [`plan`], the LEDs of each target found by `leds_of`; `lines_end`: every line ends with the wait after it (an LED
+/// action), or stays until the next line naming its LED (an app signal, played over everything).
 fn plan_with(
     lines: &[LedLine],
     leds_of: &dyn Fn(&LedTarget) -> Vec<DeviceLed>,
     lines_end: bool,
 ) -> Vec<PlanLed> {
     let events = events(lines, leds_of, lines_end);
-    let own = own_leds(events.iter());
-    finish(events, 0, &own)
-}
-
-/// The LEDs a list names on their own (not only through a group): their group's lines don't reach them (G7).
-fn own_leds<'a>(
-    events: impl Iterator<Item = &'a ((DeviceLed, bool), Vec<(Duration, Option<LedState>)>)>,
-) -> std::collections::BTreeSet<DeviceLed> {
-    events
+    // The LEDs the list names on their own (not only through a group): their group's lines don't reach them (G7).
+    let own = (events.iter())
         .filter(|((_, group), _)| !group)
         .map(|((led, _), _)| *led)
-        .collect()
+        .collect();
+    finish(events, &own)
 }
 
-/// Each LED's events through `lines`, a wait linked to the game counted as a plain one.
+/// Each LED's events through `lines`.
 fn events(
     lines: &[LedLine],
     leds_of: &dyn Fn(&LedTarget) -> Vec<DeviceLed>,
@@ -150,7 +83,7 @@ fn events(
     let mut ending: Vec<(DeviceLed, bool)> = Vec::new();
     for line in lines {
         match line {
-            LedLine::Wait(d, _) => {
+            LedLine::Wait(d) => {
                 t += d.unwrap_or(LED_WAIT);
                 for key in ending.drain(..) {
                     if let Some((_, list)) = events.iter_mut().find(|(k, _)| *k == key) {
@@ -186,12 +119,8 @@ fn events(
     events
 }
 
-/// One segment's events as plans, its LEDs named on their own (`own`, in the whole list) dropping their group's lines.
-fn finish(
-    events: Events,
-    segment: usize,
-    own: &std::collections::BTreeSet<DeviceLed>,
-) -> Vec<PlanLed> {
+/// The events as plans, the LEDs named on their own (`own`) dropping their group's lines.
+fn finish(events: Events, own: &std::collections::BTreeSet<DeviceLed>) -> Vec<PlanLed> {
     let mut out = Vec::new();
     for ((led, group), list) in events {
         if group && own.contains(&led) {
@@ -207,7 +136,6 @@ fn finish(
                         out.push(PlanLed {
                             led,
                             group,
-                            segment,
                             at: from,
                             until: Some(at),
                             show,
@@ -220,7 +148,6 @@ fn finish(
             out.push(PlanLed {
                 led,
                 group,
-                segment,
                 at,
                 until: None,
                 show,
@@ -415,7 +342,7 @@ mod tests {
                 targets: vec![LedTarget::Led(led(1))],
                 show: red.clone(),
             },
-            LedLine::Wait(Some(Duration::from_secs(4)), None),
+            LedLine::Wait(Some(Duration::from_secs(4))),
             LedLine::Show {
                 targets: vec![LedTarget::Led(led(1)), LedTarget::Led(led(2))],
                 show: green.clone(),
@@ -462,7 +389,7 @@ mod tests {
                 targets: vec![LedTarget::Led(led(1))],
                 show: blink.clone(),
             },
-            LedLine::Wait(Some(Duration::from_secs(4)), None),
+            LedLine::Wait(Some(Duration::from_secs(4))),
         ];
         let leds_of = |t: &LedTarget| match t {
             LedTarget::Led(l) => vec![*l],
@@ -507,9 +434,9 @@ mod tests {
         let lines = [
             show(1, &blink),
             show(2, &white),
-            LedLine::Wait(Some(s(4)), None),
+            LedLine::Wait(Some(s(4))),
             show(1, &green),
-            LedLine::Wait(Some(s(6)), None),
+            LedLine::Wait(Some(s(6))),
             show(3, &white),
         ];
         let leds_of = |t: &LedTarget| match t {
@@ -540,11 +467,7 @@ mod tests {
         );
         assert_eq!(of(3), [(s(10), None, white)], "after the last wait: stays");
         // The same look written again after a wait, to keep it: one look, not restarted.
-        let kept = [
-            show(1, &blink),
-            LedLine::Wait(Some(s(4)), None),
-            show(1, &blink),
-        ];
+        let kept = [show(1, &blink), LedLine::Wait(Some(s(4))), show(1, &blink)];
         let plan = plan_with(&kept, &leds_of, true);
         assert_eq!(plan.len(), 1);
         assert_eq!(

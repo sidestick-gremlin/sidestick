@@ -111,19 +111,18 @@ pub(super) fn led_lines(
                 || l.sequence.is_some()
                 || l.blink.is_some()
                 || l.blink_ms.is_some();
-            if let Some(wait) = &l.wait {
-                if shows || l.wait_ms.is_some() {
-                    return Err(
-                        "a line is a wait (`wait_ms` or `wait`) or LEDs with what they show".into(),
-                    );
-                }
-                let (length, until) = wait.convert(&crate::limits::LED_WAIT_MS)?;
-                return Ok(LedLine::Wait(length, Some(until)));
+            if l.wait.is_some() {
+                return Err(
+                    "this LED sequence waits for the game, which only macros can do now. In the file, replace its `wait = { … }` with a \
+                     time (`wait_ms = 3000` is 3 seconds). To follow the game, add an LED action on the game's own state instead \
+                     (\"Gear: down\")"
+                        .into(),
+                );
             }
             match (l.wait_ms, shows) {
                 (Some(time), false) => time
                     .own("wait_ms", &crate::limits::LED_WAIT_MS)
-                    .map(|own| LedLine::Wait(own, None)),
+                    .map(LedLine::Wait),
                 (Some(_), _) => {
                     Err("a line is a wait (`wait_ms`) or LEDs with what they show, not both".into())
                 }

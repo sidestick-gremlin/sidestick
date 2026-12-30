@@ -426,7 +426,7 @@ game's state on a local pipe).
   reaches the engine):
   - **in from the game**: a **state** (gear up, moving, down; on the ground; paused) and an **event** (touchdown,
     crash, aircraft loaded). The stack uses them as **conditions** (on actions, curves, modes) and as **waiters** in
-    macros ("wait until the engine has spun up"), **the same logic in the LED and the action macro editors**;
+    macros ("wait until the engine has spun up");
   - **out to the game**: a **command** ("gear down", "COM1 = 122.800").
 - **The engine runs the zone or the threshold on the game's value** ("Game readers: the shape"), not the companion;
   the stack never reads SimConnect. With a hysteresis (on at 250, off at 245) so a speed on the line doesn't flicker. The
@@ -666,7 +666,7 @@ is built first.
    input's stack and the containers reading it run side by side, each on its own trigger, with no order between them
    (no loop possible there). The link is the name of what's read: a companion gone or an input renamed by a patch
    shows the container reading something missing, as a condition on a deleted zone does.
-4. **Waits** in any macro-like editor (actions, LEDs, macros): "wait until the gear is moving", then "until down".
+4. **Waits** in the macro editor (not in the LED lists any more: a light on the game's own state): "wait until the gear is moving", then "until down".
    **Each wait has a fallback time**, editable like a press's duration, **3 s by default**: the companion alive, the
    game's answer wins (no limit); lost, the timer runs, then the stack carries on (the game goes on, so does the
    stack). **Lost** = no news for about a second, a crash or a silent server alike; lost during a wait, the timer
@@ -2223,6 +2223,10 @@ and its `--write`):
 
 ### The waits on the game: the planning pass
 
+**Macros only since the version after 0.9.2** (owner). The LED lists had the link too; it's out: a light on each of the game's states does the same
+and is right without the user's press, where a list standing at the game's answer mixed what the game says with what was pressed, on a key several inputs light.
+An LED list waits a time, nothing else. A file with the link there is refused with what to do instead, not converted. **What the reviews below say of LED lists is history.**
+
 Point 4 above made concrete, the step right after "Output to the game". Its rules are the
 ones already decided: the fallback, lost and quiet (M15: a wait gives up when the game stops answering), a newer press
 cancelling the older wait on the same game input (the six points, point 3). **For the review**, not built
@@ -2353,7 +2357,7 @@ after held commands** (all commands first).
 
 **As built, the core**:
 1. **A link is kept by name**, not by input number: `Until` (a game state's value, `game` + `state` + `is`, or a zone by
-   its name) with `not`. A macro or LED preset is mounted in other profiles, where a number would point elsewhere;
+   its name) with `not`. A macro preset is mounted in other profiles, where a number would point elsewhere;
    the profile numbers the names at load (from the add-on's seed, the one numbering, when a wait is its only reader)
    and at a preset's mount (`Profile::number_waits`), so the wait is fed and `game_reads` has it. **A zone by its name**, not its ID plus `was` as a condition's: a zone's ID (`z1`) is the
    profile's own, so a preset would land on another zone of the same ID. A zone renamed and a name of the user's
@@ -2361,7 +2365,7 @@ after held commands** (all commands first).
    command renamed in a macro preset). A zone gone: the wait reads nothing, its time runs (no
    finding of its own yet).
 2. **The file**: `{ wait = { ms = 3000, until = { game = "msfs", state = "gear", is = "down" } } }`, `zone = "Fast"`
-   instead of the game's three, `not = true`; the same in an LED line. Build 11 refuses the step (unknown field), so the
+   instead of the game's three, `not = true`; refused in an LED line, saying what to do. Build 11 refuses the step (unknown field), so the
    profile, as decided (answer 11).
 3. **Macros: no segment lists**: the flat timeline is kept, a linked wait in it at its fallback's length (so
    `Macro::length` counts it, answer 10, with nothing more). A run keeps an anchor and its place on the timeline there:
@@ -2369,12 +2373,7 @@ after held commands** (all commands first).
    runs (the fallback). The repeat counts its "every" from the run's real start. A late step never carries a run past a
    wait's start (nor its end while the game talks); a wait answered at once, or two in a row, pass in one step, the
    steps after them played once.
-4. **LED lists: segments** (a blink's start must never move, so the macros' trick doesn't fit): each line
-   knows its segment, its times from the segment's start, known once the wait before it is over; a line before a linked
-   wait ends with it. A list with none is one segment (the fast path: one comparison per LED). **The list's end at a
-   start** stands at the first linked wait at once and each segment shows its end; it waits there, never jumped past.
-   **A condition's light plays a linked wait as a plain one** (an LED preset holding one, used as a light): the link is
-   offered in an LED action's lists only (point 8).
+4. **LED lists: no link** (they had one in 0.9.2, played in segments: taken out).
 5. **What a wait reads** (a link that can't be read uses the user's time): only while the game talks (never "off, then `not`", or "Until Gear is not down" would pass at
    once with the game gone). The game talking without the name (not set yet, or unknown to it): its time runs, as away,
    rather than a wait that can never pass. A zone on a stick (no game under it): a plain wait.
@@ -2386,12 +2385,11 @@ after held commands** (all commands first).
 8. **P23**: a linked wait's add-on not in the profile is away, its button a place in the finding (`go::addons_away`).
 9. **Not built**: Star Citizen's commands after a wait grayed (point 4, K9 still open: the add-on's list has no maker's
    limit yet).
-*Performance*: the benchmark profiles' repeating macros and every twentieth LED list wait on the game, its heartbeat
-fed (frozen, looked at each step).
+*Performance*: the benchmark profiles' repeating macros wait on the game, its heartbeat fed (frozen, looked at each step).
 
 **As built, the app and the GUI**: `run --stats` says `waiting N` (the most runs standing at a wait on
-the game at once), the session log's minute line "up to N macros waiting on the game". A wait row (the macro editor's,
-an LED action's two lists; never a cycle's row, an LED setup or a condition's light) ends with a **🔗**, faint, shown when
+the game at once), the session log's minute line "up to N macros waiting on the game". A wait row of the macro editor
+(never a cycle's row nor an LED list's) ends with a **🔗**, faint, shown when
 the profile has an add-on with states or zones (P22), or on a wait already linked. Its menu: "Wait until it's not" on top, there
 before a pick too and a tick keeping the menu open (tick it and pick in one go), "Unlink: a plain wait" once
 linked, then each add-on › its states › their values (the user's names under "Your names"), then "Zones" (those on its

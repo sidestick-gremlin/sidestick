@@ -373,10 +373,9 @@ fn deleting_a_mode_that_was_a_list_s_last_condition_takes_its_light_too() {
         test: Test::ModeActive(m),
         not: false,
     };
-    let light = vec![crate::profile::LedLine::Wait(
-        Some(std::time::Duration::from_millis(100)),
-        None,
-    )];
+    let light = vec![crate::profile::LedLine::Wait(Some(
+        std::time::Duration::from_millis(100),
+    ))];
     p.stacks[b2].actions[0].when = Conditions {
         list: vec![on(combat)],
         light: light.clone(),
