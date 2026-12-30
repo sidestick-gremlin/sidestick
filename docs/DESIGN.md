@@ -1069,7 +1069,7 @@ What's surest first, each step tested on the device before the next: the window 
    - **0.9.2's Screens are converted as the file is read, for a grace period** (owner): refused, a profile made there wouldn't load at all. A key's background becomes its light, blinking if it did; the text's color,
      "While held" and its conditions go. **On a zone or a game's state, where 0.9.2 started them, a "While held" text becomes the second one**, over an empty first (the key's number, a strip's bar):
      always there, "Gear up" would show on a gear that's down. All of it is in `config/profile/old_screen.rs`, called in one place: **deleted two public versions later**, the old form is refused from then on.
-   - **"This key" in an LED action** ([G29](EDGE_CASES.md#led-control)) lights nothing yet: a preset made on a Screen brings it there, orange in the editor, its hint saying so.
+   - **"This key" in an LED action** ([G29](EDGE_CASES.md#led-control)) lights nothing yet (step 6): a preset made on a Screen brings it there, orange in the editor, its hint saying so.
    - Two on one key in one mode (by hand, an import): [G27](EDGE_CASES.md#led-control).
 3. **The window and its LED editor** (built; step 6 changes how the lights are reached), as the first sketch, [screen-light.html](gui/screen-light.html); its new piece (a picture beside each text) goes on [the style guide](gui/style.html).
    - **The words are built**: "Show on" across the window, then a row per text, the key's picture beside it, 130 pixels where the key has 90. The second text's box unticked keeps its words and
@@ -1093,6 +1093,7 @@ What's surest first, each step tested on the device before the next: the window 
 6. **The window's three lists** (point 8), as the sketch, [screen-looks.html](gui/screen-looks.html), without its "Look" row. They take the place of "+ LED", its dots and its bin, and of "What else lights this key". The LED editor stays as built, with the small picture
    and the parts to pick; in the sketch its cards are simplified.
    - The pictures are clickable and show the light pointed at: the new pieces for [the style guide](gui/style.html), with the list and its search.
+   - **"This key" in an ordinary LED action**, offered only on an input with a light of its own, a touch key or a round button ([G29](EDGE_CASES.md#led-control)): picked and lit as in a Screen.
    - **The window stays open while another input's action is saved under it**: the Screen it edits must be found again after it (its place in its stack may have moved).
 7. **The looks** (point 11), **once resvg is measured on Windows** with the sending to the device ([IDEAS.md](IDEAS.md#a-keys-look-and-a-games-design), point 7). Number and Text first, the same as today's, then Icon, Ring and Dial, then Bar and Graph.
 
