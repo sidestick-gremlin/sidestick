@@ -3627,19 +3627,23 @@ colors, a mode's colors, the LED actions, blinks, sequences and app signals reac
 
 **Agreed in outline, not scheduled**: after [the keys as LEDs](DESIGN.md#the-keys-as-leds-to-build). For any device with screens, not the Loupedeck alone.
 
-1. **The user picks a look, never builds one.** One row in the Screen window, "Look", for a value: small live pictures of their own key, a click picks one. **Number** (today's), **Ring**, **Needle**, **Bar**,
-   **Graph** (its last seconds). To set besides: the name, an icon, "From" and "To" only when the range can't be known (an airspeed). The rest sets itself: a centered axis fills from its middle, a zone
-   on that input shows as a mark. No thickness, corner or font to set: if people ask, one more look, never one more setting. The ring and the needle first; a strip's part keeps the number and the bar.
+1. **The user picks a look, never builds one.** One row in the Screen window, "Look": small live pictures of their own key, a click picks one. Seven: **Text**, **Icon**, **Number** (today's), **Ring** (a full
+   circle; a centered axis fills both ways from the top), **Dial** (a needle, turned to any of four sides: flaps to the right, a pitch trim to the left, a rudder trim down), **Bar**, **Graph** (its last seconds).
+   To set besides: the name, the icon, the dial's side, "From" and "To" only when the range can't be known (an airspeed). The rest sets itself: a zone on that input shows as a mark.
+   No thickness, corner or font to set: if people ask, one more look, never one more setting. The ring and the dial first; a strip's part keeps the number and the bar.
 2. **A key is drawn in layers**: its light (the whole square, an LED as any other), the ornaments and the gauge or the icon, the words. **The light always wins.** The words, and an SVG icon with them,
    are in the design's light or dark ink, whichever reads best on the light; a PNG keeps its colors, the light around it.
-   **The ring and the ornaments may keep a fixed color** on any light; on one too close to it, a thin edge in the words' ink keeps them readable.
+   **The ring and the ornaments have the design's own color**, the same on any light; on one too close to it, a thin edge in the words' ink keeps them readable.
+   **To try: a Screen's light on parts of its key.** In the Screen's LED editor "This key" becomes three targets, **Background** (today's, the default), **Data** (the number, the icon, the needle or the bar: never the
+   words) and **Ring** (a frame on a look without one), one color on several if wanted, dropped on the key's picture or picked by a click. Each is an LED as any other (blink, waits, the game first);
+   one with no light shows the design's. A mode's colors, the device's own and the app signals reach the background only. Known weakness: a colored number reads worse than a black or white one (red on blue), an edge or not.
 3. **A design is a set of files**: a font, two inks, a fixed color, line styles, frames, the drawings of each look, icons. No code in it. It never changes what a key says nor where: the name, the value and the zones
    keep their places, so a deck learned in one game is learned in all.
 4. **One per game, in its add-on**, SideStick reads and draws it; **SideStick's own is the first one**, in the same format: the default, and what fills in for a look an older design lacks.
    **The profile picks**: its add-on's design, or SideStick's (one choice, "The game's design" or "SideStick's").
 5. **A design ships fixed**: not opened to users, no editor. A designer who wants to help works with us, and the result ships inside the add-on.
    **The format is the real cost** (an add-on and SideStick are updated apart, so a design out there is read for good): private until SideStick's own and one game's exist.
-6. **Fonts and icons**: ours or free ones, their licenses checked; a game maker's own only in that game's add-on, as its license allows, never in SideStick.
+6. **Fonts and icons**: from free sets, their licenses checked (Material Design Icons, Lucide: neither has a landing gear), not drawn by us; a game maker's own only in that game's add-on, as its license allows, never in SideStick.
 7. **How to draw it**: [resvg](https://github.com/linebender/resvg) (["The Stream Deck"](#the-stream-deck-as-an-input-device), point 5), so the window's preview and the key are one picture. **To measure first, on Windows**: a key's
    drawing time against the 20 pictures a second and 12 keys blinking; and how thin lines come out on the key's 90 × 90 pixels. The keys' pictures can then be tested without a device, a tool of ours only.
 8. **Later, maybe**: a key grayed while its game is away or its press can't work.
