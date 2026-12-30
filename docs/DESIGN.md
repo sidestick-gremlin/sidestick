@@ -963,7 +963,7 @@ max = 30
 ([IDEAS.md](IDEAS.md#the-loupedeck-as-an-input-device)). A first step on purpose.
 
 **A touch key is two streams**: its **words** (a text or a value), always there; its **light**, the whole square behind them, **an LED as any other**.
-**The light, the Screen and its window are built** (steps 1 to 3 below), not yet "This key" in an LED action ([G29](EDGE_CASES.md#led-control)). The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
+**The light, the Screen and its window are built** (steps 1 to 3 below). The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
 
 1. **As an LED action, it sits in any stack and points at the screen it shows on**: a button's, an axis's, a zone's, on any device, **a game's inputs too**.
    "Show on" is an Input field: Ctrl + press the key (or touch the strip) or the device's grid, where a dot marks a screen that already shows
@@ -1047,7 +1047,9 @@ What's surest first, each step tested on the device before the next: the window 
    - **0.9.2's Screens are converted as the file is read, for a grace period** (owner): refused, a profile made there wouldn't load at all. A key's background becomes its light, blinking if it did; the text's color,
      "While held" and its conditions go. **On a zone or a game's state, where 0.9.2 started them, a "While held" text becomes the second one**, over an empty first (the key's number, a strip's bar):
      always there, "Gear up" would show on a gear that's down. All of it is in `config/profile/old_screen.rs`, called in one place: **deleted two public versions later**, the old form is refused from then on.
-   - **"This key" in an LED action** ([G29](EDGE_CASES.md#led-control)) lights nothing yet: a preset made on a Screen brings it there, orange in the editor, its hint saying so.
+   - **"This key" in any other light** (an LED action, a condition's light) is **its input's own light** ([G29](EDGE_CASES.md#led-control)): a Loupedeck's round button's or touch key's. So one preset serves many buttons,
+     each lighting its own. A new LED action there starts on it. **Offered only where there's such a light**: a stick's lights are only addresses, which button one is on only its user knows. Brought elsewhere by a
+     preset it lights nothing, orange in the editor, its hint saying so. Which devices have such buttons is this PC's to say, mounted at load as the calibrated rests are (`Profile::lit_buttons`), never in the file.
    - Two on one key in one mode (by hand, an import): [G27](EDGE_CASES.md#led-control).
 3. **The window and its LED editor**, as the sketch; its new piece (a picture beside each text) goes on [the style guide](gui/style.html).
    - **The words are built**: "Show on" across the window, then a row per text, the key's picture beside it, 130 pixels where the key has 90. The second text's box unticked keeps its words and
@@ -5095,8 +5097,8 @@ only where one choice is clearly the better default.
        guide's "Steps list".
      - **As built**:
        - "+ Add → LED" (a button's and a zone's stack; in an axis's zone submenu grayed "+ Add to zone" as the other
-         kinds) starts on the input's device's top-left placed LED (a zone: its axis's device), else the first device
-         set up, green, "On each press" (on a game's state, "While held"); its editor opens at once, Cancel takes it out. Grayed with a word when the
+         kinds) starts on "This key" where the input has a light of its own (a Loupedeck's touch key or round button), else on
+         its device's top-left placed LED (a zone: its axis's device), else on the first device set up's, green, "On each press" (on a game's state, "While held"); its editor opens at once, Cancel takes it out. Grayed with a word when the
          stack has one already or no device has its LEDs set up.
        - The editor sits in the action editors' overlay (`led_action_editor.rs`), its pure parts in `led_steps.rs`,
          the steps list in `steps_list.rs` (the macro editor kept its own, `macro_steps.rs`, for its groups). A line's chips open the small

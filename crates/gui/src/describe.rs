@@ -75,6 +75,8 @@ pub fn target(w: &Words, t: &Target) -> String {
             w.get("device.game_axis", &[("addon", addon), ("axis", axis)])
         }
         Target::Mouse(b) => w.get("device.mouse", &[("button", &mouse(w, *b))]),
+        // "This key" on an input with no light of its own.
+        Target::Led { led, .. } if led.is_empty() => w.get("leds_action.this_key", &[]),
         Target::Led {
             device,
             led,

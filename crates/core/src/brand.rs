@@ -32,6 +32,12 @@ pub fn screens(vid: u16, pid: u16) -> impl Iterator<Item = ScreenId> {
         })
 }
 
+/// Whether its buttons have a light of their own that we know by the button's number ([`crate::led::LoupedeckLed::of_button`]). A
+/// stick's lights are only addresses: which button one is on, only its user knows.
+pub fn buttons_lit(vid: u16, pid: u16) -> bool {
+    (vid, pid) == (LOUPEDECK_VID, LOUPEDECK_LIVE_PID)
+}
+
 /// Whether a device can hum under the finger ("Buzz on each key").
 pub fn can_buzz(vid: u16, pid: u16) -> bool {
     (vid, pid) == (LOUPEDECK_VID, LOUPEDECK_LIVE_PID)

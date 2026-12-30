@@ -478,14 +478,16 @@ fn led_uses(
                     ActionKind::Screen(s) => (&s.light.off, true),
                     _ => continue,
                 };
+                let own = p.this_key(input, &a.kind);
                 // An LED its `off` lines name shows something released too.
                 let offs: BTreeSet<_> = p
                     .list_leds(
                         off.iter()
-                            .flat_map(sidestick_core::profile::LedLine::targets),
+                            .flat_map(sidestick_core::profile::LedLine::targets)
+                            .map(|t| t.on_key(own)),
                     )
                     .collect();
-                for led in p.list_leds(a.kind.led_targets()) {
+                for led in p.list_leds(a.kind.led_targets().map(|t| t.on_key(own))) {
                     let found = LedUse {
                         control: input.control,
                         held_only: !stays && !offs.contains(&led),
@@ -786,7 +788,7 @@ impl<'a> Lens<'a> {
             for s in at.into_iter().flatten().filter(|s| !overridden.contains(s)) {
                 let stack = &p.stacks[s];
                 for a in stack.actions.iter().filter(|a| a.enabled) {
-                    if let Some(t) = lens.target(&a.kind)
+                    if let Some(t) = lens.target(&a.kind, input)
                         // A command is never "already driven": the gear on two buttons is normal. A screen
                         // says so itself, screen by screen.
                         && !matches!(t, Target::Game { .. } | Target::Screen)
@@ -974,19 +976,17 @@ impl<'a> Lens<'a> {
             return;
         };
         let actions = || (stack.actions.iter().enumerate()).filter(|(_, a)| a.enabled);
+        let here = self.p.own_light(stack.input);
         let lists = actions()
             .flat_map(|(i, a)| {
                 let (lines, off) = a.kind.led_lists();
-                let own = match &a.kind {
-                    ActionKind::Screen(x) => x.key_light(),
-                    _ => None,
-                };
+                let own = self.p.this_key(stack.input, &a.kind);
                 [
                     (Some(i), own, [lines, off]),
-                    (Some(i), None, [a.when.light.as_slice(), &[]]),
+                    (Some(i), here, [a.when.light.as_slice(), &[]]),
                 ]
             })
-            .chain([(None, None, [stack.when.light.as_slice(), &[]])]);
+            .chain([(None, here, [stack.when.light.as_slice(), &[]])]);
         for (index, own, lists) in lists.filter(|(_, _, l)| l.iter().any(|l| !l.is_empty())) {
             for &(on, led) in keys {
                 // Its last look there, the waits aside: what it lights the key with, not when.
@@ -1042,8 +1042,8 @@ impl<'a> Lens<'a> {
             .collect()
     }
 
-    /// What an action drives. None for one that drives nothing itself: a zone, a saturation.
-    fn target(&self, kind: &ActionKind) -> Option<Target> {
+    /// What an action on `input` drives. None for one that drives nothing itself: a zone, a saturation.
+    fn target(&self, kind: &ActionKind, input: InputRef) -> Option<Target> {
         Some(match kind {
             ActionKind::Axis { target, .. } => self.axis_target(target),
             ActionKind::Button { target, .. } => Target::VJoyButton(*target),
@@ -1054,12 +1054,15 @@ impl<'a> Lens<'a> {
             ActionKind::Led { .. } => {
                 // Every target it names, once each, in the order of its lines.
                 let mut targets: Vec<LedTarget> = Vec::new();
-                for t in kind.led_targets() {
+                let own = self.p.this_key(input, kind);
+                for t in kind.led_targets().map(|t| t.on_key(own)) {
                     if !targets.contains(&t) {
                         targets.push(t);
                     }
                 }
-                let target = *targets.first()?;
+                // The first that has a light: "This key" only when it's all there is (EDGE_CASES G29).
+                let target =
+                    *(targets.iter().find(|t| **t != LedTarget::ThisKey)).or(targets.first())?;
                 Target::Led {
                     device: (target.device()).map_or_else(String::new, |d| self.label(d).0),
                     more: targets.len() - 1,
@@ -1069,7 +1072,9 @@ impl<'a> Lens<'a> {
                         LedTarget::Group { device, id } => (self.p.led_group(device, id))
                             .map_or_else(|| target.to_string(), |g| g.name.clone()),
                         // Signals only: never in a profile (refused at load).
-                        LedTarget::All | LedTarget::ThisKey => target.to_string(),
+                        LedTarget::All => target.to_string(),
+                        // No light of its own here: said in the GUI's words.
+                        LedTarget::ThisKey => String::new(),
                     },
                 }
             }
@@ -1302,7 +1307,7 @@ impl<'a> Lens<'a> {
                     g.saturations.push(line);
                 }
                 kind => {
-                    let Some(target) = self.target(kind) else {
+                    let Some(target) = self.target(kind, stack.input) else {
                         continue;
                     };
                     let how = match kind {
@@ -1478,7 +1483,7 @@ pub fn locate(problem: &str, p: &Profile, bindings: &Bindings) -> String {
         .and_then(|a| a.checked_sub(1))
         .and_then(|a| s.actions.get(a))
     {
-        match (&a.kind, lens.target(&a.kind)) {
+        match (&a.kind, lens.target(&a.kind, s.input)) {
             (ActionKind::Switch(_), _) => parts.push(w.get("device.add_switch", &[])),
             (ActionKind::Zone(z), _) => {
                 parts.push(w.get("device.zone", &[("name", &lens.zone_name(z.zone))]));
@@ -1570,7 +1575,9 @@ fn summary(lens: &Lens, stacks: &[&Stack]) -> Summary {
                 ActionKind::Saturation(_) => add(Piece::Saturations),
                 ActionKind::Switch(sw) => s.switch = Some(lens.switch(a, *sw, index)),
                 kind => {
-                    let Some(t) = lens.target(kind) else { continue };
+                    let Some(t) = lens.target(kind, stack.input) else {
+                        continue;
+                    };
                     if let ActionKind::Axis { setup, .. } = kind
                         && s.main.as_ref().is_none_or(|m| *m == t)
                     {
@@ -1912,7 +1919,7 @@ to = {{ vjoy = 1, axis = "x" }}
     fn what_lights_a_screens_key() {
         const DECK: &str = "0b1c2d3e-0000-4000-8000-0000000000dd";
         let key = format!("{{ device = \"{DECK}\", led = \"key:12\" }}");
-        let p = parse_profile(&format!(
+        let mut p = parse_profile(&format!(
             r#"
 format = 2
 
@@ -1927,6 +1934,9 @@ name = "Trim"
 from = {{ device = "{DECK}", button = 12 }}
 [[stack.action]]
 screen = {{ on = {{ device = "{DECK}", button = 12 }}, text = "Gear", leds = [{{ targets = [{{ this_key = true }}], color = "green" }}] }}
+
+[[stack.action]]
+leds = [{{ targets = [{{ this_key = true }}], color = "orange" }}]
 
 [[stack]]
 from = {{ device = "{STICK}", button = 1 }}
@@ -1953,6 +1963,7 @@ leds = [{{ targets = [{key}], color = "white" }}]
         deck.fingerprint.vid = sidestick_core::brand::LOUPEDECK_VID;
         deck.fingerprint.pid = sidestick_core::brand::LOUPEDECK_LIVE_PID;
         bs.devices.push(deck);
+        sidestick_core::axis_rest::mount(&mut p, &bs);
         let lit = |mode| {
             let view = build(Some(&p), &bs, look(mode, DECK, Control::Button(12)), &[]);
             (view.screens.lit.iter())
@@ -1967,9 +1978,40 @@ leds = [{{ targets = [{key}], color = "white" }}]
             )
         };
         // Its own Screen is in the list: its window leaves it out.
-        let default = [show(12, "green"), show(1, "yellow")];
+        let default = [show(12, "green"), show(12, "orange"), show(1, "yellow")];
         assert_eq!(lit(0), default);
         assert_eq!(lit(1), [&default[..], &[show(2, "blue")]].concat());
+    }
+
+    /// "This key" on an input with no light of its own (EDGE_CASES G29): one that lights another LED too reads as that LED in the
+    /// list.
+    #[test]
+    fn this_key_with_no_light_names_the_led_that_lights() {
+        let this = "{ this_key = true }";
+        let real = format!("{{ device = \"{THROTTLE}\", led = \"onboard:3\" }}");
+        let on = |button, targets: String| {
+            format!(
+                "\n[[stack]]\nfrom = {{ device = \"{STICK}\", button = {button} }}\n\
+                 [[stack.action]]\nleds = [{{ targets = [{targets}], color = \"red\" }}]\n"
+            )
+        };
+        let p = parse_profile(&format!(
+            "format = 2\n[profile]\nname = \"x\"\n{}{}",
+            on(1, format!("{this}, {real}")),
+            on(2, this.to_string()),
+        ))
+        .unwrap();
+        let bs = bindings();
+        let view = build(Some(&p), &bs, look(0, STICK, Control::Button(1)), &[]);
+        let named = |n| {
+            let line = (view.inputs.iter()).find(|i| i.control == Control::Button(n));
+            match &line.unwrap().summary.main {
+                Some(Target::Led { led, more, .. }) => (led.clone(), *more),
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(named(1), ("onboard:3".to_string(), 1));
+        assert_eq!(named(2), (String::new(), 0));
     }
 
     /// The Screen actions seen from their screens, in the mode looked through, and a key's own lines (DESIGN.md "The Screen action").

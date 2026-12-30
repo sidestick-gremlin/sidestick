@@ -858,6 +858,7 @@ pub(super) fn convert(
         shared,
         // This PC's calibration says it, mounted at load.
         axis_rests: Default::default(),
+        lit_buttons: Default::default(),
         next_id: 0,
     };
     // One number, one thing (Z11 a): a mode and a zone can't share one either (a block copied by hand).

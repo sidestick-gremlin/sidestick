@@ -5,8 +5,8 @@
 
 use std::time::Duration;
 
-use sidestick_core::input::DeviceId;
-use sidestick_core::led::{Color, DeviceLed, LedState};
+use sidestick_core::input::{Control, DeviceId, InputRef};
+use sidestick_core::led::{Color, DeviceLed, LedId, LedState, LoupedeckLed};
 use sidestick_core::led_preset::LedPreset;
 use sidestick_core::preset_store::PresetId;
 use sidestick_core::profile::{ItemId, LedLine, LedTarget};
@@ -245,6 +245,21 @@ pub fn spot_target(
         true => LedTarget::ThisKey,
         false => itself,
     }
+}
+
+/// The input's own light, "This key" in its LED action (the engine's `Profile::own_light`): a Loupedeck's button's, on its canvas.
+pub fn own_light(canvases: &[LedCanvas], input: InputRef) -> Option<DeviceLed> {
+    let Control::Button(n) = input.control else {
+        return None;
+    };
+    let led = LedId::Loupedeck(LoupedeckLed::of_button(n)?);
+    let canvas = canvases.iter().find(|c| c.device == input.device)?;
+    (canvas.spots.iter())
+        .any(|s| s.led == led)
+        .then_some(DeviceLed {
+            device: input.device,
+            led,
+        })
 }
 
 /// A target in words: an LED by its name on the canvas (else its address), a group by its name; with the device's
@@ -746,6 +761,33 @@ mod tests {
         );
         let (cover, _) = show_cover(&on_key(&list, key), &[canvas()]);
         assert_eq!(cover.leds.len(), 2);
+    }
+
+    /// A round button and a touch key have a light of their own; a stick's button 3 has none we know, though it has lights.
+    #[test]
+    fn whose_buttons_have_their_own_light() {
+        let mut deck = canvas();
+        deck.device = DeviceId(uuid::Uuid::from_u128(77));
+        deck.spots = (LoupedeckLed::all())
+            .map(|l| LedSpot {
+                led: LedId::Loupedeck(l),
+                ..spot(1, None, None)
+            })
+            .collect();
+        let c = [canvas(), deck.clone()];
+        let on = |device, control| {
+            own_light(&c, InputRef { device, control }).map(|l| l.led.to_string())
+        };
+        let button = |n| on(deck.device, Control::Button(n));
+        assert_eq!(button(8).as_deref(), Some("round:0"));
+        assert_eq!(button(3).as_deref(), Some("round:3"));
+        assert_eq!(button(20).as_deref(), Some("key:20"));
+        assert_eq!(button(21), None, "a knob's push");
+        assert_eq!(
+            on(deck.device, Control::Axis(sidestick_core::input::Axis::X)),
+            None
+        );
+        assert_eq!(on(dev(), Control::Button(3)), None);
     }
 
     #[test]
