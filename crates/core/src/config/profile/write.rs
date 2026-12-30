@@ -28,6 +28,7 @@ fn led_target_fields(target: &LedTarget) -> String {
             string(&id_text(Kind::Group, *id))
         ),
         LedTarget::All => "all = true".to_string(),
+        LedTarget::ThisKey => "this_key = true".to_string(),
     }
 }
 
@@ -521,16 +522,26 @@ fn write_screen(out: &mut String, s: &crate::screen::Screen) {
             }
         }
     }
-    for (what, color) in [("color", s.color), ("background", s.background)] {
-        if let Some(c) = color {
-            parts.push(format!("{what} = \"{c}\""));
-        }
+    // Linked: the link only, its lists are the preset's (mounted at load).
+    let own = |lines: &[LedLine]| {
+        let lines: Vec<String> = lines.iter().map(led_line).collect();
+        (s.light.preset.is_none() && !lines.is_empty())
+            .then(|| format!("leds = [{}]", lines.join(", ")))
+    };
+    parts.extend(own(&s.light.off));
+    if let Some(text) = &s.again {
+        let mut again = vec![format!("text = {}", string(text))];
+        again.extend(own(&s.light.lines));
+        parts.push(format!("again = {{ {} }}", again.join(", ")));
     }
-    if let Some(b) = s.blink {
-        parts.push(format!("blink = \"{}\"", b.word()));
+    if let Some(l) = &s.light.preset {
+        parts.push(format!("led_preset = {}", link(l)));
     }
-    if s.held {
-        parts.push("held = true".into());
+    if let Some(name) = &s.light.was_preset {
+        parts.push(format!("was_preset = {}", string(name)));
+    }
+    if let Some(c) = s.background {
+        parts.push(format!("background = \"{c}\""));
     }
     if let Some(own) = s.stays {
         parts.push(format!("stays_ms = {}", own.as_millis()));

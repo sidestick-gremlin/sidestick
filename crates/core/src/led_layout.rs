@@ -264,7 +264,7 @@ impl Profile {
             .stacks
             .iter()
             .flat_map(|s| &s.actions)
-            .filter(|a| a.kind.led_targets().any(on))
+            .filter(|a| a.kind.led_targets().any(|t| on(&t)))
             .count()
             // A condition's light counts as an action (DESIGN.md "A condition's light").
             + (self.stacks.iter().flat_map(crate::profile::Stack::lights))
@@ -327,7 +327,7 @@ impl Profile {
                 }) {
                     let via = match m.target {
                         LedTarget::Group { id, .. } => Some(id),
-                        LedTarget::Led(_) | LedTarget::All => None,
+                        LedTarget::Led(_) | LedTarget::All | LedTarget::ThisKey => None,
                     };
                     for led in self.list_leds(std::slice::from_ref(&m.target)) {
                         out.entry(led).or_insert(Painted {
@@ -396,6 +396,13 @@ impl Profile {
         for s in &mut self.stacks {
             s.actions.retain_mut(|a| match &mut a.kind {
                 ActionKind::Led { lines, off, .. } => !drop_target(lines, off, on),
+                // A Screen's light goes, its words stay.
+                ActionKind::Screen(s) => {
+                    if drop_target(&mut s.light.lines, &mut s.light.off, on) {
+                        s.light = Default::default();
+                    }
+                    true
+                }
                 _ => true,
             });
             // A light left with no target goes (its preset link too); its condition stays.
@@ -430,11 +437,11 @@ impl Profile {
                 .map(|&(_, to)| LedTarget::Group { device, id: to }),
             _ => None,
         };
-        // Every list of lines: the LED actions' two, the lights (DESIGN.md "A condition's light"), shared ones too.
+        // Every list of lines: the LED actions' two and the Screens', the lights (DESIGN.md "A condition's light"), shared ones too.
         let mut lists: Vec<&mut Vec<LedLine>> = Vec::new();
         for s in &mut self.stacks {
             for a in &mut s.actions {
-                if let ActionKind::Led { lines, off, .. } = &mut a.kind {
+                if let Some((lines, off)) = a.kind.led_lists_mut() {
                     lists.push(lines);
                     lists.push(off);
                 }
@@ -804,7 +811,6 @@ to = { device = "00000000-0000-0000-0000-000000000007", group = "g1", color = "g
             p.stacks[0].actions[0]
                 .kind
                 .led_targets()
-                .copied()
                 .collect::<Vec<_>>(),
             [LedTarget::Led(DeviceLed {
                 device,

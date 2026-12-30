@@ -121,6 +121,8 @@ pub fn leds_of(bindings: &Bindings, target: &LedTarget) -> Vec<DeviceLed> {
                     .collect()
             })
             .unwrap_or_default(),
+        // Refused in a signal.
+        LedTarget::ThisKey => Vec::new(),
         LedTarget::All => (bindings.devices.iter())
             .filter(|b| !b.no_leds)
             .flat_map(|b| {

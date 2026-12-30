@@ -3,7 +3,9 @@
 use super::*;
 use crate::input::DeviceId;
 use crate::led::Color;
-use crate::screen::{Blink, DeviceScreen, Screen, ScreenId, Shows, Side, Third};
+use crate::led::LedState;
+use crate::profile::{LedLine, LedTarget};
+use crate::screen::{DeviceScreen, Screen, ScreenId, ScreenLight, Shows, Side, Third};
 
 const DECK: &str = "0b1c2d3e-0000-4000-8000-0000000000dd";
 
@@ -19,7 +21,7 @@ fn a_screen_action_reads_and_writes_back() {
     let p = parse_profile(&on(
         "axis = \"rz\"",
         &format!(
-            "screen = {{ {deck}, value = \"input\", name = \"Trim\", color = \"dim red\", background = \"#102030\", blink = \"fast\" }}\n\
+            "screen = {{ {deck}, value = \"input\", name = \"Trim\", leds = [{{ targets = [{{ this_key = true }}, {{ device = \"{DECK}\", led = \"round:1\" }}], color = \"#102030\" }}] }}\n\
              enabled = false\n[[stack.action]]\nscreen = {{ text = \"Gear\\nup \\\"now\\\"\" }}"
         ),
     ))
@@ -30,6 +32,10 @@ fn a_screen_action_reads_and_writes_back() {
         device: DeviceId(DECK.parse().unwrap()),
         screen: ScreenId::Button(12),
     };
+    let round = crate::led::DeviceLed {
+        device: key.device,
+        led: "round:1".parse().unwrap(),
+    };
     let full = Screen {
         on: Some(key),
         shows: Shows::Value {
@@ -37,10 +43,15 @@ fn a_screen_action_reads_and_writes_back() {
             raw: true,
             decimals: 0,
         },
-        color: Some("dim red".parse().unwrap()),
-        background: Some(Color::rgb(0x10, 0x20, 0x30)),
-        blink: Some(Blink::Fast),
-        held: false,
+        again: None,
+        light: ScreenLight {
+            off: vec![LedLine::Show {
+                targets: vec![LedTarget::ThisKey, LedTarget::Led(round)],
+                show: LedState::Solid(Color::rgb(0x10, 0x20, 0x30)),
+            }],
+            ..ScreenLight::default()
+        },
+        background: None,
         stays: None,
     };
     assert_eq!(screens[0], &full);
@@ -51,6 +62,36 @@ fn a_screen_action_reads_and_writes_back() {
     assert_eq!(parse_profile(&written).unwrap(), p, "{written}");
     // A device only pointed at isn't in the profile, and the file says it once: the finding.
     assert!(!p.members().contains(&key.device));
+}
+
+/// The second text and each one's light, the wait between two lines too; an empty one; a preset for both.
+#[test]
+fn a_second_text_and_its_light_read_and_write_back() {
+    let deck = format!("on = {{ device = \"{DECK}\", button = 12 }}");
+    let green = "targets = [{ this_key = true }], color = \"green\"";
+    for screen in [
+        format!(
+            "screen = {{ {deck}, text = \"Lights\\noff\", again = {{ text = \"Lights\\non\", leds = [{{ {green} }}] }} }}"
+        ),
+        format!(
+            "screen = {{ {deck}, text = \"Gear\", leds = [{{ {green}, blink = \"fast\" }}, {{ wait_ms = 4000 }}, {{ {green} }}], again = {{ text = \"\" }} }}"
+        ),
+        format!(
+            "screen = {{ {deck}, text = \"Gear\", again = {{ text = \"up\" }}, led_preset = \"Gear\" }}"
+        ),
+        format!(
+            "screen = {{ {deck}, text = \"Gear\", leds = [{{ {green} }}], was_preset = \"Gear\" }}"
+        ),
+    ] {
+        let p = parse_profile(&on("button = 1", &screen)).unwrap_or_else(|e| panic!("{e}"));
+        assert!(p.validate().is_empty(), "{:?}", p.validate());
+        let written = write_profile(&p);
+        // A text on two lines is written on two.
+        if !screen.contains("\\n") {
+            assert!(written.contains(&screen), "{written}");
+        }
+        assert_eq!(parse_profile(&written).unwrap(), p, "{written}");
+    }
 }
 
 /// Each of a device's six, and its seconds, written only when they aren't a new one's.
@@ -95,8 +136,41 @@ fn a_screen_action_is_checked() {
         ("screen = { text = \"a\", name = \"b\" }", "go with `value`"),
         ("screen = { text = \"a\\nb\\nc\\nd\" }", "3 lines"),
         ("screen = { value = \"output\", decimals = 4 }", "0 to 3"),
-        ("screen = { text = \"a\", color = \"beige\" }", "beige"),
+        ("screen = { text = \"a\", background = \"beige\" }", "beige"),
+        // Parts of the version before its light among today's: refused, saying what to write.
+        (
+            "screen = { text = \"a\", leds = [], color = \"red\" }",
+            "no `color`",
+        ),
+        (
+            "screen = { text = \"a\", leds = [], blink = \"slow\" }",
+            "its key's light blinks",
+        ),
+        (
+            "screen = { text = \"a\", leds = [], held = true }",
+            "no `held`",
+        ),
+        (
+            "screen = { value = \"output\", again = { text = \"b\" } }",
+            "goes with a `text`",
+        ),
+        (
+            "screen = { text = \"a\", again = { text = \"a\\nb\\nc\\nd\" } }",
+            "3 lines",
+        ),
+        (
+            "screen = { text = \"a\", leds = [], led_preset = \"b\" }",
+            "no `leds`",
+        ),
+        (
+            "screen = { text = \"a\", leds = [{ targets = [{ this_key = true, led = \"key:9\" }], color = \"red\" }] }",
+            "no `device`, `led`",
+        ),
         ("screen = { text = \"a\" }\ntoggle = true", "nothing else"),
+        (
+            "screen = { text = \"a\", leds = [] }\nwhen = [{ device = \"0b1c2d3e-0000-4000-8000-000000000001\", button = 2 }]",
+            "no `when` of its own",
+        ),
         (
             "screen = { text = \"a\" }\npress = \"long\"",
             "nothing else",
@@ -110,6 +184,23 @@ fn a_screen_action_is_checked() {
     ] {
         let e = err(text);
         assert!(e.contains(says), "{text}: {e}");
+    }
+    for (to, rest, says) in [
+        (
+            "button = 9",
+            "leds = [], background = \"blue\"",
+            "a key has its light",
+        ),
+        (
+            "strip = \"left\", part = \"top\"",
+            "leds = [{ targets = [{ this_key = true }], color = \"red\" }]",
+            "a strip has no light",
+        ),
+    ] {
+        let e = err(&format!(
+            "screen = {{ on = {{ device = \"{DECK}\", {to} }}, text = \"a\", {rest} }}"
+        ));
+        assert!(e.contains(says), "{e}");
     }
     let long = format!("screen = {{ text = \"{}\" }}", "é".repeat(121));
     assert!(err(&long).contains("120 characters"));
@@ -126,16 +217,16 @@ fn a_screen_action_is_checked() {
     }
 }
 
-/// A value on what has one, "while held" on what's pressed, a text on all.
+/// A value on what has one, a second text on what's pressed, a text on all.
 #[test]
 fn what_a_screen_shows_fits_its_input() {
     let wrong = |from: &str, screen: &str| {
         let text = on(from, &format!("screen = {{ {screen} }}"));
         parse_profile(&text).map_or(1, |p| p.validate().len())
     };
-    let (text, held, value) = (
+    let (text, again, value) = (
         "text = \"a\"",
-        "text = \"a\", held = true",
+        "text = \"a\", again = { text = \"b\" }",
         "value = \"output\"",
     );
     for (from, fits) in [
@@ -143,7 +234,6 @@ fn what_a_screen_shows_fits_its_input() {
         ("hat = 1", [0, 0, 1]),
         ("axis = \"x\"", [0, 1, 0]),
     ] {
-        assert_eq!([text, held, value].map(|s| wrong(from, s)), fits, "{from}");
+        assert_eq!([text, again, value].map(|s| wrong(from, s)), fits, "{from}");
     }
-    assert_eq!(wrong("axis = \"x\"", "value = \"output\", held = true"), 1);
 }

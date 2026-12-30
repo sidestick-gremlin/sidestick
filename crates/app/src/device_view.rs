@@ -465,17 +465,18 @@ fn led_uses(
         };
         for s in (p.stacks.iter()).filter(|s| s.input == input && s.mode == mode) {
             for a in s.actions.iter().filter(|a| a.enabled) {
-                let ActionKind::Led {
-                    off,
-                    on_press,
-                    setup,
-                    ..
-                } = &a.kind
-                else {
-                    continue;
+                let (off, stays) = match &a.kind {
+                    // "On each press" or a toggle: it stays after a release, not "while held".
+                    ActionKind::Led {
+                        off,
+                        on_press,
+                        setup,
+                        ..
+                    } => (off, *on_press || setup.toggle),
+                    // A Screen's light is there pressed or not.
+                    ActionKind::Screen(s) => (&s.light.off, true),
+                    _ => continue,
                 };
-                // "On each press" or a toggle: it stays after a release, not "while held".
-                let stays = *on_press || setup.toggle;
                 // An LED its `off` lines name shows something released too.
                 let offs: BTreeSet<_> = p
                     .list_leds(
@@ -928,7 +929,6 @@ impl<'a> Lens<'a> {
                 at,
                 index,
                 of: screen_value(stack),
-                always: self.p.screen_always(s, index),
                 place: self.p.sources(axis).first().copied().unwrap_or(axis),
                 mode: self.p.mode_id(stack.mode),
             });
@@ -979,7 +979,7 @@ impl<'a> Lens<'a> {
             // Its name on the canvas, else its address; a group by its name.
             ActionKind::Led { .. } => {
                 // Every target it names, once each, in the order of its lines.
-                let mut targets: Vec<&LedTarget> = Vec::new();
+                let mut targets: Vec<LedTarget> = Vec::new();
                 for t in kind.led_targets() {
                     if !targets.contains(&t) {
                         targets.push(t);
@@ -990,12 +990,12 @@ impl<'a> Lens<'a> {
                     device: (target.device()).map_or_else(String::new, |d| self.label(d).0),
                     more: targets.len() - 1,
                     led: match target {
-                        LedTarget::Led(l) => (self.bindings.led_name(*l).map(str::to_string))
+                        LedTarget::Led(l) => (self.bindings.led_name(l).map(str::to_string))
                             .unwrap_or_else(|| l.led.to_string()),
-                        LedTarget::Group { device, id } => (self.p.led_group(*device, *id))
+                        LedTarget::Group { device, id } => (self.p.led_group(device, id))
                             .map_or_else(|| target.to_string(), |g| g.name.clone()),
                         // Signals only: never in a profile (refused at load).
-                        LedTarget::All => target.to_string(),
+                        LedTarget::All | LedTarget::ThisKey => target.to_string(),
                     },
                 }
             }
@@ -1866,7 +1866,7 @@ screen = {{ {on}, value = "output", name = "Trim" }}
 [[stack]]
 from = {{ device = "{STICK}", button = 2 }}
 [[stack.action]]
-screen = {{ text = "Fire", held = true }}
+screen = {{ text = "Fire" }}
 "#
         ))
         .unwrap();
@@ -1882,19 +1882,15 @@ screen = {{ text = "Fire", held = true }}
         assert_eq!(screens.devices.len(), 1, "the stick has none");
         assert_eq!(screens.devices[0].screens.len(), 18);
         assert_eq!(screens.devices[0].screens[4], ScreenId::Button(12));
-        let ofs = |s: &sidestick_gui::model::Screens| {
-            s.lines.iter().map(|l| (l.of, l.always)).collect::<Vec<_>>()
-        };
-        let (key, fire) = ((ScreenValue::Axis, true), (ScreenValue::Axis, false));
+        let ofs =
+            |s: &sidestick_gui::model::Screens| s.lines.iter().map(|l| l.of).collect::<Vec<_>>();
+        let (key, fire) = (ScreenValue::Axis, ScreenValue::Axis);
         assert_eq!(
             ofs(&screens),
             [key, fire],
             "the mode's isn't in charge in Default"
         );
-        assert_eq!(
-            ofs(&at(1).screens),
-            [key, (ScreenValue::Output, true), fire]
-        );
+        assert_eq!(ofs(&at(1).screens), [key, ScreenValue::Output, fire]);
         // Its own group, never "also driven by" another input's.
         let stack = at(1).stack.unwrap();
         let group = &stack.blocks[0].groups[0];

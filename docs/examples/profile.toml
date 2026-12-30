@@ -363,9 +363,9 @@ from = { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 17 }
 brightness = "down"
 
 # What a device's screen shows (DESIGN.md "The Screen action"), from any input's stack: here a trim lever writes what the game
-# gets on key 12 of a panel, as long as its mode and its conditions hold. `value = "input"` shows the axis where it is, `text =
-# "Gear\nup"` a text (up to 3 lines; empty, the key's number), `held = true` only while the button is down, `blink = "slow"` or
-# "fast". A color not set is the key's own.
+# gets on key 12 of a panel, as long as its stack runs. `value = "input"` shows the axis where it is, `text =
+# "Gear\nup"` a text (up to 3 lines; empty, the key's number), `again = { text = "Gear\ndown" }` a second one that each press
+# turns to and back. `leds` is its light, an LED action's lines, `this_key` the key it shows on; `again` may have its own.
 [[stack]]
 from = { device = "0b1c2d3e-0000-4000-8000-000000000001", axis = "slider0" }
 
@@ -373,4 +373,4 @@ from = { device = "0b1c2d3e-0000-4000-8000-000000000001", axis = "slider0" }
 to = { vjoy = 1, axis = "slider0" }
 
 [[stack.action]]
-screen = { on = { device = "0b1c2d3e-0000-4000-8000-000000000002", button = 12 }, value = "output", name = "Trim", background = "medium blue" }
+screen = { on = { device = "0b1c2d3e-0000-4000-8000-000000000002", button = 12 }, value = "output", name = "Trim", leds = [{ targets = [{ this_key = true }], color = "medium blue" }] }

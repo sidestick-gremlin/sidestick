@@ -86,7 +86,7 @@ impl Evaluator {
                 ActionKind::Mouse { button, .. } if !button.is_wheel() => {
                     neutral.mouse.insert(*button, false);
                 }
-                ActionKind::Led { .. } => {
+                ActionKind::Led { .. } | ActionKind::Screen(_) => {
                     for led in profile.list_leds(action.kind.led_targets()) {
                         neutral.leds.insert(led, None);
                     }
@@ -98,7 +98,6 @@ impl Evaluator {
                 | ActionKind::Macro { .. }
                 | ActionKind::Brightness { .. }
                 | ActionKind::Saturation(_)
-                | ActionKind::Screen(_)
                 | ActionKind::Cycle { .. } => {}
             }
         }
@@ -288,6 +287,27 @@ impl Evaluator {
                     &timed(lines),
                     &timed(off),
                 )),
+                // A Screen's light, "This key" the key it shows on.
+                ActionKind::Screen(s) if s.on.is_some() => {
+                    let list = |lines: &[crate::profile::LedLine]| {
+                        let mut lines = timed(lines);
+                        for l in &mut lines {
+                            if let crate::profile::LedLine::Show { targets, .. } = l {
+                                targets
+                                    .iter_mut()
+                                    .for_each(|t| *t = t.on_key(s.key_light()));
+                            }
+                        }
+                        lines
+                    };
+                    (s.light.lines.len() + s.light.off.len() > 0).then(|| {
+                        super::led_plan::LedPlan::new(
+                            profile,
+                            &list(&s.light.lines),
+                            &list(&s.light.off),
+                        )
+                    })
+                }
                 _ => None,
             })
             .collect();

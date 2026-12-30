@@ -723,7 +723,7 @@ pub(super) fn convert(
             }),
         };
         let mut actions = Vec::new();
-        for (a, file_action) in file_stack.action.into_iter().enumerate() {
+        for (a, mut file_action) in file_stack.action.into_iter().enumerate() {
             let at = format!("stack {}, action {}", s + 1, a + 1);
             let own_when = |f: &super::FileAction| {
                 let when = convert_conditions(&f.when, &f.when_any, &zones, &merge_ids, &games)?;
@@ -737,7 +737,8 @@ pub(super) fn convert(
             let action = if file_action.is_saturation() {
                 super::actions::saturation(file_action, input, &stepped_ids, own_when)
             } else if file_action.screen.is_some() {
-                super::actions::screen(file_action, own_when)
+                super::old_screen::update(&mut file_action);
+                super::actions::screen(file_action, &led_sequences, led_target_groups)
             } else {
                 convert_action(
                     file_action,

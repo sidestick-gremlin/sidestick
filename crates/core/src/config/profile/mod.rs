@@ -10,6 +10,8 @@ pub(in crate::config) fn parse_group_id(text: &str) -> Result<crate::profile::It
     ids::parse_id(ids::Kind::Group, text)
 }
 mod macros;
+// Temporary: see its first line.
+mod old_screen;
 mod setups;
 mod write;
 
@@ -648,6 +650,8 @@ pub(super) struct FileLedRef {
     group: Option<String>,
     /// "All LEDs" (`all = true`): app signals only.
     all: Option<bool>,
+    /// "This key" (`this_key = true`): the key a Screen shows on.
+    this_key: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -747,8 +751,10 @@ struct FileAction {
     screen: Option<FileScreen>,
 }
 
-/// `screen = { on = { device = "…", button = 12 }, value = "output", name = "Trim", background = "medium blue" }`, or `text =
-/// "Gear\nup"`. No `on`: not picked yet. On a strip: `on = { device = "…", strip = "left", part = "top" }, stays_ms = 5000`.
+/// `screen = { on = { device = "…", button = 12 }, value = "output", name = "Trim" }`, or `text = "Lights\noff", again = { text =
+/// "Lights\non", leds = [{ targets = [{ this_key = true }], color = "green" }] }`, `leds` beside `text` for the first one's light (or
+/// `led_preset` for both). No `on`: not picked yet. On a strip: `on = { device = "…", strip = "left", part = "top" }, background =
+/// "medium blue", stays_ms = 5000`.
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct FileScreen {
@@ -757,12 +763,25 @@ struct FileScreen {
     value: Option<FileScreenValue>,
     name: Option<String>,
     decimals: Option<u8>,
-    color: Option<String>,
+    leds: Option<Vec<FileLedLine>>,
+    again: Option<FileScreenAgain>,
+    led_preset: Option<FileLink>,
+    was_preset: Option<String>,
     background: Option<String>,
-    blink: Option<FileBlink>,
-    #[serde(default)]
-    held: bool,
     stays_ms: Option<u64>,
+    /// Of the version before its light, refused with what to do instead.
+    color: Option<toml::Value>,
+    blink: Option<toml::Value>,
+    held: Option<toml::Value>,
+}
+
+/// A Screen's second text and its light.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FileScreenAgain {
+    #[serde(default)]
+    text: String,
+    leds: Option<Vec<FileLedLine>>,
 }
 
 #[derive(Deserialize)]

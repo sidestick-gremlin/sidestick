@@ -1699,14 +1699,13 @@ fn a_screen_goes_on_any_input() {
         input: zone_input(0),
         block: 0,
     };
-    let mut held = Screen::new(zone.input, Some(key));
-    held.shows = text;
-    assert!(held.held, "a zone's: while it's in");
+    let mut there = Screen::new(zone.input, Some(key));
+    (there.shows, there.again) = (text, Some("Down".into()));
     p.edit_stack(zone, StackEdit::Add(NewAction::Screen(Some(key))))
         .unwrap();
     p.edit_stack(
         zone,
-        StackEdit::Replace(1, Box::new(Action::new(ActionKind::Screen(held)))),
+        StackEdit::Replace(1, Box::new(Action::new(ActionKind::Screen(there)))),
     )
     .unwrap();
     round_trip(&p);

@@ -65,6 +65,7 @@ impl PresetKind for LedPreset {
     fn link(action: &Action) -> Option<&PresetLink> {
         match &action.kind {
             ActionKind::Led { preset, .. } => preset.as_ref(),
+            ActionKind::Screen(s) => s.light.preset.as_ref(),
             _ => None,
         }
     }
@@ -73,25 +74,35 @@ impl PresetKind for LedPreset {
             ActionKind::Led {
                 preset, was_preset, ..
             } => Some((preset, was_preset)),
+            ActionKind::Screen(s) => Some((&mut s.light.preset, &mut s.light.was_preset)),
             _ => None,
         }
     }
-    /// Its lists and toggle on one action, its groups as this profile reads them.
+    /// Its lists and toggle on one action, its groups as this profile reads them. On a Screen, which decides itself when each plays: its
+    /// "Press" goes with the second text and its "Press again" with the first; with one text, its "Press" only.
     fn put(&self, profile: &mut Profile, s: usize, a: usize) {
         let lines = profile_groups(profile, &self.lines);
         let off = profile_groups(profile, &self.off);
-        if let Some(ActionKind::Led {
-            setup,
-            lines: l,
-            off: o,
-            on_press,
-            ..
-        }) = kind_mut(profile, s, a)
-        {
-            *l = lines;
-            *o = off;
-            setup.toggle = self.toggle;
-            *on_press = self.on_press;
+        match kind_mut(profile, s, a) {
+            Some(ActionKind::Led {
+                setup,
+                lines: l,
+                off: o,
+                on_press,
+                ..
+            }) => {
+                *l = lines;
+                *o = off;
+                setup.toggle = self.toggle;
+                *on_press = self.on_press;
+            }
+            Some(ActionKind::Screen(screen)) => {
+                (screen.light.lines, screen.light.off) = match screen.again {
+                    Some(_) => (lines, off),
+                    None => (Vec::new(), lines),
+                };
+            }
+            _ => {}
         }
     }
     fn light_link(when: &Conditions) -> Option<&PresetLink> {
@@ -115,25 +126,36 @@ impl PresetKind for LedPreset {
         id: PresetId,
         name: &str,
     ) -> Result<Self, PresetError> {
-        let Some(ActionKind::Led {
-            setup,
-            lines,
-            off,
-            on_press,
-            ..
-        }) = (profile.stacks.get(s))
+        let kind = (profile.stacks.get(s))
             .and_then(|st| st.actions.get(a))
-            .map(|a| &a.kind)
-        else {
-            return Err(PresetError::WrongAction);
+            .map(|a| &a.kind);
+        let (lines, off, toggle, on_press) = match kind {
+            Some(ActionKind::Led {
+                setup,
+                lines,
+                off,
+                on_press,
+                ..
+            }) => (lines.as_slice(), off.as_slice(), setup.toggle, *on_press),
+            // The other way round from [`Self::put`].
+            Some(ActionKind::Screen(s)) => match s.again {
+                Some(_) => (
+                    s.light.lines.as_slice(),
+                    s.light.off.as_slice(),
+                    true,
+                    false,
+                ),
+                None => (s.light.off.as_slice(), &[][..], false, false),
+            },
+            _ => return Err(PresetError::WrongAction),
         };
         Ok(Self {
             id,
             name: name.to_string(),
             lines: device_groups(profile, lines)?,
             off: device_groups(profile, off)?,
-            toggle: setup.toggle,
-            on_press: *on_press,
+            toggle,
+            on_press,
         })
     }
 }

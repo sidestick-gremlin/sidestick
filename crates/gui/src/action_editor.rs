@@ -536,10 +536,12 @@ pub fn show(
                     ui.separator();
                     ui.horizontal(|ui| {
                         // Its conditions (DESIGN.md "The stack editor", point 4): the conditions editor over this one.
+                        // None on a Screen: one per key and mode, its mode decides.
                         let n = editor.action.when.list.len().to_string();
-                        if ui
-                            .button(w.get("conditions.in_editor", &[("n", &n)]))
-                            .clicked()
+                        if !matches!(editor.action.kind, ActionKind::Screen(_))
+                            && ui
+                                .button(w.get("conditions.in_editor", &[("n", &n)]))
+                                .clicked()
                         {
                             editor.conditions_asked = true;
                         }

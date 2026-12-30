@@ -423,7 +423,7 @@ mod tests {
         ];
         let leds_of = |t: &LedTarget| match t {
             LedTarget::Led(l) => vec![*l],
-            LedTarget::Group { .. } | LedTarget::All => Vec::new(),
+            _ => Vec::new(),
         };
         let (shows, last) = preview(&lines, &leds_of, true);
         assert_eq!(last, Duration::from_secs(4));
@@ -466,7 +466,7 @@ mod tests {
         ];
         let leds_of = |t: &LedTarget| match t {
             LedTarget::Led(l) => vec![*l],
-            LedTarget::Group { .. } | LedTarget::All => Vec::new(),
+            _ => Vec::new(),
         };
         let (shows, last) = preview(&lines, &leds_of, true);
         assert_eq!(last, Duration::from_secs(4), "its end is a change");
@@ -514,7 +514,7 @@ mod tests {
         ];
         let leds_of = |t: &LedTarget| match t {
             LedTarget::Led(l) => vec![*l],
-            LedTarget::Group { .. } | LedTarget::All => Vec::new(),
+            _ => Vec::new(),
         };
         let plan = plan_with(&lines, &leds_of, true);
         let of = |n| -> Vec<(Duration, Option<Duration>, LedState)> {

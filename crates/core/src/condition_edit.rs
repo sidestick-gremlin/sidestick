@@ -32,8 +32,13 @@ impl Profile {
             }
         }
         if let Some(a) = action {
-            if a >= self.stacks[index].actions.len() {
-                return Err(StackEditError::NoSuchAction);
+            match self.stacks[index].actions.get(a).map(|a| &a.kind) {
+                None => return Err(StackEditError::NoSuchAction),
+                // One per key and mode: its mode decides, never a condition of its own.
+                Some(crate::profile::ActionKind::Screen(_)) => {
+                    return Err(StackEditError::DoesNotFit);
+                }
+                _ => {}
             }
             // A linked action edits its shared condition; a first condition on a preset may become one.
             if let Some(old) = self.set_shared_when(index, a, &when) {

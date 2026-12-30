@@ -179,6 +179,8 @@ pub fn leds_of(canvases: &[LedCanvas], t: &LedTarget) -> Vec<DeviceLed> {
                 })
             })
             .collect(),
+        // Its Screen's to know ([`LedTarget::on_key`]).
+        LedTarget::ThisKey => Vec::new(),
     }
 }
 
@@ -198,6 +200,7 @@ pub fn target_name(
             .unwrap_or_else(|| l.led.to_string()),
         LedTarget::Group { id, .. } => groups(c?).iter().find(|g| g.id == id)?.name.clone(),
         LedTarget::All => all.to_string(),
+        LedTarget::ThisKey => return None,
     };
     Some(match c {
         Some(c) if Some(c.device) != here => format!("{} › {name}", c.label),

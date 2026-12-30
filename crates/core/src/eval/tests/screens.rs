@@ -1,8 +1,8 @@
 //! What the screens show (DESIGN.md "The Screen action"): which action, in what colors, and its number.
 
 use super::*;
-use crate::led::Color;
-use crate::screen::{DeviceScreen, Face, Screen, ScreenId, ScreenShow, Side, Third};
+use crate::led::{Color, DeviceLed, LedState};
+use crate::screen::{DeviceScreen, Face, ScreenId, ScreenShow, Side, Third};
 
 const STICK: &str = "00000000-0000-0000-0000-000000000001";
 const DECK: &str = "00000000-0000-0000-0000-000000000002";
@@ -95,10 +95,9 @@ fn shown(out: &Outputs, n: u16) -> &ScreenShow {
 
 const TRIM: &str = "\n[[mode]]\nid = \"m1\"\nname = \"Trim\"\n";
 
-/// Each in mode Trim's own stack: key 12 switches the mode, "Trim off" on it, "Trim" on blue while on; the
-/// stick's Rz has its curve and its value on that key in the mode.
+/// The design's example: key 12 switches mode Trim, "Trim off" on it; the stick's Rz has its curve in the mode and its value on
+/// that key, its light blue.
 fn trim() -> Profile {
-    let in_trim = "mode = \"m1\"";
     profile(
         &(TRIM.to_string()
             + &stack(
@@ -110,29 +109,45 @@ fn trim() -> Profile {
                 ],
             )
             + &stack(
-                &deck(12),
-                in_trim,
-                &[&on(12, "text = \"Trim\", background = \"medium blue\"")],
-            )
-            + &stack(
                 &stick("axis = \"rz\""),
-                in_trim,
+                "mode = \"m1\"",
                 &[
                     "to = { vjoy = 1, axis = \"rz\" }",
-                    &on(12, "value = \"output\", name = \"Trim\""),
+                    &on(
+                        12,
+                        &format!(
+                            "value = \"output\", name = \"Trim\", leds = [{}]",
+                            lit("blue")
+                        ),
+                    ),
                 ],
             )),
     )
 }
 
+/// A line of a Screen's light on its own key.
+fn lit(color: &str) -> String {
+    format!("{{ targets = [{{ this_key = true }}], color = \"{color}\" }}")
+}
+
+/// Key `n`'s light. None: nothing sets it.
+fn light(out: &Outputs, n: u16) -> Option<LedState> {
+    out.leds[&key(n).light().unwrap()].clone()
+}
+
+fn solid(color: &str) -> Option<LedState> {
+    Some(LedState::Solid(color.parse().unwrap()))
+}
+
 #[test]
-fn a_trim_shows_on_its_keys_own_background() {
+fn a_trim_takes_its_keys_words_and_light_while_its_mode_is_on() {
     let p = trim();
+    assert!(p.screen_clashes().is_empty(), "one per key and mode");
     let mut e = Evaluator::default();
     let k12 = Control::Button(12);
     let out = e.step(&p, &there(0.4, &[]), ms(0));
     assert_eq!(said(&out, 12).unwrap(), "Trim\noff");
-    assert_eq!(shown(&out, 12).colors(None), (WHITE, Color::OFF));
+    assert_eq!(light(&out, 12), None, "what's under");
     e.step(&p, &there(0.4, &[k12]), ms(10));
     e.step(&p, &there(0.4, &[]), ms(20));
     // The output eases in: the number follows what the game gets, not the hand.
@@ -143,11 +158,7 @@ fn a_trim_shows_on_its_keys_own_background() {
     assert_eq!(said(&easing, 12).unwrap(), want);
     let out = e.step(&p, &there(0.4, &[]), ms(500));
     assert_eq!(said(&out, 12).unwrap(), "Trim|40|%");
-    assert_eq!(
-        shown(&out, 12).colors(None),
-        (WHITE, BLUE),
-        "the button's blue"
-    );
+    assert_eq!(light(&out, 12), solid("blue"));
     let Face::Value { widest, .. } = shown(&out, 12).face else {
         panic!("a value")
     };
@@ -156,12 +167,178 @@ fn a_trim_shows_on_its_keys_own_background() {
     e.step(&p, &there(0.4, &[k12]), ms(510));
     let out = e.step(&p, &there(0.4, &[]), ms(520));
     assert_eq!(said(&out, 12).unwrap(), "Trim\noff");
+    assert_eq!(light(&out, 12), None);
+}
+
+/// Each press shows the other text and plays its light: one state for both. Held at the start, it isn't a press.
+#[test]
+fn each_press_turns_the_text_and_its_light() {
+    let lights = format!(
+        "text = \"Lights\\noff\", again = {{ text = \"Lights\\non\", leds = [{}] }}",
+        lit("green")
+    );
+    let p = profile(&stack(&deck(9), "", &[&on(9, &lights)]));
+    let mut e = Evaluator::default();
+    let mut at = |t: u64, down: bool| {
+        let down = if down { &[Control::Button(9)][..] } else { &[] };
+        let out = e.step(&p, &there(0.0, down), ms(t));
+        (said(&out, 9).unwrap().replace('\n', " "), light(&out, 9))
+    };
+    let (off, lit) = (
+        ("Lights off".to_string(), None),
+        ("Lights on".to_string(), solid("green")),
+    );
+    assert_eq!(at(0, true), off, "held at the start");
+    assert_eq!(at(10, false), off);
+    assert_eq!(at(20, true), lit, "on the press");
+    assert_eq!(at(30, false), lit, "let go");
+    assert_eq!(at(40, true), off);
+    assert_eq!(at(50, false), off);
+}
+
+/// An empty second text says the same: only the light changes. A hat turns it too, once a push.
+#[test]
+fn an_empty_second_text_changes_only_the_light() {
+    let gear = format!(
+        "text = \"Gear\", again = {{ text = \"\", leds = [{}] }}",
+        lit("red")
+    );
+    let p = profile(&stack(&stick("hat = 1"), "", &[&on(9, &gear)]));
+    let mut e = Evaluator::default();
+    let mut at = |t: u64, way: HatValue| {
+        let mut s = there(0.0, &[]);
+        s.insert(input(STICK, Control::Hat(1)), InputValue::Hat(way));
+        let out = e.step(&p, &s, ms(t));
+        assert_eq!(said(&out, 9).as_deref(), Some("Gear"));
+        light(&out, 9)
+    };
+    let (up, right) = (HatValue::Direction(0), HatValue::Direction(9000));
+    assert_eq!(at(0, HatValue::Centered), None);
+    assert_eq!(at(10, up), solid("red"));
+    assert_eq!(at(20, right), solid("red"), "rolled over: the same push");
+    assert_eq!(at(30, HatValue::Centered), solid("red"));
+    assert_eq!(at(40, right), None);
+}
+
+/// On a zone the second text is there while the axis is in it; on at the start, its light is at its list's end, no blink first. In
+/// again later, the list plays.
+#[test]
+fn on_a_zone_the_second_text_follows_it() {
+    let zone = "zone = { id = \"z1\", name = \"Top\", in = [80, 100] }";
+    let blink = "{ targets = [{ this_key = true }], color = \"red\", blink_ms = 400 }";
+    let gear = format!(
+        "text = \"Up\", leds = [{}], again = {{ text = \"Down\", leds = [{blink}, {{ wait_ms = 1000 }}, {}] }}",
+        lit("yellow"),
+        lit("green")
+    );
+    let p = profile(
+        &(stack(&stick("axis = \"rz\""), "", &[zone])
+            + &stack("zone = \"z1\"", "", &[&on(9, &gear)])),
+    );
+    let mut e = Evaluator::default();
+    let out = e.step(&p, &there(1.0, &[]), ms(0));
+    let all = |out: &Outputs| (said(out, 9).unwrap(), light(out, 9));
+    assert_eq!(all(&out), ("Down".into(), solid("green")));
+    let out = e.step(&p, &there(0.0, &[]), ms(100));
+    assert_eq!(all(&out), ("Up".into(), solid("yellow")));
+    let out = e.step(&p, &there(1.0, &[]), ms(200));
+    let (text, show) = all(&out);
+    assert_eq!(text, "Down");
+    assert!(
+        matches!(show, Some(LedState::Sequence(ref s)) if s.steps.len() == 2),
+        "the blink, then green: {show:?}"
+    );
+    assert_eq!(out.led_start(key(9).light().unwrap()), Some(ms(200)));
+}
+
+/// The first text's light covers a mode's color and gives way to any press; the second's is a pressed one, and a game's beats a
+/// press (G7).
+#[test]
+fn its_light_ranks_as_an_led_actions() {
+    let button = |color: &str| {
+        stack(
+            &stick("button = 1"),
+            "",
+            &[&format!(
+                "to = {{ device = \"{DECK}\", led = \"key:9\", color = \"{color}\" }}"
+            )],
+        )
+    };
+    let painted =
+        format!("leds = [{{ device = \"{DECK}\", led = \"key:9\", color = \"white\" }}]\n");
+    let one = format!("text = \"Gear\", leds = [{}]", lit("yellow"));
+    let p = profile(&(painted + &stack(&deck(9), "", &[&on(9, &one)]) + &button("blue")));
+    let b1 = [Control::Button(1)];
+    assert_eq!(light(&evaluate(&p, &there(0.0, &[])), 9), solid("yellow"));
+    assert_eq!(light(&evaluate(&p, &there(0.0, &b1)), 9), solid("blue"));
+    // A game's state, on: over the press. Off: its first text's light, under it.
+    let two = format!(
+        "{one}, again = {{ text = \"Down\", leds = [{}] }}",
+        lit("green")
+    );
+    let p = profile(
+        &("\n[[game]]\nname = \"fake\"\n".to_string()
+            + &stack(
+                "game = \"fake\", state = \"gear\", is = \"down\"",
+                "",
+                &[&on(9, &two)],
+            )
+            + &button("blue")),
+    );
+    let gear = p.stacks[0].input;
+    let shows = |down: bool| {
+        let mut s = there(0.0, &b1);
+        s.insert(gear, InputValue::Button(down));
+        let out = evaluate(&p, &s);
+        (said(&out, 9).unwrap(), light(&out, 9))
+    };
+    assert_eq!(shows(true), ("Down".into(), solid("green")));
+    assert_eq!(shows(false), ("Gear".into(), solid("blue")));
+}
+
+/// Only the one that shows is lit: the one it hides sets no LED, another device's included.
+#[test]
+fn a_hidden_screens_light_is_out() {
+    let round =
+        format!("{{ targets = [{{ device = \"{DECK}\", led = \"round:1\" }}], color = \"red\" }}");
+    let under = stack(
+        &deck(9),
+        "",
+        &[&on(9, &format!("text = \"Under\", leds = [{round}]"))],
+    );
+    let over = stack(
+        &stick("button = 1"),
+        "mode = \"m1\"",
+        &[&on(9, "text = \"Over\"")],
+    );
+    let switch = stack(&deck(20), "", &["switch = { temporary = \"m1\" }"]);
+    let p = profile(&(TRIM.to_string() + &under + &over + &switch));
+    let led = DeviceLed {
+        led: "round:1".parse().unwrap(),
+        ..key(9).light().unwrap()
+    };
+    let mut e = Evaluator::default();
+    let out = e.step(&p, &there(0.0, &[]), ms(0));
+    assert_eq!(
+        (said(&out, 9).as_deref(), &out.leds[&led]),
+        (Some("Under"), &solid("red"))
+    );
+    e.step(&p, &there(0.0, &[Control::Button(20)]), ms(10));
+    let out = e.step(&p, &there(0.0, &[Control::Button(20)]), ms(20));
+    assert_eq!(
+        (said(&out, 9).as_deref(), &out.leds[&led]),
+        (Some("Over"), &None)
+    );
 }
 
 #[test]
 fn a_short_dropout_keeps_what_it_showed_and_a_long_one_says_so() {
     let axis = [on(9, "value = \"input\", name = \"Rz\"")];
-    let button = [on(10, "text = \"Held\", held = true")];
+    let twice = format!(
+        "text = \"Up\", again = {{ text = \"Down\", leds = [{}] }}",
+        lit("red")
+    );
+    let button = [on(10, &twice)];
     let always = [on(11, "text = \"There\"")];
     let p = profile(
         &(stack(&stick("axis = \"rz\""), "", &[&axis[0]])
@@ -174,25 +351,33 @@ fn a_short_dropout_keeps_what_it_showed_and_a_long_one_says_so() {
     let b1 = Control::Button(1);
     let all = |out: &Outputs| [9, 10, 11].map(|n| said(out, n));
     let some = |t: &str| Some(t.to_string());
-    let before = all(&e.step(&p, &there(0.3, &[b1]), ms(0)));
-    assert_eq!(before, [some("Rz|30|%"), some("Held"), some("There")]);
-    assert_eq!(all(&e.step(&p, &gone, ms(100))), before, "briefly away");
-    assert_eq!(all(&e.step(&p, &gone, ms(300))), before, "still");
+    e.step(&p, &there(0.3, &[]), ms(0));
+    let before = all(&e.step(&p, &there(0.3, &[b1]), ms(10)));
+    assert_eq!(before, [some("Rz|30|%"), some("Down"), some("There")]);
+    for t in [100, 300] {
+        let out = e.step(&p, &gone, ms(t));
+        assert_eq!(
+            (all(&out), light(&out, 10)),
+            (before.clone(), solid("red")),
+            "briefly away"
+        );
+    }
     let long = all(&e.step(&p, &gone, ms(100) + GRACE + ms(100)));
-    assert_eq!(long, [some("Rz|—|%"), None, some("There")], "gone");
-    let back = all(&e.step(&p, &there(0.5, &[]), ms(60_000)));
-    assert_eq!(back, [some("Rz|50|%"), None, some("There")]);
+    assert_eq!(long, [some("Rz|—|%"), some("Up"), some("There")], "gone");
+    // Back: no press made by the cable.
+    let back = all(&e.step(&p, &there(0.5, &[b1]), ms(60_000)));
+    assert_eq!(back, [some("Rz|50|%"), some("Up"), some("There")]);
 }
 
-/// While it's pressed only, or always; a mode with its own stack for the input doesn't show the one under it.
+/// Pressed or not; with its stack's condition; a mode with its own stack for the input doesn't show the one under it.
 #[test]
-fn it_comes_and_goes_with_the_press_the_condition_and_the_stack() {
+fn it_comes_and_goes_with_its_stack() {
     let p = profile(
         &(TRIM.to_string()
             + &stack(
-                &stick("button = 1"),
-                "",
-                &[&on(9, "text = \"Fire\", held = true")],
+                &deck(9),
+                &format!("when = [{{ {} }}]", stick("button = 1")),
+                &[&on(9, "text = \"Fire\"")],
             )
             + &stack(&deck(10), "", &[&on(10, "text = \"Flaps\"")])
             + &stack(
@@ -221,83 +406,30 @@ fn it_comes_and_goes_with_the_press_the_condition_and_the_stack() {
     );
 }
 
-/// Over the key's own: a mode's own stack before one under it, one that comes and goes before one always there, the last.
+/// The top mode's that has one running, whichever input it's on; two in one mode, the last in the profile (G27).
 #[test]
-fn the_top_one_shows() {
+fn the_top_modes_one_shows() {
     let speed = stack(&stick("axis = \"rz\""), "", &[&on(12, "text = \"Speed\"")]);
-    let gear = stack(
-        &stick("button = 1"),
-        "",
-        &[&on(12, "text = \"Gear\", held = true")],
-    );
     let own = stack(&deck(12), "", &[&on(12, "text = \"Key\"")]);
-    let shows = |rest: &str, down: &[Control]| {
+    let shows = |rest: &str| {
         let p = profile(rest);
-        said(&evaluate(&p, &there(0.0, down)), 12).unwrap()
+        let clashes = p.screen_clashes().len();
+        (said(&evaluate(&p, &there(0.0, &[])), 12).unwrap(), clashes)
     };
-    let b1 = [Control::Button(1)];
-    // Whatever their order in the profile.
-    for rest in [
-        format!("{own}{gear}{speed}"),
-        format!("{speed}{gear}{own}"),
-        format!("{gear}{own}{speed}"),
-    ] {
-        assert_eq!(shows(&rest, &[]), "Speed", "over the key's own");
-        assert_eq!(shows(&rest, &b1), "Gear", "an always one never hides it");
-    }
-    // Alike: the last in the profile.
-    let other = stack(&deck(9), "", &[&on(12, "text = \"Other\"")]);
-    assert_eq!(shows(&format!("{speed}{other}"), &[]), "Other");
-    assert_eq!(shows(&format!("{other}{speed}"), &[]), "Speed");
-    // The mode's own, over one that comes and goes under it.
+    assert_eq!(shows(&format!("{own}{speed}")), ("Speed".into(), 1));
+    assert_eq!(shows(&format!("{speed}{own}")), ("Key".into(), 1));
     let start = "start_mode = \"m1\"\n";
     let of_mode = stack(
-        &stick("axis = \"rz\""),
+        &stick("button = 1"),
         "mode = \"m1\"",
         &[&on(12, "text = \"Mode\"")],
     );
-    assert_eq!(shows(&format!("{start}{TRIM}{of_mode}{gear}"), &b1), "Mode");
-    // The key's own keeps the same order: "Trim off" always there, added last, hides nothing.
-    let held = stack(
-        &deck(12),
-        "",
-        &[
-            &on(12, "text = \"Down\", held = true"),
-            &on(12, "text = \"Key\""),
-        ],
-    );
-    assert_eq!(shows(&held, &[Control::Button(12)]), "Down");
-}
-
-/// Another input's hidden there gives no color; the blink is the shown one's alone.
-#[test]
-fn colors_come_from_the_key_alone() {
-    let p = profile(
-        &(stack(
-            &deck(12),
-            "",
-            &[&on(12, "text = \"\", color = \"yellow\", blink = \"slow\"")],
-        ) + &stack(
-            &deck(9),
-            "",
-            &[&on(12, "text = \"Red\", background = \"red\"")],
-        ) + &stack(&deck(10), "", &[&on(12, "text = \"Top\"")])),
-    );
-    let out = evaluate(&p, &there(0.0, &[]));
-    let top = shown(&out, 12);
-    assert_eq!(said(&out, 12).as_deref(), Some("Top"));
-    assert_eq!(
-        (top.color, top.background, top.blink),
-        (Some(Color::rgb(255, 255, 0)), None, None)
-    );
-    let own = profile(&stack(
-        &deck(12),
-        "",
-        &[&on(12, "text = \" \", blink = \"slow\"")],
-    ));
-    let out = evaluate(&own, &there(0.0, &[]));
-    assert_eq!(said(&out, 12).as_deref(), Some("12"), "empty: its number");
-    assert_eq!(shown(&out, 12).blink, Some(Duration::from_secs(1)));
+    for rest in [format!("{of_mode}{own}"), format!("{own}{of_mode}")] {
+        assert_eq!(shows(&format!("{start}{TRIM}{rest}")), ("Mode".into(), 0));
+    }
+    // Empty: its number.
+    let empty = stack(&deck(12), "", &[&on(12, "text = \" \"")]);
+    assert_eq!(shows(&empty), ("12".into(), 0));
 }
 
 /// On a strip: with its seconds, on black, nothing of the strip's own axis under it; an empty text leaves the bar.
@@ -330,16 +462,17 @@ fn a_strips_part_has_its_seconds_and_no_base() {
     ));
     assert_eq!(show.colors(None), (WHITE, Color::OFF));
     assert_eq!(show.stays, Some(ms(5000)));
-    // Empty while held: the bar meanwhile, not the value under it.
-    let empty = stack(
-        &stick("button = 1"),
+    // Empty: the bar.
+    let empty = stack(&stick("button = 1"), "", &[&on_part("text = \" \"")]);
+    assert_eq!(shows(&empty, &[]), None);
+    // Its own color behind its words.
+    let blue = stack(
+        &stick("axis = \"rz\""),
         "",
-        &[&on_part("text = \" \", held = true")],
+        &[&on_part("value = \"output\", background = \"medium blue\"")],
     );
-    let both = format!("{value}{empty}");
-    assert!(shows(&both, &[]).is_some());
-    assert_eq!(shows(&both, &[Control::Button(1)]), None);
-    // Two always there: one hides the other, no base to tell them apart by.
+    assert_eq!(shows(&blue, &[]).unwrap().colors(None), (WHITE, BLUE));
+    // Two in one mode: one hides the other.
     let other = stack(&deck(9), "", &[&on_part("text = \"Key\"")]);
     let clashes = profile(&format!("{value}{other}")).screen_clashes();
     assert_eq!((clashes.len(), clashes[0].screen), (1, part));
@@ -452,7 +585,10 @@ fn a_live_edit_keeps_the_number_and_may_take_the_last_one() {
     };
     let (a, b, none) = (
         with("value = \"input\""),
-        with("value = \"input\", name = \"Rz\", color = \"red\""),
+        with(&format!(
+            "value = \"input\", name = \"Rz\", leds = [{}]",
+            lit("red")
+        )),
         with(""),
     );
     let mut e = Evaluator::default();
@@ -483,7 +619,6 @@ fn an_always_text_on_a_zone_lasts_as_long_as_the_zone_is_there() {
     let p = profile(
         &(stack(&rz, &gate, &[zone]) + &stack("zone = \"z1\"", "", std::slice::from_ref(&&*text))),
     );
-    assert!(p.screen_comes_and_goes(1, 0) && !p.screen_always(1, 0));
     let mut e = Evaluator::default();
     let mut step = |inputs: &InputState, at| said(&e.step(&p, inputs, ms(at)), 12);
     assert_eq!(
@@ -511,10 +646,6 @@ fn an_always_text_on_a_zone_lasts_as_long_as_the_zone_is_there() {
             + &own
             + &switch),
     );
-    let always = (0..p.stacks.len()).find(|&s| {
-        !p.stacks[s].actions.is_empty() && Screen::of(&p.stacks[s].actions[0]).is_some()
-    });
-    assert!(p.screen_always(always.unwrap(), 0));
     let mut e = Evaluator::default();
     let mut step = |down: &[Control], at| said(&e.step(&p, &there(0.0, down), ms(at)), 12);
     assert_eq!(step(&[], 0).as_deref(), Some("Top"));

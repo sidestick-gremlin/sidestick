@@ -3380,6 +3380,11 @@ impl Tones {
     }
 }
 
+/// Whether an action can have conditions of its own: not a Screen, one per key and mode.
+fn takes_conditions(a: &sidestick_core::profile::Action) -> bool {
+    sidestick_core::screen::Screen::of(a).is_none()
+}
+
 /// A heading: the name over a thin line (its conditions icon on its right, drawn by the caller: [`Editing::funnel`]).
 /// Returns the whole row's response (a zone's heading takes a right click when `click`).
 fn heading(
@@ -3543,7 +3548,9 @@ impl Editing<'_> {
                 edit = true;
             }
             // Its conditions (task K): the same editor as its icon's.
-            if ui.button(w.get("conditions.menu", &[])).clicked() {
+            if full.is_none_or(takes_conditions)
+                && ui.button(w.get("conditions.menu", &[])).clicked()
+            {
                 conditions = true;
             }
             if let Some((text, hint, edit)) = &shared_item
@@ -3965,10 +3972,12 @@ fn block_body(
                     }
                     // One action: its conditions; several (curves on one axis): which one.
                     if let [a] = g.actions.as_slice() {
-                        if ui.button(w.get("conditions.menu", &[])).clicked() {
+                        if takes_conditions(&a.full)
+                            && ui.button(w.get("conditions.menu", &[])).clicked()
+                        {
                             conditions = Some(a.index);
                         }
-                    } else {
+                    } else if g.actions.iter().all(|a| takes_conditions(&a.full)) {
                         ui.menu_button(w.get("conditions.menu", &[]), |ui| {
                             for a in &g.actions {
                                 if ui.button(describe::how(w, a)).clicked() {
