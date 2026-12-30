@@ -272,6 +272,15 @@ pub enum Notice {
     SettingsUnreadable {
         error: String,
     },
+    /// `bindings.toml` (`file`) doesn't load, a hand-edit mistake most often: the devices stay as last read (`kept`), or none is known
+    /// (it never loaded); nothing saved into it meanwhile. `error` in the CLI's English.
+    BindingsUnreadable {
+        file: String,
+        kept: bool,
+        error: String,
+    },
+    /// It loads again.
+    BindingsReadAgain,
     /// The bindings file couldn't be saved.
     BindingsNotSaved {
         error: String,
@@ -457,6 +466,8 @@ pub enum NoticeKind {
     #[serde(alias = "runs_as_admin", alias = "led_software_running")]
     Setup,
     SettingsUnreadable,
+    BindingsUnreadable,
+    BindingsReadAgain,
     BindingsNotSaved,
     TwinsNotMoved,
     RunStopped,
@@ -537,6 +548,8 @@ impl Notice {
             Self::DeviceToConfirm { .. } => NoticeKind::DeviceToConfirm,
             Self::Setup { .. } => NoticeKind::Setup,
             Self::SettingsUnreadable { .. } => NoticeKind::SettingsUnreadable,
+            Self::BindingsUnreadable { .. } => NoticeKind::BindingsUnreadable,
+            Self::BindingsReadAgain => NoticeKind::BindingsReadAgain,
             Self::BindingsNotSaved { .. } => NoticeKind::BindingsNotSaved,
             Self::TwinsNotMoved { .. } => NoticeKind::TwinsNotMoved,
             Self::RunStopped { .. } => NoticeKind::RunStopped,
@@ -605,6 +618,7 @@ impl Notice {
     pub fn file(&self) -> Option<&str> {
         match self {
             Self::ProfileExported { file, .. }
+            | Self::BindingsUnreadable { file, .. }
             | Self::ProfileDeleted {
                 exported: Some(file),
                 ..
@@ -642,6 +656,7 @@ impl Notice {
             } => Some(Story::Device(*device)),
             Self::Setup { check, problem, .. } => Some(Story::Finding(*check, problem.subject())),
             Self::HoldKeyTaken { .. } | Self::HoldKeyReady { .. } => Some(Story::HoldKey),
+            Self::BindingsUnreadable { .. } | Self::BindingsReadAgain => Some(Story::Bindings),
             Self::AddonLost { game, .. } | Self::AddonTrouble { game, .. } => {
                 Some(Story::Addon(game.clone()))
             }
@@ -687,6 +702,8 @@ impl Notice {
             | K::DeviceOtherPort
             | K::DeviceToConfirm
             | K::SettingsUnreadable
+            | K::BindingsUnreadable
+            | K::BindingsReadAgain
             | K::BindingsNotSaved
             | K::TwinsNotMoved
             | K::RunStopped
@@ -775,6 +792,8 @@ pub enum Story {
     Finding(Check, Subject),
     /// Hold inputs' key combination.
     HoldKey,
+    /// `bindings.toml` not loading, then loading again.
+    Bindings,
     /// An add-on's outage, by its game's name.
     Addon(String),
 }
@@ -798,7 +817,7 @@ impl NoticeKind {
             Self::ProfileExported => Level::Green,
             Self::ProfileDeleted => Level::Blue,
             // Done as asked, its safety copy said (green, with the path).
-            Self::DeviceForgotten => Level::Green,
+            Self::DeviceForgotten | Self::BindingsReadAgain => Level::Green,
             Self::ProfileImported | Self::SetupBackedUp | Self::SetupRestored => Level::Green,
             Self::AppUpdated | Self::AddonPlaced | Self::AddonRemoved => Level::Green,
             Self::AppNotUpdated
@@ -820,6 +839,8 @@ impl NoticeKind {
             | Self::AppCrashed
             // A device that can't be read, and keys that can't reach the game: controls that do nothing.
             | Self::DeviceToConfirm
+            // No device can be set up, and at a start with it nothing drives anything.
+            | Self::BindingsUnreadable
             // Something now reads as off: it warrants a no-go, so red (DESIGN.md GUI "Levels").
             | Self::ConditionsBroken => Level::Red,
             Self::BindingsNotSaved

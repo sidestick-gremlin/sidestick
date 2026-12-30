@@ -415,6 +415,21 @@ pub fn word(w: &Words, notice: &Notice, label: &dyn Fn(DeviceId) -> String) -> (
             t("device_to_confirm.title", &[("device", &label(*device))]),
             t("device_to_confirm.detail", &[]),
         ),
+        Notice::BindingsUnreadable { kept, error, .. } => {
+            let title = match kept {
+                true => "bindings_unreadable.title",
+                false => "bindings_unreadable.title_none",
+            };
+            let detail = match toml_mistake(error) {
+                Some((line, why)) => t(
+                    "bindings_unreadable.detail",
+                    &[("line", line), ("why", why)],
+                ),
+                None => error.clone(),
+            };
+            (t(title, &[]), detail)
+        }
+        Notice::BindingsReadAgain => (t("bindings_read_again.title", &[]), String::new()),
         Notice::BindingsNotSaved { error } => (t("bindings_not_saved.title", &[]), error.clone()),
         Notice::TwinsNotMoved { file, error } => (
             t("twins_not_moved.title", &[("file", file)]),
@@ -849,8 +864,28 @@ pub fn held_fix(by: HeldBy) -> &'static str {
     }
 }
 
+/// A TOML mistake's line and its reason, out of the parser's own message (its first line places it, its last one says why; between them the
+/// text drawn in a fixed-width font, no good in a toast). None: another message, shown whole.
+fn toml_mistake(error: &str) -> Option<(&str, &str)> {
+    let (_, at) = error.split_once("TOML parse error at line ")?;
+    let line = at.split(',').next()?;
+    let why = at.lines().rfind(|l| !l.trim().is_empty())?;
+    line.parse::<u32>().ok()?;
+    Some((line, why))
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_toml_mistake_is_its_line_and_why() {
+        let e = "D:\\x\\bindings.toml:\nTOML parse error at line 5, column 5\n  |\n5 | oops\n  |     ^\nkey with no value, expected `=`\n";
+        assert_eq!(
+            super::toml_mistake(e),
+            Some(("5", "key with no value, expected `=`"))
+        );
+        assert_eq!(super::toml_mistake("can't read it: locked"), None);
+    }
+
     use std::time::Duration;
 
     use sidestick_core::notice::Unreached;
@@ -1058,6 +1093,18 @@ mod tests {
                 restored: true,
             },
             Notice::DeviceOtherPort { device: d },
+            Notice::BindingsUnreadable {
+                file: "bindings.toml".into(),
+                kept: true,
+                error: "e".into(),
+            },
+            Notice::BindingsUnreadable {
+                file: "bindings.toml".into(),
+                kept: false,
+                error: "TOML parse error at line 5, column 5\n  |\n5 | oops\n  |     ^\nwhy\n"
+                    .into(),
+            },
+            Notice::BindingsReadAgain,
             Notice::BindingsNotSaved { error: "e".into() },
             Notice::TwinsNotMoved {
                 file: "health.toml".into(),

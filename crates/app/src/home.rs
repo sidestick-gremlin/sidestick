@@ -15,6 +15,7 @@ use sidestick_core::game::GameInputs;
 use sidestick_core::go::Verdict;
 use sidestick_core::input::DeviceId;
 use sidestick_core::led_preset::LedPreset;
+use sidestick_core::notice::Notice;
 use sidestick_core::park::{self, Archive};
 use sidestick_core::preset_store::{self, PresetError, PresetId};
 use sidestick_core::profile::{ActionKind, ModeId, Profile, ProfileDevice};
@@ -109,12 +110,15 @@ pub struct Home {
         sidestick_core::input::InputRef,
         sidestick_core::calibration::Rest,
     >,
+    /// As last read well: while `bindings.toml` doesn't load, the devices, their LED groups and their axes' rests stay as they
+    /// were (a typo by hand while On must not send a throttle back to half power at Off). Empty when it never loaded.
     bindings_read: sidestick_core::bindings::Bindings,
-    /// The bindings as last read well, while `bindings.toml` doesn't load ([`Self::mounts`]).
-    bindings_before: sidestick_core::bindings::Bindings,
-    /// Why `bindings.toml` didn't load: bindings edits refused meanwhile, so the empty copy kept never goes over the
-    /// file.
+    /// Why `bindings.toml` didn't load: bindings edits refused meanwhile, so an old copy never goes over the file.
     bindings_unread: Option<String>,
+    /// The last such reason told (its toast), and whether that's still so: the device map's scan gives the same one, a look later.
+    bindings_told: (Option<String>, bool),
+    /// The devices the doctor called missing only because `bindings.toml` never loaded: neither their toast nor its end is shown.
+    unknown: BTreeSet<DeviceId>,
     /// Each profile's archive of removed devices, by profile file.
     archives: std::collections::HashMap<PathBuf, Archive>,
     /// The profiles that changed on disk at the last reload.
@@ -268,8 +272,9 @@ impl Home {
             stamp: None,
             rests_mounted: Default::default(),
             bindings_read: Default::default(),
-            bindings_before: Default::default(),
             bindings_unread: None,
+            bindings_told: (None, false),
+            unknown: BTreeSet::new(),
             archives: Default::default(),
             presets: Default::default(),
             signals: Default::default(),
@@ -421,16 +426,7 @@ impl Home {
 
     /// A calibration says otherwise than the profiles as read where an axis rests (Apply): they're read again, all of them.
     fn rests_moved(&self) -> bool {
-        self.rests_mounted != sidestick_core::axis_rest::calibrated_rests(self.mounts())
-    }
-
-    /// What the profiles take their LED groups and their axes' rests from: a typo in `bindings.toml` while On must not send a
-    /// throttle back to half power at Off, so the last ones read well while it doesn't load.
-    fn mounts(&self) -> &sidestick_core::bindings::Bindings {
-        match self.bindings_unread {
-            Some(_) => &self.bindings_before,
-            None => &self.bindings_read,
-        }
+        self.rests_mounted != sidestick_core::axis_rest::calibrated_rests(&self.bindings_read)
     }
 
     /// `bindings.toml` just read, or why it wasn't.
@@ -440,14 +436,46 @@ impl Home {
                 self.bindings_read = b;
                 self.bindings_unread = None;
             }
-            Err(e) => {
-                let last = std::mem::take(&mut self.bindings_read);
-                if self.bindings_unread.replace(e).is_none() {
-                    self.bindings_before = last;
-                }
-            }
+            Err(e) => self.bindings_unread = Some(e),
         }
-        self.rests_mounted = sidestick_core::axis_rest::calibrated_rests(self.mounts());
+        self.rests_mounted = sidestick_core::axis_rest::calibrated_rests(&self.bindings_read);
+    }
+
+    /// `bindings.toml` not loading, or loading again: said once each, in one toast (red, then green).
+    fn bindings_news(&mut self) -> Option<Notice> {
+        match &self.bindings_unread {
+            Some(e) if self.bindings_told != (Some(e.clone()), true) => {
+                self.bindings_told = (Some(e.clone()), true);
+                Some(Notice::BindingsUnreadable {
+                    file: self.bindings.display().to_string(),
+                    kept: !self.bindings_read.devices.is_empty(),
+                    error: e.clone(),
+                })
+            }
+            None if self.bindings_told.1 => {
+                self.bindings_told.1 = false;
+                Some(Notice::BindingsReadAgain)
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether a notice of the doctor's is worth a toast: not a device called missing only because `bindings.toml` never loaded
+    /// (it's plugged in, nothing says which one it is), nor that one found again once it does.
+    pub fn tells(&mut self, notice: &Notice) -> bool {
+        let Notice::Setup {
+            problem: sidestick_core::setup::Problem::DeviceOffline { device, .. },
+            change,
+            ..
+        } = notice
+        else {
+            return true;
+        };
+        if self.bindings_unread.is_some() && self.bindings_read.devices.is_empty() {
+            self.unknown.insert(*device);
+            return false;
+        }
+        !(self.unknown.remove(device) && *change == sidestick_core::setup::Change::Fixed)
     }
 
     /// The profiles and the bindings, read again only when a file changed or a calibration was applied, Off and On alike (On
@@ -481,7 +509,7 @@ impl Home {
         // The devices' LED groups, in each profile that has no copy of its own (DESIGN.md "The LED canvas", 13), and where
         // the axes rest.
         for l in &mut loaded {
-            sidestick_core::axis_rest::mount(&mut l.profile, self.mounts());
+            sidestick_core::axis_rest::mount(&mut l.profile, &self.bindings_read);
         }
         // The profiles that changed on disk (a hand edit): while On, they go to the engine (`refresh`).
         self.changed = loaded
@@ -504,9 +532,6 @@ impl Home {
                 }
                 Err(e) => self.problem = self.problem.take().or(Some(e)),
             }
-        }
-        if let Some(e) = &self.bindings_unread {
-            self.problem = Some(e.clone());
         }
         self.look_at_picks();
         self.presets = crate::presets::load().0;
@@ -560,6 +585,9 @@ impl Home {
         sidestick_gui::launch::once("home: refresh starts");
         // The files are read again Off and On alike (On is live editing).
         self.reload();
+        if let Some(notice) = self.bindings_news() {
+            engine.notice(notice);
+        }
         // While On, a profile saved by hand (Sublime) reaches the engine too.
         if engine.state() == EngineState::On {
             for file in std::mem::take(&mut self.changed) {
@@ -917,7 +945,10 @@ impl Home {
             problem: self
                 .failed
                 .clone()
-                .or_else(|| self.scan_problem.clone())
+                // `bindings.toml`'s has its own toast.
+                .or_else(|| {
+                    (self.scan_problem.clone()).filter(|e| self.bindings_told.0.as_ref() != Some(e))
+                })
                 .or_else(|| self.problem.clone()),
             can_undo: false,
             can_redo: false,
@@ -1773,7 +1804,7 @@ impl Home {
         self.presets = crate::presets::load().0;
         // An action or a condition's light (DESIGN.md "A condition's light").
         let uses = |p: &Profile| preset_store::is_used(p, new);
-        let (seeds, mounts) = (self.seeds(), self.mounts().clone());
+        let (seeds, mounts) = (self.seeds(), self.bindings_read.clone());
         for l in self.profiles.iter_mut().filter(|l| uses(&l.profile)) {
             l.profile = profiles::load_seeded(&l.file, &seeds)?.profile;
             sidestick_core::axis_rest::mount(&mut l.profile, &mounts);
@@ -3673,7 +3704,7 @@ impl Home {
         if names {
             self.hand_over_marks(engine);
         }
-        let mounts = self.mounts().clone();
+        let mounts = self.bindings_read.clone();
         for l in &mut self.profiles {
             let before = l.profile.led_groups.clone();
             sidestick_core::axis_rest::mount(&mut l.profile, &mounts);
@@ -3847,7 +3878,7 @@ impl Home {
                 }
             }
         };
-        sidestick_core::axis_rest::mount(&mut loaded.profile, self.mounts());
+        sidestick_core::axis_rest::mount(&mut loaded.profile, &self.bindings_read);
         if engine.state() == EngineState::On {
             engine.hand_over(LiveEdit {
                 file: file.to_path_buf(),
@@ -4326,14 +4357,76 @@ mod tests {
             read(&mut home);
             assert!(home.bindings_editable().is_err());
             assert!(home.rests_mounted == rests && !home.rests_moved());
+            assert!(
+                home.bindings_read.get(lever).is_some(),
+                "the device still known"
+            );
             let mut p = Profile::default();
-            sidestick_core::axis_rest::mount(&mut p, home.mounts());
+            sidestick_core::axis_rest::mount(&mut p, &home.bindings_read);
             assert_eq!(p.axis_rests, rests);
         }
         std::fs::write(&file, good).unwrap();
         read(&mut home);
         assert!(home.bindings_editable().is_ok() && home.rests_mounted == rests);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `bindings.toml` that doesn't load: one red toast, another for another mistake, one green once it loads. Its devices stay
+    /// known; started with it broken, none is called missing (they're plugged in).
+    #[test]
+    fn a_broken_bindings_file_is_told_once_and_no_device_goes_missing() {
+        use sidestick_core::setup::Change;
+        let device = DeviceId(uuid::Uuid::from_u128(1));
+        let missing = |change| Notice::Setup {
+            check: sidestick_core::check::Check::DevicesOnline,
+            problem: sidestick_core::setup::Problem::DeviceOffline {
+                device,
+                required: true,
+                doubt: false,
+            },
+            level: sidestick_core::level::Level::Red,
+            change,
+        };
+        let mut home = Home::new(Path::new("bindings.toml"));
+        for e in ["one", "two"] {
+            home.take_bindings(Err(e.into()));
+            let told = home.bindings_news();
+            assert!(
+                matches!(&told, Some(Notice::BindingsUnreadable { error, kept: false, .. }) if error == e)
+            );
+            home.take_bindings(Err(e.into()));
+            assert_eq!(home.bindings_news(), None, "once");
+        }
+        assert!(!home.tells(&missing(Change::Found)));
+        let mut good = sidestick_core::bindings::Bindings::default();
+        let id = good.add(
+            "Stick".into(),
+            sidestick_core::bindings::Fingerprint {
+                vid: 0x3344,
+                pid: 1,
+                name: "Stick".into(),
+                serial: None,
+                interface: None,
+                path: None,
+                axes: Vec::new(),
+                buttons: 1,
+                hats: 0,
+            },
+        );
+        home.take_bindings(Ok(good));
+        assert_eq!(home.bindings_news(), Some(Notice::BindingsReadAgain));
+        assert_eq!(home.bindings_news(), None);
+        assert!(!home.tells(&missing(Change::Fixed)), "never said missing");
+        assert!(home.tells(&missing(Change::Found)), "really unplugged now");
+        assert!(home.tells(&missing(Change::Fixed)));
+        // Broken later: the device still known, a real unplug still told.
+        home.take_bindings(Err("three".into()));
+        assert!(matches!(
+            home.bindings_news(),
+            Some(Notice::BindingsUnreadable { kept: true, .. })
+        ));
+        assert!(home.bindings_read.get(id).is_some());
+        assert!(home.tells(&missing(Change::Found)));
     }
 
     /// "Which device is this?" on home, its window's steps on a real `bindings.toml`: opened on a card, picked, taken back and

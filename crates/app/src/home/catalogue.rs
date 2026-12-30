@@ -412,7 +412,7 @@ impl Home {
     /// Each profile sending a control that acts another way now (a value of the user's with other ends too), read again with this PC's catalogue and, while On, handed
     /// to the engine (what a command does is worked out as a profile comes: K14).
     pub(super) fn hand_over_marks(&mut self, engine: &EngineSide) {
-        let (seeds, mounts) = (self.seeds(), self.mounts().clone());
+        let (seeds, mounts) = (self.seeds(), self.bindings_read.clone());
         for l in &mut self.profiles {
             if l.profile.sent_marks().is_empty() && l.profile.own_settings().is_empty() {
                 continue;
