@@ -654,3 +654,64 @@ fn an_always_text_on_a_zone_lasts_as_long_as_the_zone_is_there() {
     step(&[], 30);
     assert_eq!(step(&[], 40).as_deref(), Some("Top"));
 }
+
+/// 0.9.2's "While held" on a zone or a game's state (`config/profile/old_screen.rs`, this test goes with it): there while that's on, else
+/// the key's number or the strip's bar, as it was.
+#[test]
+fn an_old_while_held_text_follows_its_zone_or_state() {
+    let zone = stack(
+        &stick("axis = \"rz\""),
+        "",
+        &["zone = { id = \"z1\", name = \"Top\", in = [80, 100] }"],
+    );
+    let old = "text = \"Gear up\", background = \"red\", held = true";
+    let p = profile(&(zone.clone() + &stack("zone = \"z1\"", "", &[&on(12, old)])));
+    let mut e = Evaluator::default();
+    let mut at = |rz: f64, t: u64| {
+        let out = e.step(&p, &there(rz, &[]), ms(t));
+        (said(&out, 12).unwrap(), light(&out, 12))
+    };
+    assert_eq!(at(0.0, 0), ("12".into(), None));
+    assert_eq!(at(1.0, 100), ("Gear up".into(), solid("red")));
+    assert_eq!(at(0.0, 200), ("12".into(), None));
+
+    let part = DeviceScreen {
+        screen: ScreenId::Strip(Side::Left, Third::Top),
+        ..key(9)
+    };
+    let strip = format!(
+        "screen = {{ on = {{ device = \"{DECK}\", strip = \"left\", part = \"top\" }}, {old} }}"
+    );
+    let p = profile(&(zone + &stack("zone = \"z1\"", "", &[&strip])));
+    let shows = |rz: f64| evaluate(&p, &there(rz, &[])).screens[&part].clone();
+    assert_eq!(shows(0.0), None);
+    let show = shows(1.0).unwrap();
+    assert_eq!(show.face, Face::Text("Gear up".into()));
+    assert_eq!(show.background, Some("red".parse().unwrap()));
+
+    let mut p = profile(
+        &("\n[[game]]\nname = \"fake\"\n".to_string()
+            + &stack(
+                "game = \"fake\", state = \"gear\", is = \"up\"",
+                "",
+                &[&on(12, old)],
+            )),
+    );
+    let gear = p.games[0].state("gear", "up");
+    let mut e = Evaluator::default();
+    let mut at = |up: bool, t: u64| {
+        let mut state = there(0.0, &[]);
+        let alive = InputRef {
+            control: crate::game::ALIVE,
+            ..gear
+        };
+        state.extend([
+            (alive, InputValue::Axis(0.0)),
+            (gear, InputValue::Button(up)),
+        ]);
+        said(&e.step(&p, &state, ms(t)), 12).unwrap()
+    };
+    assert_eq!(at(false, 0), "12");
+    assert_eq!(at(true, 100), "Gear up");
+    assert_eq!(at(false, 200), "12");
+}

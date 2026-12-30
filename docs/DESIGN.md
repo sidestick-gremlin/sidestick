@@ -1045,7 +1045,8 @@ What's surest first, each step tested on the device before the next: the window 
    - The file: `screen = { on = { … }, text = "Lights\noff", again = { text = "Lights\non", leds = [ … ] } }`, `leds` beside `text` for the first, or `led_preset` for both; `{ this_key = true }` as a target, as
      `{ all = true }` is; `background` on a strip only. The old form (`color`, `blink`, `held`, a key's `background`, a `when` on the action) is refused, each with what to write instead.
    - **0.9.2's Screens are converted as the file is read, for a grace period** (owner): refused, a profile made there wouldn't load at all. A key's background becomes its light, blinking if it did; the text's color,
-     "While held" and its conditions go. All of it is in `config/profile/old_screen.rs`, called in one place: **deleted two public versions later**, the old form is refused from then on.
+     "While held" and its conditions go. **On a zone or a game's state, where 0.9.2 started them, a "While held" text becomes the second one**, over an empty first (the key's number, a strip's bar):
+     always there, "Gear up" would show on a gear that's down. All of it is in `config/profile/old_screen.rs`, called in one place: **deleted two public versions later**, the old form is refused from then on.
    - **"This key" in an LED action** ([G29](EDGE_CASES.md#led-control)) lights nothing yet: a preset made on a Screen brings it there, orange in the editor, its hint saying so.
    - Two on one key in one mode (by hand, an import): [G27](EDGE_CASES.md#led-control).
 3. **The window and its LED editor**, as the sketch; its new piece (a picture beside each text) goes on [the style guide](gui/style.html).
