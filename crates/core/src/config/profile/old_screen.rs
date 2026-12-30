@@ -2,14 +2,19 @@
 //!
 //! The Screen action as SideStick 0.9.2 wrote it, turned into today's as the file is read (DESIGN.md "The Screen action"): so a
 //! profile made there still loads. It's written in today's form at its next save.
-//! To take it out: delete this file, its `mod old_screen;` and the one call to [`update`]. The old form is then refused, each part with what to
+//! To take it out: delete this file, its `mod old_screen;`, the one call to [`update`] and the test
+//! `an_old_while_held_text_follows_its_zone_or_state` (`eval/tests/screens.rs`). The old form is then refused, each part with what to
 //! write instead (`actions::screen`, whose tests stay).
 
-use super::{FileAction, FileBlink, FileLedLine, FileLedRef};
+use super::{FileAction, FileBlink, FileLedLine, FileLedRef, FileScreenAgain};
+use crate::input::InputRef;
+use crate::profile::zone_of;
 
-/// An old key's background becomes its light, blinking if it did. Its text's color, "While held" and its conditions go: the text is black or
-/// white, a Screen is there as long as its stack runs. A strip's background stays. One with anything of today's isn't old: left as it is.
-pub(super) fn update(action: &mut FileAction) {
+/// An old key's background becomes its light, blinking if it did. Its text's color and its conditions go: the text is black or white, a
+/// Screen is there as long as its stack runs. A strip's background stays. One with anything of today's isn't old: left as it is.
+/// "While held" on a zone or a game's state (`input`), where 0.9.2 started them: its text becomes the second one, there while that's on,
+/// over an empty first (the key's number, a strip's bar). Gone on a button, whose second text turns at each press.
+pub(super) fn update(action: &mut FileAction, input: InputRef) {
     let Some(s) = &mut action.screen else {
         return;
     };
@@ -17,7 +22,8 @@ pub(super) fn update(action: &mut FileAction) {
         return;
     }
     let blink = s.blink.take();
-    (s.color, s.held) = (None, None);
+    let held = s.held.take().and_then(|h| h.as_bool()) == Some(true);
+    s.color = None;
     let strip = s.on.as_ref().is_some_and(|on| on.strip.is_some());
     if !strip && let Some(color) = s.background.take() {
         s.leds = Some(vec![FileLedLine {
@@ -40,6 +46,16 @@ pub(super) fn update(action: &mut FileAction) {
             wait_ms: None,
             wait: None,
         }]);
+    }
+    let follows = zone_of(input).is_some() || input.device.is_game();
+    if held
+        && follows
+        && let Some(text) = &mut s.text
+    {
+        s.again = Some(FileScreenAgain {
+            text: std::mem::take(text),
+            leds: s.leds.take(),
+        });
     }
     (action.when, action.when_any) = Default::default();
     (action.light, action.light_preset, action.light_was_preset) = (None, None, None);
