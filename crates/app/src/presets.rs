@@ -340,7 +340,7 @@ pub fn list() -> Result<(), String> {
     }
     // A profile linking a preset that isn't there doesn't load: its error names the preset and where.
     let (all, not_loaded) = profiles::load_folder(&profiles::profiles_dir());
-    for p in &not_loaded {
+    for p in &not_loaded.profiles {
         eprintln!("{p}\n");
     }
     let used = preset_store::uses(all.iter().map(|l| &l.profile), &presets.curves);

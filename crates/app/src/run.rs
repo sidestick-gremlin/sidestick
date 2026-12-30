@@ -278,8 +278,8 @@ fn load_set(
         });
     }
     let dir = profiles::profiles_dir();
-    let (loaded, problems) = profiles::load_folder_seeded(&dir, seeds);
-    for p in &problems {
+    let (loaded, left_out) = profiles::load_folder_seeded(&dir, seeds);
+    for p in left_out.lines() {
         say(&format!("Left out: {p}"));
     }
     if loaded.is_empty() {
