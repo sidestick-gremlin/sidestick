@@ -1060,7 +1060,9 @@ impl<'a> Lens<'a> {
                         targets.push(t);
                     }
                 }
-                let target = *targets.first()?;
+                // The first that has a light: "This key" only when it's all there is (EDGE_CASES G29).
+                let target =
+                    *(targets.iter().find(|t| **t != LedTarget::ThisKey)).or(targets.first())?;
                 Target::Led {
                     device: (target.device()).map_or_else(String::new, |d| self.label(d).0),
                     more: targets.len() - 1,
@@ -1979,6 +1981,37 @@ leds = [{{ targets = [{key}], color = "white" }}]
         let default = [show(12, "green"), show(12, "orange"), show(1, "yellow")];
         assert_eq!(lit(0), default);
         assert_eq!(lit(1), [&default[..], &[show(2, "blue")]].concat());
+    }
+
+    /// "This key" on an input with no light of its own (EDGE_CASES G29): one that lights another LED too reads as that LED in the
+    /// list.
+    #[test]
+    fn this_key_with_no_light_names_the_led_that_lights() {
+        let this = "{ this_key = true }";
+        let real = format!("{{ device = \"{THROTTLE}\", led = \"onboard:3\" }}");
+        let on = |button, targets: String| {
+            format!(
+                "\n[[stack]]\nfrom = {{ device = \"{STICK}\", button = {button} }}\n\
+                 [[stack.action]]\nleds = [{{ targets = [{targets}], color = \"red\" }}]\n"
+            )
+        };
+        let p = parse_profile(&format!(
+            "format = 2\n[profile]\nname = \"x\"\n{}{}",
+            on(1, format!("{this}, {real}")),
+            on(2, this.to_string()),
+        ))
+        .unwrap();
+        let bs = bindings();
+        let view = build(Some(&p), &bs, look(0, STICK, Control::Button(1)), &[]);
+        let named = |n| {
+            let line = (view.inputs.iter()).find(|i| i.control == Control::Button(n));
+            match &line.unwrap().summary.main {
+                Some(Target::Led { led, more, .. }) => (led.clone(), *more),
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(named(1), ("onboard:3".to_string(), 1));
+        assert_eq!(named(2), (String::new(), 0));
     }
 
     /// The Screen actions seen from their screens, in the mode looked through, and a key's own lines (DESIGN.md "The Screen action").

@@ -5097,8 +5097,8 @@ only where one choice is clearly the better default.
        guide's "Steps list".
      - **As built**:
        - "+ Add → LED" (a button's and a zone's stack; in an axis's zone submenu grayed "+ Add to zone" as the other
-         kinds) starts on the input's device's top-left placed LED (a zone: its axis's device), else the first device
-         set up, green, "On each press" (on a game's state, "While held"); its editor opens at once, Cancel takes it out. Grayed with a word when the
+         kinds) starts on "This key" where the input has a light of its own (a Loupedeck's touch key or round button), else on
+         its device's top-left placed LED (a zone: its axis's device), else on the first device set up's, green, "On each press" (on a game's state, "While held"); its editor opens at once, Cancel takes it out. Grayed with a word when the
          stack has one already or no device has its LEDs set up.
        - The editor sits in the action editors' overlay (`led_action_editor.rs`), its pure parts in `led_steps.rs`,
          the steps list in `steps_list.rs` (the macro editor kept its own, `macro_steps.rs`, for its groups). A line's chips open the small
