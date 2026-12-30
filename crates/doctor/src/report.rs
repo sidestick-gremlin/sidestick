@@ -29,10 +29,15 @@ impl Outcome {
         self.findings().iter().map(|f| f.level).max()
     }
 
-    /// Something to fix (orange or red): the checks depending on it wait.
+    /// Something to fix (orange or red): the checks depending on it wait. Not on `bindings.toml` once read: its devices are known.
     pub fn fails(&self) -> bool {
-        self.worst() >= Some(Level::Orange)
+        (self.findings().iter()).any(|f| f.level >= Level::Orange && !still_works(&f.problem))
     }
+}
+
+/// A red that stops nothing: `bindings.toml` broken after a good read, the devices as last read.
+fn still_works(problem: &Problem) -> bool {
+    matches!(problem, Problem::BindingsUnreadable { kept: true, .. })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -260,11 +265,13 @@ impl Report {
     }
 
     /// The window's lines, in their fixed order: all of them but the add-ons', shown only when the profile uses one or
-    /// the add-ons folder holds one SideStick won't run (most users have none).
+    /// the add-ons folder holds one SideStick won't run (most users have none), and `bindings.toml`'s, only while it doesn't load.
     pub fn lines(&self) -> Vec<Line> {
         let addons = &self.facts.addons;
-        let shown = |g: &Group| {
-            *g != Group::Addons || !addons.used.is_empty() || !addons.refused.is_empty()
+        let shown = |g: &Group| match g {
+            Group::Addons => !addons.used.is_empty() || !addons.refused.is_empty(),
+            Group::Bindings => self.facts.bindings.is_some(),
+            _ => true,
         };
         (Group::ALL.into_iter())
             .filter(shown)
@@ -331,7 +338,7 @@ impl Report {
     pub fn switch_on(&self) -> SwitchOn {
         let mut reds = self
             .findings()
-            .filter(|(c, f)| f.level.blocks_on() && *c != Check::Addons)
+            .filter(|(c, f)| f.level.blocks_on() && *c != Check::Addons && !still_works(&f.problem))
             .peekable();
         if reds.peek().is_none() {
             return SwitchOn::Go;
@@ -348,7 +355,7 @@ impl Report {
     pub fn setup(&self) -> sidestick_core::go::Setup {
         sidestick_core::go::Setup {
             found: (self.to_fix().into_iter())
-                .filter(|(c, _)| *c != Check::Addons)
+                .filter(|(c, f)| *c != Check::Addons && !still_works(&f.problem))
                 .map(|(_, f)| sidestick_core::go::SetupFinding {
                     level: f.level,
                     problem: f.problem.clone(),

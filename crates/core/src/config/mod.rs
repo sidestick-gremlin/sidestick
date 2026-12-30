@@ -58,6 +58,16 @@ pub enum ConfigError {
     Invalid(Vec<String>),
 }
 
+/// A TOML mistake's line and its reason, out of the parser's own message: its first line places it, its last one says why; between them
+/// the text is drawn for a fixed-width font. None: another message.
+pub fn toml_mistake(error: &str) -> Option<(&str, &str)> {
+    let (_, at) = error.split_once("TOML parse error at line ")?;
+    let line = at.split(',').next()?;
+    let why = at.lines().rfind(|l| !l.trim().is_empty())?;
+    line.parse::<u32>().ok()?;
+    Some((line, why))
+}
+
 impl fmt::Display for ConfigError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

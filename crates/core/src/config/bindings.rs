@@ -865,6 +865,18 @@ mod tests {
     }
 
     /// A device's GUI color: written, read back, absent in a file from before until filled.
+    /// Against the parser's real message, so another version of it that words it differently is seen.
+    #[test]
+    fn a_toml_mistake_is_its_line_and_why() {
+        let e = parse_bindings("format = 1\noops\n")
+            .unwrap_err()
+            .to_string();
+        let (line, why) = crate::config::toml_mistake(&e).unwrap();
+        assert_eq!(line, "2");
+        assert!(why.contains("expected `=`"), "{why}");
+        assert_eq!(crate::config::toml_mistake("can't read it: locked"), None);
+    }
+
     #[test]
     fn a_device_keeps_its_color() {
         let mut b = sample_bindings();

@@ -1700,6 +1700,7 @@ impl Engine {
                     // Any program in front, not only a game: a tool started (the LED software) is seen as it comes up.
                     front: front.as_ref().map(|f| f.pid),
                     vjoy_changing: false,
+                    bindings: crate::doctor::bindings_unread(),
                     // While On the engine says a device away itself (offline, then gone).
                     recent: Vec::new(),
                     need_setup: crate::doctor::need_setup(&self.bindings, &online),

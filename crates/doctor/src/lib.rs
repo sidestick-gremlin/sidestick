@@ -63,6 +63,8 @@ pub struct Told {
     /// The checkup's and the calibrations' findings ([`Facts::checkup_found`]).
     pub checkup_found: Vec<Finding>,
     pub vjoy_changing: bool,
+    /// `bindings.toml` doesn't load ([`Facts::bindings`]).
+    pub bindings: Option<Problem>,
     /// The waits that kept coming this session ([`Facts::waits_kept`]).
     pub waits_kept: Vec<(sidestick_core::setup::Wait, u32, u32)>,
     /// The add-ons ([`Facts::addons`]).

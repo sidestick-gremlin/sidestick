@@ -43,6 +43,7 @@ fn vjoy_device(held: bool) -> VjoyDevice {
 
 fn told() -> Told {
     Told {
+        bindings: None,
         waits_kept: Vec::new(),
         addons: Default::default(),
         needs: VjoyNeeds::from_outputs([Output::VJoyButton(VJoyButton {
@@ -259,6 +260,7 @@ fn the_landing_order_follows_the_facts() {
     assert_eq!(
         now.landed,
         [
+            Group::Bindings,
             Group::Vjoy,
             // Told by the app: in at once.
             Group::Addons,

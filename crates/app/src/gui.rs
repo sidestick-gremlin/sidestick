@@ -516,9 +516,7 @@ fn control(bindings: &Path, engine: &EngineSide, commands: &Receiver<Command>, w
                 .collect();
             key.recent = ask.recent.iter().copied().collect();
             for notice in doctor.look(key, || ask) {
-                if home.tells(&notice) {
-                    engine.notice(notice);
-                }
+                engine.notice(notice);
             }
             // A device that dropped several times while On: said once Off.
             for notice in crate::doctor::dropouts() {

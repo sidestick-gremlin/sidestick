@@ -415,20 +415,7 @@ pub fn word(w: &Words, notice: &Notice, label: &dyn Fn(DeviceId) -> String) -> (
             t("device_to_confirm.title", &[("device", &label(*device))]),
             t("device_to_confirm.detail", &[]),
         ),
-        Notice::BindingsUnreadable { kept, error, .. } => {
-            let title = match kept {
-                true => "bindings_unreadable.title",
-                false => "bindings_unreadable.title_none",
-            };
-            let detail = match toml_mistake(error) {
-                Some((line, why)) => t(
-                    "bindings_unreadable.detail",
-                    &[("line", line), ("why", why)],
-                ),
-                None => error.clone(),
-            };
-            (t(title, &[]), detail)
-        }
+        Notice::BindingsUnreadable { kept, error, .. } => bindings_unreadable(w, *kept, error),
         Notice::BindingsReadAgain => (t("bindings_read_again.title", &[]), String::new()),
         Notice::BindingsNotSaved { error } => (t("bindings_not_saved.title", &[]), error.clone()),
         Notice::TwinsNotMoved { file, error } => (
@@ -782,6 +769,7 @@ pub fn setup(w: &Words, problem: &Problem, label: &dyn Fn(DeviceId) -> String) -
             },
         ),
         Problem::LastSession(s) => last_session(w, s),
+        Problem::BindingsUnreadable { kept, error, .. } => bindings_unreadable(w, *kept, error),
         Problem::CheckupNotRun => pair("checkup_not_run", &[]),
         Problem::CheckupLater => pair("checkup_later", &[]),
         Problem::SlowReports { device, hz } => pair(
@@ -833,6 +821,22 @@ pub fn numbers(w: &Words, rate: f64, numbers: Option<crate::model::Numbers>) -> 
     )
 }
 
+/// `bindings.toml` not loading: the toast's words and the doctor's card's, the same. Its line and why when it's a typing mistake.
+fn bindings_unreadable(w: &Words, kept: bool, error: &str) -> (String, String) {
+    let title = match kept {
+        true => "notice.bindings_unreadable.title",
+        false => "notice.bindings_unreadable.title_none",
+    };
+    let detail = match sidestick_core::config::toml_mistake(error) {
+        Some((line, why)) => w.get(
+            "notice.bindings_unreadable.detail",
+            &[("line", line), ("why", why)],
+        ),
+        None => error.to_string(),
+    };
+    (w.get(title, &[]), detail)
+}
+
 /// A wait's end words' key, for the findings that are waits ([`Notice::waits`]).
 fn wait_done(problem: &sidestick_core::setup::Problem) -> Option<&'static str> {
     use sidestick_core::setup::Problem as P;
@@ -864,27 +868,8 @@ pub fn held_fix(by: HeldBy) -> &'static str {
     }
 }
 
-/// A TOML mistake's line and its reason, out of the parser's own message (its first line places it, its last one says why; between them the
-/// text drawn in a fixed-width font, no good in a toast). None: another message, shown whole.
-fn toml_mistake(error: &str) -> Option<(&str, &str)> {
-    let (_, at) = error.split_once("TOML parse error at line ")?;
-    let line = at.split(',').next()?;
-    let why = at.lines().rfind(|l| !l.trim().is_empty())?;
-    line.parse::<u32>().ok()?;
-    Some((line, why))
-}
-
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn a_toml_mistake_is_its_line_and_why() {
-        let e = "D:\\x\\bindings.toml:\nTOML parse error at line 5, column 5\n  |\n5 | oops\n  |     ^\nkey with no value, expected `=`\n";
-        assert_eq!(
-            super::toml_mistake(e),
-            Some(("5", "key with no value, expected `=`"))
-        );
-        assert_eq!(super::toml_mistake("can't read it: locked"), None);
-    }
 
     use std::time::Duration;
 

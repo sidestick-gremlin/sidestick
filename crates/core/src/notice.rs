@@ -679,6 +679,8 @@ impl Notice {
         use NoticeKind as K;
         match self.kind() {
             K::Setup | K::Dropouts => Home::Doctor,
+            // Its card is at the top of the doctor.
+            K::BindingsUnreadable | K::BindingsReadAgain => Home::Doctor,
             K::Spikes => Home::Device,
             K::DeviceOffline
             | K::DeviceOnline
@@ -702,8 +704,6 @@ impl Notice {
             | K::DeviceOtherPort
             | K::DeviceToConfirm
             | K::SettingsUnreadable
-            | K::BindingsUnreadable
-            | K::BindingsReadAgain
             | K::BindingsNotSaved
             | K::TwinsNotMoved
             | K::RunStopped

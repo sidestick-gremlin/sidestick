@@ -45,6 +45,8 @@ pub enum Helper {
     NoThanksLed(u16, u16),
     /// The crash file, shown in its folder.
     ShowCrashFile,
+    /// This file, shown in its folder.
+    ShowFile(String),
     /// "Got it" on the "What happened" block (DESIGN.md "The doctor" point 9, step 5): the crash files counted as seen
     /// (Switch on keeps its own mark), the line a gray note until the next session.
     LastSessionSeen,
@@ -116,6 +118,7 @@ pub fn group_of(problem: &Problem) -> Group {
         Problem::Addon { .. } | Problem::AddonFolder { .. } => Group::Addons,
         Problem::AppElevated | Problem::GameElevated { .. } => Group::Administrator,
         Problem::LastSession(_) => Group::LastSession,
+        Problem::BindingsUnreadable { .. } => Group::Bindings,
         Problem::CheckupNotRun
         | Problem::CheckupLater
         | Problem::SlowReports { .. }
@@ -212,6 +215,7 @@ pub fn helpers(problem: &Problem, check: Check) -> Vec<Helper> {
             }
             helpers
         }
+        Problem::BindingsUnreadable { file, .. } => vec![Helper::ShowFile(file.clone()), guide],
         Problem::Dropouts { device, .. } => vec![Helper::GotIt(*device)],
         Problem::WaitsKeepComing { wait, .. } => vec![Helper::GotItWait(*wait), guide],
         Problem::DeviceOffline {

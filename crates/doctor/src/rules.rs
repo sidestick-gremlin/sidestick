@@ -219,6 +219,7 @@ pub(crate) fn run(check: Check, facts: &Facts, needs: &VjoyNeeds) -> Vec<Finding
                 .collect(),
             HidHideFacts::NotInstalled | HidHideFacts::Stopped | HidHideFacts::NoAnswer => vec![],
         },
+        Check::BindingsRead => facts.bindings.iter().cloned().map(red).collect(),
         // No listing: one red card, not every device offline.
         Check::DevicesOnline if facts.devices.unlisted => vec![red(Problem::DevicesUnlisted)],
         // Their details' reading hung, the listing in: orange (they work), and what the listing knows still said (a

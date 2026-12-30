@@ -52,7 +52,8 @@ impl CheckReads for Check {
     fn reads(self) -> &'static [Fact] {
         match self {
             // Told by the app.
-            Check::Addons
+            Check::BindingsRead
+            | Check::Addons
             | Check::VjoyChanging
             | Check::Checkup
             | Check::VjoySteady
@@ -161,6 +162,7 @@ impl Gathered {
         Facts {
             vjoy: self.vjoy.clone().unwrap_or(VjoyFacts::NotInstalled),
             vjoy_changing: told.vjoy_changing,
+            bindings: told.bindings.clone(),
             waits_kept: told.waits_kept.clone(),
             hidhide,
             hidhide_busy,

@@ -117,8 +117,6 @@ pub struct Home {
     bindings_unread: Option<String>,
     /// The last such reason told (its toast), and whether that's still so: the device map's scan gives the same one, a look later.
     bindings_told: (Option<String>, bool),
-    /// The devices the doctor called missing only because `bindings.toml` never loaded: neither their toast nor its end is shown.
-    unknown: BTreeSet<DeviceId>,
     /// Each profile's archive of removed devices, by profile file.
     archives: std::collections::HashMap<PathBuf, Archive>,
     /// The profiles that changed on disk at the last reload.
@@ -274,7 +272,6 @@ impl Home {
             bindings_read: Default::default(),
             bindings_unread: None,
             bindings_told: (None, false),
-            unknown: BTreeSet::new(),
             archives: Default::default(),
             presets: Default::default(),
             signals: Default::default(),
@@ -460,24 +457,6 @@ impl Home {
         }
     }
 
-    /// Whether a notice of the doctor's is worth a toast: not a device called missing only because `bindings.toml` never loaded
-    /// (it's plugged in, nothing says which one it is), nor that one found again once it does.
-    pub fn tells(&mut self, notice: &Notice) -> bool {
-        let Notice::Setup {
-            problem: sidestick_core::setup::Problem::DeviceOffline { device, .. },
-            change,
-            ..
-        } = notice
-        else {
-            return true;
-        };
-        if self.bindings_unread.is_some() && self.bindings_read.devices.is_empty() {
-            self.unknown.insert(*device);
-            return false;
-        }
-        !(self.unknown.remove(device) && *change == sidestick_core::setup::Change::Fixed)
-    }
-
     /// The profiles and the bindings, read again only when a file changed or a calibration was applied, Off and On alike (On
     /// is live editing: a hand edit reaches the engine).
     fn reload(&mut self) {
@@ -505,6 +484,13 @@ impl Home {
         }
         // The bindings first: this PC's names of the user's ("Type a name") are in the seeds the profiles are numbered with.
         self.take_bindings(crate::bindings::load(&self.bindings));
+        crate::doctor::set_bindings_unread(self.bindings_unread.as_ref().map(|e| {
+            sidestick_doctor::Problem::BindingsUnreadable {
+                file: self.bindings.display().to_string(),
+                kept: !self.bindings_read.devices.is_empty(),
+                error: e.clone(),
+            }
+        }));
         let (mut loaded, problems) = profiles::load_folder_seeded(&dir, &self.seeds());
         // The devices' LED groups, in each profile that has no copy of its own (DESIGN.md "The LED canvas", 13), and where
         // the axes rest.
@@ -4375,18 +4361,6 @@ mod tests {
     /// known; started with it broken, none is called missing (they're plugged in).
     #[test]
     fn a_broken_bindings_file_is_told_once_and_no_device_goes_missing() {
-        use sidestick_core::setup::Change;
-        let device = DeviceId(uuid::Uuid::from_u128(1));
-        let missing = |change| Notice::Setup {
-            check: sidestick_core::check::Check::DevicesOnline,
-            problem: sidestick_core::setup::Problem::DeviceOffline {
-                device,
-                required: true,
-                doubt: false,
-            },
-            level: sidestick_core::level::Level::Red,
-            change,
-        };
         let mut home = Home::new(Path::new("bindings.toml"));
         for e in ["one", "two"] {
             home.take_bindings(Err(e.into()));
@@ -4397,7 +4371,6 @@ mod tests {
             home.take_bindings(Err(e.into()));
             assert_eq!(home.bindings_news(), None, "once");
         }
-        assert!(!home.tells(&missing(Change::Found)));
         let mut good = sidestick_core::bindings::Bindings::default();
         let id = good.add(
             "Stick".into(),
@@ -4416,9 +4389,6 @@ mod tests {
         home.take_bindings(Ok(good));
         assert_eq!(home.bindings_news(), Some(Notice::BindingsReadAgain));
         assert_eq!(home.bindings_news(), None);
-        assert!(!home.tells(&missing(Change::Fixed)), "never said missing");
-        assert!(home.tells(&missing(Change::Found)), "really unplugged now");
-        assert!(home.tells(&missing(Change::Fixed)));
         // Broken later: the device still known, a real unplug still told.
         home.take_bindings(Err("three".into()));
         assert!(matches!(
@@ -4426,7 +4396,6 @@ mod tests {
             Some(Notice::BindingsUnreadable { kept: true, .. })
         ));
         assert!(home.bindings_read.get(id).is_some());
-        assert!(home.tells(&missing(Change::Found)));
     }
 
     /// "Which device is this?" on home, its window's steps on a real `bindings.toml`: opened on a card, picked, taken back and
