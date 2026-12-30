@@ -22,6 +22,8 @@ and a link to the details in our docs.
 - [ ] **The close frame tidies the device**: on it the Live clears its screen and sets its buttons back to blue.
 - [ ] **The brightness command (`0x09`, 0 to 10) is the screen's only**: the round buttons keep their color as sent, so a program dims them itself. The
       device keeps the level after a close frame and is back to full after an unplug: send full before letting go (2026-12-25).
+- [ ] **Its screen shifts colors**: a pure red looks orange, `FF8000` yellow, `8000FF` a plain blue, `FF00FF` violet and white is cold (by eye on a Live). Sent instead:
+      `D00000`, `FF5000`, `B000FF`, `FF0090` and `FFE0D0`. Yellow, green and blue look right. The round buttons are real LEDs: their red is red.
 - [ ] **A knob sends one message per click, never a bigger delta**, even spun fast (about 20 ms apart).
 
 ## Virpil LEDs

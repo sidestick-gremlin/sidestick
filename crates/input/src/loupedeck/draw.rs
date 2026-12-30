@@ -13,10 +13,13 @@ use windows::Win32::Graphics::Gdi::{
 use windows::core::w;
 
 use super::bar;
+use super::panel::shown;
 use super::strips::StripLook;
 
-/// `face` on a screen `width` wide, RGB565, a row after the other. Plain background when Windows won't draw.
+/// `face` on a screen `width` wide, RGB565, a row after the other, its colors as this screen shows them right ([`shown`]). Plain
+/// background when Windows won't draw.
 pub fn picture(face: &Face, width: u16, color: Color, background: Color) -> Vec<u16> {
+    let (color, background) = (shown(color), shown(background));
     let Some(mut canvas) = Canvas::new(usize::from(width), HEIGHT as usize, background) else {
         let n = usize::from(width) * HEIGHT as usize;
         return vec![rgb565(packed(background)); n];
@@ -240,7 +243,8 @@ mod tests {
             (p[first], p[last - 1]),
             (rgb565(packed(BLUE)), rgb565(packed(BLUE)))
         );
-        assert!(p[first..last].contains(&0xFFFF), "its words");
+        assert!(p[first..last].contains(&bar::FILLED), "its words");
+        assert_eq!(bar::FILLED, rgb565(packed(shown(WHITE))), "one white");
     }
 
     /// Nothing goes under the cover's edges on a key, nor out of a strip's part, whatever it says; the widest number of its range as well.
