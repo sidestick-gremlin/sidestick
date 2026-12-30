@@ -3505,7 +3505,7 @@ probe, nothing sent but the handshake). The way above holds:
    profile points at our copy, the PC's like the presets), PNG first scaled to the key's 90 × 90; a profile shared
    without its icons falls back to the keys' text, never blank; we ship no icons of our own. **CIG's icons are SVG**
    (221 in StarDeck): SVG comes with them if RSI ever says yes.
-   **Then the rest**: CIG's [StarDeck](https://github.com/cig-oss/sc-stardeck-plugin) (its Stream Deck
+   **Then the rest** (["A key's look and a game's design"](#a-keys-look-and-a-games-design)): CIG's [StarDeck](https://github.com/cig-oss/sc-stardeck-plugin) (its Stream Deck
    plugin, Rust) as **the inspiration, ideas only**: its licence (CIG's developer terms) is source-available, Star
    Citizen only, no sublicensing, so **none of its code or files in our GPL repo**; its icons only inside CIG's own
    build; its fonts are OFL, takeable from their makers. Its game-agnostic ideas, to credit when built: **a gauge**
@@ -3622,6 +3622,27 @@ colors, a mode's colors, the LED actions, blinks, sequences and app signals reac
   only what changed.
 - *The three performance questions*: (1) nothing new per update; (2) no thread, no wait: a color is 13 bytes, under 0.1 ms; (3) no budget change.
 - **Not in it**: the brightness function ([DESIGN.md](DESIGN.md#brightness-one-level-for-the-cockpit)).
+
+## A key's look and a game's design
+
+**Agreed in outline, not scheduled**: after [the keys as LEDs](DESIGN.md#the-keys-as-leds-to-build). For any device with screens, not the Loupedeck alone.
+
+1. **The user picks a look, never builds one.** One row in the Screen window, "Look", for a value: small live pictures of their own key, a click picks one. **Number** (today's), **Ring**, **Needle**, **Bar**,
+   **Graph** (its last seconds). To set besides: the name, an icon, "From" and "To" only when the range can't be known (an airspeed). The rest sets itself: a centered axis fills from its middle, a zone
+   on that input shows as a mark. No thickness, corner or font to set: if people ask, one more look, never one more setting. The ring and the needle first; a strip's part keeps the number and the bar.
+2. **A key is drawn in layers**: its light (the whole square, an LED as any other), the ornaments and the gauge or the icon, the words. **The light always wins.** The words, and an SVG icon with them,
+   are in the design's light or dark ink, whichever reads best on the light; a PNG keeps its colors, the light around it.
+   **The ring and the ornaments may keep a fixed color** on any light; on one too close to it, a thin edge in the words' ink keeps them readable.
+3. **A design is a set of files**: a font, two inks, a fixed color, line styles, frames, the drawings of each look, icons. No code in it. It never changes what a key says nor where: the name, the value and the zones
+   keep their places, so a deck learned in one game is learned in all.
+4. **One per game, in its add-on**, SideStick reads and draws it; **SideStick's own is the first one**, in the same format: the default, and what fills in for a look an older design lacks.
+   **The profile picks**: its add-on's design, or SideStick's (one choice, "The game's design" or "SideStick's").
+5. **A design ships fixed**: not opened to users, no editor. A designer who wants to help works with us, and the result ships inside the add-on.
+   **The format is the real cost** (an add-on and SideStick are updated apart, so a design out there is read for good): private until SideStick's own and one game's exist.
+6. **Fonts and icons**: ours or free ones, their licenses checked; a game maker's own only in that game's add-on, as its license allows, never in SideStick.
+7. **How to draw it**: [resvg](https://github.com/linebender/resvg) (["The Stream Deck"](#the-stream-deck-as-an-input-device), point 5), so the window's preview and the key are one picture. **To measure first, on Windows**: a key's
+   drawing time against the 20 pictures a second and 12 keys blinking; and how thin lines come out on the key's 90 × 90 pixels. The keys' pictures can then be tested without a device, a tool of ours only.
+8. **Later, maybe**: a key grayed while its game is away or its press can't work.
 
 ## The Stream Deck as an input device
 
