@@ -258,7 +258,7 @@ fn a_screen_is_known_among_its_stacks_screens() {
     let group = Group {
         target: Target::Screen,
         actions: vec![line(3, screen()), line(1, screen())],
-        saturations: Vec::new(),
+        modifiers: Vec::new(),
         also: Vec::new(),
         always_wins: false,
     };

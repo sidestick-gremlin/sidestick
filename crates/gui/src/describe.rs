@@ -5,6 +5,7 @@ use sidestick_core::brightness::Turn;
 use sidestick_core::button::{Press, PulseOn};
 use sidestick_core::input::{Axis, Control};
 use sidestick_core::keys::MouseButton;
+use sidestick_core::modifier::ModifierKind;
 
 use crate::i18n::Words;
 use crate::model::{
@@ -263,6 +264,16 @@ pub fn how(w: &Words, a: &ActionLine) -> String {
                 parts.push(w.get("saturation.percent", &[("n", &max.to_string())]));
             }
         }
+        How::Trim { max, by, invert } => {
+            parts.push(w.get("trim.how", &[]));
+            if let Some(by) = by {
+                parts.push(driver(w, by));
+                parts.push(w.get("saturation.percent", &[("n", &max.to_string())]));
+            }
+            if *invert {
+                parts.push(w.get("device.how.inverted", &[]));
+            }
+        }
         How::Hat => parts.push(w.get("device.how.hat", &[])),
         How::Macro { repeat } => parts.push(w.get(
             if *repeat {
@@ -334,6 +345,7 @@ pub fn summary(w: &Words, line: &InputLine) -> String {
             Piece::GameAxes => "device.piece.game_axes",
             Piece::Zones => "device.piece.zones",
             Piece::Saturations => "device.piece.saturations",
+            Piece::Trims => "device.piece.trims",
             Piece::Screens => "device.piece.screens",
         };
         parts.push(w.count(key, *n, &[]));
@@ -344,8 +356,11 @@ pub fn summary(w: &Words, line: &InputLine) -> String {
             None => w.get("device.piece.switch_parent", &[]),
         });
     }
-    if line.saturates {
-        parts.push(w.get("saturation.of_others", &[]));
+    for kind in &line.moves {
+        parts.push(match kind {
+            ModifierKind::Saturation => w.get("saturation.of_others", &[]),
+            ModifierKind::Trim => w.get("trim.of_others", &[]),
+        });
     }
     parts.join(&w.get("device.plus", &[]))
 }
@@ -688,7 +703,7 @@ mod tests {
             stepped: None,
             gone: false,
             ignored: false,
-            saturates: true,
+            moves: vec![ModifierKind::Saturation],
             summary: Summary {
                 main: Some(x.clone()),
                 more: vec![

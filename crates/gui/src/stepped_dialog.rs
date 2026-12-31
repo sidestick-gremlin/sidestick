@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use eframe::egui::{self, Align, CornerRadius, Layout, Rect, RichText, Sense, Stroke, pos2, vec2};
 use sidestick_core::level::Level;
+use sidestick_core::modifier::ModifierKind;
 
 use crate::describe;
 use crate::dialog::{self, Kind};
@@ -300,17 +301,20 @@ fn delete(
             ui.add_space(6.0);
             dialog::text(ui, w.get("stepped.delete_merge", &[("merge", merge)]));
         }
-        let saturates = line.map_or(&[][..], |a| a.saturates.as_slice());
-        if !saturates.is_empty() {
-            ui.add_space(6.0);
-            let places: Vec<String> = (saturates.iter())
-                .map(|s| crate::device::saturated_words(w, s))
+        let moves = line.map_or(&[][..], |a| a.moves.as_slice());
+        for kind in ModifierKind::ALL {
+            let places: Vec<String> = (moves.iter().filter(|l| l.kind == kind))
+                .map(|s| crate::device::moved_words(w, s))
                 .collect();
-            let places = w.list(&places);
-            dialog::text(
-                ui,
-                w.get("stepped.delete_saturates", &[("places", &places)]),
-            );
+            if places.is_empty() {
+                continue;
+            }
+            ui.add_space(6.0);
+            let key = match kind {
+                ModifierKind::Saturation => "stepped.delete_saturates",
+                ModifierKind::Trim => "stepped.delete_trims",
+            };
+            dialog::text(ui, w.get(key, &[("places", &w.list(&places))]));
         }
         if !breaks.is_empty() {
             ui.add_space(6.0);

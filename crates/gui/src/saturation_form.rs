@@ -6,18 +6,20 @@ use std::time::Duration;
 use sidestick_core::axis::{AxisRange, AxisSetup};
 use sidestick_core::eval::{Stepped, SteppedRead};
 use sidestick_core::input::{Control, InputRef};
+use sidestick_core::modifier::{self, Modifier};
 use sidestick_core::preset_store::{PresetId, PresetLink, new_id};
 use sidestick_core::profile::{Action, ActionKind, merge_of};
-use sidestick_core::saturation::{self, MAX, Rest, Saturation};
+use sidestick_core::saturation::{self, MAX, Rest};
 use sidestick_core::stack_edit::{StackAt, StackEdit};
 use sidestick_core::stepped::{stepped_input, stepped_of};
 use sidestick_core::travel::Travel;
+use sidestick_core::trim;
 
 use crate::i18n::Words;
-use crate::model::{Command, DeviceView, LiveInputs, SaturationPresetLine};
+use crate::model::{Command, DeviceView, LiveInputs, SaturationPresetLine, TrimLine};
 use crate::preset_undo::Undo;
 
-/// What the window remembers between frames.
+/// What the window remembers between frames, a saturation's or a trim's (its presets left aside).
 #[derive(Debug, Clone, Default)]
 pub struct SaturationState {
     /// The field is blue: Ctrl + move or turn fills it.
@@ -49,6 +51,8 @@ pub enum Refused {
     Itself,
     /// A knob or a button that isn't an axis yet: "Make it an axis with another button…" makes one.
     NotAnAxis,
+    /// It trims another axis: the place of that one in [`DeviceView::trims`] (EDGE_CASES T17).
+    Trims(usize),
 }
 
 /// A preset being edited for every axis using it.
@@ -97,7 +101,7 @@ impl SaturationState {
     /// The window opens: with nothing moving it yet, it records at once.
     pub fn open(action: &Action) -> Self {
         Self {
-            recording: Saturation::of(action).is_some_and(|s| s.by.is_none()),
+            recording: Modifier::of(action).is_some_and(|m| m.by.is_none()),
             ..Self::default()
         }
     }
@@ -122,12 +126,10 @@ impl SaturationState {
         input: InputRef,
         action: &mut Action,
     ) {
-        let ActionKind::Saturation(s) = &mut action.kind else {
+        let trims = matches!(action.kind, ActionKind::Trim(_));
+        let Some(by) = modifier::by_mut(action).filter(|_| self.recording) else {
             return;
         };
-        if !self.recording {
-            return;
-        }
         let axis = (view.stepped.iter())
             .position(|a| a.moved_by(input))
             .map_or(input, stepped_input);
@@ -137,14 +139,19 @@ impl SaturationState {
             }
             return;
         }
-        // What the merge itself reads, but a knob trimming it.
+        // What the merge itself reads, but a knob.
         let read = (merge_of(own).and_then(|m| view.merges.get(m)))
             .is_some_and(|m| m.from.contains(&axis) && stepped_of(axis).is_none());
         if axis == own || read {
             self.refused = Some(Refused::Itself);
             return;
         }
-        s.by = Some(axis);
+        let elsewhere = |t: &TrimLine| t.trim.by == Some(axis) && !t.axes.contains(&own);
+        if let Some(i) = view.trims.iter().position(elsewhere).filter(|_| trims) {
+            self.refused = Some(Refused::Trims(i));
+            return;
+        }
+        *by = Some(axis);
         self.recording = false;
         self.refused = None;
     }
@@ -207,7 +214,7 @@ pub fn slid_by(max: u8, steps: i32) -> u8 {
     to.clamp(i32::from(*MAX.start()), i32::from(*MAX.end())) as u8
 }
 
-/// The curve a saturation acts on, as its window draws it.
+/// The curve a saturation or a trim acts on, as its window draws it.
 #[derive(Debug, Clone)]
 pub struct Shaped {
     pub setup: AxisSetup,
@@ -221,12 +228,21 @@ impl Shaped {
         saturation::apply(&self.setup, self.part, self.rest, raw, strength)
     }
 
-    /// The graph's line: input and output, `n` + 1 of them.
-    pub fn line(&self, strength: f64, n: usize) -> Vec<(f64, f64)> {
-        (0..=n)
-            .map(|i| -1.0 + 2.0 * i as f64 / n as f64)
-            .map(|x| (x, self.at(x, strength)))
-            .collect()
+    /// The output with this trim, both on -1 … 1.
+    pub fn trimmed(&self, raw: f64, offset: f64) -> f64 {
+        let curve = self.at(raw, 0.0);
+        trim::apply(
+            &self.setup,
+            self.part,
+            curve,
+            offset,
+            self.reads_one_sided(),
+        )
+    }
+
+    /// Whether the output is shown from 0. A game's throttle set up straight: from its idle, in and out.
+    fn reads_one_sided(&self) -> bool {
+        self.one_sided().1 || self.rest != Rest::Center
     }
 
     /// Whether the input and the output are shown from 0 at one end, or from the center.
@@ -236,24 +252,46 @@ impl Shaped {
     }
 
     /// A raw input and its output in whole %, as the curve editor says them.
-    pub fn shown(&self, raw: f64, strength: f64) -> (f64, f64) {
+    pub fn shown(&self, raw: f64, out: f64) -> (f64, f64) {
         let shown = |v: f64, one_sided| match one_sided {
             true => (v + 1.0) * 50.0,
             false => v * 100.0,
         };
-        let (input, output) = self.one_sided();
-        // A game's throttle set up straight: from its idle, in and out.
-        let output = output || self.rest != Rest::Center;
-        let raw = raw.clamp(-1.0, 1.0);
         (
-            shown(raw, input).round(),
-            shown(self.at(raw, strength), output).round(),
+            shown(raw.clamp(-1.0, 1.0), self.one_sided().0).round(),
+            shown(out, self.reads_one_sided()).round(),
         )
     }
 
     /// Where full comes, in % of the stroke.
     pub fn full_at(&self, strength: f64) -> f64 {
         (saturation::full_at(&self.setup, self.rest, strength) * 100.0).round()
+    }
+}
+
+/// The graph's line: input and output, `n` + 1 of them.
+pub fn line(output: impl Fn(f64) -> f64, n: usize) -> Vec<(f64, f64)> {
+    (0..=n)
+        .map(|i| -1.0 + 2.0 * i as f64 / n as f64)
+        .map(|x| (x, output(x)))
+        .collect()
+}
+
+/// "+ 12 %", "- 12 %": what a trim adds.
+pub fn signed(w: &Words, offset: f64) -> String {
+    let n = (offset * 100.0).round();
+    let key = if n < 0.0 { "trim.down" } else { "trim.up" };
+    w.get(key, &[("n", &w.number(n.abs(), 0))])
+}
+
+/// "Now: + 12 %.": what the knob adds.
+pub fn now_trimmed(w: &Words, moved: bool, offset: f64) -> String {
+    if !moved {
+        w.get("trim.now_unmoved", &[])
+    } else if offset.abs() < 0.005 {
+        w.get("trim.now_curve", &[])
+    } else {
+        w.get("trim.now", &[("amount", &signed(w, offset))])
     }
 }
 
@@ -352,13 +390,15 @@ pub fn name_free(presets: &[SaturationPresetLine], name: &str, own: Option<Prese
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{MergeLine, SteppedLine};
+    use crate::model::{MergeLine, MovedLine, SteppedLine, Target, UseInput, UseLine};
     use sidestick_core::axis::Deadzone;
     use sidestick_core::input::{Axis, DeviceId};
     use sidestick_core::output::{VJoyAxis, VJoyId};
     use sidestick_core::profile::{MergeHow, merge_input};
+    use sidestick_core::saturation::Saturation;
     use sidestick_core::saturation::SaturationPreset;
     use sidestick_core::stepped::SteppedSpec;
+    use sidestick_core::trim::Trim;
 
     const STICK: u128 = 1;
     const DECK: u128 = 2;
@@ -391,11 +431,11 @@ mod tests {
                 },
                 breaks: Vec::new(),
                 merge: None,
-                saturates: Vec::new(),
+                moves: Vec::new(),
             }],
             merges: vec![MergeLine {
                 name: "Trimmed".into(),
-                how: MergeHow::Sum,
+                how: MergeHow::Max,
                 from: [axis(Axis::Y), stepped_input(0)],
                 breaks: Vec::new(),
                 rest: None,
@@ -444,7 +484,7 @@ mod tests {
         s.touched(&v, own, axis(Axis::Z), &mut a);
         assert_eq!(by(&a), Some(axis(Axis::Z)));
         assert!(!SaturationState::open(&a).recording);
-        // On a merge: not the axis it reads, but the knob trimming it.
+        // On a merge: not the axis it reads, but a knob.
         s.record();
         s.touched(&v, merge_input(0), axis(Axis::Y), &mut a);
         assert_eq!(s.refused, Some(Refused::Itself));
@@ -503,7 +543,7 @@ mod tests {
         assert_ne!(says(&curve, 0.2), says(&curve, -0.2));
         assert_eq!(says(&curve, 0.001), says(&curve, 0.0));
         assert_ne!(now(&w, &curve, false, 0.0), says(&curve, 0.0));
-        assert_eq!(curve.shown(0.8, 0.2), (80.0, 100.0));
+        assert_eq!(curve.shown(0.8, curve.at(0.8, 0.2)), (80.0, 100.0));
         // An end deadzone: full was at 90 % already, 72 % now.
         curve.setup.deadzone = Deadzone::new(0.1, 0.0, 0.1).unwrap();
         assert_eq!(curve.full_at(0.2), 72.0);
@@ -511,9 +551,62 @@ mod tests {
         // A lever: from 0 at its rest.
         curve.setup.range = AxisRange::OneSided;
         curve.rest = Rest::Low;
-        assert_eq!(curve.shown(-1.0, 0.2), (0.0, 0.0));
-        assert_eq!(curve.shown(1.0, -0.3), (100.0, 70.0));
-        assert_eq!(curve.line(0.2, 4).len(), 5);
+        assert_eq!(curve.shown(-1.0, curve.at(-1.0, 0.2)), (0.0, 0.0));
+        assert_eq!(curve.shown(1.0, curve.at(1.0, -0.3)), (100.0, 70.0));
+        assert_eq!(line(|x| curve.at(x, 0.2), 4).len(), 5);
+        // Trimmed: in the lever's own %, never below its rest.
+        assert_eq!(curve.shown(-1.0, curve.trimmed(-1.0, 0.12)), (0.0, 12.0));
+        assert_eq!(curve.shown(-1.0, curve.trimmed(-1.0, -0.12)), (0.0, 0.0));
+        let says = |k| now_trimmed(&w, true, k);
+        assert!(says(0.12).contains("+ 12 %") && says(-0.3).contains("- 30 %"));
+        assert_eq!(says(0.001), says(0.0));
+        assert_ne!(now_trimmed(&w, false, 0.0), says(0.0));
+    }
+
+    /// A trim's field: a knob that trims this axis already (a second output, its merge) is taken, one that trims another isn't
+    /// (EDGE_CASES T17). A saturation takes either.
+    #[test]
+    fn a_knob_trims_one_axis() {
+        let mut v = view();
+        let x = VJoyAxis {
+            device: VJoyId(1),
+            axis: Axis::X,
+        };
+        let mut trim = Trim::new(x.into());
+        trim.by = Some(axis(Axis::Z));
+        v.trims = vec![TrimLine {
+            trim,
+            axes: vec![merge_input(0), axis(Axis::Y)],
+            line: MovedLine {
+                kind: modifier::ModifierKind::Trim,
+                place: UseLine {
+                    profile: None,
+                    device: "Stick".into(),
+                    input: UseInput::Control(Control::Axis(Axis::Y)),
+                    mode: None,
+                },
+                target: Target::VJoyAxis(x),
+                mode: Default::default(),
+                at: axis(Axis::Y),
+            },
+        }];
+        let new = || Action::new(ActionKind::Trim(Trim::new(x.into())));
+        let moved = |a: &Action| Modifier::of(a).and_then(|m| m.by);
+        let mut a = new();
+        let mut s = SaturationState::open(&a);
+        assert!(s.recording, "a new one records at once");
+        s.touched(&v, axis(Axis::X), axis(Axis::Z), &mut a);
+        assert_eq!((s.refused, moved(&a)), (Some(Refused::Trims(0)), None));
+        s.touched(&v, axis(Axis::X), knob(28), &mut a);
+        assert_eq!((s.refused, moved(&a)), (None, Some(stepped_input(0))));
+        for own in [axis(Axis::Y), merge_input(0)] {
+            let mut a = new();
+            SaturationState::open(&a).touched(&v, own, axis(Axis::Z), &mut a);
+            assert_eq!(moved(&a), Some(axis(Axis::Z)));
+        }
+        let mut a = action();
+        SaturationState::open(&a).touched(&v, axis(Axis::X), axis(Axis::Z), &mut a);
+        assert_eq!(by(&a), Some(axis(Axis::Z)));
     }
 
     #[test]

@@ -180,7 +180,7 @@ fn the_file_reads_back_the_same() {
     let merge = MergeSpec {
         name: "Trimmed".into(),
         from: [stick, stepped_input(i)],
-        how: MergeHow::Sum,
+        how: MergeHow::Max,
     };
     p.create_merge(merge, Some(stick)).unwrap();
     let text = write_profile(&p);
@@ -251,7 +251,7 @@ fn deleting_one_gives_its_buttons_back_and_renumbers_the_others() {
     let merge = |name: &str, i| MergeSpec {
         name: name.into(),
         from: [stick, stepped_input(i)],
-        how: MergeHow::Sum,
+        how: MergeHow::Max,
     };
     // A merge on the second: it follows it.
     p.create_merge(merge("Trimmed", 1), Some(stick)).unwrap();

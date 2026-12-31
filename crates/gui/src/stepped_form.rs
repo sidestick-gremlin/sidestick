@@ -266,7 +266,7 @@ mod tests {
                 },
                 breaks: Vec::new(),
                 merge: None,
-                saturates: Vec::new(),
+                moves: Vec::new(),
             }],
             ..DeviceView::default()
         }

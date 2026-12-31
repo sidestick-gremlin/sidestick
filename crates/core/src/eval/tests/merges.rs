@@ -233,10 +233,6 @@ fn levers_merged_onto_a_throttle_count_from_the_bottom() {
         near(driven(&p, Some(v), Some(-0.62)), v.max(-0.62));
     }
     near(driven(&p, Some(0.4), None), 0.4);
-    // The two added, from the bottom too.
-    let sum = levers(&LEVERS.replace("\"max\"", "\"sum\""), &["throttle"]);
-    near(driven(&sum, Some(-1.0), Some(-1.0)), -1.0);
-    near(driven(&sum, Some(-0.5), Some(-0.5)), 0.0);
     // Levers that rest high, their action inverted: idle at the top, the lower one wins.
     let high = levers(&format!("{LEVERS}invert = true\n"), &["throttle"]);
     assert_eq!(high.merge_rest(0), Some(true));
@@ -330,8 +326,8 @@ fn a_knob_trims_a_throttle_from_its_middle() {
     let vjoy = "to = { vjoy = 1, axis = \"x\" }\nrange = \"one-sided\"\n";
     let game = "to = { game = \"fake\", game_axis = \"throttle\" }\n";
     for (to, lever) in [(vjoy, own), (game, ""), (game, own)] {
-        for how in ["sum", "max"] {
-            let p = trimmed(how, to, lever);
+        {
+            let p = trimmed("max", to, lever);
             // At idle, with the knob in its middle or its device not there: idle. Half way: half way.
             near(trimmed_at(&p, Some(-1.0), Some(0)), -1.0);
             near(trimmed_at(&p, Some(-1.0), None), -1.0);
@@ -343,24 +339,19 @@ fn a_knob_trims_a_throttle_from_its_middle() {
             near(trimmed_at(&p, None, Some(0)), -1.0);
             near(trimmed_at(&p, None, Some(2)), -0.6);
         }
-        let p = trimmed("sum", to, lever);
-        near(trimmed_at(&p, Some(0.0), Some(2)), 0.4);
-        near(trimmed_at(&p, Some(0.0), Some(-2)), -0.4);
-        near(trimmed_at(&p, Some(1.0), Some(2)), 1.0);
-        near(trimmed_at(&p, Some(-0.9), Some(-2)), -1.0);
         // The one pushed furthest: the lever until the knob passes it.
         let p = trimmed("max", to, lever);
         near(trimmed_at(&p, Some(0.0), Some(2)), 0.0);
         near(trimmed_at(&p, Some(-0.8), Some(2)), -0.6);
     }
     // Levers that rest high, on an inverted action: idle at the top.
-    let p = trimmed("sum", &format!("{game}invert = true\n"), "");
+    let p = trimmed("max", &format!("{game}invert = true\n"), "");
     near(trimmed_at(&p, Some(1.0), Some(0)), -1.0);
     near(trimmed_at(&p, Some(1.0), Some(2)), -0.6);
-    near(trimmed_at(&p, Some(0.0), Some(-2)), -0.4);
+    near(trimmed_at(&p, Some(0.0), Some(-2)), 0.0);
     // A stick as before: both ways from its center.
-    let p = trimmed("sum", "to = { vjoy = 1, axis = \"x\" }\n", "");
+    let p = trimmed("max", "to = { vjoy = 1, axis = \"x\" }\n", "");
     near(trimmed_at(&p, Some(0.5), Some(0)), 0.5);
-    near(trimmed_at(&p, Some(0.5), Some(-2)), 0.3);
+    near(trimmed_at(&p, Some(0.1), Some(-2)), -0.2);
     near(trimmed_at(&p, None, Some(2)), 0.2);
 }

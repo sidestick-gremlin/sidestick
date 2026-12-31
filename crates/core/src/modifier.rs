@@ -44,6 +44,11 @@ impl<'a> Modifier<'a> {
     }
 }
 
+/// What moves an action's modifier, to change.
+pub fn by_mut(action: &mut Action) -> Option<&mut Option<InputRef>> {
+    parts_mut(action).map(|(_, by)| by)
+}
+
 /// The output it acts on and what moves it, to change.
 fn parts_mut(action: &mut Action) -> Option<(&mut AxisTarget, &mut Option<InputRef>)> {
     match &mut action.kind {
@@ -72,6 +77,19 @@ impl Profile {
     /// The axes that move a modifier, in the profile's order.
     pub(crate) fn movers(&self) -> impl Iterator<Item = InputRef> {
         (self.stacks.iter().flat_map(|s| &s.actions)).filter_map(|a| Modifier::of(a)?.by)
+    }
+
+    /// The modifiers `input` moves, (stack, action) in the profile's order: the knob's card.
+    pub fn moved_by(&self, input: InputRef) -> Vec<(usize, usize)> {
+        let mut found = Vec::new();
+        for (s, stack) in self.stacks.iter().enumerate() {
+            for (a, action) in stack.actions.iter().enumerate() {
+                if Modifier::of(action).is_some_and(|m| m.by == Some(input)) {
+                    found.push((s, a));
+                }
+            }
+        }
+        found
     }
 
     /// The device just picked to move a modifier stays in the profile once its own stacks went, as a merge's do. Only then:

@@ -4017,7 +4017,7 @@ fn mark(
                 _ => None,
             };
         }
-        for a in b.groups.iter_mut().flat_map(|g| &mut g.saturations) {
+        for a in b.groups.iter_mut().flat_map(|g| &mut g.modifiers) {
             let Some(s) = sidestick_core::saturation::Saturation::of(&a.full) else {
                 continue;
             };

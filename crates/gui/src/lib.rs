@@ -179,6 +179,8 @@ pub mod toast_stack;
 #[cfg(windows)]
 mod tray;
 pub mod tray_rule;
+#[cfg(windows)]
+mod trim_editor;
 pub mod tutorial;
 pub mod typed_form;
 #[cfg(windows)]

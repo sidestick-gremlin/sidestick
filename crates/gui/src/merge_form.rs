@@ -9,7 +9,7 @@ use sidestick_core::stepped::stepped_input;
 use crate::model::{DeviceView, MergeCommand};
 
 /// The three methods, in the dialog's order: "One each way", "The one pushed furthest", "Both added".
-pub const HOWS: [MergeHow; 3] = [MergeHow::CenterSplit, MergeHow::Max, MergeHow::Sum];
+pub const HOWS: [MergeHow; 2] = [MergeHow::CenterSplit, MergeHow::Max];
 
 /// The merge dialog, open.
 #[derive(Debug, Clone, PartialEq)]
@@ -215,7 +215,7 @@ mod tests {
         DeviceView {
             merges: vec![MergeLine {
                 name: "Merge 1".into(),
-                how: MergeHow::Sum,
+                how: MergeHow::Max,
                 from: [axis(1, Axis::X), axis(1, Axis::Y)],
                 breaks: Vec::new(),
                 rest: None,
@@ -322,7 +322,7 @@ mod tests {
             },
             breaks: Vec::new(),
             merge: None,
-            saturates: Vec::new(),
+            moves: Vec::new(),
         }];
         v.axes.push(AxisChoice {
             input: stepped_input(0),

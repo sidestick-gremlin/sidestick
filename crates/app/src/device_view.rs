@@ -11,20 +11,20 @@ use sidestick_core::bindings::Bindings;
 use sidestick_core::game::{GameInput, GameInputs};
 use sidestick_core::input::{Control, DeviceId, InputRef};
 use sidestick_core::led::{DeviceLed, KeyPart};
+use sidestick_core::modifier::{Modifier, ModifierKind};
 use sidestick_core::profile::{
     ActionKind, AxisTarget, LedTarget, ModeId, Profile, Stack, Switch, merge_index, merge_input,
     zone_input, zone_of,
 };
-use sidestick_core::saturation::Saturation;
 use sidestick_core::screen::DeviceScreen;
 use sidestick_core::stack_edit::StackAt;
 use sidestick_core::stepped::{SteppedSpec, stepped_input, stepped_of};
 use sidestick_core::travel::shown_range;
 use sidestick_gui::model::{
     ActionLine, AxisChoice, CurveKind, DeviceTab, DeviceView, Driver, GameLine, GameName, Group,
-    How, InputLine, Look, MergeLine, MergeTag, ModeLine, ModeRef, NameCheck, NumberZone, Piece,
-    SaturatedLine, SharedLine, StackBlock, StackView, SteppedLine, SteppedRole, SteppedTag,
-    Summary, SwitchKind, SwitchLine, Target, UnitCheck, UnitWords, UseInput, UseLine, ZoneBlock,
+    How, InputLine, Look, MergeLine, MergeTag, ModeLine, ModeRef, MovedLine, NameCheck, NumberZone,
+    Piece, SharedLine, StackBlock, StackView, SteppedLine, SteppedRole, SteppedTag, Summary,
+    SwitchKind, SwitchLine, Target, TrimLine, UnitCheck, UnitWords, UseInput, UseLine, ZoneBlock,
 };
 
 /// An add-on in the folder, for its tab: its list in its own order and its game.
@@ -165,7 +165,7 @@ pub fn build(
                 // A button's line says what it moves; the merge above that shows on its stack.
                 merge: merge.filter(|_| stepped.is_none()),
                 stepped,
-                saturates: !lens.saturates(InputRef { device, control }).is_empty(),
+                moves: lens.kinds_moved(InputRef { device, control }),
                 gone: gone(control),
                 ignored: ignored(control),
             }
@@ -249,9 +249,10 @@ pub fn build(
         led_presets: Vec::new(),
         macro_presets: Vec::new(),
         saturation_presets: Vec::new(),
-        saturates: (device.zip(input)).map_or_else(Vec::new, |(device, control)| {
-            lens.saturated(&lens.saturates(InputRef { device, control }))
+        moves: (device.zip(input)).map_or_else(Vec::new, |(device, control)| {
+            lens.moved(&lens.moves(InputRef { device, control }))
         }),
+        trims: lens.trims(),
         signals: Vec::new(),
         merges: p
             .merges
@@ -541,7 +542,7 @@ fn stepped_line(lens: &Lens, i: usize) -> SteppedLine {
             clicks: a.clicks,
         },
         breaks,
-        saturates: lens.saturated(&p.saturated_by(stepped_input(i))),
+        moves: lens.moved(&p.moved_by(stepped_input(i))),
         merge: (p.merged_into(stepped_input(i))).map(|m| p.merges[m].name.clone()),
     }
 }
@@ -930,7 +931,7 @@ impl<'a> Lens<'a> {
                 from: self.driver(stack.input),
                 at,
                 index,
-                of: screen_value(stack),
+                of: screen_value(self.p, stack),
                 place: self.shown_on(stack.input),
                 mode: self.p.mode_id(stack.mode),
             });
@@ -1116,23 +1117,47 @@ impl<'a> Lens<'a> {
         }
     }
 
-    /// The saturations an input moves, itself or the axis it moves by steps, (stack, action).
-    fn saturates(&self, input: InputRef) -> Vec<(usize, usize)> {
+    /// The saturations and the trims an input moves, itself or the axis it moves by steps, (stack, action).
+    fn moves(&self, input: InputRef) -> Vec<(usize, usize)> {
         let stepped = self.p.stepped_by(input).map(stepped_input);
-        let mut found = self.p.saturated_by(input);
-        found.extend(stepped.into_iter().flat_map(|i| self.p.saturated_by(i)));
+        let mut found = self.p.moved_by(input);
+        found.extend(stepped.into_iter().flat_map(|i| self.p.moved_by(i)));
         found
     }
 
+    /// Which kinds those are.
+    fn kinds_moved(&self, input: InputRef) -> Vec<ModifierKind> {
+        let found = self.moves(input);
+        let kind =
+            |&(s, a): &(usize, usize)| Modifier::of(&self.p.stacks[s].actions[a]).map(|m| m.kind);
+        (ModifierKind::ALL.into_iter())
+            .filter(|k| found.iter().any(|x| kind(x) == Some(*k)))
+            .collect()
+    }
+
+    /// Every trim something moves, with what it trims.
+    fn trims(&self) -> Vec<TrimLine> {
+        (self.p.trims().filter(|(.., t)| t.by.is_some()))
+            .filter_map(|(s, a, t)| {
+                Some(TrimLine {
+                    trim: t.clone(),
+                    axes: self.p.same_axes(self.p.stacks[s].input),
+                    line: self.moved(&[(s, a)]).pop()?,
+                })
+            })
+            .collect()
+    }
+
     /// Those, as the knob's card lists them. A merge by its first device axis: its stack shows there.
-    fn saturated(&self, places: &[(usize, usize)]) -> Vec<SaturatedLine> {
+    fn moved(&self, places: &[(usize, usize)]) -> Vec<MovedLine> {
         let looked = self.order.first().copied();
         (places.iter())
             .filter_map(|&(s, a)| {
                 let stack = &self.p.stacks[s];
                 let at = *self.p.sources(stack.input).first()?;
-                let target = &Saturation::of(&stack.actions[a])?.target;
-                Some(SaturatedLine {
+                let Modifier { kind, target, .. } = Modifier::of(&stack.actions[a])?;
+                Some(MovedLine {
+                    kind,
                     place: UseLine {
                         profile: None,
                         device: self.label(at.device).0,
@@ -1148,7 +1173,7 @@ impl<'a> Lens<'a> {
             .collect()
     }
 
-    /// What an action on `input` drives. None for one that drives nothing itself: a zone, a saturation.
+    /// What an action on `input` drives. None for one that drives nothing itself: a zone, a saturation, a trim.
     fn target(&self, kind: &ActionKind, input: InputRef) -> Option<Target> {
         Some(match kind {
             ActionKind::Axis { target, .. } => self.axis_target(target),
@@ -1422,7 +1447,25 @@ impl<'a> Lens<'a> {
                     };
                     let target = self.axis_target(&s.target);
                     let g = self.group(&mut block, target, input, Some(&s.target));
-                    g.saturations.push(line);
+                    g.modifiers.push(line);
+                }
+                ActionKind::Trim(t) => {
+                    let line = ActionLine {
+                        index,
+                        full: a.clone(),
+                        how: How::Trim {
+                            max: t.max,
+                            by: t.by.map(|by| self.driver(by)),
+                            invert: t.invert,
+                        },
+                        enabled: a.enabled,
+                        warning: None,
+                        driven_by: None,
+                        shared: None,
+                    };
+                    let target = self.axis_target(&t.target);
+                    let g = self.group(&mut block, target, input, Some(&t.target));
+                    g.modifiers.push(line);
                 }
                 kind => {
                     let Some(target) = self.target(kind, stack.input) else {
@@ -1432,7 +1475,7 @@ impl<'a> Lens<'a> {
                         ActionKind::Screen(s) => How::Screen {
                             device: s.on.map(|on| self.label(on.device).0),
                             own: s.on.is_some_and(|on| on.input() == Some(stack.input)),
-                            of: screen_value(stack),
+                            of: screen_value(self.p, stack),
                         },
                         _ => how(a, self.p.reading(input), self.p),
                     };
@@ -1479,7 +1522,7 @@ impl<'a> Lens<'a> {
                 block.groups.push(Group {
                     target,
                     actions: Vec::new(),
-                    saturations: Vec::new(),
+                    modifiers: Vec::new(),
                     also,
                     always_wins,
                 });
@@ -1701,7 +1744,7 @@ fn how(
 }
 
 /// What a Screen's value is in a stack.
-fn screen_value(stack: &Stack) -> sidestick_gui::model::ScreenValue {
+fn screen_value(p: &Profile, stack: &Stack) -> sidestick_gui::model::ScreenValue {
     use sidestick_gui::model::ScreenValue;
     let drives = |a: &sidestick_core::profile::Action| {
         a.enabled && matches!(a.kind, ActionKind::Axis { .. })
@@ -1709,7 +1752,9 @@ fn screen_value(stack: &Stack) -> sidestick_gui::model::ScreenValue {
     match stack.input.control {
         Control::Value(_) | Control::Number(_) => ScreenValue::Game,
         _ if zone_of(stack.input).is_some() || stack.input.device.is_game() => ScreenValue::State,
-        _ if stack.actions.iter().any(drives) => ScreenValue::Output,
+        _ if stack.actions.iter().any(drives) || !p.trimmed_by(stack.input).is_empty() => {
+            ScreenValue::Output
+        }
         _ => ScreenValue::Axis,
     }
 }
@@ -1730,6 +1775,7 @@ fn summary(lens: &Lens, stacks: &[&Stack]) -> Summary {
             match &a.kind {
                 ActionKind::Zone(_) => add(Piece::Zones),
                 ActionKind::Saturation(_) => add(Piece::Saturations),
+                ActionKind::Trim(_) => add(Piece::Trims),
                 ActionKind::Switch(sw) => s.switch = Some(lens.switch(a, *sw, index)),
                 kind => {
                     let Some(t) = lens.target(kind, stack.input) else {
@@ -2336,6 +2382,90 @@ leds_off = [{{ targets = [{group}], color = "green" }}]
         assert_eq!(named(2), (String::new(), 0));
     }
 
+    /// A trim beside a saturation under its output, "Trim of" on its knob, whose Screen has "What the game gets" with no output of its
+    /// own (DESIGN.md "Trim", points 7 and 8).
+    #[test]
+    fn a_trim_shows_under_its_output_and_on_its_knob() {
+        let text = format!(
+            r#"
+format = 1
+[profile]
+name = "t"
+next_id = 9
+[[device]]
+id = "{THROTTLE}"
+[[merge]]
+id = "mg3"
+name = "Both"
+from = [{{ device = "{STICK}", axis = "x" }}, {{ device = "{STICK}", axis = "y" }}]
+how = "max"
+modes = {{ m4 = false }}
+[[mode]]
+id = "m4"
+name = "Flight"
+[[stack]]
+from = {{ device = "{STICK}", axis = "x" }}
+mode = "m4"
+[[stack.action]]
+to = {{ vjoy = 1, axis = "x" }}
+[[stack.action]]
+saturation = {{ vjoy = 1, axis = "x" }}
+[[stack.action]]
+trim = {{ vjoy = 1, axis = "x" }}
+max = 20
+by = {{ device = "{THROTTLE}", axis = "z" }}
+invert = true
+[[stack]]
+from = {{ device = "{THROTTLE}", axis = "z" }}
+[[stack.action]]
+screen = {{ on = {{ device = "{THROTTLE}", button = 9 }}, value = "output", name = "Trim" }}
+"#
+        );
+        let p = parse_profile(&text).unwrap();
+        let of = |device, control| build(Some(&p), &bindings(), look(4, device, control), &[]);
+        let v = of(STICK, Control::Axis(Axis::X));
+        let g = &v.stack.as_ref().unwrap().blocks[0].groups;
+        assert_eq!(
+            (g.len(), g[0].actions.len(), g[0].modifiers.len()),
+            (1, 1, 2)
+        );
+        assert!(
+            matches!(
+                &g[0].modifiers[1].how,
+                How::Trim {
+                    max: 20,
+                    by: Some(_),
+                    invert: true
+                }
+            ),
+            "{:?}",
+            g[0].modifiers[1].how
+        );
+        let line = |v: &DeviceView, c| v.inputs.iter().find(|i| i.control == c).cloned().unwrap();
+        let more = line(&v, Control::Axis(Axis::X)).summary.more;
+        assert_eq!(more, [(Piece::Saturations, 1), (Piece::Trims, 1)]);
+        let id = |d: &str| DeviceId(d.parse().unwrap());
+        let axes: Vec<_> = v.trims[0]
+            .axes
+            .iter()
+            .map(|i| (i.device == id(STICK), i.control))
+            .collect();
+        assert_eq!(v.trims.len(), 1);
+        assert!(axes.contains(&(true, Control::Axis(Axis::X))), "{axes:?}");
+        assert_eq!(axes.len(), 2, "itself and the merge it's in");
+        let knob = Control::Axis(Axis::Z);
+        let v = of(THROTTLE, knob);
+        assert_eq!(
+            v.moves.iter().map(|m| m.kind).collect::<Vec<_>>(),
+            [ModifierKind::Trim]
+        );
+        assert_eq!(line(&v, knob).moves, [ModifierKind::Trim]);
+        assert_eq!(
+            v.screens.lines[0].of,
+            sidestick_gui::model::ScreenValue::Output
+        );
+    }
+
     /// The Screen actions seen from their screens, in the mode looked through, and a key's own lines (DESIGN.md "The Screen action").
     #[test]
     fn the_screens_of_the_mode_looked_through() {
@@ -2481,12 +2611,12 @@ by = {{ stepped_axis = "sa2" }}
             .iter()
             .find(|i| i.control == Control::Axis(Axis::X));
         assert_eq!(line.unwrap().summary.more, [(Piece::Saturations, 1)]);
-        assert!(v.saturates.is_empty() && !line.unwrap().saturates);
+        assert!(v.moves.is_empty() && line.unwrap().moves.is_empty());
         let g = &v.stack.as_ref().unwrap().blocks[0].groups;
         assert_eq!((g.len(), g[0].actions.len()), (1, 1), "one output");
-        assert_eq!(g[0].saturations[0].index, 0);
+        assert_eq!(g[0].modifiers[0].index, 0);
         assert_eq!(
-            g[0].saturations[0].how,
+            g[0].modifiers[0].how,
             How::Saturation {
                 max: 40,
                 by: Some(Driver::Stepped("Strength".into())),
@@ -2497,7 +2627,7 @@ by = {{ stepped_axis = "sa2" }}
         // The knob, by either of its buttons: both axes, the one of another mode with its mode.
         let knob = look(0, THROTTLE, Control::Button(2));
         let v = build(Some(&p), &bindings(), knob, &[]);
-        let modes: Vec<_> = (v.saturates.iter())
+        let modes: Vec<_> = (v.moves.iter())
             .map(|s| (s.at.control, s.place.mode.as_deref()))
             .collect();
         assert_eq!(
@@ -2508,9 +2638,11 @@ by = {{ stepped_axis = "sa2" }}
             ]
         );
         let on = |n| v.inputs.iter().find(|i| i.control == Control::Button(n));
-        assert!(on(1).unwrap().saturates && on(2).unwrap().saturates);
-        assert!(!on(3).unwrap().saturates);
-        assert_eq!(v.stepped[0].saturates.len(), 2, "said before deleting it");
+        for n in 1..=2 {
+            assert_eq!(on(n).unwrap().moves, [ModifierKind::Saturation]);
+        }
+        assert!(on(3).unwrap().moves.is_empty());
+        assert_eq!(v.stepped[0].moves.len(), 2, "said before deleting it");
     }
 
     /// A merged source shows its merge's stack (DESIGN.md "Merges in the GUI and in modes"); not merged in a mode
@@ -2620,7 +2752,7 @@ by = {{ stepped_axis = "sa2" }}
         let merge = sidestick_core::merge_edit::MergeSpec {
             name: "Trimmed".into(),
             from: [stick_x, stepped_input(0)],
-            how: sidestick_core::profile::MergeHow::Sum,
+            how: sidestick_core::profile::MergeHow::Max,
         };
         p.create_merge(merge, Some(stick_x)).unwrap();
         let (tag, v) = at(&b, &p, 0, 2);

@@ -22,12 +22,13 @@ In the list of inputs, the **"···"** at the right of an axis's line, then **"
 
 Here with the first axis pushed to 70 % and the second to 30 %:
 
-![The three ways, each with its result](img/merge-how.svg)
+![The two ways, each with its result](img/merge-how.svg)
 
 - **One each way**: the first pushes one side, the second the other. Both at once cancel out. Two toe brakes as a
   rudder.
 - **The one pushed furthest**: either one drives it. Two toe brakes as one brake.
-- **Both added**: the two pushes add up and stop at the end.
+
+A knob that adds a little to your stick isn't a merge, it's a [trim](trim-saturation.md#trim).
 
 ### What becomes of the two axes
 

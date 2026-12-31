@@ -198,7 +198,6 @@ pub fn write_profile(profile: &Profile) -> String {
     }
     for m in &profile.merges {
         let how = match m.how {
-            MergeHow::Sum => "sum",
             MergeHow::Max => "max",
             MergeHow::CenterSplit => "center-split",
         };

@@ -73,7 +73,7 @@ impl Profile {
     }
 
     /// Every trim, (stack, action), in the profile's order.
-    fn trims(&self) -> impl Iterator<Item = (usize, usize, &Trim)> {
+    pub fn trims(&self) -> impl Iterator<Item = (usize, usize, &Trim)> {
         (self.stacks.iter().enumerate()).flat_map(|(s, stack)| {
             (stack.actions.iter().enumerate())
                 .filter_map(move |(a, action)| Some((s, a, Trim::of(action)?)))

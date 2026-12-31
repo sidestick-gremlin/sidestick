@@ -616,6 +616,26 @@ pub fn axis_value(
     shown(out, one_sided.then_some(false))
 }
 
+/// On a knob that trims an axis, with no output of its own: what it adds with the knob at `raw`, and what it can (DESIGN.md "Trim",
+/// point 8).
+fn trimmed(
+    view: &DeviceView,
+    knob: InputRef,
+    raw: Option<f64>,
+    outputs: &[Action],
+) -> Option<(Option<f64>, (i64, i64))> {
+    let drives = |a: &Action| a.enabled && matches!(a.kind, ActionKind::Axis { .. });
+    if outputs.iter().any(drives) {
+        return None;
+    }
+    let mine = || (view.trims.iter().map(|t| &t.trim)).filter(|t| t.by == Some(knob));
+    let max = i64::from(mine().map(|t| t.max).max()?);
+    let now = raw
+        .zip(mine().next_back())
+        .map(|(v, t)| t.offset(v) * 100.0);
+    Some((now, (-max, max)))
+}
+
 /// What a value reads now: (the number, its unit, what it can read when that's known).
 pub fn value_now(
     view: &DeviceView,
@@ -634,7 +654,8 @@ pub fn value_now(
         });
         return (now, unit.to_string(), None);
     }
-    let (now, limits) = axis_value(raw, where_it_is, view.reading, outputs);
+    let (now, limits) = (trimmed(view, at.input, raw, outputs).filter(|_| !where_it_is))
+        .unwrap_or_else(|| axis_value(raw, where_it_is, view.reading, outputs));
     (now, "%".into(), Some(limits))
 }
 
@@ -1071,6 +1092,54 @@ mod tests {
             range: AxisRange::OneSided,
             ..AxisSetup::default()
         });
+        // On a knob that trims an axis: what it adds, sized for its maximum; one with an output of its own, that output.
+        let target = sidestick_core::output::VJoyAxis {
+            device: sidestick_core::output::VJoyId(1),
+            axis: sidestick_core::input::Axis::X,
+        };
+        let knob = InputRef {
+            device: DeviceId(uuid::Uuid::from_u128(7)),
+            control: Control::Axis(sidestick_core::input::Axis::Z),
+        };
+        let mut trim = sidestick_core::trim::Trim::new(target.into());
+        (trim.by, trim.max) = (Some(knob), 30);
+        let line = crate::model::MovedLine {
+            kind: sidestick_core::modifier::ModifierKind::Trim,
+            place: crate::model::UseLine {
+                profile: None,
+                device: String::new(),
+                input: crate::model::UseInput::Control(knob.control),
+                mode: None,
+            },
+            target: crate::model::Target::VJoyAxis(target),
+            mode: Default::default(),
+            at: knob,
+        };
+        let view = DeviceView {
+            trims: vec![crate::model::TrimLine {
+                trim,
+                axes: Vec::new(),
+                line,
+            }],
+            ..DeviceView::default()
+        };
+        let at = StackAt {
+            mode: Default::default(),
+            input: knob,
+            block: 0,
+        };
+        let live = LiveInputs::default();
+        let own = Action::new(ActionKind::Axis {
+            setup: Default::default(),
+            target: target.into(),
+        });
+        let reads = |here, outputs: &[Action]| {
+            let (n, _, limits) = value_now(&view, &live, at, Some(0.4), here, outputs);
+            (n.map(f64::round), limits)
+        };
+        assert_eq!(reads(false, &[]), (Some(12.0), Some((-30, 30))));
+        assert_eq!(reads(true, &[]), (Some(40.0), Some((-100, 100))));
+        assert_eq!(reads(false, &[own]), (Some(40.0), Some((-100, 100))));
         let v = |raw, here, outputs: &[Action]| axis_value(Some(raw), here, None, outputs);
         assert_eq!(
             v(0.5, false, std::slice::from_ref(&turned)),

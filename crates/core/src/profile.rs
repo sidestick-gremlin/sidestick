@@ -244,8 +244,6 @@ pub struct Merge {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MergeHow {
-    /// The two added, capped at the ends.
-    Sum,
     /// The one further from its rest.
     Max,
     /// The first source drives the low half, the second the high half; both at once cancel out (T3).

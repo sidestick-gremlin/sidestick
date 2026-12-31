@@ -21,13 +21,13 @@ use crate::slider::{self, Slid};
 use crate::theme::{self, DARK, Hint, RADIUS, ZONE};
 
 pub const WIDTH: f32 = 620.0;
-const GRAPH: f32 = 230.0;
+pub const GRAPH: f32 = 230.0;
 /// The right side: the field, the slider and its number line up.
-const FIELD: f32 = 350.0;
+pub const FIELD: f32 = 350.0;
 /// The "Load preset" list's width.
 const LOAD_LIST: f32 = 260.0;
 
-/// What the window reads from the device view.
+/// What the window reads from the device view, a trim's too.
 pub struct SaturationView<'a> {
     pub view: &'a DeviceView,
     pub live: &'a LiveInputs,
@@ -78,12 +78,14 @@ pub fn whole(
     ui.horizontal_top(|ui| {
         ui.vertical(|ui| {
             ui.set_width(GRAPH);
-            graph(ui, w, v, strength);
+            graph(ui, w, v, |curve, raw| curve.at(raw, strength));
         });
         ui.add_space(14.0);
         ui.vertical(|ui| {
             ui.set_width(FIELD);
-            moved_by(ui, w, v, action, state);
+            let says = (s.preset.is_some() && v.linked > 1)
+                .then(|| w.count("saturation.same_on", v.linked, &[]));
+            moved_by(ui, w, v.view, action, state, says);
             ui.add_space(14.0);
             maximum(ui, w, v, action, state);
             ui.add_space(14.0);
@@ -95,7 +97,7 @@ pub fn whole(
     preset_changes(ui, w, presets, action, sent, state, pending);
 }
 
-fn faint(ui: &mut egui::Ui, w: &Words, key: &str) {
+pub fn faint(ui: &mut egui::Ui, w: &Words, key: &str) {
     ui.label(RichText::new(w.get(key, &[])).color(DARK.faint));
 }
 
@@ -376,31 +378,39 @@ fn confirm_delete(
     ui.add_space(6.0);
 }
 
-/// "Moved by": the field, and under it how to fill it, why it wasn't, or that the others follow.
-fn moved_by(
+/// "Moved by", a trim's too: the field, and under it how to fill it, why it wasn't, or `kept` (that the others follow).
+pub fn moved_by(
     ui: &mut egui::Ui,
     w: &Words,
-    v: &SaturationView,
+    view: &DeviceView,
     action: &mut Action,
     state: &mut SaturationState,
+    kept: Option<String>,
 ) {
-    let ActionKind::Saturation(s) = &mut action.kind else {
+    let trims = matches!(action.kind, ActionKind::Trim(_));
+    let Some(moved) = sidestick_core::modifier::by_mut(action) else {
         return;
     };
     faint(ui, w, "saturation.moved_by");
-    let by = s.by.map(|by| by_words(w, v.view, by));
+    let by = moved.map(|by| by_words(w, view, by));
     let empty = w.get("input_field.empty", &[]);
     match input_field::show(ui, w, FIELD, by.as_deref(), &empty, state.recording) {
         Some(Asked::Record) => state.record(),
         Some(Asked::Clear) => {
-            s.by = None;
+            *moved = None;
             state.refused = None;
         }
         None => {}
     }
     ui.add_space(4.0);
     let refused = state.refused.filter(|_| state.recording).map(|r| match r {
+        Refused::Itself if trims => w.get("trim.itself", &[]),
         Refused::Itself => w.get("saturation.itself", &[]),
+        Refused::Trims(i) => {
+            let place = (view.trims.get(i))
+                .map_or_else(String::new, |t| crate::device::moved_words(w, &t.line));
+            w.get("trim.taken", &[("place", &place)])
+        }
         Refused::NotAnAxis => {
             let make = w.get("stepped.add", &[]);
             w.get("saturation.not_an_axis", &[("make", &make)])
@@ -408,11 +418,9 @@ fn moved_by(
     });
     let says = if state.recording {
         w.get("saturation.record", &[])
-    } else if s.preset.is_some() && v.linked > 1 {
-        w.count("saturation.same_on", v.linked, &[])
     } else {
         // Its line kept, so nothing moves as it comes and goes.
-        " ".to_string()
+        kept.unwrap_or_else(|| " ".to_string())
     };
     input_field::says(ui, &says, refused);
 }
@@ -430,6 +438,42 @@ pub fn by_words(w: &Words, view: &DeviceView, by: InputRef) -> String {
     w.get("merge.axis", &[("device", device), ("input", &input)])
 }
 
+/// "Maximum", a trim's too: the slider and its number.
+pub fn max_slider(ui: &mut egui::Ui, w: &Words, max: &mut u8, state: &mut SaturationState) {
+    faint(ui, w, "saturation.maximum");
+    ui.allocate_ui_with_layout(
+        Vec2::new(FIELD, 22.0),
+        Layout::right_to_left(Align::Center),
+        |ui| {
+            ui.label("%");
+            let mut text = (state.typed.clone()).unwrap_or_else(|| max.to_string());
+            let edit = egui::TextEdit::singleline(&mut text)
+                .desired_width(36.0)
+                .align(egui::Align2::RIGHT_CENTER);
+            let field = ui.add(edit);
+            if field.changed()
+                && let Some(typed) = state.typed_max(text)
+            {
+                *max = typed;
+            }
+            if field.lost_focus() {
+                state.typed = None;
+            }
+            ui.label("±");
+            let width = ui.available_width();
+            let slid = match slider::rail(ui, width, form::slider(*max)) {
+                Some(Slid::To(at)) => Some(form::slid_to(at)),
+                Some(Slid::Steps(steps)) => Some(form::slid_by(*max, steps)),
+                None => None,
+            };
+            if let Some(slid) = slid {
+                *max = slid;
+                state.typed = None;
+            }
+        },
+    );
+}
+
 /// "Maximum": the slider and its number, then what each end does. Locked while it's a preset's.
 fn maximum(
     ui: &mut egui::Ui,
@@ -441,43 +485,10 @@ fn maximum(
     let ActionKind::Saturation(s) = &mut action.kind else {
         return;
     };
-    faint(ui, w, "saturation.maximum");
     let editable = s.preset.is_none() || state.editing.is_some();
-    ui.add_enabled_ui(editable, |ui| {
-        ui.allocate_ui_with_layout(
-            Vec2::new(FIELD, 22.0),
-            Layout::right_to_left(Align::Center),
-            |ui| {
-                ui.label("%");
-                let mut text = (state.typed.clone()).unwrap_or_else(|| s.max.to_string());
-                let edit = egui::TextEdit::singleline(&mut text)
-                    .desired_width(36.0)
-                    .align(egui::Align2::RIGHT_CENTER);
-                let field = ui.add(edit);
-                if field.changed()
-                    && let Some(max) = state.typed_max(text)
-                {
-                    s.max = max;
-                }
-                if field.lost_focus() {
-                    state.typed = None;
-                }
-                ui.label("±");
-                let width = ui.available_width();
-                let slid = match slider::rail(ui, width, form::slider(s.max)) {
-                    Some(Slid::To(at)) => Some(form::slid_to(at)),
-                    Some(Slid::Steps(steps)) => Some(form::slid_by(s.max, steps)),
-                    None => None,
-                };
-                if let Some(max) = slid {
-                    s.max = max;
-                    state.typed = None;
-                }
-            },
-        );
-    })
-    .response
-    .disabled_hint(w.get("saturation.linked_hint", &[]));
+    ui.add_enabled_ui(editable, |ui| max_slider(ui, w, &mut s.max, state))
+        .response
+        .disabled_hint(w.get("saturation.linked_hint", &[]));
     let Some(curve) = &v.curve else { return };
     ui.add_space(4.0);
     let up = w.number(curve.full_at(s.strength(1.0)), 0);
@@ -487,8 +498,13 @@ fn maximum(
     }
 }
 
-/// The axis as its curve makes it, dashed, and as the knob makes it now, with the live point.
-fn graph(ui: &mut egui::Ui, w: &Words, v: &SaturationView, strength: f64) {
+/// The axis as its curve makes it, dashed, and as the knob makes it now (`output` for a raw value), with the live point.
+pub fn graph(
+    ui: &mut egui::Ui,
+    w: &Words,
+    v: &SaturationView,
+    output: impl Fn(&Shaped, f64) -> f64,
+) {
     const MARGIN: f32 = 6.0;
     let (outer, _) = ui.allocate_exact_size(Vec2::splat(GRAPH), Sense::hover());
     let rect = outer.shrink(MARGIN);
@@ -512,22 +528,25 @@ fn graph(ui: &mut egui::Ui, w: &Words, v: &SaturationView, strength: f64) {
             p.extend(Shape::dashed_line(&line.map(at), edge, 2.0, 3.0));
         }
     }
-    let line = |strength| -> Vec<Pos2> { curve.line(strength, 160).into_iter().map(at).collect() };
+    let line = |output: &dyn Fn(f64) -> f64| -> Vec<Pos2> {
+        form::line(output, 160).into_iter().map(at).collect()
+    };
     p.extend(Shape::dashed_line(
-        &line(0.0),
+        &line(&|x| curve.at(x, 0.0)),
         Stroke::new(1.5, DARK.faint),
         4.0,
         4.0,
     ));
-    p.add(Shape::line(line(strength), Stroke::new(2.0, ZONE)));
+    let now = |x| output(curve, x);
+    p.add(Shape::line(line(&now), Stroke::new(2.0, ZONE)));
     // Always its line, so nothing moves as the axis is read.
     let mut says = " ".to_string();
     if let Some(raw) = v.axis {
         let raw = raw.clamp(-1.0, 1.0);
-        let dot = at((raw, curve.at(raw, strength)));
+        let dot = at((raw, now(raw)));
         p.circle_filled(dot, 5.0, DARK.bg);
         p.circle_filled(dot, 4.0, DARK.text);
-        let (i, o) = curve.shown(raw, strength);
+        let (i, o) = curve.shown(raw, now(raw));
         let (i, o) = (w.number(i, 0), w.number(o, 0));
         says = w.get("device.axis_editor.live", &[("in", &i), ("out", &o)]);
     }

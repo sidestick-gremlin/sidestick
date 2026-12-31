@@ -85,6 +85,16 @@ impl Profile {
         }
     }
 
+    /// `input` and what counts as one axis with it for a trim's knob (T17): the merges it's in, the axes it's made of.
+    pub fn same_axes(&self, input: InputRef) -> Vec<InputRef> {
+        let made = (0..self.merges.len()).map(merge_input);
+        let from = merge_of(input).and_then(|i| self.merges.get(i));
+        (made.chain(from.into_iter().flat_map(|m| m.from)))
+            .filter(|&other| other != input && same_axis(&self.merges, input, other))
+            .chain([input])
+            .collect()
+    }
+
     /// [`Profile::create_merge_here`] with nothing known of this PC's calibrations.
     pub fn create_merge(
         &mut self,

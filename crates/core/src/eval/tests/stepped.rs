@@ -333,26 +333,25 @@ fn a_new_profile_puts_it_back_in_the_middle() {
     assert_eq!(r.e.next_change(ms(1000)), None);
 }
 
-/// A trimmed stick: the trim added to it by a merge, still there once the knob is off in a mode.
+/// A trimmed stick: still trimmed once the knob is off in a mode.
 #[test]
-fn a_merge_adds_it_to_a_stick() {
+fn it_trims_a_stick() {
     let mut r = Rig::new();
     let stick = input(2, Control::Axis(Axis::Y));
-    let spec = crate::merge_edit::MergeSpec {
-        name: "Trimmed".into(),
-        from: [stick, stepped_input(0)],
-        how: crate::profile::MergeHow::Sum,
-    };
-    r.p.create_merge(spec, Some(stepped_input(0))).unwrap();
+    let mut stack = axis_stack(2, Axis::Y, AxisSetup::default(), vaxis(1, Axis::Y));
+    let mut trim = crate::trim::Trim::new(vaxis(1, Axis::Y).into());
+    (trim.max, trim.by) = (50, Some(stepped_input(0)));
+    (stack.actions).push(Action::new(ActionKind::Trim(trim)));
+    r.p.stacks.push(stack);
     let go = |r: &mut Rig, held: &[u16], at| {
         let mut inputs = r.hold(held).inputs();
         inputs.insert(stick, InputValue::Axis(0.5));
-        r.e.step(&r.p, &inputs, ms(at)).axes[&vaxis(1, Axis::X)]
+        r.e.step(&r.p, &inputs, ms(at)).axes[&vaxis(1, Axis::Y)]
     };
     assert_eq!(go(&mut r, &[], 0), 0.5);
-    assert!((go(&mut r, &[1], 10) - 0.6).abs() < 1e-9);
+    assert!((go(&mut r, &[1], 10) - 0.55).abs() < 1e-9);
     go(&mut r, &[5], 20);
-    assert!((go(&mut r, &[5], 1000) - 0.6).abs() < 1e-9);
+    assert!((go(&mut r, &[5], 1000) - 0.55).abs() < 1e-9);
 }
 
 /// The step skip: a click is a new input, a held button's next step its wake; nothing else steps the engine.

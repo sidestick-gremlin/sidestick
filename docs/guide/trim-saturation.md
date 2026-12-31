@@ -13,13 +13,21 @@ You need something to move them: **any axis you don't use** will do, a wheel, a 
 
 ## Trim { #trim }
 
-A trim is a [merge](merge-split.md#merge): your stick and the knob, added.
+On the line of the axis's output, the **"+"**, then **"Trim"**:
 
-1. On the stick's axis, the **"···"**, then **"Merge with another axis…"**.
-2. **Hold Ctrl and move** the knob: it fills the second line.
-3. Pick **"Both added"**, then "Done".
+- **Moved by**: hold Ctrl and move the knob.
+- **Maximum**: how far it goes. With ± 30 %, the knob all the way up adds 30 %, all the way down it takes 30 % away.
+- **Inverted**: for a knob that turns the wrong way.
 
-The knob in its middle changes nothing. Turn it and the stick's rest moves with it.
+The knob in its middle changes nothing. Turn it: the whole line moves on the graph and the stick's rest with it. Your curve and its
+deadzone stay under your hand.
+
+**One knob trims one axis**: pitch and roll need a knob each.
+
+**A slider with no click in its middle** is hard to put back exactly there, so the stick you let go is a little off. Give it a
+rest zone in the middle, in its [calibration](devices.md#tweaking-the-results).
+
+**On a Loupedeck**, a key can [show how much trim there is](loupedeck.md#trim).
 
 ## Saturation { #saturation }
 
@@ -44,5 +52,6 @@ With saturation you choose how much. Take the one that suits you or both.
 ## Good to know
 
 - **[Zones](zones.md) don't follow the saturation**: a zone at 90 % of your throttle stays at 90 % of the lever.
-- **An output limit still holds**: with a limit of 80 %, saturation never goes over it.
-- **The knob's device unplugged?** The saturation goes away and your axis is back to its curve alone.
+- **An output limit still holds**: with a limit of 80 %, neither goes over it.
+- **Both on one axis?** Yes. The saturation never makes the trim smaller.
+- **The knob's device unplugged?** Its trim or its saturation goes away and your axis is back to its curve alone.

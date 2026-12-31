@@ -920,7 +920,6 @@ fn run_check(file: &Path, print: bool) -> ExitCode {
                     .enumerate()
                     .map(|(i, m)| {
                         let how = match m.how {
-                            sidestick_core::profile::MergeHow::Sum => "sum",
                             sidestick_core::profile::MergeHow::Max => "max",
                             sidestick_core::profile::MergeHow::CenterSplit => "center-split",
                         };

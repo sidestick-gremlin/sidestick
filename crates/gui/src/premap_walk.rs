@@ -126,7 +126,7 @@ mod tests {
             stepped: None,
             gone: false,
             ignored: false,
-            saturates: false,
+            moves: Vec::new(),
         }
     }
 
