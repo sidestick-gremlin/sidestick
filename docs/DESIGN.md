@@ -706,8 +706,8 @@ A button action can send a key, a combination or a mouse button instead of a vJo
 
 ### Merged and split axes
 
-- **Merge** (two axes → one), user's choice of method: **sum**, **max**, or **center-split** (one axis drives
-  one half, the other axis the other half; e.g. two toe brakes → one rudder axis).
+- **Merge** (two axes → one), user's choice of method: **max** or **center-split** (one axis drives
+  one half, the other axis the other half; e.g. two toe brakes → one rudder axis). **The third, sum ("Both added"), goes when [Trim](#trim) is built**: adding an axis to another is a trim.
 - **Split** (one axis → two): the split point is configurable (not only 50 / 50), each part is rescaled to its
   own full range, and each output can be reversed. E.g. `-1 … 0 … 1` → `0 … 1` and `0 … 1`.
 
@@ -722,7 +722,7 @@ A button action can send a key, a combination or a mouse button instead of a vJo
   own rests at its low end until the user turns it. Never recomputed afterwards: removing one part leaves the
   other as it is.
 - **Merge = `[[merge]]`** (T2): a named virtual axis of two axes, a device's or one [moved by steps](#encoder-to-axis) (no zones or merges as sources yet),
-  read as `from = { merge = "…" }` in stacks and conditions, in every mode. `how` (T3): `sum` (capped),
+  read as `from = { merge = "…" }` in stacks and conditions, in every mode. `how` (T3): `sum` (capped; until [Trim](#trim)),
   `max` (furthest from rest), `center-split` (second source minus first, each by its travel). `range =
   "one-sided"` for sources no axis action reads. Sum and max read one-sided when both sources do.
 - **Offline** (T4, D15): a merge works on its live source; frozen or gone by its sources' devices.
@@ -830,7 +830,7 @@ trim ([T5, T6](EDGE_CASES.md#merged-split-and-trim-axes)), widened. **On every d
 1. **Its buttons**: up, down and an optional reset, **all three the user's to pick, nothing is guessed**. Buttons of
    devices only, on one device or two; a button moves one axis at most.
 2. **An axis like any other**: its stack gets curves, zones, a vJoy axis or a game value; conditions read it through its zones. It can
-   be **a source of a merge** (`how = "sum"`: a trimmed stick, T3).
+   be **a source of a merge** and what moves a [saturation](#saturation) or a [trim](#trim) (a trimmed stick).
 3. **The step, one setting**: **"end to end in N clicks"**, 10 to 400, 100 for a new one (2 % a click). **It sets the
    held speed too**: held, a button repeats as a game "Step" does (0.4 s, then 10 a second), so 100 clicks are 10 seconds. No faster-spin
    curve in the first version. **The clicks land on the same places from anywhere**, the exact middle among them, so counting back always
@@ -868,7 +868,7 @@ trim ([T5, T6](EDGE_CASES.md#merged-split-and-trim-axes)), widened. **On every d
    - **"Try it"**, a live bar: the device moves it with the step
      as set there, from the middle, On or Off. The window's own, it sends nothing; it moves by the engine's own stepping (`eval::Stepped`), so what's felt there is what's played.
      **None on the card**: a zone there shows the point moving, as on any axis; while Off that point waits in the middle, where it will start.
-   - Merged ("Both added" with a stick), its buttons show the merge's stack; "Merge with another axis…" lists it by its name.
+   - Merged, its buttons show the merge's stack; "Merge with another axis…" lists it by its name.
 9. *The performance questions*: a step runs on a click, a press or a held repeat only (its own wake, none while nothing is held); no
    thread, wait or I/O of its own; no budget change. In the benchmark profiles and the step skip's walk.
 
@@ -927,7 +927,7 @@ came as a merge ("Both added" moves the stick's rest) and isn't one: an axis is 
   inverted (O4, a lever resting at its high stop), a part's own (T7). **An axis set up straight on a game's throttle counts from its low end**
   too ([T14](EDGE_CASES.md#merged-split-and-trim-axes)).
 - The axis is worked out again when the knob moves, not only when it does. Several saturations on one output (a file's; the "+" adds one): the last live one
-  wins, as curves (C10). **Another saturation on it, or none, eases as another driver does** (C2): a condition's flip, its knob gone, back or read late,
+  wins, as curves (C10); **refused at load once [Trim](#trim) is built**, one of each kind. **Another saturation on it, or none, eases as another driver does** (C2): a condition's flip, its knob gone, back or read late,
   another knob picked; a new maximum doesn't (its slider follows the hand).
 - **A short dropout keeps the knob where it was** (D15), a device's axis as one moved by steps.
 - **What moves a linked one is written on each action**, kept the same on all by the edits (was: once in the profile, in a list of its own): a removed device's
@@ -956,6 +956,43 @@ name = "Strength"
 max = 30
 ```
 
+### Trim
+
+**To build. An axis's third modifier: another axis, a knob say, adds to what the axis gives the game**, so a stick let go holds the nose up. An offset on the curve as the user made it. It takes the place of
+the merge "Both added", which isn't one, as [Saturation](#saturation) wasn't: a merged knob has no stack of its own running, so its value couldn't be shown on a screen (stick and trim came together); an axis is in one merge only, so a rudder made of
+two toe brakes couldn't be trimmed; and the curve and its deadzone came after the sum (a 5 % deadzone ate the first 5 % of trim, a soft center halved it).
+
+**Everything is as Saturation's unless said here**, the code first: the action and its place under an output, the "+", what can move it, the device gone, the card, the window.
+
+1. **What it does**: the knob in its middle, the axis is as its curve makes it. Up, the whole line moves up; down, it moves down, **the same amount everywhere**: the curve's shape, its center deadzone and its soft center stay under the hand.
+   **The order is fixed**, wherever the actions sit in the stack: the curve, shaped by the saturation, then the trim added, then the output's limit. So a softer stick doesn't shrink the trim.
+   Capped at the output's ends: trimmed up by 12 %, the stick fully down gives -88 %, as "Both added" did.
+2. **The amount is in the output's own %**, as the live output reads it. On a one-sided axis (a throttle) the same: a knob in its middle adds nothing, down it's never below idle. **It says nothing of how the axis rests**: at Off and with the axis's device gone, the output goes to its rest,
+   no trim added.
+3. **Its settings**: the axis that moves it, the maximum and **"Inverted"**, for a knob that turns the wrong way (a saturation has no wrong way: up is stronger). **The maximum is Saturation's slider**, from ± 5 to ± 75 %, ± 30 % for a new one.
+4. **No presets**: a saturation's share one setting between axes; a trim is one axis's, there's nothing to share.
+5. **One of each kind per output in a stack**: one saturation, one trim, their conditions aside. The "+" doesn't offer the one that's there; a file with two is refused, with why ([T16](EDGE_CASES.md#merged-split-and-trim-axes)). Curves stay as many as wanted, one live at a time (C10): the two modifiers act on that one.
+   A mode's own stack has its own.
+6. **A knob trims one axis**, in every mode ([T17](EDGE_CASES.md#merged-split-and-trim-axes)). It can move saturations too.
+7. **Its window**: Saturation's without the preset's line, "Inverted" beside the maximum. The graph: the line moved, the curve alone dashed under it, the live point, "Now: + 12 %". On the knob's card: "Trim of" and the axis, a click goes there.
+8. **On a screen, the knob shows the trim, not itself**: a [Screen](#the-screen-action) on the knob says "Trim 12 %" (the knob at 40 % of ± 30 %), as a plane does. Its choice is as on any axis: "What the game gets" is the trim, signed as the game gets it, "Where it is" the knob. A knob with an output of its own shows that output, as today.
+   No live trim (its condition off, a stack not running in this mode): 0 %, nothing is added. The number is sized for the maximum.
+9. **"Both added" leaves the merges**, in the window and in the file ([T18](EDGE_CASES.md#merged-split-and-trim-axes)). The two other ways stay.
+
+In the file (an older build refuses a profile that has one):
+
+```toml
+[[stack.action]]
+trim = { vjoy = 1, axis = "y" }   # the output it acts on, as `to`
+max = 30
+by = { stepped_axis = "sa1" }     # or a device's axis; left out: nothing moves it yet
+invert = true                     # left out: not inverted
+```
+
+**The performance questions**: (1) yes, per update on the axes that have one, an addition: the benchmark profiles get some; (2) no thread, wait or I/O; (3) no budget change.
+
+**With it**, in the same change: the guide's Trim part and its picture, "Both added" out of its merge page, its Loupedeck page's note on a merged axis, the recipes "A trim on a knob or two buttons" and the merge's `how = "sum"`, COMMANDS.md, the merges' sketch's index line.
+
 ### The Screen action
 
 **What a device's screens show, as an action in any input's stack** (sketches: [screen-looks.html](gui/screen-looks.html), the window; [screen-light.html](gui/screen-light.html), which light wins;
@@ -972,7 +1009,7 @@ The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
    something. On a key with a screen it starts on that key; elsewhere the user picks it.
 2. **"Screen" in "+ Add"** (next to "LED" until the menu went alphabetical, 2026-12-26), **offered when a device of the profile has a screen**.
 3. **It shows its own input, nothing else to pick**:
-   - **an axis**: what the game gets from it, the output after the curves, the saturation and the merges; or where it is, before all that. **The window
+   - **an axis**: what the game gets from it, the output after the curves, the saturation, the trim and the merges (on a knob that moves a [trim](#trim), once built: that trim); or where it is, before all that. **The window
      never asks which output** (the Screen sits in the mode that does the trim): it's its own stack's. Several live there at once (an axis
      split in two): the last one; none live (its condition off): the last one still, at its rest. An axis with no output: where it is, no choice shown;
    - **a game's value or number**, with its unit;
