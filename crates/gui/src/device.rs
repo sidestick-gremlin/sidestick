@@ -13,6 +13,7 @@ use eframe::egui::{
 use sidestick_core::input::{Control, DeviceId, InputRef};
 use sidestick_core::led::Color;
 use sidestick_core::level::Level;
+use sidestick_core::modifier::{Modifier, ModifierKind};
 use sidestick_core::profile::merge_input;
 use sidestick_core::stepped::stepped_input;
 
@@ -369,10 +370,10 @@ impl DeviceUi {
         self.click.left(Instant::now())
     }
 
-    /// Whether what's open takes an input with Ctrl + press: the conditions editor, a macro's, a saturation's or a Screen's,
+    /// Whether what's open takes an input with Ctrl + press: the conditions editor, a macro's, a saturation's, a trim's or a Screen's,
     /// a dialog with input fields.
     fn fills_from_press(&self) -> bool {
-        let editor = |e: &Editor| e.is_macro() || e.is_saturation() || e.is_screen();
+        let editor = |e: &Editor| e.is_macro() || e.is_modifier() || e.is_screen();
         self.conditions.is_some()
             || self.editor.as_ref().is_some_and(editor)
             || self.stepped_form.is_some()
@@ -391,7 +392,7 @@ impl DeviceUi {
                 editor.pick(input);
                 return;
             }
-            if editor.is_saturation() || editor.is_screen() {
+            if editor.is_modifier() || editor.is_screen() {
                 editor.touched(view, input);
                 return;
             }
@@ -718,9 +719,9 @@ pub fn body(
             }
             (None, Some(stack)) => stack_column(ui, w, view, stack, view.mode, editing, dui, out),
             (None, None) => {
-                saturates(ui, w, view, dui, out);
+                moves(ui, w, view, dui, out);
                 screens_here(ui, w, view, dui, out);
-                if view.saturates.is_empty() {
+                if view.moves.is_empty() {
                     ui.label(RichText::new(w.get("device.nothing", &[])).color(DARK.muted));
                 }
                 // Nothing anywhere up the tree: "+ Add" gives the input its first stack, here (a merged
@@ -1009,7 +1010,7 @@ pub fn body(
             addons: &addons,
             commands: &view.addon_commands,
         };
-        let sat = saturation_view(w, view, &dui.live, editor.at, editor.index, live);
+        let sat = modifier_view(w, view, &dui.live, editor.at, editor.index, live);
         let scr = screen_view(w, view, &dui.live, editor.at, live);
         if !editing
             || !action_editor::show(
@@ -2958,11 +2959,11 @@ fn stack_column(
         .find(|d| Some(d.id) == view.device)
         .map_or("", |d| d.label.as_str());
     let place = format!("{device} · {}", named(w, view, stack.control));
-    saturates(ui, w, view, dui, out);
+    moves(ui, w, view, dui, out);
     screens_here(ui, w, view, dui, out);
     for block in &stack.blocks {
         let empty = block.groups.is_empty() && block.zones.is_empty() && block.switch.is_none();
-        if empty && view.saturates.is_empty() {
+        if empty && view.moves.is_empty() {
             // An empty stack ("New"): the input does nothing in this mode (a knob moving a saturation does).
             ui.label(
                 RichText::new(w.get("device.empty", &[("mode", &stack.from.name)]))
@@ -3067,33 +3068,42 @@ fn screens_here(
     }
 }
 
-/// "Saturation of" on the knob's own card (DESIGN.md "Saturation", point 8): the axes it makes stronger or softer, a click goes
+/// "Saturation of" and "Trim of" on the knob's own card (DESIGN.md "Saturation", point 8): the axes it moves, a click goes
 /// there. Nothing on any other input.
-fn saturates(
+fn moves(
     ui: &mut egui::Ui,
     w: &Words,
     view: &DeviceView,
     dui: &mut DeviceUi,
     out: &mut Vec<Command>,
 ) {
-    if view.saturates.is_empty() {
+    if view.moves.is_empty() {
         return;
     }
     let mut to = None;
     card(None).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.label(RichText::new(w.get("saturation.of", &[])).color(DARK.text));
-        for line in &view.saturates {
-            ui.horizontal(|ui| {
-                ui.add_space(12.0);
-                let text = saturated_words(w, line);
-                let text = RichText::new(text).color(DARK.muted);
-                let r = ui.add(egui::Label::new(text).sense(Sense::click()).truncate());
-                let r = r.on_hover_cursor(egui::CursorIcon::PointingHand);
-                if r.hint(w.get("saturation.go", &[])).clicked() {
-                    to = Some(line);
-                }
-            });
+        for kind in ModifierKind::ALL {
+            let mut lines = view.moves.iter().filter(|l| l.kind == kind).peekable();
+            if lines.peek().is_some() {
+                let of = match kind {
+                    ModifierKind::Saturation => w.get("saturation.of", &[]),
+                    ModifierKind::Trim => w.get("trim.of", &[]),
+                };
+                ui.label(RichText::new(of).color(DARK.text));
+            }
+            for line in lines {
+                ui.horizontal(|ui| {
+                    ui.add_space(12.0);
+                    let text = moved_words(w, line);
+                    let text = RichText::new(text).color(DARK.muted);
+                    let r = ui.add(egui::Label::new(text).sense(Sense::click()).truncate());
+                    let r = r.on_hover_cursor(egui::CursorIcon::PointingHand);
+                    if r.hint(w.get("saturation.go", &[])).clicked() {
+                        to = Some(line);
+                    }
+                });
+            }
         }
     });
     ui.add_space(CARD_GAP);
@@ -3114,7 +3124,7 @@ fn saturates(
 }
 
 /// "WarBRD · X axis → vJoy 1 X", with its mode when it isn't the one looked through.
-pub(crate) fn saturated_words(w: &Words, line: &crate::model::SaturatedLine) -> String {
+pub(crate) fn moved_words(w: &Words, line: &crate::model::MovedLine) -> String {
     let target = describe::target(w, &line.target);
     let place = crate::used_list::line(w, &line.place);
     w.get(
@@ -3149,16 +3159,18 @@ fn screen_view<'a>(
         control: at.input.control,
         of: match at.input.control {
             Control::Value(_) | Control::Number(_) => ScreenValue::Game,
-            _ if drives => ScreenValue::Output,
+            _ if drives || view.trims.iter().any(|t| t.trim.by == Some(at.input)) => {
+                ScreenValue::Output
+            }
             _ => ScreenValue::Axis,
         },
         axis,
     }
 }
 
-/// What the saturation's window reads for the action at `index` of the stack `at` (None: not one): the curve it acts on now,
+/// What the saturation's or the trim's window reads for the action at `index` of the stack `at` (None: not one): the curve it acts on now,
 /// the one driving while On, else the last whose conditions hold.
-fn saturation_view<'a>(
+fn modifier_view<'a>(
     w: &Words,
     view: &'a DeviceView,
     live: &'a LiveInputs,
@@ -3169,8 +3181,8 @@ fn saturation_view<'a>(
     let blocks = view.stack.iter().flat_map(|s| &s.blocks);
     let group = (blocks.filter(|b| b.at == Some(at)))
         .flat_map(|b| &b.groups)
-        .find(|g| g.saturations.iter().any(|a| a.index == index))?;
-    let linked = (group.saturations.iter()).find_map(|a| match a.how {
+        .find(|g| g.modifiers.iter().any(|a| a.index == index))?;
+    let linked = (group.modifiers.iter()).find_map(|a| match a.how {
         crate::model::How::Saturation { linked, .. } if a.index == index => Some(linked),
         _ => None,
     });
@@ -3645,7 +3657,7 @@ fn shown_action(
         let full = |b: &StackBlock| {
             b.groups
                 .iter()
-                .flat_map(|g| g.actions.iter().chain(&g.saturations))
+                .flat_map(|g| g.actions.iter().chain(&g.modifiers))
                 .find(|a| a.index == index)
                 .map(|a| a.full.clone())
                 .or_else(|| {
@@ -3681,7 +3693,7 @@ fn stack_others(
     let blocks = view.stack.iter().flat_map(|s| &s.blocks);
     let all = blocks.flat_map(|b| std::iter::once(b).chain(b.zones.iter().flat_map(|z| &z.blocks)));
     all.filter(|b| b.at == Some(at))
-        .flat_map(|b| (b.groups.iter()).flat_map(|g| g.actions.iter().chain(&g.saturations)))
+        .flat_map(|b| (b.groups.iter()).flat_map(|g| g.actions.iter().chain(&g.modifiers)))
         .filter(|a| a.index != index)
         .map(|a| a.full.clone())
         .collect()
@@ -3698,8 +3710,8 @@ fn line(ui: &mut egui::Ui, text: RichText, ed: &Editing) -> egui::Response {
 }
 
 /// `cards`: its outputs and zones each a card (a stack's top level); a zone's own stack inside its card stays flat.
-/// The output's "+": one more curve, or its saturation, in a small menu; a curve at once when it has a
-/// saturation already.
+/// The output's "+": one more curve, or the saturation or the trim it hasn't got, in a small menu; a curve at once when it has
+/// both.
 fn plus(
     ui: &mut egui::Ui,
     w: &Words,
@@ -3711,28 +3723,44 @@ fn plus(
     let button = egui::Button::new(RichText::new("+").color(DARK.muted)).frame_when_inactive(false);
     let r = ui.add(button);
     let mut curve = false;
-    if group.saturations.is_empty() {
+    let missing: Vec<ModifierKind> = (ModifierKind::ALL.into_iter())
+        .filter(|k| {
+            let has = |a: &crate::model::ActionLine| Modifier::of(&a.full).map(|m| m.kind);
+            !group.modifiers.iter().any(|a| has(a) == Some(*k))
+        })
+        .collect();
+    if !missing.is_empty() {
         let r = r.hint(w.get("saturation.plus_hint", &[]));
         egui::Popup::menu(&r).show(|ui| {
             curve = (ui.button(w.get("saturation.add_curve", &[])))
                 .hint(w.get("device.add_curve", &[]))
                 .clicked();
-            if ui
-                .button(w.get("saturation.add", &[]))
-                .hint(w.get("saturation.add_hint", &[]))
-                .clicked()
-                && let Some(at) = at
-            {
-                ed.send(Some(at), StackEdit::Add(NewAction::Saturation(last)));
-                // Its window opens once the view shows it: right after the output's last action.
-                *ed.open_new = Some(OpenNew {
-                    at,
-                    index: last + 1,
-                    since: Instant::now(),
-                    fresh: None,
-                    zone_after: None,
-                    number: false,
-                });
+            for kind in missing {
+                let (add, hint, new) = match kind {
+                    ModifierKind::Saturation => (
+                        w.get("saturation.add", &[]),
+                        w.get("saturation.add_hint", &[]),
+                        NewAction::Saturation(last),
+                    ),
+                    ModifierKind::Trim => (
+                        w.get("trim.add", &[]),
+                        w.get("trim.add_hint", &[]),
+                        NewAction::Trim(last),
+                    ),
+                };
+                let clicked = ui.button(add).hint(hint).clicked();
+                if let (true, Some(at)) = (clicked, at) {
+                    ed.send(Some(at), StackEdit::Add(new));
+                    // Its window opens once the view shows it: right after the output's last action.
+                    *ed.open_new = Some(OpenNew {
+                        at,
+                        index: last + 1,
+                        since: Instant::now(),
+                        fresh: None,
+                        zone_after: None,
+                        number: false,
+                    });
+                }
             }
         });
     } else {
@@ -3766,9 +3794,9 @@ fn another_screen(
     }
 }
 
-/// An output's saturation, under its curves: its line, its menu and its conditions as any action's; in orange with nothing
+/// An output's saturation or trim, under its curves: its line, its menu and its conditions as any action's; in orange with nothing
 /// that moves it, a click opening its window.
-fn saturation_row(
+fn modifier_row(
     ui: &mut egui::Ui,
     w: &Words,
     at: Option<StackAt>,
@@ -3798,7 +3826,7 @@ fn saturation_row(
         let (index, full) = (a.index, Some(&a.full));
         ed.menu(w, &r, None, at, index, a.enabled, full, None, when);
         ed.funnel(ui, w, r.rect, &a.full.when, at, Some(index), || title);
-        let unmoved = matches!(a.how, crate::model::How::Saturation { by: None, .. });
+        let unmoved = Modifier::of(&a.full).is_some_and(|m| m.by.is_none());
         if unmoved && a.enabled {
             let orange = match tones.inherited {
                 true => tones.how,
@@ -4186,8 +4214,8 @@ fn block_body(
                         .or_insert(row.response.rect);
                 }
             }
-            for a in &g.saturations {
-                saturation_row(ui, w, block.at, g, a, tones, ed);
+            for a in &g.modifiers {
+                modifier_row(ui, w, block.at, g, a, tones, ed);
             }
             card_key = card;
             if ed.on && axis && g.actions.len() > 1 {
@@ -5371,7 +5399,7 @@ fn action_title(w: &Words, view: &DeviceView, at: StackAt, index: usize) -> Stri
     let all = blocks.flat_map(|b| std::iter::once(b).chain(b.zones.iter().flat_map(|z| &z.blocks)));
     let action = all.filter(|b| b.at == Some(at)).find_map(|b| {
         let line = (b.groups.iter()).find_map(|g| {
-            (g.actions.iter().chain(&g.saturations))
+            (g.actions.iter().chain(&g.modifiers))
                 .find(|a| a.index == index)
                 .map(|a| format!("{} {}", describe::target(w, &g.target), describe::how(w, a)))
         });

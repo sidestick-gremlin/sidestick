@@ -115,7 +115,7 @@ fn a_game_device_id_written_by_hand_is_refused() {
 #[test]
 fn a_merge_reads_no_game_input() {
     let p = problems(&header(&format!(
-        "[[merge]]\nid = \"mg1\"\nname = \"M\"\nhow = \"sum\"\nfrom = [{{ game = \"sc\", value = \"hull\" }}, {{ device = \"{STICK}\", axis = \"x\" }}]\n"
+        "[[merge]]\nid = \"mg1\"\nname = \"M\"\nhow = \"max\"\nfrom = [{{ game = \"sc\", value = \"hull\" }}, {{ device = \"{STICK}\", axis = \"x\" }}]\n"
     )));
     assert!(
         p.iter().any(|p| p.contains("no zone, merge or game input")),

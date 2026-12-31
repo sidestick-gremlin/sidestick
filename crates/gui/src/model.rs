@@ -16,6 +16,7 @@ use sidestick_core::go::{Reason, Verdict};
 use sidestick_core::input::{Control, DeviceId};
 use sidestick_core::keys::MouseButton;
 use sidestick_core::led::Color;
+use sidestick_core::modifier::ModifierKind;
 use sidestick_core::notice::Notice;
 use sidestick_core::output::{VJoyAxis, VJoyButton, VJoyHat};
 use sidestick_core::park::Preview;
@@ -1028,7 +1029,9 @@ pub struct DeviceView {
     /// The saturation presets of this PC, by name.
     pub saturation_presets: Vec<SaturationPresetLine>,
     /// What the selected input makes stronger or softer, itself or the axis it moves by steps.
-    pub saturates: Vec<SaturatedLine>,
+    pub moves: Vec<MovedLine>,
+    /// Every trim of the profile that something moves, in its order.
+    pub trims: Vec<TrimLine>,
     /// The app signals (point 17), in their list's order: edited in the LED action editor, trimmed.
     pub signals: Vec<SignalLine>,
     /// The profile's merges, by their place (the merge dialog, DESIGN.md "Merges in the GUI and in modes").
@@ -1412,10 +1415,21 @@ pub struct SaturationPresetLine {
     pub uses: Vec<UseLine>,
 }
 
-/// An axis output the selected input makes stronger or softer (DESIGN.md "Saturation", point 8): its line on the knob's
-/// card, a click goes there.
+/// A trim of the profile that something moves (DESIGN.md "Trim"): what its knob trims, for a Screen on that knob and for the field
+/// that can't take it for another axis (EDGE_CASES T17).
 #[derive(Debug, Clone, PartialEq)]
-pub struct SaturatedLine {
+pub struct TrimLine {
+    pub trim: sidestick_core::trim::Trim,
+    /// Its axis and what counts as one with it: a merge it's in.
+    pub axes: Vec<sidestick_core::input::InputRef>,
+    pub line: MovedLine,
+}
+
+/// An axis output the selected input makes stronger or softer (DESIGN.md "Saturation", point 8) or trims ("Trim", point 7): its
+/// line on the knob's card, a click goes there.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MovedLine {
+    pub kind: ModifierKind,
     pub place: UseLine,
     pub target: Target,
     /// Where the click goes.
@@ -1498,7 +1512,7 @@ pub const SCREENS_PER_ROW: usize = 6;
 /// What a Screen's value is, by its stack.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScreenValue {
-    /// It drives an axis: what the game gets (or where it is, the user's pick).
+    /// It drives an axis or trims one: what the game gets (or where it is, the user's pick).
     Output,
     /// An axis with no output: where it is. A button has none: held or not.
     Axis,
@@ -1618,8 +1632,8 @@ pub struct InputLine {
     pub gone: bool,
     /// An axis its device's setup ignores (H25: a dead sensor): grayed, tagged "ignored".
     pub ignored: bool,
-    /// It makes other axes stronger or softer ([`DeviceView::saturates`]): said on its line, which would look dead.
-    pub saturates: bool,
+    /// It moves other axes' saturation or trim ([`DeviceView::moves`]): said on its line, which would look dead.
+    pub moves: Vec<ModifierKind>,
 }
 
 /// What an input does, without the details: the first output, then counts of the rest.
@@ -1652,6 +1666,7 @@ pub enum Piece {
     GameAxes,
     Zones,
     Saturations,
+    Trims,
     Screens,
 }
 
@@ -1732,8 +1747,8 @@ pub struct StackBlock {
 pub struct Group {
     pub target: Target,
     pub actions: Vec<ActionLine>,
-    /// How strong this output is, moved by another axis (DESIGN.md "Saturation"): one from here, more in a hand-written profile.
-    pub saturations: Vec<ActionLine>,
+    /// How strong this output is and what's added to it, moved by other axes (DESIGN.md "Saturation", "Trim"): one of each at most.
+    pub modifiers: Vec<ActionLine>,
     /// Other inputs driving the same output in this mode, named and as inputs (the yellow line under it: then the
     /// profile's order decides; "Merge them?").
     pub also: Vec<(Driver, sidestick_core::input::InputRef)>,
@@ -1789,6 +1804,12 @@ pub enum How {
         by: Option<Driver>,
         preset: Option<String>,
         linked: usize,
+    },
+    /// A trim, as a saturation.
+    Trim {
+        max: u8,
+        by: Option<Driver>,
+        invert: bool,
     },
     Button {
         setup: ButtonSetup,
@@ -2729,6 +2750,8 @@ pub struct LiveAxis {
     pub rest: f64,
     /// One-sided (every axis action on it is): shown 0 … 100 %, filled from the left.
     pub one_sided: bool,
+    /// Its number's, so each click of a knob moving it shows ([`sidestick_core::profile::Profile::axis_decimals`]).
+    pub decimals: u8,
 }
 
 /// The live mix (DESIGN.md "Live output display", points 3 and 4): the mode layers and, per vJoy device, the real
@@ -3786,7 +3809,7 @@ pub struct SteppedLine {
     pub breaks: Vec<sidestick_core::go::BrokenCondition>,
     pub merge: Option<String>,
     /// The axis outputs it makes stronger or softer: they stay, moved by nothing.
-    pub saturates: Vec<SaturatedLine>,
+    pub moves: Vec<MovedLine>,
 }
 
 impl SteppedLine {

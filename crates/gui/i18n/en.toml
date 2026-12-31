@@ -661,6 +661,7 @@ piece.commands = { one = "1 game command", other = "{n} game commands" }
 piece.game_axes = { one = "1 game axis", other = "{n} game axes" }
 piece.zones = { one = "1 zone", other = "{n} zones" }
 piece.saturations = { one = "saturation", other = "{n} saturations" }
+piece.trims = { one = "trim", other = "{n} trims" }
 piece.screens = { one = "screen", other = "{n} screens" }
 piece.switch = "mode → {mode}"
 piece.switch_parent = "mode → back"
@@ -1320,8 +1321,6 @@ each_way = "One each way"
 each_way_hint = "The first pushes one side, the second the other; both at once cancel out. Two toe brakes as a rudder."
 furthest = "The one pushed furthest"
 furthest_hint = "Either one drives it. Two toe brakes as one brake."
-added = "Both added"
-added_hint = "The two pushes add up, capped at the end."
 no_name = "The merge needs a name."
 name_taken = "Another merge has this name"
 unmerge = "Delete merge"
@@ -1380,6 +1379,7 @@ delete_title = "Delete {name}?"
 delete_question = "Its stacks go, in every mode. Its buttons run their own stacks again. Ctrl+Z puts it back."
 delete_merge = "The merge {merge} reads it: it goes too, the other axis back on its own stack."
 delete_saturates = "It moves the saturation of {places}: it stays there, moved by nothing."
+delete_trims = "It trims {places}: the trim stays there, moved by nothing."
 delete_breaks = "Conditions read its zones: they'll read them as off. You can change them first."
 add = "Make it an axis with another button…"
 status_on = "⇅ {name}"
@@ -1407,7 +1407,7 @@ title = "Saturation → {target}"
 add = "Saturation"
 add_curve = "Curve"
 add_hint = "Another axis, a knob say, makes this one stronger or softer while flying"
-plus_hint = "Add a curve or a saturation to this output"
+plus_hint = "Add a curve, a saturation or a trim to this output"
 how = "saturation"
 how_preset = "saturation \"{name}\""
 percent = "± {n} %"
@@ -1432,6 +1432,26 @@ now_down = "Now: the full stroke gives {n} %."
 no_presets = "No presets yet: \"Save as preset\" makes one from this maximum."
 detach_hint = "This axis keeps this maximum and what moves it as its own: the preset stays as it is."
 linked_hint = "Changing a preset changes every axis using it. \"Detach\" gives this axis its own maximum to change."
+
+# What another axis, a knob say, adds to an axis (DESIGN.md "Trim").
+[trim]
+title = "Trim → {target}"
+add = "Trim"
+add_hint = "Another axis, a knob say, moves where this one rests: let go of the stick and the nose stays up"
+how = "trim"
+of = "Trim of"
+of_others = "trim of another axis"
+itself = "That's this axis: something else trims it."
+taken = "It already trims {place}."
+up = "+ {n} %"
+down = "- {n} %"
+end_up = "The knob all the way up: {amount} everywhere."
+end_down = "The knob all the way down: {amount} everywhere."
+invert = "Inverted"
+invert_hint = "For a knob that turns the wrong way"
+now_unmoved = "As its curve is until something moves it."
+now_curve = "Now: as its curve is."
+now = "Now: {amount}"
 
 [screen]
 # The Screen action (DESIGN.md "The Screen action"): what a device's screens show.

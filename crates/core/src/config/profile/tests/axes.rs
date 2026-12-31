@@ -188,12 +188,12 @@ fn merge_and_part_mistakes_are_explained() {
         Err(ConfigError::Invalid(p)) => p.join("\n"),
         other => panic!("{other:?}"),
     };
-    let one = "[[merge]]\nid = \"mg2\"\nname = \"M\"\nfrom = [{ device = \"00000000-0000-0000-0000-000000000002\", axis = \"z\" }]\nhow = \"sum\"\n";
+    let one = "[[merge]]\nid = \"mg2\"\nname = \"M\"\nfrom = [{ device = \"00000000-0000-0000-0000-000000000002\", axis = \"z\" }]\nhow = \"max\"\n";
     assert!(problems(one).contains("`from` lists two axes"));
     let same = "[[merge]]\nid = \"mg2\"\nname = \"M\"\nhow = \"max\"\nfrom = [{ device = \"00000000-0000-0000-0000-000000000002\", axis = \"z\" }, \
                 { device = \"00000000-0000-0000-0000-000000000002\", axis = \"z\" }]\n";
     assert!(problems(same).contains("the same"));
-    let button = "[[merge]]\nid = \"mg2\"\nname = \"M\"\nhow = \"sum\"\nfrom = [{ device = \"00000000-0000-0000-0000-000000000002\", button = 1 }, \
+    let button = "[[merge]]\nid = \"mg2\"\nname = \"M\"\nhow = \"max\"\nfrom = [{ device = \"00000000-0000-0000-0000-000000000002\", button = 1 }, \
                   { device = \"00000000-0000-0000-0000-000000000002\", axis = \"z\" }]\n";
     assert!(problems(button).contains("needs an axis"));
     let unknown = "[[stack]]\nfrom = { merge = \"mg3\" }\n[[stack.action]]\nto = { vjoy = 1, axis = \"z\" }\n";

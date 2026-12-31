@@ -192,7 +192,8 @@ fn picture(
 ) {
     let raw = matches!(s.shows, Shows::Value { raw: true, .. });
     let (number, unit, limits) = form::value_now(v.view, v.live, this.0, v.axis, raw, outputs);
-    let show = form::preview(s, second, number, &unit, limits);
+    let clicks = form::click_decimals(v.view, this.0.input, raw, outputs);
+    let show = form::preview(s, second, number, &unit, limits, clicks);
     // A strip's part: as high, two thirds as wide.
     let rect = match form::on_strip(s) {
         true => {

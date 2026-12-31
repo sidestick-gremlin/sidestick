@@ -530,6 +530,8 @@ pub(super) fn convert(
         })
         .collect();
     let mut merges: Vec<Merge> = Vec::new();
+    // "Both added" ones: read whole, taken out once the profile is (T18).
+    let mut added: Vec<usize> = Vec::new();
     for (i, m) in file.merges.iter().enumerate() {
         let at = format!("merge {} (\"{}\")", i + 1, m.name);
         if m.name.trim().is_empty() {
@@ -568,14 +570,16 @@ pub(super) fn convert(
             problems.push(format!("{at}: its two axes are the same"));
         }
         let switches = mode_switches(&at, &m.modes, &mode_ids, problems);
+        if matches!(m.how, FileMergeHow::Sum) {
+            added.push(merges.len());
+        }
         merges.push(Merge {
             id: merge_ids[i],
             modes: switches,
             name: m.name.clone(),
             from: [a, b],
             how: match m.how {
-                FileMergeHow::Sum => MergeHow::Sum,
-                FileMergeHow::Max => MergeHow::Max,
+                FileMergeHow::Sum | FileMergeHow::Max => MergeHow::Max,
                 FileMergeHow::CenterSplit => MergeHow::CenterSplit,
             },
             one_sided: matches!(m.range, Some(FileRange::OneSided)),
@@ -934,6 +938,10 @@ pub(super) fn convert(
     // A shared condition no action links (a file edited by hand) goes, as when its last link goes.
     profile.sync_shared();
     profile.settle_values();
+    // As "Delete merge" does: both axes back on their own stacks, what read its zones broken (C13).
+    for i in added.into_iter().rev() {
+        let _ = profile.unmerge(i);
+    }
     profile.settle_trims();
     profile
 }

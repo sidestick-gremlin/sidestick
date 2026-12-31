@@ -349,7 +349,7 @@ fn a_preset_holds_the_maximum_and_the_profile_what_moves_it_once() {
     edit(&mut p, z, &|s| s.by = Some(other)).unwrap();
     assert_eq!(on(&p, y)[0].2, Some(other));
     assert_eq!(on(&p, x)[0].2, Some(stepped_input(1)));
-    assert_eq!(p.saturated_by(other).len(), 2);
+    assert_eq!(p.moved_by(other).len(), 2);
     // Cleared: on all.
     edit(&mut p, y, &|s| s.by = None).unwrap();
     assert_eq!(on(&p, z)[0].2, None);

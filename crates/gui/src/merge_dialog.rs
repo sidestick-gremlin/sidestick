@@ -42,7 +42,6 @@ fn how_key(how: MergeHow) -> &'static str {
     match how {
         MergeHow::CenterSplit => "each_way",
         MergeHow::Max => "furthest",
-        MergeHow::Sum => "added",
     }
 }
 

@@ -549,6 +549,7 @@ pub fn preview(
     number: Option<f64>,
     unit: &str,
     limits: Option<(i64, i64)>,
+    clicks: u8,
 ) -> ScreenShow {
     let again = (screen.again.as_deref()).filter(|a| second && !a.trim().is_empty());
     let face = match &screen.shows {
@@ -562,7 +563,7 @@ pub fn preview(
             },
         ),
         Shows::Value { name, decimals, .. } => {
-            let decimals = if limits.is_some() { 0 } else { *decimals };
+            let decimals = if limits.is_some() { clicks } else { *decimals };
             let ten = 10i64.pow(u32::from(decimals));
             let number = number.map(|n| (n * ten as f64).round() as i64);
             let now = number.unwrap_or(0);
@@ -571,7 +572,9 @@ pub fn preview(
                 unit: unit.into(),
                 number,
                 decimals,
-                widest: limits.unwrap_or((now.min(0), now.max(100 * ten))),
+                widest: limits.map_or((now.min(0), now.max(100 * ten)), |(l, h)| {
+                    (l * ten, h * ten)
+                }),
             }
         }
     };
@@ -616,6 +619,56 @@ pub fn axis_value(
     shown(out, one_sided.then_some(false))
 }
 
+/// The decimals of the number, so each click shows on an axis moved by steps, as the engine's.
+pub fn click_decimals(
+    view: &DeviceView,
+    input: InputRef,
+    where_it_is: bool,
+    outputs: &[Action],
+) -> u8 {
+    use sidestick_core::stepped::{output_decimals, place_decimals, stepped_of, trim_decimals};
+    let Some(axis) = stepped_of(input).and_then(|i| view.stepped.get(i)) else {
+        return 0;
+    };
+    let clicks = axis.spec.clicks;
+    let place = place_decimals(view.reading.is_some(), clicks);
+    if where_it_is {
+        return place;
+    }
+    let output = (outputs.iter().filter(|a| a.enabled))
+        .filter_map(|a| match &a.kind {
+            ActionKind::Axis { setup, .. } => {
+                Some(output_decimals(setup, a.part.is_some(), clicks))
+            }
+            _ => None,
+        })
+        .max();
+    let trims = (view.trims.iter().filter(|t| t.trim.by == Some(input)))
+        .map(|t| trim_decimals(t.trim.max, clicks))
+        .max();
+    output.or(trims).unwrap_or(place)
+}
+
+/// On a knob that trims an axis, with no output of its own: what it adds with the knob at `raw`, and what it can (DESIGN.md "Trim",
+/// point 8).
+fn trimmed(
+    view: &DeviceView,
+    knob: InputRef,
+    raw: Option<f64>,
+    outputs: &[Action],
+) -> Option<(Option<f64>, (i64, i64))> {
+    let drives = |a: &Action| a.enabled && matches!(a.kind, ActionKind::Axis { .. });
+    if outputs.iter().any(drives) {
+        return None;
+    }
+    let mine = || (view.trims.iter().map(|t| &t.trim)).filter(|t| t.by == Some(knob));
+    let max = i64::from(mine().map(|t| t.max).max()?);
+    let now = raw
+        .zip(mine().next_back())
+        .map(|(v, t)| t.offset(v) * 100.0);
+    Some((now, (-max, max)))
+}
+
 /// What a value reads now: (the number, its unit, what it can read when that's known).
 pub fn value_now(
     view: &DeviceView,
@@ -634,7 +687,8 @@ pub fn value_now(
         });
         return (now, unit.to_string(), None);
     }
-    let (now, limits) = axis_value(raw, where_it_is, view.reading, outputs);
+    let (now, limits) = (trimmed(view, at.input, raw, outputs).filter(|_| !where_it_is))
+        .unwrap_or_else(|| axis_value(raw, where_it_is, view.reading, outputs));
     (now, "%".into(), Some(limits))
 }
 
@@ -895,13 +949,13 @@ mod tests {
         let part = KeyPart::Background;
         assert_eq!(light(&view, &s, true, part), light(&view, &s, false, part));
         assert_eq!(
-            preview(&s, true, None, "", None).face,
+            preview(&s, true, None, "", None, 0).face,
             Face::Text("Lights".into())
         );
         s.again = Some("On".into());
         s.light.lines = vec![show("red")];
         assert_eq!(
-            preview(&s, true, None, "", None).face,
+            preview(&s, true, None, "", None, 0).face,
             Face::Text("On".into())
         );
         let was = s.clone();
@@ -1047,7 +1101,7 @@ mod tests {
         let on = Some(LedState::Solid(blue));
         assert_eq!(light(&view, &value, false, part), on);
         assert_eq!(light(&view, &value, false, KeyPart::Ring), None);
-        let shown = preview(&value, false, Some(-12.4), "%", Some((-100, 100)));
+        let shown = preview(&value, false, Some(-12.4), "%", Some((-100, 100)), 0);
         let Face::Value { number, widest, .. } = shown.face else {
             panic!("a value")
         };
@@ -1071,6 +1125,54 @@ mod tests {
             range: AxisRange::OneSided,
             ..AxisSetup::default()
         });
+        // On a knob that trims an axis: what it adds, sized for its maximum; one with an output of its own, that output.
+        let target = sidestick_core::output::VJoyAxis {
+            device: sidestick_core::output::VJoyId(1),
+            axis: sidestick_core::input::Axis::X,
+        };
+        let knob = InputRef {
+            device: DeviceId(uuid::Uuid::from_u128(7)),
+            control: Control::Axis(sidestick_core::input::Axis::Z),
+        };
+        let mut trim = sidestick_core::trim::Trim::new(target.into());
+        (trim.by, trim.max) = (Some(knob), 30);
+        let line = crate::model::MovedLine {
+            kind: sidestick_core::modifier::ModifierKind::Trim,
+            place: crate::model::UseLine {
+                profile: None,
+                device: String::new(),
+                input: crate::model::UseInput::Control(knob.control),
+                mode: None,
+            },
+            target: crate::model::Target::VJoyAxis(target),
+            mode: Default::default(),
+            at: knob,
+        };
+        let view = DeviceView {
+            trims: vec![crate::model::TrimLine {
+                trim,
+                axes: Vec::new(),
+                line,
+            }],
+            ..DeviceView::default()
+        };
+        let at = StackAt {
+            mode: Default::default(),
+            input: knob,
+            block: 0,
+        };
+        let live = LiveInputs::default();
+        let own = Action::new(ActionKind::Axis {
+            setup: Default::default(),
+            target: target.into(),
+        });
+        let reads = |here, outputs: &[Action]| {
+            let (n, _, limits) = value_now(&view, &live, at, Some(0.4), here, outputs);
+            (n.map(f64::round), limits)
+        };
+        assert_eq!(reads(false, &[]), (Some(12.0), Some((-30, 30))));
+        assert_eq!(reads(true, &[]), (Some(40.0), Some((-100, 100))));
+        assert_eq!(reads(false, &[own]), (Some(40.0), Some((-100, 100))));
         let v = |raw, here, outputs: &[Action]| axis_value(Some(raw), here, None, outputs);
         assert_eq!(
             v(0.5, false, std::slice::from_ref(&turned)),

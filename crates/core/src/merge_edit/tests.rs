@@ -166,7 +166,7 @@ fn unmerge_drops_the_merges_own_zones_and_renumbers_the_next_merge() {
         actions: Vec::new(),
         when: Default::default(),
     });
-    let mut s = spec(MergeHow::Sum);
+    let mut s = spec(MergeHow::Max);
     s.name = "Sticks".into();
     s.from = [axis(LEFT, Axis::X), axis(RIGHT, Axis::X)];
     // Neither axis has a stack: it starts with an empty one.
@@ -199,12 +199,12 @@ fn edit_merge_keeps_every_axis_stack() {
         when: Default::default(),
     });
     p.create_merge(spec(MergeHow::Max), Some(right())).unwrap();
-    let mut s = spec(MergeHow::Sum);
+    let mut s = spec(MergeHow::Max);
     s.from[0] = throttle;
     p.edit_merge(0, s).unwrap();
     assert_eq!(of(&p, throttle).len(), 1);
     assert_eq!(p.merges[0].from[0], throttle);
-    assert_eq!(p.merges[0].how, MergeHow::Sum);
+    assert_eq!(p.merges[0].how, MergeHow::Max);
     // The throttle's own stack is overridden now, the left brake's runs again.
     let t = p.stacks.iter().position(|s| s.input == throttle).unwrap();
     assert!(p.overridden(ModeId::DEFAULT).contains(&t));
@@ -449,7 +449,7 @@ fn a_merge_zone_read_by_a_condition_goes_and_comes_back_by_name() {
 #[test]
 fn two_axes_of_one_device_merge() {
     let mut p = profile();
-    let mut s = spec(MergeHow::Sum);
+    let mut s = spec(MergeHow::Max);
     s.from = [axis(LEFT, Axis::X), axis(LEFT, Axis::Y)];
     p.stacks.retain(|s| s.input != left());
     p.create_merge(s, Some(axis(LEFT, Axis::X))).unwrap();
@@ -484,7 +484,7 @@ fn random_sequences_keep_the_profile_sound() {
         axis(LEFT, Axis::Y),
         axis(RIGHT, Axis::X),
     ];
-    let hows = [MergeHow::CenterSplit, MergeHow::Max, MergeHow::Sum];
+    let hows = [MergeHow::CenterSplit, MergeHow::Max, MergeHow::Max];
     let modes = [ModeId::DEFAULT, ModeId(1)];
     // Steps that left a broken condition: the test must make some (C13).
     let mut broken_seen = 0;
@@ -759,7 +759,7 @@ fn a_new_merge_of_unmapped_levers_rests_low() {
         (true, AxisRange::OneSided)
     );
     assert_eq!(
-        merged(&empty, MergeHow::Sum, &levers),
+        merged(&empty, MergeHow::Max, &levers),
         (true, AxisRange::OneSided)
     );
     // Two pedals, one each way: a rudder.
@@ -783,4 +783,43 @@ fn a_new_merge_of_unmapped_levers_rests_low() {
         merged(&before, MergeHow::Max, &levers),
         (false, AxisRange::Centered)
     );
+}
+
+/// "Both added" is gone (T18): a profile that has one loads without it, as after "Delete merge". Its stacks and its zones go in every
+/// mode, its axes run their own again, a condition on its zone is broken (C13). The other merges stay.
+#[test]
+fn a_both_added_merge_is_taken_out_as_the_profile_loads() {
+    let mut p = profile();
+    let i = p.create_merge(spec(MergeHow::Max), Some(right())).unwrap();
+    let mut other = spec(MergeHow::CenterSplit);
+    other.name = "Rudder".into();
+    other.from = [axis(LEFT, Axis::X), axis(RIGHT, Axis::X)];
+    p.create_merge(other, None).unwrap();
+    let mode = crate::profile::ModeId(1);
+    p.copy_inherited(merge_input(i), mode).unwrap();
+    let zone = (p.zones.iter()).position(|z| z.name != "Hard").unwrap();
+    let on_zone = format!(
+        "\n[[stack]]\nfrom = {{ device = \"{LEFT}\", button = 1 }}\nwhen = [{{ zone = \"z{}\" }}]\n[[stack.action]]\n\
+         to = {{ vjoy = 1, button = 1 }}\n",
+        p.zones[zone].id.0
+    );
+    let text = write_profile(&p) + &on_zone;
+    let kept = parse_profile(&text).unwrap();
+    assert_eq!((kept.merges.len(), kept.broken_conditions().len()), (2, 0));
+    assert_eq!(text.matches("how = \"max\"").count(), 1);
+    let now = parse_profile(&text.replace("how = \"max\"", "how = \"sum\"")).unwrap();
+    let mut wanted = kept;
+    wanted.unmerge(0).unwrap();
+    assert_eq!(now, wanted);
+    assert_eq!(now.merges.len(), 1);
+    assert_eq!(now.merges[0].name, "Rudder");
+    assert_eq!(now.broken_conditions().len(), 1);
+    assert_eq!(
+        now.overridden(mode),
+        Vec::<usize>::new(),
+        "their own stacks run"
+    );
+    let again = write_profile(&now);
+    assert!(!again.contains("sum"), "{again}");
+    assert_eq!(parse_profile(&again).unwrap(), now);
 }

@@ -6,6 +6,7 @@
 use eframe::egui::{self, Color32, CornerRadius, Frame, Margin, Pos2, RichText, Stroke};
 use sidestick_core::button::{ButtonSetup, Press, Pulse, PulseOn};
 use sidestick_core::keys::MouseButton;
+use sidestick_core::modifier::Modifier;
 use sidestick_core::output::{VJOY_MAX_BUTTONS, VJoyId};
 use sidestick_core::profile::{Action, ActionKind, ModeId, Switch};
 use sidestick_core::stack_edit::{NewStyle, StackAt, StackEdit};
@@ -66,7 +67,7 @@ pub struct Editor {
     mac: crate::macro_editor::MacroEditState,
     /// The cycle's editor (DESIGN.md "The cycle").
     cyc: crate::cycle_editor::CycleEditState,
-    /// The saturation's window (DESIGN.md "Saturation").
+    /// The saturation's window, the trim's too (DESIGN.md "Saturation", "Trim").
     sat: crate::saturation_form::SaturationState,
     /// The Screen's window (DESIGN.md "The Screen action").
     scr: crate::screen_form::ScreenState,
@@ -256,9 +257,9 @@ impl Editor {
         matches!(self.action.kind, ActionKind::Macro { .. })
     }
 
-    /// A saturation's window: Ctrl + move or turn fills its field, the view stays.
-    pub fn is_saturation(&self) -> bool {
-        matches!(self.action.kind, ActionKind::Saturation(_))
+    /// A saturation's or a trim's window: Ctrl + move or turn fills its field, the view stays.
+    pub fn is_modifier(&self) -> bool {
+        Modifier::of(&self.action).is_some()
     }
 
     /// A Screen just added on a game's value or number has its name above it to start with ("Airspeed").
@@ -319,7 +320,7 @@ impl Editor {
         (self.scr).landed(&view.screens, self.in_view, on, &mut self.action);
     }
 
-    /// Ctrl + move or turn on an input, for a saturation's window.
+    /// Ctrl + move or turn on an input, for a saturation's or a trim's window.
     pub fn touched(
         &mut self,
         view: &crate::model::DeviceView,
@@ -375,6 +376,7 @@ impl Editor {
                 | ActionKind::Cycle { .. }
                 | ActionKind::Brightness { .. }
                 | ActionKind::Saturation(_)
+                | ActionKind::Trim(_)
                 | ActionKind::Screen(_)
         )
     }
@@ -515,7 +517,9 @@ pub fn show(
                             crate::macro_editor::WIDTH.max(editor.mac.key_width() + 60.0)
                         }
                         ActionKind::Cycle { .. } => crate::cycle_editor::WIDTH,
-                        ActionKind::Saturation(_) => crate::saturation_editor::WIDTH,
+                        ActionKind::Saturation(_) | ActionKind::Trim(_) => {
+                            crate::saturation_editor::WIDTH
+                        }
                         ActionKind::Screen(_) => crate::screen_editor::WIDTH,
                         ActionKind::Key { .. } => WIDTH.max(crate::key_editor::width(&editor.key)),
                         _ => WIDTH,
@@ -532,6 +536,15 @@ pub fn show(
                                 &mut editor.sent,
                                 &mut editor.sat,
                                 &mut editor.pending,
+                            );
+                        }
+                        (ActionKind::Trim(_), _, _) if let Some(v) = sat => {
+                            crate::trim_editor::whole(
+                                ui,
+                                w,
+                                v,
+                                &mut editor.action,
+                                &mut editor.sat,
                             );
                         }
                         (ActionKind::Screen(_), _, _) if let Some(v) = scr => {

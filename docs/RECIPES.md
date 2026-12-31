@@ -972,8 +972,8 @@ from = { merge = "mg1" }
 to = { vjoy = 3, axis = "z" }
 ```
 
-`range = "one-sided"` says the brakes rest at one end. The other ways: `how = "sum"` adds the two (two levers
-pushing the same thing), `how = "max"` takes the one pushed furthest. If one of the two is unplugged, the merge
+`range = "one-sided"` says the brakes rest at one end. The other way: `how = "max"` takes the one
+pushed furthest. If one of the two is unplugged, the merge
 works on the other one. A zone can sit on a merge too and conditions read it like any zone.
 
 ### A trim on a knob or two buttons
@@ -987,7 +987,8 @@ knob makes a good **Reset**: click its red record button, then Ctrl + press the 
 The knob is an axis now: **+ Add** gives it a curve, a zone or an output, as any axis. It starts in the middle at each Switch on, stops at both ends
 and stays where it is when you change mode or a cable comes loose for a moment.
 
-To trim the stick, merge the two: on the stick's axis, **···** › **Merge with another axis…**, hold Ctrl and turn the knob to fill the second one, **Both added**.
+Then on the stick's axis, click the **+** on its output's line and pick **Trim**. Hold Ctrl and turn the knob to fill **Moved by**. Turn it and watch the whole
+line move: up, the nose goes up and stays there. **Maximum** says how far it goes, **Inverted** is for a knob that turns the wrong way.
 
 ```toml
 [[stepped_axis]]
@@ -998,24 +999,22 @@ down = { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 27 }
 reset = { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 21 }
 clicks = 100
 
-[[merge]]
-id = "mg2"
-name = "Trimmed pitch"
-from = [
-  { device = "0b1c2d3e-0000-4000-8000-000000000002", axis = "y" },
-  { stepped_axis = "sa1" },
-]
-how = "sum"
-
 [[stack]]
-from = { merge = "mg2" }
+from = { device = "0b1c2d3e-0000-4000-8000-000000000002", axis = "y" }
 
 [[stack.action]]
 to = { vjoy = 1, axis = "y" }
+
+[[stack.action]]
+trim = { vjoy = 1, axis = "y" }
+max = 30
+by = { stepped_axis = "sa1" }
 ```
 
 `clicks` is how many it takes from one end to the other: more is finer. In a mode where the knob should be plain buttons again, click its green button on
 the line, then **Off in this mode**: the trim keeps its value meanwhile.
+
+A knob trims one axis: pitch and roll need one each. Any spare axis of your devices does as well as a knob: then leave the first step out.
 
 ### A stick stronger or softer, from a knob
 
@@ -1533,18 +1532,28 @@ The level is this PC's, not the profile's: it stays through a change of profile,
 
 ### My trim on a Loupedeck's key, with its value
 
-*A key switches the trim on and off. On, the key turns blue and says how much there is.*
+*I want to see how much trim I have, as in a plane. Better: the key switches it on and off.*
 
-Make a mode for it, "Trim" say, then:
+[Trim the stick with a knob](#a-trim-on-a-knob-or-two-buttons) first. Then on the knob: **+ Add** › **Screen**, **Ctrl + press** the key to fill "Show on"
+and name it "Trim". The key says the trim, "Trim 12 %", not where the knob is.
+
+For the key to switch it, make a mode for it, "Trim" say, then:
 
 - on the key, in Default: **+ Add** › **Mode switch** (toggle, to Trim) and **+ Add** › **Screen** with the text "Trim off";
-- on the axis, in Trim: its output and **+ Add** › **Screen**. **Ctrl + press** the key to fill "Show on" and name it "Trim". Its blue light is
-  written in the file for now (`leds`, below): the window for it is on its way.
+- on the stick, in Trim: a copy of its stack, with the trim there only;
+- on the knob, in Trim: the Screen. Its blue light: **+** in its **Background** list.
 
 ```toml
 [[mode]]
 id = "m1"
 name = "Trim"
+
+[[stepped_axis]]
+id = "sa2"
+name = "Pitch trim"
+up = { device = "0b1c2d3e-0000-4000-8000-000000000003", button = 28 }
+down = { device = "0b1c2d3e-0000-4000-8000-000000000003", button = 27 }
+clicks = 100
 
 [[stack]]
 from = { device = "0b1c2d3e-0000-4000-8000-000000000003", button = 12 }
@@ -1556,18 +1565,33 @@ screen = { on = { device = "0b1c2d3e-0000-4000-8000-000000000003", button = 12 }
 switch = { toggle = "m1" }
 
 [[stack]]
-from = { device = "0b1c2d3e-0000-4000-8000-000000000002", axis = "rz" }
+from = { device = "0b1c2d3e-0000-4000-8000-000000000002", axis = "y" }
+
+[[stack.action]]
+to = { vjoy = 1, axis = "y" }
+
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000002", axis = "y" }
 mode = "m1"
 
 [[stack.action]]
-to = { vjoy = 1, axis = "rz" }
-curve = { expo = 0.3 }
+to = { vjoy = 1, axis = "y" }
+
+[[stack.action]]
+trim = { vjoy = 1, axis = "y" }
+max = 30
+by = { stepped_axis = "sa2" }
+
+[[stack]]
+from = { stepped_axis = "sa2" }
+mode = "m1"
 
 [[stack.action]]
 screen = { on = { device = "0b1c2d3e-0000-4000-8000-000000000003", button = 12 }, value = "output", name = "Trim", leds = [{ targets = [{ this_key = true }], color = "medium blue" }] }
 ```
 
-Switched off, the trim stays where it was, as long as the axis does nothing in Default. While SideStick is off every key shows its number.
+Switched off, the stick is back to its curve, eased. The knob stays where it was: switched on again, the trim is back. While SideStick is off every key
+shows its number.
 
 ## Devices
 

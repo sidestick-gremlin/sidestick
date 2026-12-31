@@ -228,7 +228,7 @@ fn a_stepped_axis_waits_in_the_middle_while_off() {
     let view = DeviceView {
         merges: vec![crate::model::MergeLine {
             name: "Trimmed".into(),
-            how: sidestick_core::profile::MergeHow::Sum,
+            how: sidestick_core::profile::MergeHow::Max,
             from: [stick, trim],
             breaks: Vec::new(),
             rest: None,
@@ -243,8 +243,8 @@ fn a_stepped_axis_waits_in_the_middle_while_off() {
     assert_eq!(axis_value(merge, &live, &view), Some(0.5));
     live.zones_on = Some(Default::default());
     assert_eq!(axis_value(trim, &live, &view), None, "its device gone");
-    live.axes.insert(trim, 0.25);
-    assert_eq!(axis_value(trim, &live, &view), Some(0.25));
+    live.axes.insert(trim, 0.75);
+    assert_eq!(axis_value(trim, &live, &view), Some(0.75));
     assert_eq!(axis_value(merge, &live, &view), Some(0.75));
 }
 

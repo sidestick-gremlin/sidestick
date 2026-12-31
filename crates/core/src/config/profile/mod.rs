@@ -263,7 +263,7 @@ struct FileShared {
 }
 
 /// `[[merge]]`: two axes into one virtual axis (T2): `id`, `name`, `from = [{ device = "…", axis = "z" }, …]`,
-/// `how = "sum"`, `"max"` or `"center-split"`, `range = "one-sided"` for sources read only here, and its switch
+/// `how = "max"` or `"center-split"`, `range = "one-sided"` for sources read only here, and its switch
 /// where a mode says otherwise than its parent: `modes = { m2 = false }` (by the modes' IDs).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -296,6 +296,7 @@ struct FileStepped {
 #[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "kebab-case")]
 enum FileMergeHow {
+    /// "Both added", in a profile from before the trims: taken out as it loads (EDGE_CASES T18).
     Sum,
     Max,
     CenterSplit,

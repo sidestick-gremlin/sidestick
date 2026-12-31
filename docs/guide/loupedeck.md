@@ -70,6 +70,9 @@ Switch on and move the axis: the number follows on the key. There's nothing to d
 
 **"What the game gets"** is the value after your curve. **"Where it is"** is the position of the axis itself.
 
+**A knob that [trims](trim-saturation.md#trim) your stick?** Put the "Screen" action on that knob, not on the stick. The key says the trim,
+"Trim 12 %", as in a plane.
+
 ### The landing gear, from your game { #game }
 
 Same idea with an [add-on](addons.md) for your game. The add-on has a page too, with what the game says. The data comes from

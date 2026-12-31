@@ -660,6 +660,7 @@ piece.commands = { one = "1 commande de jeu", other = "{n} commandes de jeu" }
 piece.game_axes = { one = "1 axe de jeu", other = "{n} axes de jeu" }
 piece.zones = { one = "1 zone", other = "{n} zones" }
 piece.saturations = { one = "saturation", other = "{n} saturations" }
+piece.trims = { one = "trim", other = "{n} trims" }
 piece.screens = { one = "écran", other = "{n} écrans" }
 piece.switch = "mode → {mode}"
 piece.switch_parent = "mode → retour"
@@ -1318,8 +1319,6 @@ each_way = "Un de chaque côté"
 each_way_hint = "Le premier pousse d'un côté, le second de l'autre ; les deux ensemble s'annulent. Deux freins de palonnier en gouvernail."
 furthest = "Le plus enfoncé des deux"
 furthest_hint = "L'un ou l'autre le pilote. Deux freins de palonnier en un seul frein."
-added = "Les deux additionnés"
-added_hint = "Les deux poussées s'additionnent, plafonnées en bout de course."
 no_name = "La fusion a besoin d'un nom."
 name_taken = "Une autre fusion porte ce nom"
 unmerge = "Supprimer la fusion"
@@ -1378,6 +1377,7 @@ delete_title = "Supprimer {name} ?"
 delete_question = "Ses piles disparaissent, dans chaque mode. Ses boutons reprennent leurs propres piles. Ctrl+Z le remet."
 delete_merge = "La fusion {merge} le lit : elle disparaît aussi, l'autre axe reprend sa propre pile."
 delete_saturates = "Il règle la saturation de {places} : elle y reste, réglée par rien."
+delete_trims = "Elle règle le trim de {places} : le trim y reste, plus rien ne le règle."
 delete_breaks = "Des conditions lisent ses zones : elles les liront comme off. Vous pouvez les modifier avant."
 add = "En faire un axe avec un autre bouton…"
 status_on = "⇅ {name}"
@@ -1405,7 +1405,7 @@ title = "Saturation → {target}"
 add = "Saturation"
 add_curve = "Courbe"
 add_hint = "Un autre axe, une molette par exemple, rend celui-ci plus fort ou plus doux en vol"
-plus_hint = "Ajouter une courbe ou une saturation à cette sortie"
+plus_hint = "Ajouter une courbe, une saturation ou un trim à cette sortie"
 how = "saturation"
 how_preset = "saturation \"{name}\""
 percent = "± {n} %"
@@ -1430,6 +1430,26 @@ now_down = "Maintenant : la course entière donne {n} %."
 no_presets = "Pas encore de preset : \"Enregistrer comme preset\" en crée un avec ce maximum."
 detach_hint = "Cet axe garde ce maximum et ce qui le règle pour lui : le preset reste tel quel."
 linked_hint = "Modifier un preset modifie tous les axes qui l'utilisent. \"Détacher\" donne à cet axe son propre maximum à modifier."
+
+# Ce qu'un autre axe, une molette par exemple, ajoute à un axe (DESIGN.md "Trim").
+[trim]
+title = "Trim → {target}"
+add = "Trim"
+add_hint = "Un autre axe, une molette par exemple, déplace le repos de celui-ci : lâchez le manche, le nez reste levé"
+how = "trim"
+of = "Trim de"
+of_others = "trim d'un autre axe"
+itself = "C'est cet axe-ci : il en faut un autre pour le trimer."
+taken = "Il règle déjà le trim de {place}."
+up = "+ {n} %"
+down = "- {n} %"
+end_up = "La molette tout en haut : {amount} partout."
+end_down = "La molette tout en bas : {amount} partout."
+invert = "Inversé"
+invert_hint = "Pour une molette qui tourne dans le mauvais sens"
+now_unmoved = "Comme sa courbe tant que rien ne le règle."
+now_curve = "Maintenant : comme sa courbe."
+now = "Maintenant : {amount}"
 
 [screen]
 # L'action Écran (DESIGN.md "The Screen action") : ce que montrent les écrans d'un périphérique.

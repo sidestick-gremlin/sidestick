@@ -89,6 +89,10 @@ impl Rig {
         )
     }
 
+    fn at_any(&mut self, at: u64) {
+        self.e.step(&self.p, &self.inputs(), ms(at));
+    }
+
     fn edit(&mut self, action: usize, on: bool) {
         let old = self.p.clone();
         let at = StackAt {
@@ -316,4 +320,61 @@ fn the_step_skip_sees_the_knob() {
     r.knob = Some(1.0);
     assert_eq!(go(&mut r, 20), (true, 400));
     assert_eq!(go(&mut r, 30), (false, 400));
+}
+
+/// On a knob's clicks the number has the decimals for each to show, with no margin: the same as the live output's, click after click.
+/// Whole clicks have none.
+#[test]
+fn each_click_of_a_knob_shows_and_the_output_says_the_same() {
+    // 40 % at most.
+    for (clicks, decimals, first) in [(80, 0, -1), (128, 1, -6), (100, 1, -8), (400, 1, -2)] {
+        let text = crate::config::write_profile(&profile_with("", "", "")).replace(
+            &format!("{{ {KNOBS}, axis = \"z\" }}"),
+            "{ stepped_axis = \"sa5\" }",
+        ) + &format!(
+            "\n[[stepped_axis]]\nid = \"sa5\"\nname = \"Trim\"\nup = {{ {HAND}, button = 2 }}\ndown = {{ {HAND}, button = 3 }}\nclicks = {clicks}\n"
+        );
+        let p = crate::config::parse_profile(&text).unwrap();
+        assert_eq!(
+            p.axis_decimals(&vaxis(1, Axis::X).into()),
+            decimals,
+            "{clicks}"
+        );
+        let mut r = Rig::new(p);
+        let mut before = None;
+        // Down ten clicks, then up.
+        for i in 0..30u64 {
+            r.held = vec![if i < 11 { 3 } else { 2 }];
+            if i == 0 {
+                r.held.clear();
+            }
+            let out = r.e.step(&r.p, &r.inputs(), ms(20 * i));
+            let shown = out.screens.values().flatten().next().map(|s| &s.face);
+            let Some(Face::Value {
+                number: Some(n),
+                decimals: d,
+                widest,
+                ..
+            }) = shown
+            else {
+                panic!("{shown:?}");
+            };
+            let ten = 10f64.powi(decimals.into());
+            assert_eq!(*d, decimals);
+            assert_eq!(*widest, (-40 * ten as i64, 40 * ten as i64));
+            let output = (out.axes[&vaxis(1, Axis::X)] * 100.0 * ten).round() as i64;
+            assert_eq!(*n, output, "{clicks} clicks, {i}");
+            assert_ne!(
+                before,
+                Some(*n),
+                "{clicks} clicks, {i}: a click that shows nothing"
+            );
+            if i == 1 {
+                assert_eq!(*n, first);
+            }
+            before = Some(*n);
+            r.held.clear();
+            r.at_any(20 * i + 10);
+        }
+    }
 }

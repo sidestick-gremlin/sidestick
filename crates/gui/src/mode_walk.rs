@@ -81,7 +81,7 @@ pub fn preview(view: &DeviceView, stack: &StackView) -> Option<StackView> {
             groups: vec![Group {
                 target: group.target.clone(),
                 actions: vec![action],
-                saturations: Vec::new(),
+                modifiers: Vec::new(),
                 also: Vec::new(),
                 always_wins: false,
             }],
@@ -132,7 +132,7 @@ mod tests {
             stepped: None,
             gone: false,
             ignored: false,
-            saturates: false,
+            moves: Vec::new(),
         }
     }
 
@@ -166,7 +166,7 @@ mod tests {
                 groups: vec![Group {
                     target: Target::Key("F1".into()),
                     actions: vec![action(), action()],
-                    saturations: Vec::new(),
+                    modifiers: Vec::new(),
                     also: Vec::new(),
                     always_wins: false,
                 }],

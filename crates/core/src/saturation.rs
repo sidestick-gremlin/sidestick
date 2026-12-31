@@ -285,19 +285,6 @@ impl Profile {
         }
     }
 
-    /// The saturations `input` moves, (stack, action) in the profile's order: "Saturation of", on the knob's card.
-    pub fn saturated_by(&self, input: InputRef) -> Vec<(usize, usize)> {
-        let mut found = Vec::new();
-        for (s, stack) in self.stacks.iter().enumerate() {
-            for (a, action) in stack.actions.iter().enumerate() {
-                if Saturation::of(action).is_some_and(|x| x.by == Some(input)) {
-                    found.push((s, a));
-                }
-            }
-        }
-        found
-    }
-
     /// Every saturation linked to that preset is moved by `by`.
     fn move_linked(&mut self, link: &PresetLink, by: Option<InputRef>) {
         for s in

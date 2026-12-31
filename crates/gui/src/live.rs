@@ -483,11 +483,14 @@ fn card(
                         [64.0, 18.0],
                         egui::Label::new(RichText::new(label).color(fade(DARK.muted))),
                     );
-                    let value = format!("{} %", live_lines::percent(axis.value, axis.one_sided));
-                    let bar_width = (ui.available_width() - 56.0).max(40.0);
+                    let value = live_lines::percent(axis.value, axis.one_sided, axis.decimals);
+                    let value = format!("{} %", w.number(value, axis.decimals.into()));
+                    // Room for "-100 %", or "-12.6 %".
+                    let room = if axis.decimals == 0 { 48.0 } else { 66.0 };
+                    let bar_width = (ui.available_width() - room - 8.0).max(40.0);
                     bar(ui, bar_width, axis.value, axis.one_sided, fade);
                     ui.add_sized(
-                        [48.0, 18.0],
+                        [room, 18.0],
                         egui::Label::new(RichText::new(value).color(fade(DARK.text)).monospace()),
                     );
                 });

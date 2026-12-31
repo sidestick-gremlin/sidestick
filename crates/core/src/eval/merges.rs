@@ -39,7 +39,7 @@ impl Evaluator {
 /// each source; `rest`: how one that doesn't say rests ([`Profile::merge_rest`]). Resting high, the merged axis does too: its
 /// inverted action expects it.
 ///
-/// An axis moved by steps (a knob trimming a throttle) counts from its middle and takes no part in how the merge rests: the
+/// An axis moved by steps counts from its middle and takes no part in how the merge rests: the
 /// other source alone says it, away or not (T13).
 pub fn merge_value(
     how: MergeHow,
@@ -82,7 +82,7 @@ fn travel(s: Source) -> f64 {
     position(s).abs().min(1.0)
 }
 
-/// The merged raw value (-1 … 1), None when both sources are missing. `one_sided`: sum and max rest at the low end.
+/// The merged raw value (-1 … 1), None when both sources are missing. `one_sided`: max rests at the low end.
 fn merged(how: MergeHow, one_sided: bool, a: Option<Source>, b: Option<Source>) -> Option<f64> {
     let live: Vec<Source> = [a, b].into_iter().flatten().collect();
     if live.is_empty() {
@@ -96,7 +96,6 @@ fn merged(how: MergeHow, one_sided: bool, a: Option<Source>, b: Option<Source>) 
         }
     };
     Some(match how {
-        MergeHow::Sum => raw(live.iter().map(|&s| position(s)).sum()),
         MergeHow::Max => raw(live.iter().map(|&s| position(s)).fold(0.0, |best: f64, p| {
             if p.abs() > best.abs() { p } else { best }
         })),
@@ -128,25 +127,14 @@ mod tests {
     }
 
     #[test]
-    fn sum_and_max() {
+    fn the_one_furthest_from_its_rest() {
         let stick = |v: f64| Some((v, None));
-        assert_eq!(
-            merged(MergeHow::Sum, false, stick(0.6), stick(0.7)),
-            Some(1.0),
-            "capped"
-        );
-        assert_eq!(
-            merged(MergeHow::Sum, false, stick(0.5), stick(-0.2)),
-            Some(0.3)
-        );
         assert_eq!(
             merged(MergeHow::Max, false, stick(0.5), stick(-0.8)),
             Some(-0.8)
         );
-        // Two one-sided levers: 30 % + 40 % = 70 %, read from the low end.
+        // Two one-sided levers, read from the low end.
         let lever = |t: f64| Some((2.0 * t - 1.0, LOW));
-        let v = merged(MergeHow::Sum, true, lever(0.3), lever(0.4)).unwrap();
-        assert!((v - 0.4).abs() < 1e-9, "70 % of travel is 0.4 raw, got {v}");
         assert_eq!(
             merged(MergeHow::Max, true, lever(0.3), lever(0.0)),
             Some(-0.4)
