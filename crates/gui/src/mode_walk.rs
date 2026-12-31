@@ -29,6 +29,7 @@ pub fn next_look(view: &DeviceView) -> Option<Look> {
         device: view.device,
         input: view.input,
         live: false,
+        held: false,
     };
     if here != Some(newest) {
         return Some(look);

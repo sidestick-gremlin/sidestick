@@ -2350,24 +2350,35 @@ fn control(bindings: &Path, engine: &EngineSide, commands: &Receiver<Command>, w
             verdict = view.verdict.clone();
             // The device view follows the same profile: rebuilt with home, and at once on a Look.
             // While On and following the devices, on the engine's modes.
-            let mix = engine.mix();
-            let order = if running.is_some() && look.live {
-                &mix.order[..]
-            } else {
-                &[][..]
-            };
-            built_on = order.to_vec();
+            let same = view.selected == selected;
+            built_on = modes_for(look, running.is_some(), same, &engine.mix().order, built_on);
             selected = view.selected;
-            engine.show_device(home.device_view(view.selected, look, asking, order));
+            engine.show_device(home.device_view(view.selected, look, asking, &built_on));
             engine.show_home(view);
             last_home = Instant::now();
-        } else if running.is_some() && look.live {
+        } else if running.is_some() && look.live && !look.held {
             let mix = engine.mix();
             if mix.order != built_on {
                 built_on.clone_from(&mix.order);
                 engine.show_device(home.device_view(selected, look, asking, &built_on));
             }
         }
+    }
+}
+
+/// The engine's modes the device view is built on: `now` while On and following them; `last`, the ones it was built on before, while it's
+/// held (a Screen's window open, EDGE_CASES G34), switched off meanwhile or not. `same`: still the same profile.
+fn modes_for(
+    look: Look,
+    on: bool,
+    same: bool,
+    now: &[sidestick_core::profile::ItemId],
+    last: Vec<sidestick_core::profile::ItemId>,
+) -> Vec<sidestick_core::profile::ItemId> {
+    match look.live {
+        true if look.held && same => last,
+        true if on => now.to_vec(),
+        _ => Vec::new(),
     }
 }
 
@@ -2856,6 +2867,26 @@ fn import_now(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A mode switch with a Screen's window open: the view keeps the modes it was built on, a stack of the new mode's never under it.
+    #[test]
+    fn a_held_view_keeps_the_modes_it_was_built_on() {
+        use sidestick_core::profile::ItemId;
+        let (default, combat) = (vec![ItemId(0)], vec![ItemId(1), ItemId(0)]);
+        let live = Look {
+            live: true,
+            ..Look::default()
+        };
+        let held = Look { held: true, ..live };
+        let picked = Look::default();
+        let at = |look, on, same| modes_for(look, on, same, &combat, default.clone());
+        assert_eq!(at(live, true, true), combat);
+        assert_eq!(at(held, true, true), default);
+        assert_eq!(at(held, false, true), default, "switched off meanwhile");
+        assert_eq!(at(held, true, false), combat, "another profile");
+        assert_eq!(at(live, false, true), []);
+        assert_eq!(at(picked, true, true), []);
+    }
 
     /// Whatever the settings and the command line ask: a new version never takes the controls by itself.
     #[test]

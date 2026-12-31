@@ -986,6 +986,8 @@ pub struct Look {
     /// While On: following the devices (the engine's modes), `mode` aside, until the user picks a mode (live views
     /// step 5).
     pub live: bool,
+    /// The modes stay as they were at the last view, whatever the devices do: a Screen's window is open (EDGE_CASES G34).
+    pub held: bool,
 }
 
 /// The device view (read-only, Off): built by the controller for one [`Look`], from the profile Switch

@@ -103,8 +103,8 @@ pub struct DeviceUi {
     pub mix: std::sync::Arc<crate::model::LiveMix>,
     /// The add-ons the profile reads, while On, on the breadcrumb's right (set each frame).
     pub addons: Vec<crate::addon_words::Crumb>,
-    /// The active modes last seen while On: a change is a mode switch, the view follows the devices again.
-    seen_active: Vec<sidestick_core::profile::ItemId>,
+    /// The active modes last seen while On, and the view following them.
+    modes: crate::mode_follow::ModeFollow,
     /// The devices' list's height as drawn last frame: kept at the left column's bottom.
     devices_height: f32,
     /// The mode tree's "···" clicked this frame: the window opens the mode tree editor over the view.
@@ -455,6 +455,7 @@ impl DeviceUi {
             Look {
                 mode: key,
                 live: false,
+                held: false,
                 device: Some(input.device),
                 input: Some(input.control),
             },
@@ -867,6 +868,7 @@ pub fn body(
                         Look {
                             mode: Some(parent_key),
                             live: false,
+                            held: false,
                             device: view.device,
                             input: view.input,
                         },
@@ -1038,6 +1040,7 @@ pub fn body(
                 let look = Look {
                     mode: Some(mode),
                     live: false,
+                    held: false,
                     device: Some(place.device),
                     input: Some(place.control),
                 };
@@ -1918,6 +1921,7 @@ fn blur(
             Look {
                 mode: Some(stack.from.key),
                 live: false,
+                held: false,
                 device: Some(device),
                 input: Some(stack.control),
             },
@@ -2238,7 +2242,7 @@ fn lit(
 }
 
 /// While On, the view follows the devices' modes (live views step 5): from switching on, and again at
-/// each mode switch after the user picked a mode to edit. Off, it stays on the mode shown.
+/// each mode switch after the user picked a mode to edit. Off, it stays on the mode shown. Held under a Screen's window.
 fn follow(view: &DeviceView, state: EngineState, dui: &mut DeviceUi, out: &mut Vec<Command>) {
     let active: Vec<_> = if state == EngineState::On {
         // The game state's config in charge too: a change of aircraft is a switch the view follows.
@@ -2248,31 +2252,15 @@ fn follow(view: &DeviceView, state: EngineState, dui: &mut DeviceUi, out: &mut V
     } else {
         Vec::new()
     };
-    if active == dui.seen_active {
-        return;
-    }
-    dui.seen_active = active;
     let shown = (view.modes.iter().map(|l| &l.mode))
         .chain(view.game_states.iter().map(|l| &l.mode))
         .find(|m| m.id == view.mode)
         .map(|m| m.key);
-    let look = if dui.seen_active.is_empty() {
-        // Off (or no modes): it stays where it is, as a mode picked.
-        Look {
-            live: false,
-            mode: shown.or(dui.look.mode),
-            ..dui.look
-        }
-    } else {
-        Look {
-            live: true,
-            ..dui.look
-        }
-    };
-    // Sent even when the look is the same (already following): the view is rebuilt on the new modes at once, not
-    // at the controller's next second.
-    dui.look = look;
-    out.push(Command::Look(look));
+    let hold = dui.editor.as_ref().is_some_and(Editor::is_screen);
+    if let Some(look) = dui.modes.next(active, hold, dui.look, shown) {
+        dui.look = look;
+        out.push(Command::Look(look));
+    }
 }
 
 /// The mode tree (folder style, always open) with its "···" to the mode tree editor, then the
@@ -2324,7 +2312,7 @@ fn left_column(
             }
         });
     });
-    let on = !dui.seen_active.is_empty();
+    let on = !dui.modes.seen.is_empty();
     if dui.states_tab {
         config_rows(ui, w, view, dui, on, out);
         return;
@@ -2333,7 +2321,7 @@ fn left_column(
     // outline. Off: the mode looked through as before (outline and background).
     for line in &view.modes {
         let selected = line.mode.id == view.mode;
-        let active = dui.seen_active.contains(&line.mode.key);
+        let active = dui.modes.seen.contains(&line.mode.key);
         let c = color(line.mode.color);
         let indent = 18.0 * line.depth as f32;
         ui.horizontal(|ui| {
@@ -3071,6 +3059,7 @@ fn screens_here(
         let look = Look {
             mode: Some(l.mode),
             live: false,
+            held: false,
             device: Some(l.place.device),
             input: Some(l.place.control),
         };
@@ -3116,6 +3105,7 @@ fn saturates(
                 None => dui.look.mode,
             },
             live: dui.look.live && line.place.mode.is_none(),
+            held: false,
             device: Some(line.at.device),
             input: Some(line.at.control),
         };

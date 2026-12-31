@@ -78,6 +78,7 @@ pub fn next_look(view: &DeviceView, step: usize) -> Option<Look> {
         device: view.device,
         input: view.input,
         live: false,
+        held: false,
     };
     if !in_default(view) {
         return Some(look);

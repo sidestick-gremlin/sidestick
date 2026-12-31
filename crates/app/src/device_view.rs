@@ -1085,10 +1085,16 @@ impl<'a> Lens<'a> {
                 if looks.iter().all(Option::is_none) {
                     continue;
                 }
-                let mut targets = (lists.iter().copied().flatten())
-                    .flat_map(LedLine::targets)
-                    .filter(|t| covers(t));
-                let group = targets.clone().find_map(|t| match *t {
+                let aims = |lines: &[LedLine]| -> Vec<LedTarget> {
+                    let all = lines.iter().flat_map(LedLine::targets).copied();
+                    all.filter(|t| covers(t)).collect()
+                };
+                // Ranked as the engine does, by the list that plays strongest: "on" if it lights the part, else "off".
+                let held = looks[1].is_some();
+                let through_group = aims(lists[usize::from(held)])
+                    .iter()
+                    .all(LedTarget::is_group);
+                let group = lists.into_iter().flat_map(aims).find_map(|t| match t {
                     LedTarget::Group { device, id } => self.p.led_group(device, id),
                     _ => None,
                 });
@@ -1096,11 +1102,7 @@ impl<'a> Lens<'a> {
                     on,
                     part,
                     by,
-                    rank: sidestick_core::eval::led_rank(
-                        targets.all(LedTarget::is_group),
-                        looks[1].is_some(),
-                        game,
-                    ),
+                    rank: sidestick_core::eval::led_rank(through_group, held, game),
                     looks,
                     group: group.map(|g| g.name.clone()),
                     preset,
@@ -1972,6 +1974,7 @@ to = {{ vjoy = 1, axis = "x" }}
             device: Some(id(device)),
             input: Some(input),
             live: false,
+            held: false,
         }
     }
 
@@ -2241,6 +2244,65 @@ leds = [{{ targets = [{data}], color = "red" }}]
         };
         assert_eq!(line(1), ("Gear".into(), KeyPart::Ring));
         assert_eq!(line(2), ("Gear".into(), KeyPart::Data));
+    }
+
+    /// A light through a group in one list and on the key itself in the other ranks by the list that plays, as in the engine (EDGE_CASES
+    /// G7): "on" through the group is under another input's own.
+    #[test]
+    fn a_light_is_ranked_by_the_list_that_plays() {
+        const DECK: &str = "0b1c2d3e-0000-4000-8000-0000000000dd";
+        let key = format!("{{ device = \"{DECK}\", led = \"key:12\" }}");
+        let group = format!("{{ device = \"{DECK}\", group = \"g3\" }}");
+        let mut p = parse_profile(&format!(
+            r#"
+format = 2
+
+[profile]
+name = "Ranks"
+own_led_groups = ["{DECK}"]
+
+[[device]]
+id = "{DECK}"
+
+[[led_group]]
+id = "g3"
+name = "Gear"
+device = "{DECK}"
+leds = ["key:12"]
+
+[[stack]]
+from = {{ device = "{STICK}", button = 1 }}
+[[stack.action]]
+leds = [{{ targets = [{group}], color = "red" }}]
+toggle = true
+leds_off = [{{ targets = [{key}], color = "green" }}]
+
+[[stack]]
+from = {{ device = "{STICK}", button = 2 }}
+[[stack.action]]
+leds = [{{ targets = [{key}], color = "red" }}]
+toggle = true
+leds_off = [{{ targets = [{group}], color = "green" }}]
+"#
+        ))
+        .unwrap();
+        let mut bs = bindings();
+        let mut deck = bs.devices[0].clone();
+        deck.id = DeviceId(DECK.parse().unwrap());
+        deck.fingerprint.vid = sidestick_core::brand::LOUPEDECK_VID;
+        deck.fingerprint.pid = sidestick_core::brand::LOUPEDECK_LIVE_PID;
+        bs.devices.push(deck);
+        sidestick_core::axis_rest::mount(&mut p, &bs);
+        let view = build(Some(&p), &bs, look(0, STICK, Control::Button(1)), &[]);
+        let lit: Vec<_> = (view.screens.lit.iter())
+            .map(|l| (l.at.input.control, l.rank, l.group.as_deref()))
+            .collect();
+        // The group is named on both: "×" on either would change lights not seen here.
+        let gear = Some("Gear");
+        assert_eq!(
+            lit,
+            [(Control::Button(1), 2, gear), (Control::Button(2), 3, gear)]
+        );
     }
 
     /// "This key" on an input with no light of its own (EDGE_CASES G29): one that lights another LED too reads as that LED in the

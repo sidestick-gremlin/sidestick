@@ -1502,7 +1502,7 @@ in this mode: picked or pressed, refused, an orange line says by what, "Go to th
 device's own; "Press again" ("While it's on" on a zone or a game's state) adds a second text and its picture.
 **What lights the key**, beside the pictures: a list each for Background, Data (not on a text) and Ring, the winner first, a color per state, then the mode's color or the device's own. Pointed at, a light shows on the pictures; a part pointed at on a
 picture lights its list's name. A click on either opens the LED editor on the step that lights it, a small picture of the key beside its title. "+", then Ctrl + press an input or pick a game's state or a zone: green, its editor opens, Cancel takes it
-away; so does Cancel on a Screen just added. On an input whose stack is another mode's it asks where the light goes; on a preset's it adds nothing and says why. "×" takes the part off, Ctrl+Z brings it back; none on a light from a group or a preset. A strip has "Color…" instead.
+away; so does Cancel on a Screen just added. On an input whose stack is another mode's it asks where the light goes; on a preset's it adds nothing and says why. "×" takes the part off, Ctrl+Z brings it back; none on a light from a group or a preset. On, a mode switch leaves the open window as it is: the view follows once it closes. A strip has "Color…" instead.
 On: the key shows it on its light, nothing changes under a finger, a running number redrawn 20 times a second at most; its cable pulled and back, the same again; Off,
 every key its number, white on black.
 **The keys' lights**: the 12 keys are on the Loupedeck's LED canvas, over its round buttons, a device set up before too. A mode's color, an LED action, a blink or a sequence on one: the whole square

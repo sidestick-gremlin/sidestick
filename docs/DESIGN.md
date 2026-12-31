@@ -4130,7 +4130,7 @@ only where one choice is clearly the better default.
        the held modes top down, then the base and its parents). On, a
        click on a mode in the tree looks through it, to edit it there, and the view stays
        on it **until the next mode switch**, then follows the devices again; no "back to live" button (the active
-       modes show in the tree, a click away). **The tree, kept simple**: the modes active in the engine get the
+       modes show in the tree, a click away). **A Screen's window holds it** where it was until it closes ([G34](EDGE_CASES.md#led-control)). **The tree, kept simple**: the modes active in the engine get the
        background in their color, several at once, shown as the live output shows its mix (Default only alone);
        the mode looked through gets the outline; no "held" tag. **Copy keeps Off's logic**: to the mode looked
        through, so following the devices, the top layer of the mix ("to the top of the live mix", point 9 c).
