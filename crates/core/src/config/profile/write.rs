@@ -28,7 +28,10 @@ fn led_target_fields(target: &LedTarget) -> String {
             string(&id_text(Kind::Group, *id))
         ),
         LedTarget::All => "all = true".to_string(),
-        LedTarget::ThisKey => "this_key = true".to_string(),
+        LedTarget::ThisKey(part) => match part.word() {
+            None => "this_key = true".to_string(),
+            Some(part) => format!("this_key = \"{part}\""),
+        },
     }
 }
 
@@ -854,7 +857,7 @@ fn control_field(control: Control) -> String {
 fn write_led_action(out: &mut String, lines: &[LedLine], off: &[LedLine]) {
     if let [LedLine::Show { targets, show }] = lines
         // "This key" is a `targets` line's only.
-        && !targets.contains(&LedTarget::ThisKey)
+        && !targets.iter().any(|t| matches!(t, LedTarget::ThisKey(_)))
         && let Some(off) = match off {
             [] => Some(String::new()),
             [

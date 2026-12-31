@@ -233,3 +233,24 @@ fn a_signal_lights_the_profiles_devices_only() {
         plan(&b, &lines)
     );
 }
+
+/// A part of a key is no signal's, by its address or on "This key".
+#[test]
+fn a_keys_part_is_refused() {
+    for target in [
+        "{ device = \"0b1c2d3e-0000-4000-8000-0000000000dd\", led = \"key:9:ring\" }",
+        "{ this_key = \"ring\" }",
+    ] {
+        let text = crate::config::write_signal(
+            AppSignal::InputsHeld,
+            &AppSignal::InputsHeld.default_lines(),
+        );
+        let text = text.replace("{ all = true }", target);
+        assert!(text.contains(target), "{text}");
+        let e = crate::config::parse_signal(&text).unwrap_err().to_string();
+        assert!(
+            e.contains("part of a key") || e.contains("app signal's"),
+            "{e}"
+        );
+    }
+}

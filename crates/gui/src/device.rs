@@ -5209,7 +5209,7 @@ fn led_offer(view: &DeviceView, at: StackAt, block: Option<&StackBlock>) -> LedO
         return LedOffer::HasOne;
     }
     if crate::led_steps::own_light(&view.leds, at.input).is_some() {
-        return LedOffer::Offer(sidestick_core::profile::LedTarget::ThisKey);
+        return LedOffer::Offer(sidestick_core::profile::LedTarget::THIS_KEY);
     }
     // A zone's stack starts on its axis's device.
     let device = match sidestick_core::profile::zone_of(at.input) {

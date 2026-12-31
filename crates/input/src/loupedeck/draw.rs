@@ -1,8 +1,7 @@
 //! A key's picture, and a strip's with its parts: their words in one color on another, drawn by Windows (GDI: no font of ours, no crate).
 
 use sidestick_core::led::Color;
-use sidestick_core::screen::Face;
-use sidestick_core::screen::layout::{HEIGHT, layout};
+use sidestick_core::screen::layout::{HEIGHT, RING, layout, seen};
 use windows::Win32::Foundation::{COLORREF, SIZE};
 use windows::Win32::Graphics::Gdi::{
     ANTIALIASED_QUALITY, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CLIP_DEFAULT_PRECIS,
@@ -13,21 +12,28 @@ use windows::Win32::Graphics::Gdi::{
 use windows::core::w;
 
 use super::bar;
+use super::keys::Look;
 use super::panel::shown;
 use super::strips::StripLook;
 
-/// `face` on a screen `width` wide, RGB565, a row after the other, its colors as this screen shows them right ([`shown`]). Plain
+/// `look` on a screen `width` wide, RGB565, a row after the other, its colors as this screen shows them right ([`shown`]). Plain
 /// background when Windows won't draw.
-pub fn picture(face: &Face, width: u16, color: Color, background: Color) -> Vec<u16> {
-    let (color, background) = (shown(color), shown(background));
+pub fn picture(look: &Look, width: u16) -> Vec<u16> {
+    let (color, background) = (shown(look.color), shown(look.background));
     let Some(mut canvas) = Canvas::new(usize::from(width), HEIGHT as usize, background) else {
         let n = usize::from(width) * HEIGHT as usize;
         return vec![rgb565(packed(background)); n];
     };
-    let words = layout(face, f32::from(width), |text, size| {
+    if let Some(ring) = look.ring {
+        canvas.frame(usize::from(width), shown(ring));
+    }
+    let words = layout(&look.face, f32::from(width), |text, size| {
         canvas.extent(text, size).0 as f32
     });
-    for w in words {
+    // Its data is a value's number, the first of its words.
+    let data = look.data.map_or(color, shown);
+    for (i, w) in words.iter().enumerate() {
+        let color = if i == 0 { data } else { color };
         canvas.write(&w.text, w.size, w.x, w.y, color);
     }
     canvas.pixels()
@@ -39,7 +45,7 @@ pub fn strip(look: &StripLook) -> Vec<u16> {
     let size = usize::from(bar::WIDTH) * HEIGHT as usize;
     for (rows, part) in all.chunks_mut(size).zip(&look.parts) {
         if let Some(p) = part {
-            rows.copy_from_slice(&picture(&p.face, bar::WIDTH, p.color, p.background));
+            rows.copy_from_slice(&picture(p, bar::WIDTH));
         }
     }
     all
@@ -134,6 +140,23 @@ impl Canvas {
         }
     }
 
+    /// A frame along the edges of what's seen, under the cover too.
+    fn frame(&mut self, width: usize, color: Color) {
+        let seen = seen(width as f32);
+        let within = |from: f32, long: f32| (from + RING) as usize..(from + long - RING) as usize;
+        let (columns, rows) = (within(seen.x, seen.width), within(seen.y, seen.height));
+        // SAFETY: as `pixels`: Windows is done with the bitmap once flushed, `count` is its size.
+        let bits = unsafe {
+            let _ = GdiFlush();
+            std::slice::from_raw_parts_mut(self.bits, self.count)
+        };
+        for (i, p) in bits.iter_mut().enumerate() {
+            if !columns.contains(&(i % width)) || !rows.contains(&(i / width)) {
+                *p = packed(color);
+            }
+        }
+    }
+
     /// How wide and how high a text is, in pixels.
     fn extent(&mut self, text: &str, size: f32) -> (i32, i32) {
         self.font(size);
@@ -193,7 +216,24 @@ fn rgb565(p: u32) -> u16 {
 
 #[cfg(test)]
 mod tests {
+    use sidestick_core::screen::Face;
+
     use super::*;
+
+    /// With no light on its parts.
+    fn picture(face: &Face, width: u16, color: Color, background: Color) -> Vec<u16> {
+        super::picture(&look(face, color, background), width)
+    }
+
+    fn look(face: &Face, color: Color, background: Color) -> Look {
+        Look {
+            face: face.clone(),
+            color,
+            background,
+            data: None,
+            ring: None,
+        }
+    }
 
     const WHITE: Color = Color::rgb(255, 255, 255);
     const BLUE: Color = Color::rgb(0, 0, 170);
@@ -221,21 +261,17 @@ mod tests {
         assert_eq!((p.len(), p[0]), (8100, 0));
         let (l, t, r, b) = drawn(&p, 90);
         let (x, y) = ((l + r) / 2, (t + b) / 2);
-        assert!((40..=50).contains(&x) && (38..=52).contains(&y), "{x}, {y}");
+        assert!((40..=48).contains(&x) && (38..=50).contains(&y), "{x}, {y}");
     }
 
     /// Its own third covered to its edges, the bar everywhere else.
     #[test]
     fn a_part_covers_its_third_of_the_bar() {
-        let part = super::super::keys::Look {
-            face: Face::Text("Zoom".into()),
-            color: WHITE,
-            background: BLUE,
-        };
+        let part = look(&Face::Text("Zoom".into()), WHITE, BLUE);
         let bar = bar::picture(200);
-        let look = |parts| StripLook { level: 200, parts };
-        assert_eq!(strip(&look([None, None, None])), bar);
-        let p = strip(&look([None, Some(part), None]));
+        let whole = |parts| StripLook { level: 200, parts };
+        assert_eq!(strip(&whole([None, None, None])), bar);
+        let p = strip(&whole([None, Some(part), None]));
         let (first, last) = (90 * 60, 180 * 60);
         assert_eq!(p.len(), bar.len());
         assert!(p[..first] == bar[..first] && p[last..] == bar[last..]);
@@ -245,6 +281,40 @@ mod tests {
         );
         assert!(p[first..last].contains(&bar::FILLED), "its words");
         assert_eq!(bar::FILLED, rgb565(packed(shown(WHITE))), "one white");
+    }
+
+    /// Its number alone in its data's color, a frame up to where the words may start, both corrected for this screen.
+    #[test]
+    fn a_keys_data_and_ring_have_their_own_colors() {
+        let (red, green) = (Color::rgb(255, 0, 0), Color::rgb(0, 255, 0));
+        let face = Face::Value {
+            name: "Speed".into(),
+            unit: "knots".into(),
+            number: Some(888),
+            decimals: 0,
+            widest: (0, 888),
+        };
+        let plain = picture(&face, 90, WHITE, Color::OFF);
+        let mut lit = look(&face, WHITE, Color::OFF);
+        (lit.data, lit.ring) = (Some(red), Some(green));
+        let p = super::picture(&lit, 90);
+        let [white, red, green] = [WHITE, red, green].map(|c| rgb565(packed(shown(c))));
+        let rows = |p: &[u16], color| {
+            let at = (0..p.len()).filter(|&i| p[i] == color).map(|i| i / 90);
+            (at.clone().min().unwrap(), at.max().unwrap())
+        };
+        let (top, bottom) = rows(&p, red);
+        assert!(top > 20 && bottom < 64, "the number: {top} to {bottom}");
+        // The name above it and the unit under it keep the words' color.
+        let (first, last) = rows(&p, white);
+        assert!(first < top && last > bottom, "{first} to {last}");
+        for (i, (&new, &old)) in p.iter().zip(&plain).enumerate() {
+            let (x, y) = (i % 90, i / 90);
+            // As wide on each side once the cover is on: 4 pixels hidden on the left and the top, 6 on the others.
+            let ring = !(8..80).contains(&x) || !(8..80).contains(&y);
+            assert_eq!(new == green, ring, "{x}, {y}");
+            assert!(!ring || old == 0, "no words under it: {x}, {y}");
+        }
     }
 
     /// Nothing goes under the cover's edges on a key, nor out of a strip's part, whatever it says; the widest number of its range as well.
@@ -271,9 +341,9 @@ mod tests {
         ] {
             assert_eq!(p[0], rgb565(packed(BLUE)));
             let (l, t, r, b) = drawn(&p, width);
-            let edge = if width == 90 { 3 } else { 1 };
+            let (edge, far) = if width == 90 { (4, 6) } else { (1, 1) };
             assert!(
-                l >= edge && r < width - edge && t >= edge && b < 90 - edge,
+                l >= edge && r < width - far && t >= edge && b < 90 - far,
                 "{l} {t} {r} {b}"
             );
         }

@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use sidestick_core::input::{Control, DeviceId, InputRef};
-use sidestick_core::led::{Color, DeviceLed, LedId, LedState, LoupedeckLed};
+use sidestick_core::led::{Color, DeviceLed, KeyPart, LedId, LedState, LoupedeckLed};
 use sidestick_core::led_preset::LedPreset;
 use sidestick_core::preset_store::PresetId;
 use sidestick_core::profile::{ItemId, LedLine, LedTarget};
@@ -216,7 +216,7 @@ pub fn leds_of(canvases: &[LedCanvas], t: &LedTarget) -> Vec<DeviceLed> {
             })
             .collect(),
         // Its Screen's to know ([`LedTarget::on_key`]).
-        LedTarget::ThisKey => Vec::new(),
+        LedTarget::ThisKey(_) => Vec::new(),
     }
 }
 
@@ -233,6 +233,15 @@ pub fn on_key(list: &[LedLine], key: Option<DeviceLed>) -> Vec<LedLine> {
     list
 }
 
+/// "This key" or a part of it, in the GUI's words: their key.
+pub fn this_key_word(part: KeyPart) -> &'static str {
+    match part {
+        KeyPart::Background => "leds_action.this_key",
+        KeyPart::Data => "leds_action.this_key_data",
+        KeyPart::Ring => "leds_action.this_key_ring",
+    }
+}
+
 /// What a click on `led` picks on the small canvas: "This key" on the Screen's own key (it follows "Show on"), unless the line names
 /// that LED itself.
 pub fn spot_target(
@@ -242,7 +251,7 @@ pub fn spot_target(
 ) -> LedTarget {
     let itself = LedTarget::Led(led);
     match this_key == Some(led) && !targets.contains(&itself) {
-        true => LedTarget::ThisKey,
+        true => LedTarget::THIS_KEY,
         false => itself,
     }
 }
@@ -278,7 +287,7 @@ pub fn target_name(
             .unwrap_or_else(|| l.led.to_string()),
         LedTarget::Group { id, .. } => groups(c?).iter().find(|g| g.id == id)?.name.clone(),
         LedTarget::All => all.to_string(),
-        LedTarget::ThisKey => return None,
+        LedTarget::ThisKey(_) => return None,
     };
     Some(match c {
         Some(c) if Some(c.device) != here => format!("{} › {name}", c.label),
@@ -747,12 +756,12 @@ mod tests {
     fn a_screens_own_key_is_this_key() {
         let key = Some(led(3));
         let own = LedTarget::Led(led(3));
-        assert_eq!(spot_target(&[], led(3), key), LedTarget::ThisKey);
+        assert_eq!(spot_target(&[], led(3), key), LedTarget::THIS_KEY);
         assert_eq!(spot_target(&[own], led(3), key), own);
         assert_eq!(spot_target(&[], led(1), key), LedTarget::Led(led(1)));
         assert_eq!(spot_target(&[], led(3), None), own);
         let list = [LedLine::Show {
-            targets: vec![LedTarget::ThisKey, LedTarget::Led(led(1))],
+            targets: vec![LedTarget::THIS_KEY, LedTarget::Led(led(1))],
             show: LedState::Solid(NEW_COLOR),
         }];
         assert_eq!(

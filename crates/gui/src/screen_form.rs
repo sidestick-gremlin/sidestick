@@ -134,7 +134,7 @@ impl ScreenState {
                 None => &mut s.light.off,
             };
             list.push(LedLine::Show {
-                targets: vec![LedTarget::ThisKey],
+                targets: vec![LedTarget::THIS_KEY],
                 show: LedState::Solid(crate::led_steps::NEW_COLOR),
             });
         }
@@ -794,7 +794,7 @@ mod tests {
     #[test]
     fn the_second_text_starts_as_the_first() {
         let show = |c: &str| LedLine::Show {
-            targets: vec![LedTarget::ThisKey],
+            targets: vec![LedTarget::THIS_KEY],
             show: LedState::Solid(c.parse().unwrap()),
         };
         let mut s = text(Some(key(9)), "Lights");
@@ -840,7 +840,7 @@ mod tests {
     #[test]
     fn its_led_editor() {
         let show = |c: &str| LedLine::Show {
-            targets: vec![LedTarget::ThisKey],
+            targets: vec![LedTarget::THIS_KEY],
             show: LedState::Solid(c.parse().unwrap()),
         };
         let mut state = ScreenState::default();
@@ -934,7 +934,7 @@ mod tests {
         let view = DeviceView::default();
         assert_eq!(light(&view, &value, false), None);
         value.light.off = vec![LedLine::Show {
-            targets: vec![LedTarget::ThisKey],
+            targets: vec![LedTarget::THIS_KEY],
             show: LedState::Solid(blue),
         }];
         assert_eq!(light(&view, &value, false), Some(LedState::Solid(blue)));

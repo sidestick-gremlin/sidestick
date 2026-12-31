@@ -9,11 +9,38 @@ pub const HEIGHT: f32 = 90.0;
 const BIG: f32 = 44.0;
 /// Under this a text is cut.
 const SMALL: f32 = 15.0;
-/// What a device's cover may hide on each edge of a key (the Loupedeck's plastic borders): no word goes
-/// there, only the background. Not on a strip's part, narrower: it needs none, and every pixel counts there.
-const COVERED: f32 = 3.0;
-/// The room left on each side, beside the cover's.
+/// What a device's cover hides of a key (the Loupedeck's plastic borders, measured on a photo of one, from straight above): this much on its left and on its
+/// top, more on its right and on its bottom. No word goes there, only the background and the ring. Not on a strip's part, narrower: it
+/// needs none, and every pixel counts there.
+const HIDDEN: f32 = 4.0;
+const HIDDEN_FAR: f32 = 6.0;
+/// The room left on each side of the words.
 const SIDE: f32 = 4.0;
+/// How wide a key's ring is, from the edge of what's seen: up to where the words may start.
+pub const RING: f32 = SIDE;
+
+/// The part of a screen its device's cover leaves in sight, in its pixels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Seen {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+/// What's seen of a screen this wide: a key's, less than it has; a strip's part, all of it.
+pub fn seen(width: f32) -> Seen {
+    let (near, hidden) = match width < HEIGHT {
+        true => (0.0, 0.0),
+        false => (HIDDEN, HIDDEN + HIDDEN_FAR),
+    };
+    Seen {
+        x: near,
+        y: near,
+        width: width - hidden,
+        height: HEIGHT - hidden,
+    }
+}
 
 /// One line of words, its middle at (`x`, `y`), `size` high (the font's em).
 #[derive(Debug, Clone, PartialEq)]
@@ -24,19 +51,21 @@ pub struct Words {
     pub size: f32,
 }
 
-/// `face` on a screen this wide. `measure`: how wide a text is at a size.
+/// `face` on a screen this wide. A value's number comes first: the words a key's data light colors.
+/// `measure`: how wide a text is at a size.
 pub fn layout(face: &Face, width: f32, mut measure: impl FnMut(&str, f32) -> f32) -> Vec<Words> {
-    let covered = if width < HEIGHT { 0.0 } else { COVERED };
-    let (middle, room) = (width / 2.0, width - 2.0 * (SIDE + covered));
+    let seen = seen(width);
+    let (middle, room) = (seen.x + seen.width / 2.0, seen.width - 2.0 * SIDE);
+    let center = seen.y + seen.height / 2.0;
     match face {
         Face::Text(text) => {
-            let (size, lines) = fit(text, room, HEIGHT - 6.0 - 2.0 * covered, &mut measure);
+            let (size, lines) = fit(text, room, seen.height - 6.0, &mut measure);
             let first = (lines.len() as f32 - 1.0) / 2.0;
             (lines.into_iter().enumerate())
                 .map(|(i, text)| Words {
                     text,
                     x: middle,
-                    y: HEIGHT / 2.0 + (i as f32 - first) * size * 1.12,
+                    y: center + (i as f32 - first) * size * 1.12,
                     size,
                 })
                 .collect()
@@ -58,7 +87,11 @@ pub fn layout(face: &Face, width: f32, mut measure: impl FnMut(&str, f32) -> f32
             while size > 13.0 && widest.iter().any(|w| measure(w, size) > room) {
                 size -= 1.0;
             }
-            let y = if name.is_empty() { 39.0 } else { 45.0 };
+            let y = if name.is_empty() {
+                center - 6.0
+            } else {
+                center
+            };
             let (text, x) = match number {
                 None => ("—".to_string(), middle),
                 Some(n) if *n < 0 => (format!("−{}", digits(*n, *decimals)), middle),
@@ -71,7 +104,7 @@ pub fn layout(face: &Face, width: f32, mut measure: impl FnMut(&str, f32) -> f32
             };
             let small = if width < HEIGHT { 13.0 } else { SMALL };
             let mut words = vec![Words { text, x, y, size }];
-            for (text, y) in [(name, 13.0 + covered), (unit, 76.0 - covered)] {
+            for (text, y) in [(name, seen.y + 13.0), (unit, seen.y + seen.height - 14.0)] {
                 if !text.is_empty() {
                     words.push(Words {
                         text: cut(text, small, room, &mut measure),
@@ -177,7 +210,7 @@ mod tests {
     #[test]
     fn a_text_is_as_big_as_it_fits_on_three_lines() {
         let nine = text("9");
-        assert_eq!((nine[0].size, nine[0].x, nine[0].y), (44.0, 45.0, 45.0));
+        assert_eq!((nine[0].size, nine[0].x, nine[0].y), (44.0, 44.0, 44.0));
         assert_eq!(texts(&text("Trim\noff")), ["Trim", "off"]);
         assert_eq!(text("Trim\noff").len(), 2);
         assert_eq!(texts(&text("Landing lights")), ["Landing", "lights"]);
@@ -190,9 +223,9 @@ mod tests {
             let words = text(t);
             assert!(words.len() <= LINES, "{t}: {words:?}");
             for w in &words {
-                assert!(half(&w.text, w.size) <= 76.0, "{t}: {w:?}");
+                assert!(half(&w.text, w.size) <= 72.0, "{t}: {w:?}");
                 let (top, bottom) = (w.y - w.size / 2.0, w.y + w.size / 2.0);
-                assert!(top >= COVERED && bottom <= HEIGHT - COVERED, "{t}: {w:?}");
+                assert!(top >= 4.0 && bottom <= 84.0, "{t}: {w:?}");
             }
         }
     }
@@ -204,7 +237,7 @@ mod tests {
         assert!(
             words
                 .iter()
-                .all(|w| w.size == SMALL && half(&w.text, w.size) <= 76.0)
+                .all(|w| w.size == SMALL && half(&w.text, w.size) <= 72.0)
         );
         assert!(
             words[0].text.ends_with('…') && words[2].text.ends_with('…'),
@@ -228,14 +261,14 @@ mod tests {
     fn a_number_keeps_its_size_and_the_minus_its_place() {
         let all = [-100, -12, -1, 0, 7, 100].map(|n| value(Some(n), (-100, 100)));
         assert!(all.iter().all(|w| w[0].size == all[0][0].size));
-        assert!(half("−100", all[0][0].size) <= 76.0);
+        assert!(half("−100", all[0][0].size) <= 72.0);
         // The digits of 12 and of -12 at the same spot: only the minus comes and goes.
         let (plus, minus) = (&value(Some(12), (-100, 100))[0], &all[1][0]);
         assert_eq!(texts(&all[1]), ["−12", "Trim", "%"]);
         let right = |w: &Words| w.x + half(&w.text, w.size) / 2.0;
         assert_eq!(right(plus), right(minus));
         // Never under zero: in the middle.
-        assert_eq!(value(Some(12), (0, 100))[0].x, 45.0);
+        assert_eq!(value(Some(12), (0, 100))[0].x, 44.0);
         assert_eq!(value(None, (0, 100))[0].text, "—");
     }
 

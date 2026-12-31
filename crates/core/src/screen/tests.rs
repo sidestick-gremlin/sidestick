@@ -150,7 +150,7 @@ fn a_key_has_a_light_and_a_strip_a_color() {
         assert_eq!(on(ScreenId::Button(n)).light(), None, "{n}");
     }
     let line = LedLine::Show {
-        targets: vec![crate::profile::LedTarget::ThisKey],
+        targets: vec![crate::profile::LedTarget::THIS_KEY],
         show: crate::led::LedState::Solid(YELLOW),
     };
     let full = |on, again: Option<&str>| {

@@ -1172,7 +1172,7 @@ fn steps(
     // the end, then drags where it belongs.
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        let first = (v.this_key.map(|_| LedTarget::ThisKey))
+        let first = (v.this_key.map(|_| LedTarget::THIS_KEY))
             .or_else(|| logic::first_target(v.canvases, v.device, v.signal));
         let new = logic::new_show(list, other, first);
         let leds = ui.add_enabled(
@@ -1211,13 +1211,18 @@ fn line_row(
             let mut folded: Vec<String> = Vec::new();
             for (k, t) in targets.iter().enumerate() {
                 let all = w.get("leds_action.all_leds", &[]);
-                if *t == LedTarget::ThisKey {
-                    let text = RichText::new(w.get("leds_action.this_key", &[]));
-                    let (text, hint) = match v.this_key {
-                        Some(_) => (text, "leds_action.targets_hint"),
-                        None => (
+                if let LedTarget::ThisKey(part) = *t {
+                    let text = RichText::new(w.get(logic::this_key_word(part), &[]));
+                    // A part this light doesn't have lights nothing either (G29).
+                    let lit = t.on_key(v.this_key) != *t;
+                    let (text, hint) = match (lit, v.this_key) {
+                        (true, _) => (text, "leds_action.targets_hint"),
+                        (false, light) => (
                             text.color(level_color(Level::Orange)),
-                            "leds_action.this_key_none",
+                            match light {
+                                Some(_) => "leds_action.this_key_no_part",
+                                None => "leds_action.this_key_none",
+                            },
                         ),
                     };
                     if ui
@@ -1494,7 +1499,7 @@ fn targets_panel(
         }
         // "This key" (a Screen's light): said here too, its key may be on another device than the one shown. On an input with no key, only
         // to take it off.
-        let this = targets.contains(&LedTarget::ThisKey);
+        let this = targets.contains(&LedTarget::THIS_KEY);
         if this || v.this_key.is_some() {
             let text = RichText::new(w.get("leds_action.this_key", &[]));
             let text = if this { text.color(ZONE) } else { text };
@@ -1506,7 +1511,7 @@ fn targets_panel(
                 .hint(w.get(hint, &[]))
                 .clicked()
             {
-                logic::flip_target(targets, LedTarget::ThisKey);
+                logic::flip_target(targets, LedTarget::THIS_KEY);
             }
         }
         if let Some(c) = shown.and_then(|d| v.canvases.iter().find(|c| c.device == d)) {

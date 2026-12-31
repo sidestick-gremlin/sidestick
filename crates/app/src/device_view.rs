@@ -1061,8 +1061,8 @@ impl<'a> Lens<'a> {
                     }
                 }
                 // The first that has a light: "This key" only when it's all there is (EDGE_CASES G29).
-                let target =
-                    *(targets.iter().find(|t| **t != LedTarget::ThisKey)).or(targets.first())?;
+                let target = *(targets.iter().find(|t| !matches!(t, LedTarget::ThisKey(_))))
+                    .or(targets.first())?;
                 Target::Led {
                     device: (target.device()).map_or_else(String::new, |d| self.label(d).0),
                     more: targets.len() - 1,
@@ -1074,7 +1074,7 @@ impl<'a> Lens<'a> {
                         // Signals only: never in a profile (refused at load).
                         LedTarget::All => target.to_string(),
                         // No light of its own here: said in the GUI's words.
-                        LedTarget::ThisKey => String::new(),
+                        LedTarget::ThisKey(_) => String::new(),
                     },
                 }
             }

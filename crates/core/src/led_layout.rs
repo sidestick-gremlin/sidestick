@@ -327,7 +327,7 @@ impl Profile {
                 }) {
                     let via = match m.target {
                         LedTarget::Group { id, .. } => Some(id),
-                        LedTarget::Led(_) | LedTarget::All | LedTarget::ThisKey => None,
+                        LedTarget::Led(_) | LedTarget::All | LedTarget::ThisKey(_) => None,
                     };
                     for led in self.list_leds(std::slice::from_ref(&m.target)) {
                         out.entry(led).or_insert(Painted {

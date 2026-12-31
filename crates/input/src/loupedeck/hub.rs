@@ -19,8 +19,8 @@ use windows::Win32::System::Threading::{
 };
 use windows::core::PCWSTR;
 
-use super::keys::{KeyLights, Keys, Panel};
-use super::pad::{HEIGHT, KEY_SIDE, Pad, STRIP_LEFT, WIDTH, key_corner};
+use super::keys::{KeyLight, KeyLights, Keys, Panel};
+use super::pad::{HEIGHT, KEY_SIDE, Pad, STRIP_LEFT, WIDTH, key_corner, key_number};
 use super::port::{Lost, OpenError, Port, TRY_EVERY};
 use super::strips::Strips;
 use super::{bar, draw, wire};
@@ -56,13 +56,14 @@ struct State {
     link: Link,
     now: Snapshot,
     readers: Vec<Weak<WakeEvent>>,
-    /// The round buttons' colors and the keys' set ([`Lights`]), while connected. None: dark.
+    /// The round buttons' colors, the keys' and their parts' set ([`Lights`]), while connected. None: dark.
     lights: Looks,
     /// What its screens show ([`show`]), kept while it's away.
     panel: Arc<Panel>,
 }
 
 type Looks = [Option<Color>; LoupedeckLed::COUNT];
+const UNLIT: Looks = [None; LoupedeckLed::COUNT];
 
 #[derive(Debug)]
 struct Shared {
@@ -127,7 +128,7 @@ fn deck(info: &DeviceInfo) -> Result<(Arc<Deck>, bool), InputError> {
             link: Link::Starting,
             now: Pad::default().snapshot(),
             readers: Vec::new(),
-            lights: Looks::default(),
+            lights: UNLIT,
             panel: Arc::default(),
         }),
         stop: AtomicBool::new(false),
@@ -426,7 +427,7 @@ fn hold_port(shared: &Shared) {
                 let _ = session(shared, &mut port, &mut pad, clock);
                 pad.let_go();
                 // Whoever lit them sends them again: gone while Off, they'd come back with it.
-                lock(&shared.state).lights = Looks::default();
+                lock(&shared.state).lights = UNLIT;
                 Link::Away
             }
             Err(OpenError::Busy) if patience > 0 => {
@@ -473,7 +474,7 @@ fn session(shared: &Shared, port: &mut Port, pad: &mut Pad, clock: Instant) -> R
     let mut keys = Keys::default();
     let mut screen = Screen::default();
     // The round buttons' colors sent so far; None: not sent any.
-    let mut lit = Looks::default();
+    let mut lit = UNLIT;
     // The screen's brightness sent; None: not sent. Before its first picture: nothing shows brighter than asked.
     let mut bright = None;
     let mut repaints = repaints(clock.elapsed()).peekable();
@@ -505,7 +506,7 @@ fn session(shared: &Shared, port: &mut Port, pad: &mut Pad, clock: Instant) -> R
             continue;
         }
         if repaints.next_if(|&at| clock.elapsed() >= at).is_some() {
-            lit = Looks::default();
+            lit = UNLIT;
             bright = None;
         }
         let level = BRIGHTNESS.load(Ordering::Relaxed);
@@ -529,7 +530,7 @@ fn session(shared: &Shared, port: &mut Port, pad: &mut Pad, clock: Instant) -> R
         }
         if let Some((key, look)) = keys.next(&panel, &key_lights(&wanted), now) {
             let (x, y) = key_corner(key);
-            let pixels = draw::picture(&look.face, KEY_SIDE, look.color, look.background);
+            let pixels = draw::picture(&look, KEY_SIDE);
             screen.draw(port, x, y, KEY_SIDE, &pixels)?;
         }
         screen.show(port)?;
@@ -547,9 +548,17 @@ fn repaints(connected: Duration) -> impl Iterator<Item = Duration> {
     (1..=REPAINTS).map(move |n| connected + REPAINT_EVERY * n)
 }
 
-/// The keys' part of the lights: each drawn with what the key says.
+/// The keys' lights and their parts': each drawn with what the key says.
 fn key_lights(lights: &Looks) -> KeyLights {
-    std::array::from_fn(|k| lights[LoupedeckLed::ROUNDS + k])
+    let lit = |led: LoupedeckLed| led.index().and_then(|i| lights[i]);
+    std::array::from_fn(|k| {
+        let n = key_number(k) as u8;
+        KeyLight {
+            background: lit(LoupedeckLed::Key(n)),
+            data: lit(LoupedeckLed::Data(n)),
+            ring: lit(LoupedeckLed::Ring(n)),
+        }
+    })
 }
 
 /// The round buttons whose color changed since the last time, with it. One nobody sets is dark, from the start and once
@@ -675,7 +684,7 @@ mod tests {
 
     #[test]
     fn lights_nobody_sets_are_dark() {
-        let (mut wanted, mut lit) = (Looks::default(), Looks::default());
+        let (mut wanted, mut lit) = (UNLIT, UNLIT);
         let red = Color::rgb(255, 0, 0);
         let dark: Vec<_> = (0..8).map(|n| (n, Color::OFF)).collect();
         assert_eq!(to_light(&wanted, &mut lit), dark, "at the start");
@@ -689,11 +698,21 @@ mod tests {
         // Set to off: dark already, nothing to send. A key's: drawn, never sent as a button's.
         wanted[7] = Some(Color::OFF);
         wanted[8] = Some(red);
-        assert_eq!(key_lights(&wanted)[..2], [Some(red), None]);
+        let key = |background, data, ring| KeyLight {
+            background,
+            data,
+            ring,
+        };
+        assert_eq!(key_lights(&wanted)[0], key(Some(red), None, None));
+        for led in [LoupedeckLed::Data(10), LoupedeckLed::Ring(20)] {
+            wanted[led.index().unwrap()] = Some(red);
+        }
+        assert_eq!(key_lights(&wanted)[1], key(None, Some(red), None));
+        assert_eq!(key_lights(&wanted)[11], key(None, None, Some(red)));
         assert!(to_light(&wanted, &mut lit).is_empty());
         // Sent again (the device's boot painted over them): all of them, the dark ones too.
         wanted[4] = Some(red);
-        lit = Looks::default();
+        lit = UNLIT;
         let mut all = dark;
         all[4].1 = red;
         assert_eq!(to_light(&wanted, &mut lit), all);

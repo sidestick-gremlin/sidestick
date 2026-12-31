@@ -32,7 +32,7 @@ pub fn parse_bindings(text: &str) -> Result<Bindings, ConfigError> {
         }
         let mut leds = BTreeMap::new();
         for (led, color) in &d.leds {
-            match (led.parse::<LedId>(), color.parse::<Color>()) {
+            match (LedId::parse_whole(led), color.parse::<Color>()) {
                 (Ok(led), Ok(color)) => {
                     leds.insert(led, color);
                 }
@@ -42,7 +42,7 @@ pub fn parse_bindings(text: &str) -> Result<Bindings, ConfigError> {
         // The LED canvas's layout (point 3): `[[device.led]]`, `led`, `name`, `at = [column, row]`.
         let mut led_layout = BTreeMap::new();
         for p in &d.led_layout {
-            match p.led.parse::<LedId>() {
+            match LedId::parse_whole(&p.led) {
                 Ok(led) => {
                     let place = LedPlace {
                         name: p.name.clone().filter(|n| !n.trim().is_empty()),
@@ -80,7 +80,7 @@ pub fn parse_bindings(text: &str) -> Result<Bindings, ConfigError> {
             }
             let mut members = Vec::new();
             for l in &g.leds {
-                match l.parse::<LedId>() {
+                match LedId::parse_whole(l) {
                     Ok(led)
                         if led_groups.iter().any(|o| o.leds.contains(&led))
                             || members.contains(&led) =>
@@ -961,6 +961,31 @@ mod tests {
                 .addon_needs
                 .contains_key("fresh")
         );
+    }
+
+    /// A part of a key has no place in the device's own colors, on its LED canvas or in a group.
+    #[test]
+    fn a_keys_parts_are_refused() {
+        let text = write_bindings(&sample_bindings());
+        for (at, line) in [
+            ("LEDs", "[device.leds]\n\"key:9:data\" = \"red\"\n"),
+            (
+                "LED layout",
+                "[[device.led]]\nled = \"key:9:ring\"\nat = [0, 0]\n",
+            ),
+            (
+                "LED group",
+                "[[device.led_group]]\nid = \"g1\"\nname = \"Gear\"\nleds = [\"key:9:data\"]\n",
+            ),
+        ] {
+            let e = parse_bindings(&format!("{text}\n{line}"))
+                .unwrap_err()
+                .to_string();
+            assert!(
+                e.contains(at) && e.contains("is a part of a key"),
+                "{at}: {e}"
+            );
+        }
     }
 
     #[test]

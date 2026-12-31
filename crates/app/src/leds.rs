@@ -65,7 +65,8 @@ impl LedBackend for LoupedeckLeds {
     }
 
     fn reset(&mut self) -> Result<(), LedError> {
-        (self.0.set(LoupedeckLed::all().map(|l| (l, None))))
+        // The parts of its keys too, or a frame would stay at Off.
+        (self.0.set(LoupedeckLed::every().map(|l| (l, None))))
             .then_some(())
             .ok_or(LedError::NotFound)
     }
@@ -343,6 +344,7 @@ pub fn baseline(
         )
     })?;
     if let Some((led, color)) = change {
+        led.whole()?;
         let ours = matches!(
             (i.brand(), led),
             (Some(LedBrand::Virpil), LedId::Virpil(_))

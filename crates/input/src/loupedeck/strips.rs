@@ -7,7 +7,7 @@ use std::time::Duration;
 use sidestick_core::screen::{ScreenId, ScreenShow, Side, Third};
 use sidestick_core::times::TimeOf;
 
-use super::keys::{Look, Panel, REDRAW};
+use super::keys::{KeyLight, Look, Panel, REDRAW};
 
 /// The strips are drawn this often at most, both together: a finger moves 70 times a second.
 const BARS: Duration = Duration::from_millis(15);
@@ -144,7 +144,7 @@ impl Strip {
     fn look(&self, level: u16, now: Duration) -> StripLook {
         let part = |p: &Part| {
             let show = p.told.as_ref().filter(|_| !self.down && now < p.until)?;
-            Some(Look::of(show, None))
+            Some(Look::of(show, KeyLight::default()))
         };
         StripLook {
             level,

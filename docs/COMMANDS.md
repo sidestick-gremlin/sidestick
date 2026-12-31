@@ -1171,7 +1171,7 @@ quick check from a terminal, or when the app's LEDs do something strange (with t
   numbered as in Virpil's VPC_LED_Control. The numbers don't follow where the LEDs sit: `identify` finds them.
 - `led set` sets one LED to `red`, `green`, `blue`, `yellow`, `cyan`, `magenta`, `white`, `orange`, `off`
   or `#RRGGBB` (4 levels per channel on Virpil). It stays until `led reset` or Virpil's software changes it. On a Loupedeck
-  (`round:0` to `round:7`, `key:9` to `key:20`) only `led identify` is worth it: its lights go back when the command ends.
+  (`round:0` to `round:7`, `key:9` to `key:20`, `key:9:ring`) only `led identify` is worth it: its lights go back when the command ends.
 - Doesn't touch vJoy: safe with Joystick Gremlin running. Needs the exe on HidHide's whitelist (like `run`).
 - `led baseline <device>` shows the device's baseline (in the app: the device's own colors, set in Set up LEDs):
   the colors shown when no action and no mode drives an LED.
@@ -1504,6 +1504,9 @@ On: the key shows it on its light, nothing changes under a finger, a running num
 every key its number, white on black.
 **The keys' lights**: the 12 keys are on the Loupedeck's LED canvas, over its round buttons, a device set up before too. A mode's color, an LED action, a blink or a sequence on one: the whole square
 lights, its words black or white, whichever reads best. **"+ LED"** at the bottom of a Screen's window: its key green on the second text (on the only one otherwise), a card per text, each press turns the text and the light together; Cancel takes a new one off, its bin too; "Load preset" with a toggle ticks "Press again". On a strip "Color…" instead. An LED action added on a round button or a touch key starts on "This key", its own light: saved as a preset, each button that loads it lights its own; on a stick's button it's orange and lights nothing. "This key also shows" on the key's own page. "Buzz on each key" in its cog: a short hum per press while On, ticked or not at once.
+**A key's data and ring**, from the profile's file only for now: `{ this_key = "data" }` or `{ this_key = "ring" }` among an LED line's `targets`, or a key by its address, `led = "key:9:data"`, `"key:9:ring"`. Expect: On,
+data colors the number a value shows (never its name nor its unit, nothing on a text), ring draws a frame around the key; each comes, goes and blinks on its own, back to the words' black or white and to no frame. A mode's
+color and "Inputs held" leave them alone. In a mode's `leds`, a group, the device's own colors or an app signal: refused as it loads, with why.
 On a strip (Ctrl + touch one of its thirds): On, the part shows its value once, then as it changes and 1.5 s more ("Stays after a change"), the strip's bar in the others and after; a finger on the strip brings the
 whole bar back at once; no white line left behind; Off, the bars alone.
 

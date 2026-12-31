@@ -1,7 +1,7 @@
 //! What the screens show (DESIGN.md "The Screen action"): which action, in what colors, and its number.
 
 use super::*;
-use crate::led::{Color, DeviceLed, LedState};
+use crate::led::{Color, DeviceLed, KeyPart, LedState};
 use crate::screen::{DeviceScreen, Face, ScreenId, ScreenShow, Side, Third};
 
 const STICK: &str = "00000000-0000-0000-0000-000000000001";
@@ -748,4 +748,92 @@ fn this_key_in_an_led_action_is_its_inputs_own_light() {
     assert_eq!(leds[&led("round:0")], solid("green"));
     assert_eq!(leds[&led("key:9")], solid("green"));
     assert_eq!(leds[&led("key:10")], solid("red"));
+}
+
+/// A key's background, its data and its ring are three LEDs: each its own ranks, blinks and starts.
+#[test]
+fn a_keys_parts_are_lit_apart() {
+    let part = |n: u16, part: KeyPart| DeviceLed {
+        device: key(n).device,
+        led: key(n).light().unwrap().led.part(part).unwrap(),
+    };
+    let speed = "value = \"output\", leds = [\
+         { targets = [{ this_key = true }], color = \"blue\" },\
+         { targets = [{ this_key = \"data\" }], color = \"yellow\" }]";
+    let press = |led: &str, show: &str| {
+        format!("leds = [{{ targets = [{{ device = \"{DECK}\", led = \"{led}\" }}], {show} }}]")
+    };
+    let p = profile(
+        &("\n[[game]]\nname = \"fake\"\n".to_string()
+            + &stack(&stick("axis = \"rz\""), "", &[&on(9, speed)])
+            + &stack(
+                &stick("button = 1"),
+                "",
+                &[&press("key:9:ring", "color = \"white\"")],
+            )
+            + &stack(
+                &deck(10),
+                "",
+                &[&press("key:9:data", "color = \"red\", blink = \"fast\"")],
+            )
+            + &stack(
+                "game = \"fake\", state = \"overspeed\", is = \"on\"",
+                "",
+                &[&press("key:9:ring", "color = \"red\"")],
+            )),
+    );
+    let warning = p.stacks[3].input;
+    let step = |down: &[Control], on: bool| {
+        let mut s = there(0.5, down);
+        s.insert(warning, InputValue::Button(on));
+        evaluate(&p, &s)
+    };
+    let looks = |out: &Outputs| KeyPart::ALL.map(|x| out.leds[&part(9, x)].clone());
+
+    assert_eq!(
+        looks(&step(&[], false)),
+        [solid("blue"), solid("yellow"), None]
+    );
+    let pressed = step(&[Control::Button(1), Control::Button(10)], false);
+    let [background, data, ring] = looks(&pressed);
+    assert_eq!((background, ring), (solid("blue"), solid("white")));
+    assert!(matches!(data, Some(LedState::Blink { .. })), "{data:?}");
+    // Its dark half: the light under it on that part, not the background's.
+    let yellow: Color = "yellow".parse().unwrap();
+    assert_eq!(pressed.led_under, [(part(9, KeyPart::Data), yellow)]);
+    // The game beats a press.
+    let [background, data, ring] = looks(&step(&[Control::Button(1)], true));
+    assert_eq!(
+        [background, data, ring],
+        [solid("blue"), solid("yellow"), solid("red")]
+    );
+    assert!(
+        p.led_warnings(&Default::default())
+            .iter()
+            .all(|w| !w.contains("key:9:"))
+    );
+}
+
+/// A mode's color on the key leaves its parts alone, and "This key"'s data on a round button lights nothing (G29).
+#[test]
+fn a_part_the_light_does_not_have_lights_nothing() {
+    let data = "leds = [{ targets = [{ this_key = \"data\" }, { this_key = \"ring\" }], color = \"green\" }]";
+    let painted =
+        format!("leds = [{{ device = \"{DECK}\", led = \"key:9\", color = \"white\" }}]\n");
+    let mut p = profile(&(painted + &stack(&deck(8), "", &[data]) + &stack(&deck(9), "", &[data])));
+    p.lit_buttons.insert(key(9).device);
+    let mut state = there(0.0, &[Control::Button(9)]);
+    for n in [8, 9] {
+        state.insert(input(DECK, Control::Button(n)), InputValue::Button(true));
+    }
+    let leds = evaluate(&p, &state).leds;
+    let shown: Vec<_> = (leds.iter())
+        .map(|(l, show)| (l.led.to_string(), show.clone()))
+        .collect();
+    let lit = [
+        ("key:9", "white"),
+        ("key:9:data", "green"),
+        ("key:9:ring", "green"),
+    ];
+    assert_eq!(shown, lit.map(|(l, c)| (l.to_string(), solid(c))));
 }

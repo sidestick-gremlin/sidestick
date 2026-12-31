@@ -34,7 +34,7 @@ pub(super) fn update(action: &mut FileAction, input: InputRef) {
                 led: None,
                 group: None,
                 all: None,
-                this_key: Some(true),
+                this_key: Some(true.into()),
             }]),
             color: Some(color),
             sequence: None,
