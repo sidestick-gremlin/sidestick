@@ -3,13 +3,14 @@
 
 use std::collections::BTreeMap;
 
-use super::{AxisKey, DrivenAxis, Evaluator, InputState, Outputs, SaturationSlot};
+use super::{AxisKey, DrivenAxis, Evaluator, InputState, ModifierSlot, Outputs};
 use crate::axis::AxisRange;
 use crate::axis_rest::nearest_middle;
 use crate::game::value::{Act, play};
 use crate::input::{HatValue, InputRef, InputValue};
 use crate::led::DeviceLed;
 use crate::macros::{Macro, Target};
+use crate::modifier::Modifier;
 use crate::profile::{ActionKind, AxisTarget, Profile, zone_of};
 
 impl Evaluator {
@@ -31,7 +32,8 @@ impl Evaluator {
         self.merge_rests = (0..profile.merges.len())
             .map(|i| profile.merge_rest(i))
             .collect();
-        let saturates = profile.saturations().next().is_some();
+        let modified =
+            (profile.stacks.iter().flat_map(|s| &s.actions)).any(|a| Modifier::of(a).is_some());
         self.rests.clear();
         // Neutral for every target, so whatever nothing drives is released.
         self.axis_key.clear();
@@ -51,7 +53,7 @@ impl Evaluator {
                 _ => None,
             };
             self.axis_key.push(key);
-            if saturates {
+            if modified {
                 let rest = match &action.kind {
                     ActionKind::Axis { setup, target } => {
                         profile.rest_of(setup, action.part, target)
@@ -100,6 +102,7 @@ impl Evaluator {
                 | ActionKind::Macro { .. }
                 | ActionKind::Brightness { .. }
                 | ActionKind::Saturation(_)
+                | ActionKind::Trim(_)
                 | ActionKind::Cycle { .. } => {}
             }
         }
@@ -139,19 +142,19 @@ impl Evaluator {
                 Target::Mouse(_) | Target::Device(_) | Target::Game(..) => {}
             }
         }
-        self.prepare_screens(profile, &mut neutral);
-        // The saturations, on outputs that have a key by now: their stack's axis actions gave it.
-        self.saturations.clear();
-        if saturates {
+        // The modifiers, on outputs that have a key by now: their stack's axis actions gave it.
+        self.modifiers.clear();
+        if modified {
             for action in profile.stacks.iter().flat_map(|s| &s.actions) {
-                let slot = crate::saturation::Saturation::of(action).map(|s| SaturationSlot {
-                    key: Some(self.axis_key_of(profile, &s.target))
+                let slot = Modifier::of(action).map(|m| ModifierSlot {
+                    key: Some(self.axis_key_of(profile, m.target))
                         .filter(|k| driven_axes.contains_key(k)),
                     held: None,
                 });
-                self.saturations.push(slot);
+                self.modifiers.push(slot);
             }
         }
+        self.prepare_screens(profile, &mut neutral);
         self.neutral = neutral;
         self.driven_axes = driven_axes;
         self.prepared += 1;

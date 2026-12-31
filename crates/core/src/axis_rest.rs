@@ -12,8 +12,8 @@ use crate::axis::{AxisRange, AxisSetup};
 use crate::bindings::Bindings;
 use crate::calibration::{Rest, rests};
 use crate::input::{Control, InputRef};
+use crate::modifier::Modifier;
 use crate::profile::{Action, ActionKind, MergeHow, Profile, merge_of};
-use crate::saturation::Saturation;
 
 /// What this PC's devices say, slipped into a profile: their LED groups, where their axes rest and whose buttons are lit. Called at load and
 /// whenever the bindings change.
@@ -100,7 +100,7 @@ impl Profile {
     }
 
     /// The Range a plain mapping of this axis follows ([`AxisSetup::is_plain`]), by its calibration. None: not calibrated,
-    /// or something else counts from its Range and would move with it (a merge it's in, a saturation on it).
+    /// or something else counts from its Range and would move with it (a merge it's in, a saturation or a trim on it).
     pub fn range_followed(&self, input: InputRef) -> Option<AxisRange> {
         let rest = self.axis_rests.get(&input)?;
         self.range_is_free(input).then(|| rest.setup().range)
@@ -112,7 +112,7 @@ impl Profile {
             && !(self.stacks.iter())
                 .filter(|s| s.input == input)
                 .flat_map(|s| &s.actions)
-                .any(|a| Saturation::of(a).is_some())
+                .any(|a| Modifier::of(a).is_some())
     }
 
     /// Where an axis action leaves its vJoy axis when nothing moves it: at 0 % for a lever that rests at an end, at what it

@@ -18,7 +18,9 @@ use crate::keys::{KeyCombo, MouseButton};
 use crate::led::{Color, DeviceLed, KeyPart, LedId, LedSequence, LedState};
 use crate::macros::{Macro, Repeat};
 use crate::output::{VJOY_MAX_BUTTONS, VJOY_MAX_HATS, VJoyAxis, VJoyButton, VJoyHat, VJoyId};
+use crate::saturation::Saturation;
 use crate::travel::{Reading, Travel};
+use crate::trim::Trim;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Profile {
@@ -487,6 +489,8 @@ pub enum ActionKind {
     },
     /// Axis → how strong one of its outputs is, moved by another axis ([`crate::saturation`]). It drives nothing itself.
     Saturation(crate::saturation::Saturation),
+    /// Axis → what another axis adds to one of its outputs ([`crate::trim`]). It drives nothing itself.
+    Trim(crate::trim::Trim),
     /// Button → vJoy button: held, inverted or pulses ([`ButtonSetup`]).
     Button {
         setup: ButtonSetup,
@@ -1200,14 +1204,14 @@ impl Profile {
     }
 
     /// The devices of `before` ([`Self::members`] before an edit) whose last own mapping it took, still read by a merge, a stepped
-    /// axis or a saturation, stay in the profile: without them those would stop in silence. Not for a device removed on
+    /// axis, a saturation or a trim, stay in the profile: without them those would stop in silence. Not for a device removed on
     /// purpose ([`crate::park`]).
     pub(crate) fn keep_read_devices(&mut self, before: &std::collections::BTreeSet<DeviceId>) {
         let members = self.members();
         for &id in before.difference(&members) {
             let merged = self.merges.iter().flat_map(|m| m.from);
             let stepping = self.stepped.iter().flat_map(|s| s.buttons());
-            let moving = self.saturations().filter_map(|s| s.by);
+            let moving = self.movers();
             if merged.chain(stepping).chain(moving).any(|i| i.device == id) {
                 self.device_list.push(ProfileDevice {
                     id,
@@ -1536,13 +1540,13 @@ impl Profile {
     }
 
     /// The physical devices the profile reads: its stacks', its merges' and stepped axes' sources, what moves its
-    /// saturations and its conditions'.
+    /// saturations or trims and its conditions'.
     pub fn devices(&self) -> std::collections::BTreeSet<DeviceId> {
         let stacks = self.stacks.iter().map(|s| s.input.device);
         let listed = self.device_list.iter().map(|d| d.id);
         let merges = self.merges.iter().flat_map(|m| m.from).map(|i| i.device);
         let stepped = (self.stepped.iter()).flat_map(|a| a.buttons().map(|b| b.device));
-        let movers = (self.saturations().filter_map(|s| s.by)).map(|i| i.device);
+        let movers = self.movers().map(|i| i.device);
         let conditions = self
             .conditions()
             .filter_map(|(_, c)| c.input.input())
@@ -1885,8 +1889,9 @@ impl Profile {
                 } => swap(&mut target.device),
                 ActionKind::Axis { .. } => false,
                 // It goes with its curves, which count.
-                ActionKind::Saturation(x) => {
-                    if let AxisTarget::VJoy(target) = &mut x.target {
+                ActionKind::Saturation(Saturation { target, .. })
+                | ActionKind::Trim(Trim { target, .. }) => {
+                    if let AxisTarget::VJoy(target) = target {
                         swap(&mut target.device);
                     }
                     false
@@ -2054,9 +2059,11 @@ impl Profile {
                     (ActionKind::Axis { target, .. }, c) => {
                         (matches!(c, Control::Axis(_)), target.vjoy_device())
                     }
-                    (ActionKind::Saturation(x), c) => {
-                        (matches!(c, Control::Axis(_)), x.target.vjoy_device())
-                    }
+                    (
+                        ActionKind::Saturation(Saturation { target, .. })
+                        | ActionKind::Trim(Trim { target, .. }),
+                        c,
+                    ) => (matches!(c, Control::Axis(_)), target.vjoy_device()),
                     (ActionKind::Macro { .. }, c) => (matches!(c, Control::Button(_)), None),
                     // A real button only: resting in a zone would read as a hold.
                     (ActionKind::Cycle { .. } | ActionKind::Brightness { .. }, c) => (

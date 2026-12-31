@@ -381,6 +381,19 @@ fn write_action(out: &mut String, action: &Action, profile: &Profile) {
                 *out += &format!("was_preset = {}\n", string(name));
             }
         }
+        ActionKind::Trim(t) => {
+            *out += &format!(
+                "trim = {{ {} }}\nmax = {}\n",
+                axis_target_fields(&t.target),
+                t.max
+            );
+            if let Some(by) = t.by {
+                *out += &format!("by = {{ {} }}\n", input_fields(by, profile));
+            }
+            if t.invert {
+                *out += "invert = true\n";
+            }
+        }
         ActionKind::Button { setup, target } => {
             *out += &format!(
                 "to = {{ vjoy = {}, button = {} }}\n",

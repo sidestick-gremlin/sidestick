@@ -196,7 +196,8 @@ impl Profile {
     }
 
     /// "Delete…": the axis and its stacks go, its buttons run their own again. Never refused, as a merge's (C13). A merge
-    /// reading it goes too, a merge of one axis being none; a saturation it moved stays, moved by nothing.
+    /// reading it goes too, a merge of one axis being none; a saturation or a trim it moved stays, moved by
+    /// nothing.
     pub fn delete_stepped(&mut self, i: usize) -> Result<(), SteppedError> {
         if i >= self.stepped.len() {
             return Err(SteppedError::NoSuchAxis);

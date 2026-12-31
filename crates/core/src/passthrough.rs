@@ -158,6 +158,7 @@ pub fn add_new(
             | ActionKind::Macro { .. }
             | ActionKind::Brightness { .. }
             | ActionKind::Saturation(_)
+            | ActionKind::Trim(_)
             | ActionKind::Screen(_)
             | ActionKind::Led { .. } => {}
             // A cycle's vJoy buttons are taken too.
@@ -379,6 +380,7 @@ fn target_device(kind: &ActionKind) -> Option<VJoyId> {
         | ActionKind::Cycle { .. }
         | ActionKind::Brightness { .. }
         | ActionKind::Saturation(_)
+        | ActionKind::Trim(_)
         | ActionKind::Screen(_)
         | ActionKind::Led { .. } => None,
     }
@@ -396,21 +398,21 @@ pub fn control_name(control: Control) -> String {
     }
 }
 
+/// "vJoy 1 axis x"
+pub(crate) fn axis_output_name(target: &AxisTarget) -> String {
+    match target {
+        AxisTarget::VJoy(a) => {
+            let axis = crate::config::axis_name(a.axis);
+            format!("vJoy {} axis {axis}", a.device.0)
+        }
+        AxisTarget::Game(g) => format!("{} axis {}", g.game, g.name),
+    }
+}
+
 /// "vJoy 1 button 36"
 fn target_name(kind: &ActionKind) -> String {
     match kind {
-        ActionKind::Axis {
-            target: AxisTarget::VJoy(target),
-            ..
-        } => format!(
-            "vJoy {} axis {}",
-            target.device.0,
-            crate::config::axis_name(target.axis)
-        ),
-        ActionKind::Axis {
-            target: AxisTarget::Game(g),
-            ..
-        } => format!("{} axis {}", g.game, g.name),
+        ActionKind::Axis { target, .. } => axis_output_name(target),
         ActionKind::Button { target, .. } => {
             format!("vJoy {} button {}", target.device.0, target.button)
         }
@@ -424,6 +426,7 @@ fn target_name(kind: &ActionKind) -> String {
         ActionKind::Cycle { .. } => "a cycle".into(),
         ActionKind::Brightness { turn } => format!("brightness {}", turn.word()),
         ActionKind::Saturation(_) => "a saturation".into(),
+        ActionKind::Trim(_) => "a trim".into(),
         ActionKind::Screen(_) => "a screen".into(),
         k @ ActionKind::Led { .. } => format!("LED {}", LedTarget::list_text(k.led_targets())),
     }
@@ -505,6 +508,7 @@ mod tests {
                     ActionKind::Cycle { .. } => "cycle".into(),
                     ActionKind::Brightness { turn } => format!("brightness {}", turn.word()),
                     ActionKind::Saturation(_) => "saturation".into(),
+                    ActionKind::Trim(_) => "trim".into(),
                     ActionKind::Screen(_) => "screen".into(),
                     k @ ActionKind::Led { .. } => {
                         format!("led {}", LedTarget::list_text(k.led_targets()))

@@ -438,6 +438,14 @@ impl AxisSetup {
         }
     }
 
+    /// How far the output can go, its limit's ends: `part` for a part of an axis, one-sided whatever `range` says (T1).
+    pub fn ends(&self, part: bool) -> (f64, f64) {
+        match self.range {
+            AxisRange::Centered if !part => (-self.limit.low, self.limit.high),
+            _ => (-1.0, 2.0 * self.limit.high - 1.0),
+        }
+    }
+
     /// The one-sided path, from the travel (0.0 at rest ..= 1.0 at full): for a one-sided axis, and for a
     /// part of an axis (a split, T1), whatever `range` says about the whole axis.
     pub fn apply_travel(&self, travel: f64) -> f64 {

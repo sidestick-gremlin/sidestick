@@ -750,6 +750,8 @@ struct FileAction {
     by: Option<FileInput>,
     /// Linked to a saturation preset, by its ID: `max` is the preset's, mounted at load.
     saturation_preset: Option<FileLink>,
+    /// What another axis adds to an output of its axis (DESIGN.md "Trim"): as `saturation`, with `invert`.
+    trim: Option<FileAxisOutput>,
     /// What a device's screen shows (DESIGN.md "The Screen action").
     screen: Option<FileScreen>,
 }
@@ -873,6 +875,7 @@ impl FileAction {
             max,
             by,
             saturation_preset,
+            trim,
             screen,
         } = self;
         to.is_none()
@@ -916,6 +919,7 @@ impl FileAction {
             && max.is_none()
             && by.is_none()
             && saturation_preset.is_none()
+            && trim.is_none()
             && screen.is_none()
     }
 }

@@ -434,7 +434,7 @@ pub fn park(profile: &Profile, device: DeviceId, date: &str) -> (Profile, Parked
 }
 
 /// How many times the profile reads a device from elsewhere than its own stacks: conditions, merge sources, stepped axes, what
-/// moves a saturation, LED actions, mode LED colors and what its screens show. For a removed device's card: they're off (false, still, dark) while it's out.
+/// moves a saturation or a trim, LED actions, mode LED colors and what its screens show. For a removed device's card: they're off (false, still, dark) while it's out.
 pub fn read_elsewhere(profile: &Profile, device: DeviceId) -> usize {
     let elsewhere = profile.stacks.iter().filter(|s| s.input.device != device);
     let conditions = elsewhere
@@ -464,8 +464,8 @@ pub fn read_elsewhere(profile: &Profile, device: DeviceId) -> usize {
         .count();
     let movers = (profile.stacks.iter().filter(|s| s.input.device != device))
         .flat_map(|s| &s.actions)
-        .filter_map(crate::saturation::Saturation::of)
-        .filter(|s| s.by.is_some_and(|i| i.device == device))
+        .filter_map(|a| crate::modifier::Modifier::of(a)?.by)
+        .filter(|by| by.device == device)
         .count();
     let screens = (profile.screens())
         .filter(|&(s, _, x)| {

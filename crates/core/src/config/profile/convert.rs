@@ -734,7 +734,9 @@ pub(super) fn convert(
                     led_target_groups,
                 )
             };
-            let action = if file_action.is_saturation() {
+            let action = if file_action.trim.is_some() {
+                super::actions::trim(file_action, input, &stepped_ids, own_when)
+            } else if file_action.is_saturation() {
                 super::actions::saturation(file_action, input, &stepped_ids, own_when)
             } else if file_action.screen.is_some() {
                 super::old_screen::update(&mut file_action, input);
@@ -775,6 +777,15 @@ pub(super) fn convert(
                 }
                 Err(problem) => problems.push(format!("{at}: {problem}")),
             }
+        }
+        // One of each modifier per output, whatever their conditions (T16).
+        if let Some((kind, target)) = crate::modifier::twice(&actions) {
+            problems.push(format!(
+                "stack {}: two {}s on {}, one at most",
+                s + 1,
+                kind.word(),
+                crate::passthrough::axis_output_name(target)
+            ));
         }
         stacks.push(Stack {
             input,
@@ -923,6 +934,7 @@ pub(super) fn convert(
     // A shared condition no action links (a file edited by hand) goes, as when its last link goes.
     profile.sync_shared();
     profile.settle_values();
+    profile.settle_trims();
     profile
 }
 

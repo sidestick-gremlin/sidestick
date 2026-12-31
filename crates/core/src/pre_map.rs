@@ -14,6 +14,8 @@ use crate::macros::Target;
 use crate::output::{Output, VJoyAxis, VJoyButton, VJoyHat, VJoyId};
 use crate::passthrough::{Layout, Source, Used, map_inputs, pick};
 use crate::profile::{ActionKind, AxisTarget, Profile, ProfileDevice};
+use crate::saturation::Saturation;
+use crate::trim::Trim;
 
 /// One device of the profile in the pre-map's list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -515,8 +517,9 @@ fn visit(p: &mut Profile, mut f: impl FnMut(Option<DeviceId>, Output) -> Output)
                     }
                 }
                 // It goes with its curves.
-                ActionKind::Saturation(x) => {
-                    if let AxisTarget::VJoy(target) = &mut x.target
+                ActionKind::Saturation(Saturation { target, .. })
+                | ActionKind::Trim(Trim { target, .. }) => {
+                    if let AxisTarget::VJoy(target) = target
                         && let Output::VJoyAxis(t) = f(device, Output::VJoyAxis(*target))
                     {
                         *target = t;

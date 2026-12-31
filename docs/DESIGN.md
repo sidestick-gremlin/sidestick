@@ -958,7 +958,7 @@ max = 30
 
 ### Trim
 
-**To build. An axis's third modifier: another axis, a knob say, adds to what the axis gives the game**, so a stick let go holds the nose up. An offset on the curve as the user made it. It takes the place of
+**An axis's third modifier: another axis, a knob say, adds to what the axis gives the game** (the engine is built, the window to build), so a stick let go holds the nose up. An offset on the curve as the user made it. It takes the place of
 the merge "Both added", which isn't one, as [Saturation](#saturation) wasn't: a merged knob has no stack of its own running, so its value couldn't be shown on a screen (stick and trim came together); an axis is in one merge only, so a rudder made of
 two toe brakes couldn't be trimmed; and the curve and its deadzone came after the sum (a 5 % deadzone ate the first 5 % of trim, a soft center halved it).
 

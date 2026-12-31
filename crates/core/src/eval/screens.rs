@@ -50,6 +50,13 @@ enum Reads {
     Text(Arc<str>),
     /// What the game gets: the stack's live axis output, this one (its last) when none is.
     Output(AxisKey),
+    /// On a knob that trims an axis, with no output of its own: what `by`, the knob, adds to one of these (the last that has some in
+    /// it now), up to `max` %.
+    Trim {
+        by: InputRef,
+        on: Vec<AxisKey>,
+        max: i64,
+    },
     /// An axis where it is, or a game's value.
     Input(Reading),
     Number,
@@ -137,11 +144,14 @@ impl Evaluator {
                     decimals,
                 } => {
                     let where_it_is = || Reads::Input(profile.reading(stack.input));
+                    let trimmed = || self.reads_trim(profile, stack.input);
                     match stack.input.control {
                         Control::Number(_) => (Reads::Number, name.as_str(), *decimals),
                         _ if *raw => (where_it_is(), name.as_str(), 0),
                         _ => (
-                            output().map_or_else(where_it_is, Reads::Output),
+                            (output().map(Reads::Output))
+                                .or_else(trimmed)
+                                .unwrap_or_else(where_it_is),
                             name.as_str(),
                             0,
                         ),
@@ -175,6 +185,30 @@ impl Evaluator {
                 stays: (on.screen.is_strip()).then(|| self.times.or(screen.stays, TimeOf::Strip)),
             });
         }
+    }
+
+    /// What a Screen on `input` shows of the trims it moves (DESIGN.md "Trim", point 8), None when it moves none.
+    fn reads_trim(&self, profile: &Profile, input: InputRef) -> Option<Reads> {
+        let trims = profile.trimmed_by(input);
+        let max = (trims.iter())
+            .filter_map(|&(s, a)| Some(crate::trim::Trim::of(&profile.stacks[s].actions[a])?.max))
+            .max()?;
+        let slot = |&(s, a): &(usize, usize)| self.modifiers[self.first[s] + a];
+        Some(Reads::Trim {
+            by: input,
+            on: trims.iter().filter_map(|t| slot(t)?.key).collect(),
+            max: max.into(),
+        })
+    }
+
+    /// Whether an axis output reads from 0 to 100 %, as the live output shows it: one-sided, or a game's axis resting at an end (a
+    /// throttle).
+    pub(super) fn reads_one_sided(&self, key: AxisKey) -> bool {
+        let rests_at_end = match key {
+            AxisKey::VJoy(_) => false,
+            AxisKey::Game(i) => (self.game_rests.get(i as usize)).is_some_and(|r| r.abs() >= 1.0),
+        };
+        rests_at_end || self.driven_axes.get(&key).is_some_and(|a| a.one_sided)
     }
 
     /// Per stack, its mode's place in the search order (the first in charge first), worked out with `effective`.
@@ -294,11 +328,17 @@ impl Evaluator {
         let Some(plan) = &self.screen_plans[claim.slot] else {
             return;
         };
-        let state = &mut self.screens[claim.slot];
-        state.on = true;
         let ClaimReads::Now(value, live, turn) = claim.reads else {
+            self.screens[claim.slot].on = true;
             return;
         };
+        let output = match plan.reads {
+            Reads::Output(last) => Some(live.unwrap_or(last)),
+            _ => None,
+        };
+        let one_sided = output.is_some_and(|key| self.reads_one_sided(key));
+        let state = &mut self.screens[claim.slot];
+        state.on = true;
         state.second = turn.second;
         let percent = |reading: Reading| match reading {
             None => (-100, 100),
@@ -308,20 +348,22 @@ impl Evaluator {
             (Reads::Text(_), _) => return,
             (Reads::Output(last), value) => {
                 let key = live.unwrap_or(*last);
-                let (now, rest) = match key {
-                    AxisKey::VJoy(a) => (out.axes.get(&a).copied(), 0.0),
-                    AxisKey::Game(i) => (
-                        out.game_axes.get(i as usize).copied(),
-                        self.game_rests.get(i as usize).copied().unwrap_or(0.0),
-                    ),
+                let now = match key {
+                    AxisKey::VJoy(a) => out.axes.get(&a).copied(),
+                    AxisKey::Game(i) => out.game_axes.get(i as usize).copied(),
                 };
-                // As the live output reads it; a game's axis resting at an end (a throttle) too.
-                let one_sided = self.driven_axes.get(&key).is_some_and(|a| a.one_sided)
-                    || f64::abs(rest) >= 1.0;
+                // As the live output reads it.
                 let reading = one_sided.then_some(false);
                 state.widest = Some(percent(reading));
                 now.filter(|_| value.is_some())
                     .map(|v| Travel::from_raw(v.clamp(-1.0, 1.0)).shown(reading))
+            }
+            (Reads::Trim { by, on, max }, value) => {
+                state.widest = Some((-max, *max));
+                let now = (on.iter().rev().filter_map(|k| self.axes.get(k)))
+                    .find(|x| x.modified[1].is_some_and(|(_, knob)| knob == *by))
+                    .map_or(0.0, |x| x.trim * 100.0);
+                value.map(|_| now)
             }
             (Reads::Input(reading), value) => {
                 state.widest = Some(percent(*reading));

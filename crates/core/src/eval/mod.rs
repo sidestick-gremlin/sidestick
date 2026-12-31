@@ -57,9 +57,12 @@ use crate::keys::{KeyCombo, MouseButton};
 use crate::led::{Color, DeviceLed, LedState};
 use crate::macros::{Macro, Repeat};
 use crate::modes::ModeState;
+use crate::modifier::ModifierKind;
 use crate::output::{VJoyAxis, VJoyButton, VJoyHat};
 use crate::profile::{ActionKind, Profile, Switch, part_travel};
+use crate::saturation::Saturation;
 use crate::times::{TimeOf, Times};
+use crate::trim::Trim;
 use led_plan::{LedPlan, PlanLed};
 use modes::{effective_stacks, led_paint};
 use prepare::Inputs;
@@ -209,8 +212,11 @@ type Place = (usize, Option<usize>);
 /// No real action has this place: an axis whose driver it is eases to whatever drives it next, or to its rest.
 const NOBODY: Option<(usize, usize)> = Some((usize::MAX, usize::MAX));
 
-/// The saturation at work on a driver: its action in the driver's stack, and the axis moving it.
-type Saturated = (usize, InputRef);
+/// A modifier at work on a driver: its action in the driver's stack, and the axis moving it.
+type Moved = (usize, InputRef);
+
+/// A driver's saturation, then its trim.
+type Modified = [Option<Moved>; 2];
 
 /// What drives an axis output at a step.
 #[derive(Debug, Clone, Copy)]
@@ -218,12 +224,14 @@ struct Drive {
     /// (stack, action).
     key: (usize, usize),
     value: f64,
-    saturated: Option<Saturated>,
+    modified: Modified,
+    /// What its trim adds, a share of the output's own %, in `value` already.
+    trim: f64,
 }
 
-/// A saturation action worked out at prepare.
+/// A saturation's or a trim's action worked out at prepare.
 #[derive(Debug, Clone, Copy)]
-struct SaturationSlot {
+struct ModifierSlot {
     /// The output it acts on. None: it drives nothing (its add-on away).
     key: Option<AxisKey>,
     /// Where its knob was at the last step it could be read: what a short dropout keeps (D15).
@@ -235,8 +243,10 @@ struct SaturationSlot {
 struct AxisOut {
     /// The action driving it (stack, action), `None` when nothing does.
     driver: Option<(usize, usize)>,
-    /// The saturation at work on it: another one, or none, eases as another driver does (C2).
-    saturated: Option<Saturated>,
+    /// The saturation and the trim at work on it: another one, or none, eases as another driver does (C2).
+    modified: Modified,
+    /// What the trim has added to it, a share of its own %: a Screen on the knob says it. Kept with it (M20).
+    trim: f64,
     /// The stack that drove it when its mode was left: it keeps its value (M20) until it's driven again, that stack is back
     /// in charge, its input is gone or the profile is another. Its `driver` is None meanwhile.
     kept: Option<usize>,
@@ -386,8 +396,8 @@ pub struct Evaluator {
     merge_rests: Vec<crate::travel::Reading>,
     /// Per axis action with smoothing: its filter.
     smoothers: Vec<Option<Smoother>>,
-    /// Per action: a saturation (DESIGN.md "Saturation"), None for any other. Empty when the profile has none.
-    saturations: Vec<Option<SaturationSlot>>,
+    /// Per action: a saturation or a trim (DESIGN.md "Saturation", "Trim"), None for any other. Empty when the profile has none.
+    modifiers: Vec<Option<ModifierSlot>>,
     /// Per action: where an axis action's stroke rests, for the saturation on it. Empty when the profile has none.
     rests: Vec<crate::saturation::Rest>,
     /// The devices present at the last step (any of their inputs there). Kept across profiles.
@@ -764,9 +774,10 @@ impl Evaluator {
 
         // The last live action per axis output wins (C10).
         let mut drivers: BTreeMap<AxisKey, Drive> = BTreeMap::new();
-        // A stack's axis actions that drive and its saturations at work, if it has any: put together once both are seen.
-        let mut driving: Vec<(AxisKey, usize, f64)> = Vec::new();
-        let mut saturating: Vec<(AxisKey, Saturated, f64)> = Vec::new();
+        // A stack's axis actions that drive (their input, what they give) and its modifiers at work, if it has any: put together
+        // once all are seen.
+        let mut driving: Vec<(AxisKey, usize, f64, f64)> = Vec::new();
+        let mut modifying: Vec<(AxisKey, ModifierKind, Moved, f64)> = Vec::new();
         let mut showing = std::mem::take(&mut self.screen_claims);
         showing.clear();
         // A device back from a brief dropout: rare, so not looked for on every stack otherwise.
@@ -1089,28 +1100,40 @@ impl Evaluator {
                                 let drive = Drive {
                                     key,
                                     value: out,
-                                    saturated: None,
+                                    modified: [None; 2],
+                                    trim: 0.0,
                                 };
                                 drivers.insert(k, drive);
                                 live_axis = Some(k);
-                                if !self.saturations.is_empty() {
-                                    driving.push((k, a, v));
+                                if !self.modifiers.is_empty() {
+                                    driving.push((k, a, v, out));
                                 }
                             }
                         }
                     }
-                    (ActionKind::Saturation(s), _) => {
+                    (
+                        kind @ (ActionKind::Saturation(Saturation { by, .. })
+                        | ActionKind::Trim(Trim { by, .. })),
+                        _,
+                    ) => {
                         // Its knob read raw, as a merge reads its sources; briefly away, as it was.
-                        let knob = s.by.and_then(|by| match inputs.get(&by) {
+                        let knob = by.and_then(|by| match inputs.get(&by) {
                             Some(InputValue::Axis(v)) => Some(*v),
                             _ => (self.frozen(by))
-                                .then(|| self.saturations[slot].and_then(|x| x.held))
+                                .then(|| self.modifiers[slot].and_then(|x| x.held))
                                 .flatten(),
                         });
-                        if let Some(x) = &mut self.saturations[slot] {
+                        if let Some(x) = &mut self.modifiers[slot] {
                             x.held = knob;
-                            if live && let (Some(k), Some(by), Some(knob)) = (x.key, s.by, knob) {
-                                saturating.push((k, (a, by), s.strength(knob)));
+                            if live && let (Some(k), Some(by), Some(knob)) = (x.key, *by, knob) {
+                                let (kind, much) = match kind {
+                                    ActionKind::Trim(t) => (ModifierKind::Trim, t.offset(knob)),
+                                    ActionKind::Saturation(s) => {
+                                        (ModifierKind::Saturation, s.strength(knob))
+                                    }
+                                    _ => continue,
+                                };
+                                modifying.push((k, kind, (a, by), much));
                             }
                         }
                     }
@@ -1317,26 +1340,45 @@ impl Evaluator {
                     *axis = live_axis;
                 }
             }
-            // Its saturations, on whichever curve drives their output, wherever they sit; the last one at work wins (C10).
-            if !saturating.is_empty() {
-                for &(k, a, v) in &driving {
-                    let on = saturating.iter().rev().find(|x| x.0 == k);
+            // Its modifiers, on whichever curve drives their output, wherever they sit: the curve shaped by the saturation, then
+            // the trim added.
+            if !modifying.is_empty() {
+                for &(k, a, v, plain) in &driving {
+                    let on = |kind| {
+                        (modifying.iter().rev().find(|x| x.0 == k && x.1 == kind))
+                            .map(|&(.., by, much)| (by, much))
+                    };
+                    let (saturated, trimmed) =
+                        (on(ModifierKind::Saturation), on(ModifierKind::Trim));
                     let action = &stack.actions[a];
-                    if let (Some(&(_, saturated, strength)), ActionKind::Axis { setup, .. }) =
-                        (on, &action.kind)
-                    {
-                        let rest = self.rests[first + a];
-                        let drive = Drive {
-                            key: (s, a),
-                            value: crate::saturation::apply(setup, action.part, rest, v, strength),
-                            saturated: Some(saturated),
-                        };
-                        drivers.insert(k, drive);
+                    let ActionKind::Axis { setup, .. } = &action.kind else {
+                        continue;
+                    };
+                    if saturated.is_none() && trimmed.is_none() {
+                        continue;
                     }
+                    let mut value = match saturated {
+                        Some((_, strength)) => {
+                            let rest = self.rests[first + a];
+                            crate::saturation::apply(setup, action.part, rest, v, strength)
+                        }
+                        None => plain,
+                    };
+                    if let Some((_, offset)) = trimmed {
+                        let one_sided = self.reads_one_sided(k);
+                        value = crate::trim::apply(setup, action.part, value, offset, one_sided);
+                    }
+                    let drive = Drive {
+                        key: (s, a),
+                        value,
+                        modified: [saturated.map(|x| x.0), trimmed.map(|x| x.0)],
+                        trim: trimmed.map_or(0.0, |x| x.1),
+                    };
+                    drivers.insert(k, drive);
                 }
             }
             driving.clear();
-            saturating.clear();
+            modifying.clear();
         }
         // A held command latched but not reached this step: let go, until a new press.
         let mut held_by: BTreeMap<u32, u64> = BTreeMap::new();
