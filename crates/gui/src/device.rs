@@ -5200,6 +5200,7 @@ fn led_view<'a>(
         device,
         signal: false,
         this_key: crate::led_steps::own_light(&view.leds, at.input),
+        values: crate::screen_form::values(&view.screens),
     }
 }
 

@@ -1631,6 +1631,8 @@ pub enum Target {
     Led {
         device: String,
         led: String,
+        /// The part of a key it is, when `led` is the key's name.
+        part: sidestick_core::led::KeyPart,
         more: usize,
     },
     /// A macro: its preset's name, or none for the button's own, and its steps (all of them, a group's included).

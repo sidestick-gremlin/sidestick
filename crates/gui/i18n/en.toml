@@ -2022,6 +2022,17 @@ blink_hint_signal = "Its dark half shows what each LED shows without the signal.
 this_key = "This key"
 this_key_data = "This key: data"
 this_key_ring = "This key: ring"
+# A key's part by the name the user gave the key: "Gear: data".
+part_data = "{name}: data"
+part_ring = "{name}: ring"
+# The parts of a key, to pick after the key.
+part.background = "Background"
+part.data = "Data"
+part.ring = "Ring"
+part_hint.background = "The whole key, behind its words"
+part_hint.data = "The number it shows"
+part_hint.ring = "A frame around the key"
+no_data = "This key shows no number in this mode: its data lights nothing for now"
 this_key_no_part = "This input's light has no such part: it lights nothing here"
 this_key_hint = "Its own light: for a Screen, the key it shows on. In a preset, each button lights its own."
 this_key_none = "This input has no light of its own: \"This key\" lights nothing here"

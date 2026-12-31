@@ -76,20 +76,23 @@ pub fn target(w: &Words, t: &Target) -> String {
         }
         Target::Mouse(b) => w.get("device.mouse", &[("button", &mouse(w, *b))]),
         // "This key" on an input with no light of its own.
-        Target::Led { led, .. } if led.is_empty() => w.get("leds_action.this_key", &[]),
+        Target::Led { led, part, .. } if led.is_empty() => {
+            w.get(crate::led_steps::this_key_word(*part), &[])
+        }
         Target::Led {
             device,
             led,
-            more: 0,
-        } => w.get("device.led", &[("device", device), ("led", led)]),
-        Target::Led { device, led, more } => w.get(
-            "device.led_more",
-            &[
-                ("device", device),
-                ("led", led),
-                ("more", &more.to_string()),
-            ],
-        ),
+            part,
+            more,
+        } => {
+            let led = crate::led_steps::part_name(w, led, *part);
+            let more = more.to_string();
+            let args = [("device", device.as_str()), ("led", &led), ("more", &more)];
+            match more.as_str() {
+                "0" => w.get("device.led", &args[..2]),
+                _ => w.get("device.led_more", &args),
+            }
+        }
         Target::Macro {
             preset: Some(name), ..
         } => w.get("device.macro", &[("name", name)]),
@@ -475,11 +478,13 @@ mod tests {
             Target::Led {
                 device: "WarBRD".into(),
                 led: "1".into(),
+                part: Default::default(),
                 more: 0,
             },
             Target::Led {
                 device: "WarBRD".into(),
                 led: "1".into(),
+                part: Default::default(),
                 more: 2,
             },
             Target::Macro {

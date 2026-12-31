@@ -584,6 +584,7 @@ pub fn light_editor(
         device: on.device,
         signal: false,
         this_key: Some(key),
+        values: Vec::new(),
     };
     let id = egui::Id::unique("screen-light");
     let own = egui::LayerId::new(egui::Order::Foreground, id);

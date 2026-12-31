@@ -389,6 +389,14 @@ pub fn others(
         .filter(move |l| l.screen.on == Some(on) && (l.at, l.index) != (at, index))
 }
 
+/// The keys that show a number in this mode: a data light has something to light there (EDGE_CASES G32).
+pub fn values(screens: &Screens) -> Vec<DeviceLed> {
+    (screens.lines.iter())
+        .filter(|l| l.screen.shows.is_value())
+        .filter_map(|l| l.screen.key_light())
+        .collect()
+}
+
 /// Another that has this screen in the same mode: the window lets no second one be pointed there (one made by hand or imported: one
 /// hides the other for good, G27).
 pub fn taken(screens: &Screens, on: DeviceScreen, this: (StackAt, usize)) -> Option<&ScreenLine> {

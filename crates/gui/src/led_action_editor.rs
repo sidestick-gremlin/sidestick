@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use sidestick_core::input::DeviceId;
-use sidestick_core::led::{Color, DeviceLed, LedState};
+use sidestick_core::led::{Color, DeviceLed, KeyPart, LedState};
 use sidestick_core::led_preset::LedPreset;
 use sidestick_core::level::Level;
 use sidestick_core::preset_store::{PresetId, PresetLink};
@@ -53,6 +53,8 @@ pub struct LedEditState {
     open: Option<(Which, usize, Panel)>,
     /// The device the target picker shows.
     device: Option<DeviceId>,
+    /// The key clicked last on it: its parts under the canvas.
+    key: Option<DeviceLed>,
     /// "Press again"'s lines while its box is unticked (kept until the window closes: ticked again, they're back).
     kept_off: Vec<LedLine>,
     preset_edit: Option<PresetEdit>,
@@ -102,6 +104,8 @@ pub struct LedView<'a> {
     pub signal: bool,
     /// "This key": the LED of the key a Screen shows on, else the input's own. None: not offered, a line that names it lights nothing.
     pub this_key: Option<DeviceLed>,
+    /// The keys that show a number in this mode: elsewhere a line on a key's data lights nothing, its chip says so (EDGE_CASES G32).
+    pub values: Vec<DeviceLed>,
 }
 
 /// Something clicked this frame, done once the lists are written back.
@@ -1110,7 +1114,7 @@ fn steps(
             || (shown.iter().enumerate()).any(|(j, l)| j != i && !l.targets().is_empty())
     };
     let open = std::cell::Cell::new(st.open);
-    let device = std::cell::Cell::new(st.device);
+    let device = std::cell::Cell::new((st.device, st.key));
     let list_cell = std::cell::RefCell::new(&mut *list);
     let edit = steps_list::rows(
         ui,
@@ -1155,7 +1159,7 @@ fn steps(
         },
     );
     st.open = open.get();
-    st.device = device.get();
+    (st.device, st.key) = device.get();
     match edit {
         Some(ListEdit::Move { from, to }) => {
             logic::move_step(list, from, to);
@@ -1210,12 +1214,16 @@ fn line_row(
             // be taken off.
             let mut folded: Vec<String> = Vec::new();
             for (k, t) in targets.iter().enumerate() {
-                let all = w.get("leds_action.all_leds", &[]);
+                let no_data = !v.signal && logic::no_data(t, v.this_key, &v.values);
                 if let LedTarget::ThisKey(part) = *t {
                     let text = RichText::new(w.get(logic::this_key_word(part), &[]));
-                    // A part this light doesn't have lights nothing either (G29).
+                    // A part this light doesn't have lights nothing either (G29), nor data with no number (G32).
                     let lit = t.on_key(v.this_key) != *t;
                     let (text, hint) = match (lit, v.this_key) {
+                        (true, _) if no_data => (
+                            text.color(level_color(Level::Orange)),
+                            "leds_action.no_data",
+                        ),
                         (true, _) => (text, "leds_action.targets_hint"),
                         (false, light) => (
                             text.color(level_color(Level::Orange)),
@@ -1234,7 +1242,7 @@ fn line_row(
                     }
                     continue;
                 }
-                let (name, gone) = match logic::target_name(v.canvases, t, Some(v.device), &all) {
+                let (name, gone) = match logic::target_name(w, v.canvases, t, Some(v.device)) {
                     Some(n) => (n, false),
                     None => (w.get("leds_action.group_gone", &[]), true),
                 };
@@ -1244,12 +1252,12 @@ fn line_row(
                     }
                     _ => name,
                 };
-                if k >= SHOWN_TARGETS && !gone {
+                if k >= SHOWN_TARGETS && !gone && !no_data {
                     folded.push(name);
                     continue;
                 }
                 let text = RichText::new(name);
-                let text = if gone {
+                let text = if gone || no_data {
                     text.color(level_color(Level::Orange))
                 } else {
                     text
@@ -1257,6 +1265,8 @@ fn line_row(
                 // A deleted group is on no canvas to untick: a click takes it off the line.
                 let hint = if gone {
                     "leds_action.group_gone_hint"
+                } else if no_data {
+                    "leds_action.no_data"
                 } else {
                     "leds_action.targets_hint"
                 };
@@ -1446,7 +1456,7 @@ fn targets_panel(
     w: &Words,
     v: &LedView,
     targets: &mut Vec<LedTarget>,
-    device: &mut Option<DeviceId>,
+    (device, key): &mut (Option<DeviceId>, Option<DeviceLed>),
     open: &mut Option<(Which, usize, Panel)>,
 ) {
     // The line's own devices, even one no longer offered (left the profile): listed so their targets can be taken off.
@@ -1499,36 +1509,85 @@ fn targets_panel(
         }
         // "This key" (a Screen's light): said here too, its key may be on another device than the one shown. On an input with no key, only
         // to take it off.
-        let this = targets.contains(&LedTarget::THIS_KEY);
-        if this || v.this_key.is_some() {
-            let text = RichText::new(w.get("leds_action.this_key", &[]));
-            let text = if this { text.color(ZONE) } else { text };
+        let parts = logic::this_key_parts(targets, v.this_key);
+        if parts == [KeyPart::Background] {
+            let this = targets.contains(&LedTarget::THIS_KEY);
             let hint = match v.this_key {
                 Some(_) => "leds_action.this_key_hint",
                 None => "leds_action.this_key_none",
             };
-            if (ui.selectable_label(this, text))
-                .hint(w.get(hint, &[]))
-                .clicked()
-            {
+            let word = w.get("leds_action.this_key", &[]);
+            if pick(ui, this, word, w.get(hint, &[])) {
                 logic::flip_target(targets, LedTarget::THIS_KEY);
             }
+        } else if !parts.is_empty() {
+            let name = w.get("leds_action.this_key", &[]);
+            key_parts(ui, w, &name, &parts, targets, LedTarget::ThisKey);
         }
-        if let Some(c) = shown.and_then(|d| v.canvases.iter().find(|c| c.device == d)) {
-            board(ui, w, c, v.this_key, targets);
+        let Some(c) = shown.and_then(|d| v.canvases.iter().find(|c| c.device == d)) else {
+            return;
+        };
+        board(ui, w, c, v, targets, key);
+        // The key, then its part: the one clicked last, else the first the line has here. This one's own are above.
+        let on = |t: &LedTarget| match t {
+            LedTarget::Led(l) if l.device == c.device => {
+                let led = l.led.key_and_part().0;
+                Some(DeviceLed { led, ..*l })
+            }
+            _ => None,
+        };
+        let key = (key.filter(|k| k.device == c.device)).or_else(|| targets.iter().find_map(on));
+        let has = |k: &DeviceLed| logic::part_led(*k, KeyPart::Ring).is_some();
+        if let Some(k) = key.filter(|k| !v.signal && v.this_key != Some(*k) && has(k)) {
+            let named = c.spots.iter().find(|s| s.led == k.led);
+            let name = named.and_then(|s| s.name.clone());
+            let name = name.unwrap_or_else(|| k.led.to_string());
+            key_parts(ui, w, &name, &KeyPart::ALL, targets, |p| {
+                LedTarget::Led(logic::part_led(k, p).unwrap_or(k))
+            });
+        }
+    });
+}
+
+/// A choice in the target picker, colored when it's in the line. Whether it was clicked.
+fn pick(ui: &mut egui::Ui, picked: bool, word: String, hint: String) -> bool {
+    let text = RichText::new(word);
+    let text = if picked { text.color(ZONE) } else { text };
+    ui.selectable_label(picked, text).hint(hint).clicked()
+}
+
+/// A key's parts, each in the line or not (DESIGN.md "The Screen action", point 8): the key's name, then a choice each.
+fn key_parts(
+    ui: &mut egui::Ui,
+    w: &Words,
+    name: &str,
+    parts: &[KeyPart],
+    targets: &mut Vec<LedTarget>,
+    target: impl Fn(KeyPart) -> LedTarget,
+) {
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(name).color(DARK.faint));
+        for &part in parts {
+            let t = target(part);
+            let [word, hint] = logic::part_words(part);
+            if pick(ui, targets.contains(&t), w.get(word, &[]), w.get(hint, &[])) {
+                logic::flip_target(targets, t);
+            }
         }
     });
 }
 
 /// The small read-only canvas of one device: its placed LEDs, its groups (as the profile reads them) as frames.
-/// `this_key`: a Screen's own key, outlined, picked as "This key".
+/// `v.this_key`: a Screen's own key, outlined, picked as "This key". `key`: the one clicked last.
 fn board(
     ui: &mut egui::Ui,
     w: &Words,
     c: &LedCanvas,
-    this_key: Option<DeviceLed>,
+    v: &LedView,
     targets: &mut Vec<LedTarget>,
+    key: &mut Option<DeviceLed>,
 ) {
+    let this_key = v.this_key;
     let placed: Vec<_> = c.spots.iter().filter_map(|s| Some((s, s.at?))).collect();
     if placed.is_empty() {
         ui.label(RichText::new(w.get("leds_action.none_placed", &[])).color(DARK.faint));
@@ -1611,8 +1670,8 @@ fn board(
     for (s, at) in &placed {
         let rect = Rect::from_center_size(center(*at), Vec2::splat(SQUARE));
         let led = DeviceLed { device, led: s.led };
-        let target = logic::spot_target(targets, led, this_key);
-        let own = targets.contains(&target);
+        let picked = logic::picked_parts(targets, led, this_key);
+        let own = picked.contains(&KeyPart::Background);
         let through = all || logic::group_of(c, s.led).is_some_and(in_group);
         let fill = if own {
             ZONE
@@ -1622,6 +1681,12 @@ fn board(
             DARK.line
         };
         ui.painter().rect_filled(rect, CornerRadius::same(3), fill);
+        // Its data or its ring only.
+        if !own && !picked.is_empty() {
+            let edge = Stroke::new(2.0, ZONE);
+            let round = CornerRadius::same(3);
+            (ui.painter()).rect_stroke(rect, round, edge, egui::StrokeKind::Inside);
+        }
         let mut name = s.name.clone().unwrap_or_else(|| s.led.to_string());
         if this_key == Some(led) {
             let edge = Stroke::new(OUTLINE, DARK.text);
@@ -1642,8 +1707,13 @@ fn board(
                 name
             });
         // In a picked group: included, not pickable alone (point 16), unless it's picked alone already.
-        if r.clicked() && (own || !through) {
-            flip = Some(target);
+        // One with only its data or its ring picked shows them first: a second click picks the key.
+        if r.clicked() {
+            let first = *key != Some(led) && this_key != Some(led);
+            *key = Some(led);
+            if (own || !through) && !(first && !own && !picked.is_empty()) {
+                flip = logic::spot_target(targets, led, KeyPart::Background, this_key);
+            }
         }
         if !through || own {
             let _ = r.on_hover_cursor(egui::CursorIcon::PointingHand);

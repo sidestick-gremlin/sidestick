@@ -238,6 +238,19 @@ impl LedId {
         }
     }
 
+    /// The key a part is on, and which part it is; any other light: itself, its background.
+    pub fn key_and_part(self) -> (LedId, KeyPart) {
+        match self {
+            LedId::Loupedeck(LoupedeckLed::Data(n)) => {
+                (LedId::Loupedeck(LoupedeckLed::Key(n)), KeyPart::Data)
+            }
+            LedId::Loupedeck(LoupedeckLed::Ring(n)) => {
+                (LedId::Loupedeck(LoupedeckLed::Key(n)), KeyPart::Ring)
+            }
+            light => (light, KeyPart::Background),
+        }
+    }
+
     /// That part of the key this light is. None: it has no such part (a round button's data).
     pub fn part(self, part: KeyPart) -> Option<LedId> {
         match (part, self) {
@@ -254,9 +267,10 @@ impl LedId {
 }
 
 /// The parts of a touch key, each lit on its own (DESIGN.md "The Screen action", point 8).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum KeyPart {
     /// The whole square, behind the words.
+    #[default]
     Background,
     /// The number it shows.
     Data,

@@ -10,6 +10,7 @@ use sidestick_core::axis::Curve;
 use sidestick_core::bindings::Bindings;
 use sidestick_core::game::{GameInput, GameInputs};
 use sidestick_core::input::{Control, DeviceId, InputRef};
+use sidestick_core::led::{DeviceLed, KeyPart};
 use sidestick_core::profile::{
     ActionKind, AxisTarget, LedTarget, ModeId, Profile, Stack, Switch, merge_index, merge_input,
     zone_input, zone_of,
@@ -1063,19 +1064,31 @@ impl<'a> Lens<'a> {
                 // The first that has a light: "This key" only when it's all there is (EDGE_CASES G29).
                 let target = *(targets.iter().find(|t| !matches!(t, LedTarget::ThisKey(_))))
                     .or(targets.first())?;
+                let (led, part) = match target {
+                    LedTarget::Led(l) => {
+                        // A key's part by its key's name; with no name, by its own address.
+                        let (key, part) = l.led.key_and_part();
+                        let name = (self.bindings).led_name(DeviceLed { led: key, ..l });
+                        match name {
+                            Some(name) => (name.to_string(), part),
+                            None => (l.led.to_string(), KeyPart::Background),
+                        }
+                    }
+                    LedTarget::Group { device, id } => {
+                        let name = (self.p.led_group(device, id))
+                            .map_or_else(|| target.to_string(), |g| g.name.clone());
+                        (name, KeyPart::Background)
+                    }
+                    // Signals only: never in a profile (refused at load).
+                    LedTarget::All => (target.to_string(), KeyPart::Background),
+                    // No light of its own here: said in the GUI's words.
+                    LedTarget::ThisKey(part) => (String::new(), part),
+                };
                 Target::Led {
                     device: (target.device()).map_or_else(String::new, |d| self.label(d).0),
                     more: targets.len() - 1,
-                    led: match target {
-                        LedTarget::Led(l) => (self.bindings.led_name(l).map(str::to_string))
-                            .unwrap_or_else(|| l.led.to_string()),
-                        LedTarget::Group { device, id } => (self.p.led_group(device, id))
-                            .map_or_else(|| target.to_string(), |g| g.name.clone()),
-                        // Signals only: never in a profile (refused at load).
-                        LedTarget::All => target.to_string(),
-                        // No light of its own here: said in the GUI's words.
-                        LedTarget::ThisKey(_) => String::new(),
-                    },
+                    led,
+                    part,
                 }
             }
             ActionKind::Macro { preset, steps, .. } => Target::Macro {
