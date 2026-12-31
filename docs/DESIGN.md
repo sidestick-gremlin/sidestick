@@ -807,7 +807,7 @@ A button action can send a key, a combination or a mouse button instead of a vJo
   the method; the merge's status button on the input → Edit merge… / the switch / Delete merge…
   (a yellow question). The live bar of the sketch waits for the live values ("Live output display").
 - **Methods**: center-split (two one-sided axes → one centered, the toe brakes as a rudder) and max (two one-sided
-  → one one-sided: either pedal brakes; also the fix below). Sum stays as built.
+  → one one-sided: either pedal brakes; also the fix below). Sum goes when [Trim](#trim) is built.
 - Sketch: [merges-and-splits.html](gui/merges-and-splits.html) (validated): the merged axis on its
   pedal, creating / editing a merge (the methods in plain words: "One each way", "The one pushed furthest", "Both
   added"), "New stack" in a child mode, the Split creator (two split handles, a small gap allowed; each part in
@@ -965,18 +965,19 @@ two toe brakes couldn't be trimmed; and the curve and its deadzone came after th
 **Everything is as Saturation's unless said here**, the code first: the action and its place under an output, the "+", what can move it, the device gone, the card, the window.
 
 1. **What it does**: the knob in its middle, the axis is as its curve makes it. Up, the whole line moves up; down, it moves down, **the same amount everywhere**: the curve's shape, its center deadzone and its soft center stay under the hand.
-   **The order is fixed**, wherever the actions sit in the stack: the curve, shaped by the saturation, then the trim added, then the output's limit. So a softer stick doesn't shrink the trim.
-   Capped at the output's ends: trimmed up by 12 %, the stick fully down gives -88 %, as "Both added" did.
+   **The order is fixed**, wherever the actions sit in the stack: the curve, shaped by the saturation and scaled by the output's limit as today, then the trim added whole, the sum cut at the limit. So neither a softer stick nor a limit shrinks the trim:
+   12 % is 12 %, and a limit of 80 % is never passed. With no limit, cut at the output's ends: trimmed up by 12 %, the stick fully down gives -88 %, as "Both added" did.
 2. **The amount is in the output's own %**, as the live output reads it. On a one-sided axis (a throttle) the same: a knob in its middle adds nothing, down it's never below idle. **It says nothing of how the axis rests**: at Off and with the axis's device gone, the output goes to its rest,
    no trim added.
 3. **Its settings**: the axis that moves it, the maximum and **"Inverted"**, for a knob that turns the wrong way (a saturation has no wrong way: up is stronger). **The maximum is Saturation's slider**, from ± 5 to ± 75 %, ± 30 % for a new one.
 4. **No presets**: a saturation's share one setting between axes; a trim is one axis's, there's nothing to share.
 5. **One of each kind per output in a stack**: one saturation, one trim, their conditions aside. The "+" doesn't offer the one that's there; a file with two is refused, with why ([T16](EDGE_CASES.md#merged-split-and-trim-axes)). Curves stay as many as wanted, one live at a time (C10): the two modifiers act on that one.
    A mode's own stack has its own.
-6. **A knob trims one axis**, in every mode ([T17](EDGE_CASES.md#merged-split-and-trim-axes)). It can move saturations too.
+6. **A knob trims one axis**, in every mode, an axis and a merge it's in counting as one ([T17](EDGE_CASES.md#merged-split-and-trim-axes)). It can move saturations too.
 7. **Its window**: Saturation's without the preset's line, "Inverted" beside the maximum. The graph: the line moved, the curve alone dashed under it, the live point, "Now: + 12 %". On the knob's card: "Trim of" and the axis, a click goes there.
 8. **On a screen, the knob shows the trim, not itself**: a [Screen](#the-screen-action) on the knob says "Trim 12 %" (the knob at 40 % of ± 30 %), as a plane does. Its choice is as on any axis: "What the game gets" is the trim, signed as the game gets it, "Where it is" the knob. A knob with an output of its own shows that output, as today.
-   No live trim (its condition off, a stack not running in this mode): 0 %, nothing is added. The number is sized for the maximum.
+   **The number is the trim the output has in it now**: 0 % when there's none (its condition off, no curve driving the output, another input driving it, its stack not running in this mode). An axis a mode change left where it was
+   ([M20](EDGE_CASES.md#modes)) still has its trim in it: the number stays too. It's sized for the maximum.
 9. **"Both added" leaves the merges**, in the window and in the file ([T18](EDGE_CASES.md#merged-split-and-trim-axes)). The two other ways stay.
 
 In the file (an older build refuses a profile that has one):
@@ -991,7 +992,7 @@ invert = true                     # left out: not inverted
 
 **The performance questions**: (1) yes, per update on the axes that have one, an addition: the benchmark profiles get some; (2) no thread, wait or I/O; (3) no budget change.
 
-**With it**, in the same change: the guide's Trim part and its picture, "Both added" out of its merge page, its Loupedeck page's note on a merged axis, the recipes "A trim on a knob or two buttons" and the merge's `how = "sum"`, COMMANDS.md, the merges' sketch's index line.
+**With it**, in the same change: the guide's Trim part and its picture, with a line on a slider with no center click (a rest zone in the middle, in its calibration, else the stick let go is a little off), "Both added" out of its merge page, its Loupedeck page's note on a merged axis, the recipes "A trim on a knob or two buttons", "My trim on a Loupedeck's key, with its value" and the merge's `how = "sum"`, COMMANDS.md, the merges' sketch's index line.
 
 ### The Screen action
 
