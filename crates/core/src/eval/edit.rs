@@ -70,8 +70,9 @@ fn action_key(p: &Profile, a: &Action) -> String {
     let mode = |m: &ModeId| p.mode_id(*m).0;
     let kind = match &a.kind {
         ActionKind::Axis { target, .. } => format!("axis {target:?} {:?}", a.part),
-        // Its maximum and its knob left out: a new maximum never eases, another knob does ([`AxisOut::saturated`]).
+        // Its maximum and its knob left out: a new maximum never eases, another knob does ([`AxisOut::modified`]).
         ActionKind::Saturation(s) => format!("saturation {:?}", s.target),
+        ActionKind::Trim(t) => format!("trim {:?}", t.target),
         ActionKind::Button { setup, target } => format!("button {target:?} {setup:?}"),
         ActionKind::Hat { target } => format!("hat {target:?}"),
         ActionKind::Switch(Switch::Hard(m)) => format!("hard {}", mode(m)),
@@ -308,7 +309,7 @@ impl Evaluator {
             away: _, // the game in front: not the profile's
             one_sided,
             smoothers,
-            saturations,
+            modifiers,
             rests: _, // prepared again
             stepped,
             stepped_on: _, // worked out again with `effective`
@@ -368,7 +369,7 @@ impl Evaluator {
         let old_cycle_pressed = std::mem::take(cycle_pressed);
         let old_zone_in = std::mem::take(zone_in);
         let old_smoothers = std::mem::take(smoothers);
-        let old_saturations = std::mem::take(saturations);
+        let old_modifiers = std::mem::take(modifiers);
         let old_led_was_on = std::mem::take(led_was_on);
         let old_led_shown = std::mem::take(led_shown);
         let old_lights = std::mem::take(lights);
@@ -420,10 +421,15 @@ impl Evaluator {
 
         // Axis outputs: the same action still drives it, no ease; another one eases (C2).
         for out in axes.values_mut() {
-            // Its saturation too, by its action and its knob; one that went, or moved by another now, eases.
-            if let (Some((s, _)), Some((a, by))) = (out.driver, out.saturated) {
-                let place = m.action.get(&(s, a)).zip(map_input(old, new, by));
-                out.saturated = Some(place.map_or((usize::MAX, by), |(&(_, a), by)| (a, by)));
+            // Its modifiers too, by their action and their knob; one that went, or moved by another now, eases.
+            if let Some(s) = out.driver.map(|d| d.0).or(out.kept) {
+                for (a, by) in out.modified.iter_mut().flatten() {
+                    let place = m.action.get(&(s, *a)).map(|&(_, a)| a);
+                    match map_input(old, new, *by) {
+                        Some(now) => (*a, *by) = (place.unwrap_or(usize::MAX), now),
+                        None => *a = usize::MAX,
+                    }
+                }
             }
             // Kept by a mode change (M20): as long as the stack that left it is there.
             if let Some(stack) = out.kept.and_then(|s| m.old_stack.get(&s).copied()) {
@@ -519,10 +525,10 @@ impl Evaluator {
         let new_actions = new.stacks.iter().flat_map(|s| &s.actions);
         let old_actions: Vec<&Action> = old.stacks.iter().flat_map(|s| &s.actions).collect();
         for ((slot, action), from) in new_actions.enumerate().zip(&m.slot) {
-            let by = |a: &Action| crate::saturation::Saturation::of(a).and_then(|s| s.by);
+            let by = |a: &Action| crate::modifier::Modifier::of(a).and_then(|m| m.by);
             if let Some(o) = from
-                && let Some(was) = old_saturations.get(*o).copied().flatten()
-                && let Some(now) = self.saturations.get_mut(slot).and_then(Option::as_mut)
+                && let Some(was) = old_modifiers.get(*o).copied().flatten()
+                && let Some(now) = self.modifiers.get_mut(slot).and_then(Option::as_mut)
                 && by(old_actions[*o]).and_then(|i| map_input(old, new, i)) == by(action)
             {
                 now.held = was.held;

@@ -61,6 +61,14 @@ impl fmt::Display for MergeError {
 
 impl std::error::Error for MergeError {}
 
+/// Whether two inputs are one axis to the user: the same one, or a merge and an axis it's made of. Two axes of one merge aren't.
+pub(crate) fn same_axis(merges: &[Merge], a: InputRef, b: InputRef) -> bool {
+    let made_of = |m: InputRef, axis: InputRef| {
+        (merge_of(m).and_then(|i| merges.get(i))).is_some_and(|m| m.from.contains(&axis))
+    };
+    a == b || made_of(a, b) || made_of(b, a)
+}
+
 impl Profile {
     /// The input whose stack a merged axis shows in `mode`: its merge's where merged there, itself otherwise; a button that
     /// steps an axis there, that axis's (then its merge's). "New
@@ -202,6 +210,7 @@ impl Profile {
         };
         self.keep_listed(i);
         self.fit_ranges(i);
+        self.settle_trims();
         self.relink();
         Ok(())
     }

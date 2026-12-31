@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use super::{AxisKey, AxisOut, Drive, Evaluator, NOBODY, Outputs, Saturated};
+use super::{AxisKey, AxisOut, Drive, Evaluator, Modified, NOBODY, Outputs};
 use crate::game::command::GameAxis;
 use crate::output::VJoyAxis;
 use crate::times::TimeOf;
@@ -41,7 +41,8 @@ impl Evaluator {
             let start = drives.map_or(rest, |d| d.value);
             let state = self.axes.entry(target).or_insert(AxisOut {
                 driver: drives.map(|d| d.key),
-                saturated: drives.and_then(|d| d.saturated),
+                modified: drives.map_or([None; 2], |d| d.modified),
+                trim: 0.0,
                 kept: None,
                 aim: start,
                 driven: false,
@@ -56,17 +57,22 @@ impl Evaluator {
                 Some(&Drive {
                     key,
                     value: v,
-                    saturated,
+                    modified,
+                    trim,
                 }) => {
                     if !state.driven && matches!(target, AxisKey::Game(_)) {
                         (state.driver, state.value, state.since) = (Some(key), v, None);
-                        state.saturated = saturated;
+                        state.modified = modified;
                     }
                     (state.driven, state.kept, state.aim) = (true, None, v);
-                    (Some((key, saturated)), v)
+                    state.trim = trim;
+                    (Some((key, modified)), v)
                 }
                 None if state.keeps(&left, &gone) => (None, state.aim),
-                None => (None, rest),
+                None => {
+                    state.trim = 0.0;
+                    (None, rest)
+                }
             };
             put(out, target, ease(state, driver, wanted, now, handover));
         }
@@ -256,20 +262,20 @@ fn put(out: &mut Outputs, target: AxisKey, value: f64) {
     }
 }
 
-/// The output's value now, towards `wanted`: a new driver, or another saturation on it, starts an ease from where it is (C2).
+/// The output's value now, towards `wanted`: a new driver, or another saturation or trim on it, starts an ease from where it is (C2).
 fn ease(
     state: &mut AxisOut,
-    driver: Option<((usize, usize), Option<Saturated>)>,
+    driver: Option<((usize, usize), Modified)>,
     wanted: f64,
     now: Duration,
     handover: Duration,
 ) -> f64 {
-    let saturated = driver.and_then(|d| d.1);
+    let modified = driver.map_or([None; 2], |d| d.1);
     let driver = driver.map(|d| d.0);
-    // Nothing drives it: a saturation going with its driver is no change of its own.
-    if state.driver != driver || (driver.is_some() && state.saturated != saturated) {
+    // Nothing drives it: a modifier going with its driver is no change of its own.
+    if state.driver != driver || (driver.is_some() && state.modified != modified) {
         state.driver = driver;
-        state.saturated = saturated;
+        state.modified = modified;
         state.from = state.value;
         state.since = Some(now);
     }
@@ -301,7 +307,8 @@ mod tests {
     fn a_handover_ends_exactly_on_its_value() {
         let mut state = AxisOut {
             driver: Some((0, 0)),
-            saturated: None,
+            modified: [None; 2],
+            trim: 0.0,
             kept: None,
             aim: 0.3,
             driven: true,
@@ -313,11 +320,11 @@ mod tests {
         };
         const HANDOVER: Duration = TimeOf::Handover.built_in();
         let start = Duration::from_secs(1);
-        ease(&mut state, Some(((1, 0), None)), -0.9, start, HANDOVER);
+        ease(&mut state, Some(((1, 0), [None; 2])), -0.9, start, HANDOVER);
         assert!(state.since.is_some(), "a new driver eases");
         let end = ease(
             &mut state,
-            Some(((1, 0), None)),
+            Some(((1, 0), [None; 2])),
             -0.9,
             start + HANDOVER,
             HANDOVER,

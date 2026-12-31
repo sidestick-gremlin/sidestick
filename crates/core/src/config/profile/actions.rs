@@ -301,13 +301,13 @@ pub(super) fn convert_action(
     Ok(action)
 }
 
-/// A saturation's maximum, checked.
+/// A saturation's or a trim's maximum, checked.
 pub(super) fn saturation_max(max: u8) -> Result<u8, String> {
     let range = crate::saturation::MAX;
     match range.contains(&max) {
         true => Ok(max),
         false => Err(format!(
-            "`max` is a saturation's, in %: {} to {}",
+            "`max` is a saturation's or a trim's, in %: {} to {}",
             range.start(),
             range.end()
         )),
@@ -325,22 +325,9 @@ pub(super) fn saturation(
 ) -> Result<Action, String> {
     let when = when(&file)?;
     let to = (file.saturation.take()).ok_or(
-        "`max`, `by` and `saturation_preset` go with `saturation = { vjoy = …, axis = … }`",
+        "`max` and `by` go with `saturation` or `trim`, `saturation_preset` with `saturation`",
     )?;
-    let target = match (to.vjoy, to.axis, &to.game, &to.game_axis) {
-        (Some(vjoy), Some(axis), None, None) => VJoyAxis {
-            device: VJoyId(vjoy),
-            axis: axis.into(),
-        }
-        .into(),
-        (None, None, Some(game), Some(name)) => AxisTarget::Game(GameAxis::named(game, name)?),
-        _ => {
-            return Err(
-                "`saturation` is the axis output it acts on: `vjoy` and `axis`, or `game` and `game_axis`"
-                    .into(),
-            );
-        }
-    };
+    let target = acts_on(to, "saturation")?;
     let preset = match (file.saturation_preset.take(), &file.max) {
         (Some(_), Some(_)) => {
             return Err("`saturation_preset` is the maximum: no `max` beside it".into());
@@ -355,13 +342,7 @@ pub(super) fn saturation(
         Some(max) => saturation_max(max)?,
         None => crate::saturation::MAX_DEFAULT,
     };
-    let by = match file.by.take() {
-        None => None,
-        Some(f) => mover(&f, stepped)?,
-    };
-    if by == Some(on) {
-        return Err("`by` is another axis: one can't move its own saturation".into());
-    }
+    let by = moved_by(file.by.take(), on, stepped, "saturation")?;
     let was_preset = file.was_preset.take();
     if was_preset.is_some() && preset.is_some() {
         return Err("`was_preset` is for a saturation of its own, not a linked one".into());
@@ -525,7 +506,66 @@ fn screen_id(on: &super::FileScreenOn) -> Result<crate::screen::ScreenId, String
         })
 }
 
-/// What moves a saturation. An axis moved by steps that isn't in the profile any more (deleted while the stack was parked)
+/// What another axis adds to an output of the stack's axis (DESIGN.md "Trim"): `trim = { vjoy = 1, axis = "y" }`, `max = 30`, `by`
+/// as a saturation's, `invert = true`. `when`: its conditions, read as any action's.
+pub(super) fn trim(
+    mut file: FileAction,
+    on: InputRef,
+    stepped: &[ItemId],
+    when: impl Fn(&FileAction) -> Result<crate::condition::Conditions, String>,
+) -> Result<Action, String> {
+    let when = when(&file)?;
+    let to = file.trim.take().ok_or("a trim says its output")?;
+    let trim = crate::trim::Trim {
+        target: acts_on(to, "trim")?,
+        max: (file.max.take()).map_or(Ok(crate::saturation::MAX_DEFAULT), saturation_max)?,
+        by: moved_by(file.by.take(), on, stepped, "trim")?,
+        invert: file.invert.take().unwrap_or_default(),
+    };
+    let enabled = file.enabled.take().unwrap_or(true);
+    (file.light, file.light_preset, file.light_was_preset) = (None, None, None);
+    if !file.is_empty() {
+        return Err("a trim is its output, `max`, `by` and `invert`, nothing else".into());
+    }
+    Ok(Action {
+        enabled,
+        when,
+        ..Action::new(ActionKind::Trim(trim))
+    })
+}
+
+/// The output a saturation or a trim acts on.
+fn acts_on(to: super::FileAxisOutput, what: &str) -> Result<AxisTarget, String> {
+    match (to.vjoy, to.axis, &to.game, &to.game_axis) {
+        (Some(vjoy), Some(axis), None, None) => Ok(VJoyAxis {
+            device: VJoyId(vjoy),
+            axis: axis.into(),
+        }
+        .into()),
+        (None, None, Some(game), Some(name)) => Ok(AxisTarget::Game(GameAxis::named(game, name)?)),
+        _ => Err(format!(
+            "`{what}` is the axis output it acts on: `vjoy` and `axis`, or `game` and `game_axis`"
+        )),
+    }
+}
+
+/// `by`, never the axis itself.
+fn moved_by(
+    by: Option<super::FileInput>,
+    on: InputRef,
+    stepped: &[ItemId],
+    what: &str,
+) -> Result<Option<InputRef>, String> {
+    let by = by.map_or(Ok(None), |f| mover(&f, stepped))?;
+    match by == Some(on) {
+        true => Err(format!(
+            "`by` is another axis: one can't move its own {what}"
+        )),
+        false => Ok(by),
+    }
+}
+
+/// What moves a saturation or a trim. An axis moved by steps that isn't in the profile any more (deleted while the stack was parked)
 /// moves nothing, as if deleted now.
 fn mover(f: &super::FileInput, stepped: &[ItemId]) -> Result<Option<InputRef>, String> {
     let other = f.button.is_some()

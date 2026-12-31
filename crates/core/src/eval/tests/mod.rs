@@ -277,6 +277,7 @@ mod saturation;
 mod screens;
 mod stepped;
 mod times;
+mod trim;
 mod value_commands;
 mod zones;
 

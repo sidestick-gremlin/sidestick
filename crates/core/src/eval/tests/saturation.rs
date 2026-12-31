@@ -5,8 +5,7 @@ use crate::eval::StepGate;
 use crate::saturation::Saturation;
 use crate::stack_edit::{StackAt, StackEdit};
 
-/// Device 1's X on vJoy 1 X with a saturation (50 %) moved by device 2's Z, and a stronger one while device 1's button 1 is
-/// held; its zone at 80 % presses vJoy button 1.
+/// Device 1's X on vJoy 1 X with a saturation (50 %) moved by device 2's Z, off while device 1's button 1 is held; its zone at 80 % presses vJoy button 1.
 const PROFILE: &str = r#"
 format = 1
 [profile]
@@ -19,11 +18,7 @@ from = { device = "00000000-0000-0000-0000-000000000001", axis = "x" }
 saturation = { vjoy = 1, axis = "x" }
 max = 50
 by = { device = "00000000-0000-0000-0000-000000000002", axis = "z" }
-[[stack.action]]
-saturation = { vjoy = 1, axis = "x" }
-max = 75
-by = { device = "00000000-0000-0000-0000-000000000002", axis = "z" }
-when = [{ device = "00000000-0000-0000-0000-000000000001", button = 1 }]
+when = [{ device = "00000000-0000-0000-0000-000000000001", button = 1, not = true }]
 [[stack.action]]
 to = { vjoy = 1, axis = "x" }
 [[stack.action]]
@@ -101,15 +96,15 @@ fn the_axis_follows_the_knob_with_the_stick_still() {
 }
 
 #[test]
-fn the_last_one_at_work_wins_eased() {
+fn its_condition_turning_eases_it_out_and_in() {
     let mut r = Rig::new();
     r.knob = Some(-1.0);
     assert_eq!(r.at(0), 200);
     r.held = true;
     assert_eq!(r.at(10), 200, "from where it is");
     let mid = r.at(10 + HANDOVER.as_millis() as u64 / 2);
-    assert!((101..200).contains(&mid), "{mid}");
-    assert_eq!(r.at(200), 100, "75 % down");
+    assert!((201..400).contains(&mid), "{mid}");
+    assert_eq!(r.at(200), 400, "the curve alone");
     r.held = false;
     r.at(300);
     assert_eq!(r.at(500), 200);
@@ -121,7 +116,7 @@ fn the_last_one_at_work_wins_eased() {
     };
     for (on, wanted, now) in [(false, 0, 1000), (true, 200, 2000)] {
         let old = r.p.clone();
-        r.p.edit_stack(at, StackEdit::Enable(2, on)).unwrap();
+        r.p.edit_stack(at, StackEdit::Enable(1, on)).unwrap();
         r.e.edit_profile(&old, &r.p);
         r.at(now);
         assert_eq!(r.at(now + 200), wanted);

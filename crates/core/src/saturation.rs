@@ -3,7 +3,8 @@
 //! the axis is as its curve makes it. Counted from the axis's rest, which stays where it is.
 //!
 //! An action of its own under an output, acting on whichever curve drives it there. Here: the action, its math, its preset
-//! (what every kind shares is in [`crate::preset_store`]) and its edits. When it applies: [`crate::eval`].
+//! (what every kind shares is in [`crate::preset_store`]) and its edits. What it shares with a trim: [`crate::modifier`]. When it
+//! applies: [`crate::eval`].
 //!
 //! **What moves it, once per preset in a profile**: each linked action holds it (`by`), kept the
 //! same on all of them by the edits here. No list of its own in the profile, so a parked stack brings its knob back.
@@ -11,10 +12,10 @@
 use std::ops::RangeInclusive;
 
 use crate::axis::{AxisRange, AxisSetup};
-use crate::input::{Control, DeviceId, InputRef};
+use crate::input::{Control, InputRef};
 use crate::preset::Presets;
 use crate::preset_store::{self, PresetError, PresetId, PresetKind, PresetLink};
-use crate::profile::{Action, ActionKind, AxisTarget, Profile, ProfileDevice, part_travel};
+use crate::profile::{Action, ActionKind, AxisTarget, Profile, part_travel};
 use crate::stepped::stepped_of;
 use crate::travel::Travel;
 
@@ -73,7 +74,7 @@ impl Saturation {
     }
 }
 
-/// Whether an axis can move a saturation: a device's, or one moved by steps.
+/// Whether an axis can move a saturation or a trim: a device's, or one moved by steps.
 pub fn can_move(input: InputRef) -> bool {
     matches!(input.control, Control::Axis(_))
         && (input.device.is_physical() || stepped_of(input).is_some())
@@ -333,76 +334,6 @@ impl Profile {
                 }
             }
         }
-        let by = Saturation::of(&self.stacks[s].actions[a]).and_then(|x| x.by);
-        if let Some(by) = by
-            && old.and_then(|o| o.by) != Some(by)
-        {
-            self.keep_mover_listed(by.device);
-        }
-    }
-
-    /// The device just picked to move a saturation stays in the profile once its own stacks went, as a merge's do. Only then:
-    /// one removed from the profile never comes back by another edit.
-    fn keep_mover_listed(&mut self, id: DeviceId) {
-        if id.is_physical() && !self.members().contains(&id) {
-            self.device_list.push(ProfileDevice {
-                id,
-                optional: false,
-                mapped_by_hand: false,
-            });
-        }
-    }
-
-    /// The `s`-th stack's saturations left with no curve on their output go with the last one.
-    pub(crate) fn drop_lone_saturations(&mut self, s: usize) {
-        let games = &self.games;
-        let actions = &mut self.stacks[s].actions;
-        let driven: Vec<AxisTarget> = actions
-            .iter()
-            .filter_map(|a| axis_target(a, games))
-            .collect();
-        actions.retain(|a| Saturation::of(a).is_none_or(|x| driven.contains(&x.target.one(games))));
-    }
-
-    /// An axis action of the `s`-th stack went from `from` to `to`: with none left on `from`, its saturation follows, unless
-    /// `to` has one.
-    pub(crate) fn follow_output(&mut self, s: usize, from: &AxisTarget, to: &AxisTarget) {
-        let games = &self.games;
-        let (from, to) = (from.one(games), to.one(games));
-        let actions = &mut self.stacks[s].actions;
-        let left = (actions.iter()).any(|a| axis_target(a, games).as_ref() == Some(&from));
-        let on = |a: &Action, t: &AxisTarget| {
-            Saturation::of(a).is_some_and(|x| x.target.one(games) == *t)
-        };
-        if from != to && !left && !actions.iter().any(|a| on(a, &to)) {
-            for a in actions.iter_mut().filter(|a| on(a, &from)) {
-                if let Some(x) = Saturation::of_mut(a) {
-                    x.target = to.clone();
-                }
-            }
-        }
-        self.drop_lone_saturations(s);
-    }
-
-    /// A stepped axis was deleted: what it moved is moved by nothing; `shift` renumbers those after it.
-    pub(crate) fn renumber_movers(&mut self, gone: InputRef, shift: impl Fn(&mut InputRef)) {
-        for s in
-            (self.stacks.iter_mut().flat_map(|s| &mut s.actions)).filter_map(Saturation::of_mut)
-        {
-            if s.by == Some(gone) {
-                s.by = None;
-            }
-            if let Some(by) = &mut s.by {
-                shift(by);
-            }
-        }
-    }
-}
-
-fn axis_target(a: &Action, games: &[crate::game::GameInputs]) -> Option<AxisTarget> {
-    match &a.kind {
-        ActionKind::Axis { target, .. } => Some(target.one(games)),
-        _ => None,
     }
 }
 

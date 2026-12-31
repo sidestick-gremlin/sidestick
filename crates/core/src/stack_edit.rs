@@ -16,6 +16,7 @@ use crate::button::{ButtonSetup, Press, Pulse, PulseOn};
 use crate::calibration::{Rest, Rests};
 use crate::input::{Axis, Control, InputRef};
 use crate::keys::{KeyCombo, MouseButton};
+use crate::modifier::Modifier;
 use crate::output::{VJOY_MAX_BUTTONS, VJoyAxis, VJoyButton, VJoyId};
 use crate::profile::{
     Action, ActionKind, AxisTarget, MergeHow, ModeId, NumberRange, Profile, Stack, Switch, Zone,
@@ -23,6 +24,7 @@ use crate::profile::{
 };
 use crate::saturation::{Saturation, can_move};
 use crate::travel::{Travel, from_shown_range};
+use crate::trim::Trim;
 
 /// Which stack: the `block`-th stack of `input` in `mode` (usually 0).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -63,8 +65,10 @@ pub enum NewAction {
     /// A real button (not a zone): the cockpit's brightness, up to start with (DESIGN.md "Brightness").
     Brightness,
     /// On the `n`-th action's axis output: how strong it is, moved by nothing yet (the output's "+"; DESIGN.md "Saturation").
-    /// One per output from here; a file can have several, each with its conditions.
+    /// One per output (T16).
     Saturation(usize),
+    /// On the `n`-th action's axis output: what another axis adds to it, moved by nothing yet (DESIGN.md "Trim"). One per output.
+    Trim(usize),
     /// Any input: what a device's screen shows of it (DESIGN.md "The Screen action"), on this screen (a key's own; None: the
     /// user picks it). One per stack from here, the others by its group's "+".
     Screen(Option<crate::screen::DeviceScreen>),
@@ -511,7 +515,8 @@ fn output_key(games: &[crate::game::GameInputs], kind: &ActionKind) -> Option<Ou
     Some(match kind {
         ActionKind::Axis { target, .. } => OutputKey::Axis(target.one(games)),
         // In its output's group.
-        ActionKind::Saturation(s) => OutputKey::Axis(s.target.one(games)),
+        ActionKind::Saturation(Saturation { target, .. })
+        | ActionKind::Trim(Trim { target, .. }) => OutputKey::Axis(target.one(games)),
         ActionKind::Button { target, .. } => OutputKey::VJoyButton(*target),
         ActionKind::Hat { target } => OutputKey::Other(format!("hat {target:?}")),
         ActionKind::Key { keys, .. } => OutputKey::Other(format!("key {keys}")),
@@ -600,6 +605,7 @@ impl Profile {
         } else {
             self.keep_read_devices(&before.members());
             self.sync_shared();
+            self.settle_trims();
         }
         done
     }
@@ -716,7 +722,7 @@ impl Profile {
             StackEdit::Remove(n) => {
                 check(n)?;
                 let removed = self.stacks[index].actions.remove(n);
-                self.drop_lone_saturations(index);
+                self.drop_lone_modifiers(index);
                 self.drop_if_empty(index);
                 if let ActionKind::Zone(z) = removed.kind {
                     self.drop_zone_if_unused(z.zone);
@@ -930,9 +936,10 @@ impl Profile {
         }
     }
 
-    /// The `n`-th action of the stack was edited, `old` before: what a saturation has to follow ([`crate::saturation`]).
+    /// The `n`-th action of the stack was edited, `old` before: what a modifier has to follow ([`crate::modifier`]).
     fn follow_edit(&mut self, index: usize, n: usize, old: &Action) {
         self.follow_linked(index, n, old);
+        self.keep_new_mover(index, n, old);
         if let (ActionKind::Axis { target: from, .. }, ActionKind::Axis { target: to, .. }) =
             (&old.kind, &self.stacks[index].actions[n].kind)
             && from != to
@@ -1150,21 +1157,26 @@ impl Profile {
                 }
                 return self.add_zone(index, at, first, here).map(|()| None);
             }
-            NewAction::Saturation(n) => {
+            NewAction::Saturation(n) | NewAction::Trim(n) => {
                 let actions = &mut self.stacks[index].actions;
                 let ActionKind::Axis { target, .. } =
                     (actions.get(n).map(|a| &a.kind)).ok_or(StackEditError::NoSuchAction)?
                 else {
                     return Err(StackEditError::DoesNotFit);
                 };
-                let new = ActionKind::Saturation(Saturation::new(target.clone()));
-                let key = output_key(&self.games, &new);
+                let target = target.clone();
+                let new = Action::new(match new {
+                    NewAction::Trim(_) => ActionKind::Trim(Trim::new(target)),
+                    _ => ActionKind::Saturation(Saturation::new(target)),
+                });
+                let key = output_key(&self.games, &new.kind);
+                let kind = |a: &Action| Modifier::of(a).map(|m| m.kind);
                 let on = |a: &Action| output_key(&self.games, &a.kind) == key;
-                if (actions.iter()).any(|a| on(a) && Saturation::of(a).is_some()) {
+                if (actions.iter()).any(|a| on(a) && kind(a) == kind(&new)) {
                     return Err(StackEditError::DoesNotFit);
                 }
                 let last = actions.iter().rposition(on).unwrap_or(n);
-                actions.insert(last + 1, Action::new(new));
+                actions.insert(last + 1, new);
                 return Ok(Some(last + 1));
             }
             NewAction::Another(n) => {
@@ -1606,8 +1618,8 @@ fn fits(input: InputRef, kind: &ActionKind) -> bool {
         }
         ActionKind::Axis { .. } => matches!(control, Control::Axis(_)),
         // Moved by another axis than its own.
-        ActionKind::Saturation(s) => {
-            matches!(control, Control::Axis(_)) && s.by.is_none_or(|by| by != input && can_move(by))
+        ActionKind::Saturation(Saturation { by, .. }) | ActionKind::Trim(Trim { by, .. }) => {
+            matches!(control, Control::Axis(_)) && by.is_none_or(|by| by != input && can_move(by))
         }
         // A game value too: never sent to vJoy, read through its zones. A zone in a unit on a game number only.
         ActionKind::Zone(z) => {

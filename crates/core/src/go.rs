@@ -751,7 +751,10 @@ fn drives_something(profile: &Profile) -> bool {
             | ActionKind::Cycle { .. }
             | ActionKind::Brightness { .. }
             | ActionKind::Screen(_) => true,
-            ActionKind::Switch(_) | ActionKind::Zone(_) | ActionKind::Saturation(_) => false,
+            ActionKind::Switch(_)
+            | ActionKind::Zone(_)
+            | ActionKind::Saturation(_)
+            | ActionKind::Trim(_) => false,
         })
 }
 

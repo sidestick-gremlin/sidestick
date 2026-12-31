@@ -100,6 +100,8 @@ struct Size {
     stepped: usize,
     /// Axes with a saturation (DESIGN.md "Saturation"), all moved by the first stepped axis: one knob for several.
     saturated: usize,
+    /// Axes with a trim (DESIGN.md "Trim"), each by a stepped axis of its own: one axis per knob.
+    trimmed: usize,
     /// Texts on screens (DESIGN.md "The Screen action"), every other one with a second text and both with a light, on 12 keys and 6 strips' parts; beside them each
     /// stepped axis's value and each game number's.
     screens: usize,
@@ -136,6 +138,7 @@ const REAL: Size = Size {
     game_axes: 4,
     stepped: 2,
     saturated: 3,
+    trimmed: 2,
     screens: 14,
 };
 
@@ -170,6 +173,7 @@ const CRAZY: Size = Size {
     game_axes: 40,
     stepped: 10,
     saturated: 40,
+    trimmed: 10,
     screens: 60,
 };
 
@@ -312,6 +316,7 @@ light = [{{ targets = [{{ device = \"{}\", led = \"onboard:1\" }}], color = \"gr
     let mut shared = 0;
     let (mut smoothed, mut splits, mut pulses, mut presses, mut toggles) = (0, 0, 0, 0, 0);
     let mut saturated = 0;
+    let mut trimmed = 0;
     let mut cycles = 0;
     let mut game_conditions = 0;
     // Merges: the device's first two axes as toe brakes, on a vJoy axis of their own.
@@ -389,6 +394,15 @@ light = [{{ targets = [{{ device = \"{}\", led = \"onboard:1\" }}], color = \"gr
                     "\n[[stack.action]]\nsaturation = {{ vjoy = {vjoy}, axis = \"{axis}\" }}\nmax = 30\nby = {{ stepped_axis = \"sa85000\" }}"
                 )
                 .unwrap();
+            }
+            if trimmed < size.trimmed.min(size.stepped) {
+                writeln!(
+                    t,
+                    "\n[[stack.action]]\ntrim = {{ vjoy = {vjoy}, axis = \"{axis}\" }}\nmax = 30\nby = {{ stepped_axis = \"sa{}\" }}",
+                    85000 + trimmed
+                )
+                .unwrap();
+                trimmed += 1;
             }
             // A split (T1): the second axis's two halves on two vJoy axes.
             if splits < size.splits && a == 1 {
