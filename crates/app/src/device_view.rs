@@ -948,11 +948,63 @@ impl<'a> Lens<'a> {
         for s in (0..self.p.stacks.len()).filter(|&s| !keys.is_empty() && in_charge(s)) {
             self.lit_by(s, &keys, &mut lit);
         }
+        let (stacks, zones, steps) = match keys.is_empty() {
+            true => Default::default(),
+            false => (self.led_stacks(), self.zones_here(&in_charge), self.steps()),
+        };
         Screens {
             devices,
             lines,
             lit,
+            stacks,
+            zones,
+            steps,
         }
+    }
+
+    /// The stacks in charge on what's on or off, each input's with its LED action.
+    fn led_stacks(&self) -> Vec<sidestick_gui::model::InputStack> {
+        let inputs: BTreeSet<InputRef> = (self.p.stacks.iter().map(|s| s.input))
+            .filter(|i| zone_of(*i).is_some() || !i.control.reads_as_axis())
+            .collect();
+        (inputs.into_iter())
+            .filter_map(|input| {
+                let (mode, stacks) = self.stacks(input);
+                let led = |s: &Stack| {
+                    (s.actions.iter()).position(|a| matches!(a.kind, ActionKind::Led { .. }))
+                };
+                let block = stacks.iter().position(|s| led(s).is_some()).unwrap_or(0);
+                let (mode, stack) = (mode?, *stacks.get(block)?);
+                Some(sidestick_gui::model::InputStack {
+                    at: StackAt { mode, input, block },
+                    mode: self.mode_ref(mode),
+                    led: led(stack).map(|i| (i, stack.actions[i].clone())),
+                    alone: stack.actions.len() == 1,
+                })
+            })
+            .collect()
+    }
+
+    fn zones_here(&self, in_charge: &impl Fn(usize) -> bool) -> Vec<(InputRef, Driver)> {
+        let mut zones = Vec::new();
+        for s in (0..self.p.stacks.len()).filter(|&s| in_charge(s)) {
+            let stack = &self.p.stacks[s];
+            for a in &stack.actions {
+                if let ActionKind::Zone(z) = &a.kind
+                    && !zones.iter().any(|(i, _)| *i == zone_input(z.zone))
+                {
+                    zones.push((zone_input(z.zone), self.driver(stack.input)));
+                }
+            }
+        }
+        zones
+    }
+
+    fn steps(&self) -> Vec<InputRef> {
+        (self.p.stepped.iter().enumerate())
+            .filter(|(i, _)| self.p.stepped_on(*i, &self.order))
+            .flat_map(|(_, a)| a.buttons())
+            .collect()
     }
 
     /// The device input a stack shows on: a zone's on its axis, a merge's on its first source.
@@ -971,36 +1023,87 @@ impl<'a> Lens<'a> {
         keys: &[(DeviceScreen, sidestick_core::led::DeviceLed)],
         out: &mut Vec<sidestick_gui::model::KeyLit>,
     ) {
+        use sidestick_core::led::LedState;
         use sidestick_core::profile::LedLine;
+        use sidestick_gui::model::LitBy;
         let stack = &self.p.stacks[s];
         let Some(at) = self.p.stack_at(s) else {
             return;
         };
         let actions = || (stack.actions.iter().enumerate()).filter(|(_, a)| a.enabled);
         let here = self.p.own_light(stack.input);
+        let game = self.p.from_game(stack.input);
         let lists = actions()
             .flat_map(|(i, a)| {
                 let (lines, off) = a.kind.led_lists();
                 let own = self.p.this_key(stack.input, &a.kind);
+                let (by, preset) = match &a.kind {
+                    ActionKind::Led { preset, .. } => (LitBy::Leds, preset.is_some()),
+                    ActionKind::Screen(s) => (LitBy::Screen, s.light.preset.is_some()),
+                    _ => (LitBy::Leds, false),
+                };
+                let light = &a.when;
+                let linked = light.light_preset.is_some();
                 [
-                    (Some(i), own, [lines, off]),
-                    (Some(i), here, [a.when.light.as_slice(), &[]]),
+                    (Some(i), by, preset, own, [off, lines]),
+                    (
+                        Some(i),
+                        LitBy::Condition,
+                        linked,
+                        here,
+                        [&[], light.light.as_slice()],
+                    ),
                 ]
             })
-            .chain([(None, here, [stack.when.light.as_slice(), &[]])]);
-        for (index, own, lists) in lists.filter(|(_, _, l)| l.iter().any(|l| !l.is_empty())) {
-            for &(on, led) in keys {
-                // Its last look there, the waits aside: what it lights the key with, not when.
-                let named = |l: &&LedLine| {
-                    (l.targets().iter()).any(|t| self.p.target_covers(&t.on_key(own), led))
-                };
-                let show = (lists.iter()).find_map(|l| l.iter().rev().find(named));
-                let Some(LedLine::Show { show, .. }) = show else {
+            .chain([(
+                None,
+                LitBy::Condition,
+                stack.when.light_preset.is_some(),
+                here,
+                [&[], stack.when.light.as_slice()],
+            )]);
+        let lists = lists.filter(|(.., l)| l.iter().any(|l| !l.is_empty()));
+        for (index, by, preset, own, lists) in lists {
+            let parts = keys
+                .iter()
+                .flat_map(|k| KeyPart::ALL.into_iter().map(move |p| (k, p)));
+            for (&(on, key), part) in parts {
+                let Some(led) = key.led.part(part).map(|led| DeviceLed { led, ..key }) else {
                     continue;
                 };
+                let covers = |t: &LedTarget| self.p.target_covers(&t.on_key(own), led);
+                // Its last look there, the waits aside: what it lights the key with, not when.
+                let look = |l: &[LedLine]| -> Option<LedState> {
+                    l.iter().rev().find_map(|l| match l {
+                        LedLine::Show { targets, show } if targets.iter().any(covers) => {
+                            Some(show.clone())
+                        }
+                        _ => None,
+                    })
+                };
+                let looks = lists.map(look);
+                if looks.iter().all(Option::is_none) {
+                    continue;
+                }
+                let mut targets = (lists.iter().copied().flatten())
+                    .flat_map(LedLine::targets)
+                    .filter(|t| covers(t));
+                let group = targets.clone().find_map(|t| match *t {
+                    LedTarget::Group { device, id } => self.p.led_group(device, id),
+                    _ => None,
+                });
                 out.push(sidestick_gui::model::KeyLit {
                     on,
-                    show: show.clone(),
+                    part,
+                    by,
+                    rank: sidestick_core::eval::led_rank(
+                        targets.all(LedTarget::is_group),
+                        looks[1].is_some(),
+                        game,
+                    ),
+                    looks,
+                    group: group.map(|g| g.name.clone()),
+                    preset,
                     from: self.driver(stack.input),
                     at,
                     index,
@@ -2019,7 +2122,12 @@ leds = [{{ targets = [{key}], color = "white" }}]
         let lit = |mode| {
             let view = build(Some(&p), &bs, look(mode, DECK, Control::Button(12)), &[]);
             (view.screens.lit.iter())
-                .map(|l| (l.at.input.control, l.show.clone()))
+                .map(|l| {
+                    (
+                        l.at.input.control,
+                        l.looks.iter().flatten().next().cloned().unwrap(),
+                    )
+                })
                 .collect::<Vec<_>>()
         };
         let show = |n, c: &str| {
@@ -2033,6 +2141,106 @@ leds = [{{ targets = [{key}], color = "white" }}]
         let default = [show(12, "green"), show(12, "orange"), show(1, "yellow")];
         assert_eq!(lit(0), default);
         assert_eq!(lit(1), [&default[..], &[show(2, "blue")]].concat());
+        // Where a light goes, by input: its LED action, on or not, in its own mode.
+        let stacks = |mode| {
+            let view = build(Some(&p), &bs, look(mode, DECK, Control::Button(12)), &[]);
+            (view.screens.stacks.iter())
+                .map(|s| {
+                    let led = s.led.as_ref().map(|(i, a)| (*i, a.enabled));
+                    (s.at.input.control, s.mode.name.clone(), led, s.alone)
+                })
+                .collect::<Vec<_>>()
+        };
+        let there = |n, mode: &str, led, alone| (Control::Button(n), mode.into(), led, alone);
+        let trim = stacks(1);
+        for s in [
+            there(12, "Default", Some((1, true)), false),
+            there(1, "Default", Some((0, true)), true),
+            there(2, "Trim", Some((0, true)), true),
+            there(3, "Default", Some((0, false)), true),
+        ] {
+            assert!(trim.contains(&s), "{s:?} in {trim:?}");
+        }
+        assert_eq!(stacks(0).len(), 3, "Trim's own isn't in charge");
+    }
+
+    /// A light on a key's part: a line per part, off then on, named by the key; a zone and a button that moves an axis for "+".
+    #[test]
+    fn a_keys_parts_are_lit_apart_and_named_by_the_key() {
+        const DECK: &str = "0b1c2d3e-0000-4000-8000-0000000000dd";
+        let part = |p: &str| format!("{{ device = \"{DECK}\", led = \"key:12{p}\" }}");
+        let (ring, data, key) = (part(":ring"), part(":data"), part(""));
+        let mut p = parse_profile(&format!(
+            r#"
+format = 2
+
+[profile]
+name = "Parts"
+
+[[device]]
+id = "{DECK}"
+
+[[stepped_axis]]
+id = "sa2"
+name = "Trim"
+up = {{ device = "{STICK}", button = 8 }}
+down = {{ device = "{STICK}", button = 9 }}
+clicks = 20
+
+[[stack]]
+from = {{ device = "{STICK}", button = 1 }}
+[[stack.action]]
+leds = [{{ targets = [{ring}], color = "red" }}]
+toggle = true
+leds_off = [{{ targets = [{ring}], color = "green" }}, {{ targets = [{key}], color = "blue" }}]
+
+[[stack]]
+from = {{ device = "{STICK}", axis = "x" }}
+[[stack.action]]
+zone = {{ id = "z3", name = "Low", in = [0, 10] }}
+
+[[stack]]
+from = {{ device = "{STICK}", button = 2 }}
+[[stack.action]]
+leds = [{{ targets = [{data}], color = "red" }}]
+"#
+        ))
+        .unwrap();
+        let mut bs = bindings();
+        let mut deck = bs.devices[0].clone();
+        deck.id = DeviceId(DECK.parse().unwrap());
+        deck.fingerprint.vid = sidestick_core::brand::LOUPEDECK_VID;
+        deck.fingerprint.pid = sidestick_core::brand::LOUPEDECK_LIVE_PID;
+        deck.name_led("key:12".parse().unwrap(), "Gear");
+        bs.devices.push(deck);
+        sidestick_core::axis_rest::mount(&mut p, &bs);
+        let view = build(Some(&p), &bs, look(0, STICK, Control::Button(1)), &[]);
+        let lit: Vec<_> = (view.screens.lit.iter())
+            .map(|l| {
+                let [off, on] = l.looks.each_ref().map(Option::is_some);
+                (l.at.input.control, l.part, off, on, l.rank)
+            })
+            .collect();
+        let one = Control::Button(1);
+        assert_eq!(
+            lit,
+            [
+                (one, KeyPart::Background, true, false, 1),
+                (one, KeyPart::Ring, true, true, 3),
+                (Control::Button(2), KeyPart::Data, false, true, 3),
+            ]
+        );
+        assert_eq!(view.screens.zones.len(), 1);
+        assert_eq!(view.screens.steps.len(), 2);
+        let line = |n| {
+            let line = (view.inputs.iter()).find(|i| i.control == Control::Button(n));
+            match &line.unwrap().summary.main {
+                Some(Target::Led { led, part, .. }) => (led.clone(), *part),
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(line(1), ("Gear".into(), KeyPart::Ring));
+        assert_eq!(line(2), ("Gear".into(), KeyPart::Data));
     }
 
     /// "This key" on an input with no light of its own (EDGE_CASES G29): one that lights another LED too reads as that LED in the

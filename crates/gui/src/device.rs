@@ -754,7 +754,7 @@ pub fn body(
                         Next::default(),
                         led_offer(view, at, None),
                         new_zone(view, at),
-                        from_game(view, at.input),
+                        crate::screen_form::from_game(view, at.input),
                         &view.addon_commands,
                         &view.game_driven,
                         view.brightness,
@@ -968,8 +968,12 @@ pub fn body(
     if dui.conditions.is_none()
         && let Some(editor) = &mut dui.editor
     {
+        // A Screen moves in its stack as an LED action above it goes or comes back.
+        editor.stay(view, ui.input(|i| i.pointer.any_down()));
         // The profile's version, so an undo or redo shows in the open editor.
-        if let Some(shown) = shown_action(view, editor.at, editor.index) {
+        if !editor.moving()
+            && let Some(shown) = shown_action(view, editor.at, editor.index)
+        {
             editor.follow(&shown, ui.input(|i| i.pointer.any_down()));
         }
         editor.others = stack_others(view, editor.at, editor.index);
@@ -3017,7 +3021,7 @@ fn stack_column(
                 next_of(Some(block)),
                 led_offer(ed.view, at, Some(block)),
                 new_zone(ed.view, at),
-                from_game(ed.view, at.input),
+                crate::screen_form::from_game(ed.view, at.input),
                 &ed.view.addon_commands,
                 &ed.view.game_driven,
                 ed.view.brightness,
@@ -4401,7 +4405,7 @@ fn block_body(
                         led_offer(ed.view, at, z.blocks.first()),
                         // Not an axis: no zone to add.
                         (Vec::new(), LedOffer::NoLeds, true),
-                        from_game(ed.view, at.input),
+                        crate::screen_form::from_game(ed.view, at.input),
                         &ed.view.addon_commands,
                         &ed.view.game_driven,
                         // A real button's only.
@@ -5171,7 +5175,7 @@ pub(crate) enum LedOffer {
 
 /// What the LED action editor reads for the stack `at`: the canvases, the LED presets, the input in words ("Button 5",
 /// "zone Forward") and its device (a zone's: its axis's).
-fn led_view<'a>(
+pub(crate) fn led_view<'a>(
     w: &Words,
     view: &'a DeviceView,
     at: StackAt,
@@ -5201,6 +5205,9 @@ fn led_view<'a>(
         signal: false,
         this_key: crate::led_steps::own_light(&view.leds, at.input),
         values: crate::screen_form::values(&view.screens),
+        picture: None,
+        title: None,
+        note: None,
     }
 }
 
@@ -5223,15 +5230,6 @@ fn led_offer(view: &DeviceView, at: StackAt, block: Option<&StackBlock>) -> LedO
     };
     crate::led_steps::first_target(&view.leds, device, false)
         .map_or(LedOffer::NoLeds, LedOffer::Offer)
-}
-
-/// A game's input, or a zone of one: its stack only shows, as the engine's [`sidestick_core::profile::Profile::from_game`].
-fn from_game(view: &DeviceView, input: InputRef) -> bool {
-    input.device.is_game()
-        || sidestick_core::profile::zone_of(input)
-            .and_then(|z| view.zones.get(z))
-            .and_then(|z| z.axis)
-            .is_some_and(|a| a.device.is_game())
 }
 
 /// What "+ Add" › "Zone" needs on the axis `at`: the zones' names now (the new one is the one named none of

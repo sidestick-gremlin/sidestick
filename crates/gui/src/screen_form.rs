@@ -2,7 +2,7 @@
 //! shows (DESIGN.md "The Screen action"; sketch `docs/gui/screen-action.html`).
 
 use sidestick_core::input::{Control, InputRef};
-use sidestick_core::led::{Color, DeviceLed, LedState};
+use sidestick_core::led::{Color, DeviceLed, KeyPart, LedState};
 use sidestick_core::led_preset::LedPreset;
 use sidestick_core::preset_store::PresetLink;
 use sidestick_core::profile::{Action, ActionKind, ItemId, LedLine, LedTarget, part_travel};
@@ -29,6 +29,8 @@ pub struct ScreenState {
     kept: Kept,
     /// Its LED's editor, open over the window.
     pub light: Option<LightEdit>,
+    /// What lights its key: the lists, "+" and another input's LED editor.
+    pub lights: crate::key_lights::LightsState,
     /// A link clicked: the window closes and the view goes there.
     pub go: Option<(ItemId, InputRef)>,
 }
@@ -45,6 +47,10 @@ pub struct LightEdit {
     kept: Kept,
     /// Just opened: put on top of the window.
     pub fresh: bool,
+    /// Opened by "+" on a preset's light: nothing was added, it says why.
+    pub preset: bool,
+    /// The part it opens on, from the second text's list or the first's.
+    pub at: Option<(KeyPart, bool)>,
 }
 
 /// Why a pick wasn't taken for "Show on".
@@ -118,23 +124,26 @@ impl ScreenState {
         }
     }
 
-    /// "+ LED", or its light's button: its editor opens. A new one lights its own key, green, on the second text when there is one
-    /// (pressed, lit).
-    pub fn open_light(&mut self, s: &mut Screen) {
+    /// Its own light's editor opens. `add`: "+" on that part, a new line on it, green, on the second text when there is one (pressed,
+    /// lit); a preset's gets none.
+    pub fn open_light(&mut self, s: &mut Screen, add: Option<KeyPart>) {
         (self.recording, self.refused) = (false, None);
+        let preset = s.light.preset.is_some();
         self.light = Some(LightEdit {
             light: s.light.clone(),
             again: s.again.clone(),
             kept: self.kept.clone(),
             fresh: true,
+            preset: preset && add.is_some(),
+            at: add.map(|part| (part, s.again.is_some())),
         });
-        if !has_light(s) {
+        if let Some(part) = add.filter(|_| !preset) {
             let list = match s.again {
                 Some(_) => &mut s.light.lines,
                 None => &mut s.light.off,
             };
             list.push(LedLine::Show {
-                targets: vec![LedTarget::THIS_KEY],
+                targets: vec![LedTarget::ThisKey(part)],
                 show: LedState::Solid(crate::led_steps::NEW_COLOR),
             });
         }
@@ -148,19 +157,29 @@ impl ScreenState {
         if cancel {
             keep_name(&s.light, &mut was.light);
             (s.light, s.again, self.kept) = (was.light, was.again, was.kept);
-        } else if s.light.preset.is_none()
-            && !(s.light.lines.iter().chain(&s.light.off)).any(|l| !l.targets().is_empty())
-        {
+        } else if s.light.preset.is_none() && !lights_something(&s.light) {
             // Waits alone light nothing.
             s.light = ScreenLight::default();
         }
     }
 
-    /// The bin beside its light's button.
-    pub fn remove_light(&mut self, s: &mut Screen) {
-        s.light = ScreenLight::default();
-        if let Some((_, lines)) = &mut self.kept {
-            *lines = None;
+    /// "×" on its own light: the part taken off every list of it, the second text's put aside too.
+    pub fn take_off(&mut self, s: &mut Screen, part: KeyPart) {
+        let Some(key) = s.key_light() else {
+            return;
+        };
+        let Some(led) = crate::led_steps::part_led(key, part) else {
+            return;
+        };
+        let aside = self.kept.as_mut().and_then(|(_, lines)| lines.as_mut());
+        for list in [&mut s.light.lines, &mut s.light.off]
+            .into_iter()
+            .chain(aside)
+        {
+            crate::key_lights::drop_led(list, Some(key), led);
+        }
+        if !lights_something(&s.light) {
+            s.light = ScreenLight::default();
         }
     }
 
@@ -203,6 +222,32 @@ impl ScreenState {
         }
     }
 
+    /// "+" took `input`, picked in its list or pressed: its light on the part whose list is open.
+    pub fn add_light(
+        &mut self,
+        view: &DeviceView,
+        this: (StackAt, usize),
+        input: InputRef,
+        action: &mut Action,
+        out: &mut Vec<crate::model::Command>,
+    ) {
+        use crate::key_lights::Picked;
+        let ActionKind::Screen(s) = &mut action.kind else {
+            return;
+        };
+        let (Some(part), Some(key)) = (self.lights.adding, s.key_light()) else {
+            return;
+        };
+        if self.lights.pick(view, this.0, (key, part), input, out) == Picked::Own {
+            (self.lights.adding, self.lights.close) = (None, true);
+            let there = own_step(view, s, part, true, false).is_some();
+            self.open_light(s, (!there).then_some(part));
+            if let Some(light) = &mut self.light {
+                light.at = Some((part, s.again.is_some()));
+            }
+        }
+    }
+
     /// Ctrl + a finger on a strip's part: the blue field takes it.
     pub fn landed(
         &mut self,
@@ -217,6 +262,19 @@ impl ScreenState {
             self.pick(screens, this, on, action);
         }
     }
+}
+
+fn lights_something(l: &ScreenLight) -> bool {
+    (l.lines.iter().chain(&l.off)).any(|l| !l.targets().is_empty())
+}
+
+/// A game's input, or a zone of one: its stack only shows, as the engine's [`sidestick_core::profile::Profile::from_game`].
+pub fn from_game(view: &DeviceView, input: InputRef) -> bool {
+    input.device.is_game()
+        || sidestick_core::profile::zone_of(input)
+            .and_then(|z| view.zones.get(z))
+            .and_then(|z| z.axis)
+            .is_some_and(|a| a.device.is_game())
 }
 
 /// Whether it has a light of its own, a missing preset's too.
@@ -412,6 +470,11 @@ pub fn lit(
     (screens.lit.iter()).filter(move |l| l.on == on && (l.at, l.index) != (at, Some(index)))
 }
 
+/// Whether a target is a part of the screen's key: "This key" on a Screen.
+fn is_led(view: &DeviceView, key: DeviceLed, led: DeviceLed) -> impl Fn(&LedTarget) -> bool {
+    move |t| crate::led_steps::leds_of(&view.leds, &t.on_key(Some(key))).contains(&led)
+}
+
 /// The color under every light of its key: the modes', else the device's own. None: black.
 pub fn under(view: &DeviceView, on: DeviceScreen) -> Option<&LedPaint> {
     let light = on.light()?;
@@ -420,18 +483,17 @@ pub fn under(view: &DeviceView, on: DeviceScreen) -> Option<&LedPaint> {
     spot.mode.as_ref()
 }
 
-/// "medium purple, from mode Combat", "blue, the device's own color".
+/// Where the color under the lights is from: "Mode Combat", "The device's own color".
 pub fn under_words(w: &Words, view: &DeviceView, paint: &LedPaint) -> String {
-    let look = crate::led_steps::look_words(w, &paint.show);
     let mode = match &paint.from {
-        PaintFrom::AllProfiles => return w.get("screen.under_device", &[("look", &look)]),
+        PaintFrom::AllProfiles => return w.get("screen.under_device", &[]),
         PaintFrom::Mode(m) => Some(m.name.as_str()),
         PaintFrom::Here => (view.modes.iter())
             .find(|m| m.mode.id == view.mode)
             .map(|m| m.mode.name.as_str()),
     };
     let mode = mode.unwrap_or_default();
-    w.get("screen.under_mode", &[("look", &look), ("mode", mode)])
+    w.get("screen.under_mode", &[("mode", mode)])
 }
 
 /// Whether its input can have a second text: anything pressed or on, not what has a value.
@@ -453,13 +515,31 @@ pub fn two_in_one_mode(screens: &Screens, on: DeviceScreen) -> bool {
     all().any(|l| all().any(|o| o.at.mode == l.at.mode && (o.at, o.index) != (l.at, l.index)))
 }
 
-/// What its key ends on while its `second` text shows, or its first. None: no light of its own there, what's under shows.
-pub fn light(view: &DeviceView, s: &Screen, second: bool) -> Option<LedState> {
+/// What a part of its key ends on while its `second` text shows, or its first. None: no light of its own there, what's under shows.
+pub fn light(view: &DeviceView, s: &Screen, second: bool, part: KeyPart) -> Option<LedState> {
     let key: DeviceLed = s.key_light()?;
     let list = if second { &s.light.lines } else { &s.light.off };
-    let on =
-        |t: &LedTarget| crate::led_steps::leds_of(&view.leds, &t.on_key(Some(key))).contains(&key);
-    crate::led_steps::ends_on(list, on).map(LedState::settled)
+    let led = crate::led_steps::part_led(key, part)?;
+    crate::led_steps::ends_on(list, is_led(view, key, led)).map(LedState::settled)
+}
+
+/// The step of its own light that lights a part, in the list of its `second` text or its first; in that one only when `only`, else in the
+/// other one too.
+pub fn own_step(
+    view: &DeviceView,
+    s: &Screen,
+    part: KeyPart,
+    second: bool,
+    only: bool,
+) -> Option<(bool, usize)> {
+    let key = s.key_light()?;
+    let on = is_led(view, key, crate::led_steps::part_led(key, part)?);
+    let step = |second: bool| {
+        let list = if second { &s.light.lines } else { &s.light.off };
+        let i = list.iter().rposition(|l| l.targets().iter().any(&on))?;
+        Some((second, i))
+    };
+    step(second).or_else(|| step(!second).filter(|_| !only))
 }
 
 /// The screen's words while its action is edited, its `second` text's or its first's.
@@ -633,7 +713,7 @@ mod tests {
                     .collect(),
             }],
             lines,
-            lit: Vec::new(),
+            ..Screens::default()
         }
     }
 
@@ -812,7 +892,8 @@ mod tests {
         assert_eq!(s.again.as_deref(), Some(""));
         assert_eq!(s.light.lines, s.light.off);
         let view = DeviceView::default();
-        assert_eq!(light(&view, &s, true), light(&view, &s, false));
+        let part = KeyPart::Background;
+        assert_eq!(light(&view, &s, true, part), light(&view, &s, false, part));
         assert_eq!(
             preview(&s, true, None, "", None).face,
             Face::Text("Lights".into())
@@ -843,17 +924,18 @@ mod tests {
         assert_eq!((&s.light.lines, s.light.off.len()), (&preset.lines, 0));
     }
 
-    /// "+ LED" lights its own key, on the second text when there is one; Cancel and the bin take it off. A toggle preset ticks the second
-    /// text where there can be one, its "Press" on it.
+    /// "+" on its own input lights the part, on the second text when there is one; Cancel and "×" take it off. A toggle preset ticks the
+    /// second text where there can be one, its "Press" on it.
     #[test]
     fn its_led_editor() {
         let show = |c: &str| LedLine::Show {
             targets: vec![LedTarget::THIS_KEY],
             show: LedState::Solid(c.parse().unwrap()),
         };
+        let add = Some(KeyPart::Background);
         let mut state = ScreenState::default();
         let mut s = text(Some(key(9)), "Lights\noff");
-        state.open_light(&mut s);
+        state.open_light(&mut s, add);
         assert_eq!(
             (s.light.lines.len(), &s.light.off),
             (0, &vec![show("green")])
@@ -861,16 +943,26 @@ mod tests {
         state.close_light(&mut s, true);
         assert!(!has_light(&s) && state.light.is_none());
         s.again = Some("Lights\non".into());
-        state.open_light(&mut s);
+        state.open_light(&mut s, add);
         assert_eq!(
             (&s.light.lines, s.light.off.len()),
             (&vec![show("green")], 0)
         );
         state.close_light(&mut s, false);
         assert!(has_light(&s));
-        // Its bin, the second text put aside: it doesn't come back with it.
+        // A part more is a line more; taken off, the other stays, and its step is found.
+        state.open_light(&mut s, Some(KeyPart::Ring));
+        state.close_light(&mut s, false);
+        assert_eq!(s.light.lines.len(), 2);
+        let view = DeviceView::default();
+        let step = |s: &Screen, part, second, only| own_step(&view, s, part, second, only);
+        assert_eq!(step(&s, KeyPart::Ring, false, false), Some((true, 1)));
+        assert_eq!(step(&s, KeyPart::Ring, false, true), None);
+        state.take_off(&mut s, KeyPart::Ring);
+        assert_eq!(s.light.lines, [show("green")]);
+        // Taken off with the second text put aside: it doesn't come back with it.
         state.set_again(&mut s, false, None);
-        state.remove_light(&mut s);
+        state.take_off(&mut s, KeyPart::Background);
         state.set_again(&mut s, true, None);
         assert_eq!(
             (s.again.as_deref(), has_light(&s)),
@@ -882,7 +974,7 @@ mod tests {
         state.set_again(&mut s, true, None);
         assert_eq!(s.light.lines, s.light.off);
         // Waits alone light nothing.
-        state.open_light(&mut s);
+        state.open_light(&mut s, None);
         (s.light.lines, s.light.off) = (vec![LedLine::Wait(None)], Vec::new());
         state.close_light(&mut s, false);
         assert!(!has_light(&s));
@@ -897,11 +989,17 @@ mod tests {
         };
         let mut s = text(Some(key(9)), "Gear");
         let was = s.clone();
-        state.open_light(&mut s);
+        state.open_light(&mut s, None);
         state.load_preset(&mut s, &gear, true);
         assert_eq!(s.again.as_deref(), Some(""));
         assert_eq!((&s.light.lines, &s.light.off), (&gear.lines, &gear.off));
         assert!(s.light.preset.as_ref().is_some_and(|l| l.is(&gear)));
+        // "+" on a preset's light adds nothing and says so.
+        let mut linked = s.clone();
+        let mut other = ScreenState::default();
+        other.open_light(&mut linked, add);
+        assert_eq!(linked, s);
+        assert!(other.light.as_ref().is_some_and(|l| l.preset));
         state.close_light(&mut s, true);
         assert_eq!(s, was);
         // A value has no second text: its "Press" only.
@@ -940,12 +1038,15 @@ mod tests {
         let rz = input(1, Control::Axis(Axis::Rz));
         let mut value = Screen::new(rz, Some(key(12)));
         let view = DeviceView::default();
-        assert_eq!(light(&view, &value, false), None);
+        let part = KeyPart::Background;
+        assert_eq!(light(&view, &value, false, part), None);
         value.light.off = vec![LedLine::Show {
             targets: vec![LedTarget::THIS_KEY],
             show: LedState::Solid(blue),
         }];
-        assert_eq!(light(&view, &value, false), Some(LedState::Solid(blue)));
+        let on = Some(LedState::Solid(blue));
+        assert_eq!(light(&view, &value, false, part), on);
+        assert_eq!(light(&view, &value, false, KeyPart::Ring), None);
         let shown = preview(&value, false, Some(-12.4), "%", Some((-100, 100)));
         let Face::Value { number, widest, .. } = shown.face else {
             panic!("a value")

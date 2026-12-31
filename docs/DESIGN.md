@@ -964,7 +964,7 @@ max = 30
 
 **A touch key shows one stream and has three lights.** Its Screen's own input drives what it shows (a text or a value). Its **background**, its **data** and its **ring** are **each an LED**, lit by any input: the airspeed
 shown, its ring red on the overspeed warning.
-**Built**: the three lights, the Screen and its window, "This key" in any light (steps 1 to 3 and 5 below); data and ring are lit from the file only, until the window's lists. **To build**: those lists (point 8), the looks (point 11).
+**Built**: the three lights, the Screen and its window with a list per light, "This key" in any light (steps 1 to 3, 5 and 6 below). **To build**: the looks (point 11).
 The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
 
 1. **As an LED action, it sits in any stack and points at the screen it shows on**: a button's, an axis's, a zone's, on any device, **a game's inputs too**.
@@ -1007,7 +1007,8 @@ The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
    - **From the other side too**: any LED action can light a part of any key, picked on the small canvas (the key, then its part).
    - **"×" takes the part off that LED action**, which stays if it lights something else. **Not on a light that comes from a group** (its line says the group) **nor from a preset**: it would change lights the user doesn't see from here.
      A click opens the editor, where they take the group off, or "Detach" or "Edit for all" the preset.
-   - **"+" on an input whose LED action is a preset's** adds nothing either, for the same reason: its editor opens, a line saying to detach it or edit it for all first.
+   - **"+" on an input whose LED action is a preset's** adds nothing either, for the same reason: its editor opens, a line saying to detach it or edit it for all first. One turned off the same, a line saying to turn it on first.
+     A button that moves an axis by steps is refused, its own stack doesn't run ("Encoder to axis"), as is an input of a device out of the profile: an orange line in the list says so.
    - **Each light is saved where it lives.** Another input's as in every editor: each change at once, that editor's Cancel puts it back; "×" is one edit (Ctrl+Z). So this window's Cancel undoes the Screen only, its own light with it.
    - **A condition's light and another key's Screen's** are listed too; a click goes there, nothing of theirs is edited here.
    - **Data and Ring are reached by LED actions, conditions' lights and Screens only**: a mode's colors, the device's own and the app signals light the background. An orange cockpit must still be readable.
@@ -1080,11 +1081,8 @@ What's surest first, each step tested on the device before the next: the window 
      its light until the window closes.
    - **The picture is the key with that text**: on the light its list ends on, a blink blinking, else on what's under, the modes' colors then the device's own. A black picture would lie about a key that
      a mode colors.
-   - **"What else lights this key"**, under the texts: each LED action, condition's light or other key's Screen that lights it in this mode, its look and where it's from, a link (four, then "+N
-     others"), then the color under them all ("medium purple, from mode Combat"): so a color the user didn't ask for says where it comes from. Nothing else lights it: no line.
-     The picture itself leaves those lights out: they come and go. Not on a strip.
-   - **The LED editor is built** (point 8): "+ LED" beside Done, then a dot per text (an empty one: nothing of its own) with the preset's name, and a bin. Grayed until a key is picked.
-     **"This key" is picked on the small canvas**, the Screen's own key outlined, or above it: the key may be on another device than the one shown.
+   - The picture itself leaves the other inputs' lights out: they come and go.
+   - **The LED editor is built** (point 8). **"This key" is picked on the small canvas**, the Screen's own key outlined, or above it: the key may be on another device than the one shown.
      Its Cancel puts back the light and a second text that a toggle preset ticked. "Edit for all" with a light on the first text makes the preset a toggle, or its buttons would never play it.
      The stack's line has a swatch per text, and the orange lines of an LED action (a preset missing or deleted, an LED out of the profile).
 4. **With them**: the trim's recipe, the guide's Loupedeck and LED pages, COMMANDS.md, the app signals' recipe and hint (their dark half). **After step 6**, or the pages would show a window about to change.
@@ -1095,15 +1093,18 @@ What's surest first, each step tested on the device before the next: the window 
    - The same ranks, blinks, waits and clock as any LED, each part on its own. **A blink's dark half shows what's under**: a lower light on that part, else the number in the words' ink, no frame.
    - **Black is "off", not a color, on these two**: the number back to the words' ink, no frame ([G33](EDGE_CASES.md#led-control)). An LED let go is sent black, as on every device.
    - The frame is 4 pixels wide from the edge of what the plastic leaves in sight, up to where the words may start; it goes on under the plastic.
-   - Today's LED editor names them on their line ("This key: data") and keeps them; picking them is step 6.
+   - The LED editor names them on their line, by the key's own name when it has one ("This key: data", "Gear: ring").
    - The words' ink is worked out from the background only. The screen's color correction applies to all three.
    - A part with nothing to light: [G32](EDGE_CASES.md#led-control).
-6. **The window's three lists** (point 8), as the sketch, [screen-looks.html](gui/screen-looks.html), without its "Look" row. They take the place of "+ LED", its dots and its bin, and of "What else lights this key". The LED editor stays as built, with the small picture
-   and the parts to pick; in the sketch its cards are simplified.
-   - The pictures are clickable and show the light pointed at: the new pieces for [the style guide](gui/style.html), with the list and its search.
-   - **The window stays open while another action is saved under it.** An open editor finds its action by its input, its mode and its place in the stack, so another input's edit doesn't move it. **One case does**: the Screen's own stack has
-     an LED action above it (a touch key's on "This key") and "×" or a Cancel takes that action away. The Screen moves up one: its window must follow, or it would show the next action and its Cancel would write over it. A test on it.
-   - Another input's action isn't in the view, which holds the input looked at: its editor needs it there, to open and to follow Ctrl+Z.
+6. **The window's three lists** (built, point 8), as the sketch, [screen-looks.html](gui/screen-looks.html), without its "Look" row: the pictures on the left, each with its words under it, the lists on the right.
+   The LED editor has a small picture of the key beside its title, as it is at the step open; in the sketch its cards are simplified.
+   - The pictures are clickable and show the light pointed at: they're on [the style guide](gui/style.html), with the list and its search.
+   - **A part is picked after its key**: on "This key" or on the key clicked last on the small canvas, "Background", "Data" and "Ring" under it. A key with only its data or its ring in the line is outlined there.
+   - **Data on a key that shows no number in this mode** is orange on its line ([G32](EDGE_CASES.md#led-control)). On a text the window has no Data list.
+   - **The window stays open while another action is saved under it.** An open editor finds its action by its input, its mode and its place in the stack, so another input's edit doesn't move it. **The Screen's own stack can**: an LED action above it
+     (a touch key's on "This key") taken away whole by "×", a Cancel or Ctrl+Z moves it up one, and a stack of its input before its own that had only that action goes with it. The window follows: it knows its Screen by its rank among
+     its input's Screens (`key_lights::Place`), which no light changes, and sends its next edits to the new place at once, before the view shows it.
+   - Another input's action is edited from the view, which has the LED action of every stack in charge in this mode (`Screens::stacks`). Gone from the profile (Ctrl+Z on a new one), its editor closes.
 7. **The looks** (point 11), **once resvg is measured on Windows** with the sending to the device ([IDEAS.md](IDEAS.md#a-keys-look-and-a-games-design), point 7). Number and Text first, the same as today's, then Icon, Ring and Dial, then Bar and Graph.
 
 *The three performance questions*: (1) yes, a Screen's LED per update as an LED action's: a benchmark profile gets some, lights on Data and Ring too with step 5; (2) no new thread, wait or I/O; (3) no budget change.

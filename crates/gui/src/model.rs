@@ -1428,16 +1428,51 @@ pub struct Screens {
     pub devices: Vec<ScreenDevice>,
     /// The Screen actions in charge in this mode, on or not, in the profile's order.
     pub lines: Vec<ScreenLine>,
-    /// What lights their keys in this mode, in the profile's order.
+    /// What lights their keys in this mode, a line per part, in the profile's order.
     pub lit: Vec<KeyLit>,
+    /// The stacks in charge in this mode on what's on or off: where a light of theirs is, or goes. Empty with no screen, as the next two.
+    pub stacks: Vec<InputStack>,
+    /// The zones of the axes' stacks in charge in this mode, on what axis.
+    pub zones: Vec<(sidestick_core::input::InputRef, Driver)>,
+    /// The buttons that move an axis by steps in this mode: their own stacks don't run.
+    pub steps: Vec<sidestick_core::input::InputRef>,
 }
 
-/// Something that lights a screen's key: an LED action, a condition's light or another key's Screen.
+/// An input's stack in charge in a mode, and its LED action (one per stack: G13).
+#[derive(Debug, Clone, PartialEq)]
+pub struct InputStack {
+    /// The one with an LED action, else the input's first.
+    pub at: StackAt,
+    /// The mode it's in: up the tree when it's inherited.
+    pub mode: ModeRef,
+    /// Its LED action, on or not, and its place.
+    pub led: Option<(usize, sidestick_core::profile::Action)>,
+    /// That action is all the stack has.
+    pub alone: bool,
+}
+
+/// What a light on a key is part of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LitBy {
+    Leds,
+    Screen,
+    Condition,
+}
+
+/// Something that lights a part of a screen's key: an LED action, a condition's light or a Screen.
 #[derive(Debug, Clone, PartialEq)]
 pub struct KeyLit {
     pub on: sidestick_core::screen::DeviceScreen,
-    /// Its last look on that key.
-    pub show: sidestick_core::led::LedState,
+    pub part: sidestick_core::led::KeyPart,
+    pub by: LitBy,
+    /// Its last look there while its input isn't on (its "off" list), then while it is.
+    pub looks: [Option<sidestick_core::led::LedState>; 2],
+    /// Through this group.
+    pub group: Option<String>,
+    /// Linked to an LED preset.
+    pub preset: bool,
+    /// How strongly it lights the part at its strongest (`eval::led_rank`).
+    pub rank: u8,
     pub from: Driver,
     pub at: StackAt,
     /// Its action's place; None: its stack's own conditions' light.

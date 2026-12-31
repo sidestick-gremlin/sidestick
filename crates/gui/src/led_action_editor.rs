@@ -76,6 +76,17 @@ impl LedEditState {
         self.preset_edit.is_some()
     }
 
+    /// Opens a step's colors: in the "Press" list or in "Press again"'s.
+    pub fn open_step(&mut self, (press, i): (bool, usize)) {
+        let which = if press { Which::Press } else { Which::Again };
+        self.open = Some((which, i, Panel::Look));
+    }
+
+    /// The step open: in the "Press" list or not, its place.
+    fn step(&self) -> Option<(bool, usize)> {
+        (self.open).map(|(which, i, _)| (which == Which::Press, i))
+    }
+
     /// Cancel: a preset edited for every button back to how it was.
     pub fn cancel_preset(&mut self) -> Option<Command> {
         self.preset_edit
@@ -106,7 +117,16 @@ pub struct LedView<'a> {
     pub this_key: Option<DeviceLed>,
     /// The keys that show a number in this mode: elsewhere a line on a key's data lights nothing, its chip says so (EDGE_CASES G32).
     pub values: Vec<DeviceLed>,
+    /// Over a Screen's window: the picture of its key, for the step open (in the "Press" list or not, its place).
+    pub picture: Option<&'a KeyPicture<'a>>,
+    /// Over a Screen's window: the title of the Screen's own light's.
+    pub title: Option<String>,
+    /// Why "+" added nothing to this light, in orange.
+    pub note: Option<String>,
 }
+
+/// Draws a key's small picture beside an LED editor's title ([`LedView::picture`]).
+pub type KeyPicture<'a> = dyn Fn(&mut egui::Ui, Option<(bool, usize)>) + 'a;
 
 /// Something clicked this frame, done once the lists are written back.
 enum Do {
@@ -641,6 +661,31 @@ fn header(
     todo: &mut Option<Do>,
     pending: &mut Vec<Command>,
 ) {
+    let Some(picture) = v.picture else {
+        header_lines(ui, w, v, light, linked, st, todo, pending);
+        return;
+    };
+    ui.horizontal_top(|ui| {
+        picture(ui, st.step());
+        ui.add_space(8.0);
+        ui.vertical(|ui| header_lines(ui, w, v, light, linked, st, todo, pending));
+    });
+}
+
+#[allow(clippy::too_many_arguments)]
+fn header_lines(
+    ui: &mut egui::Ui,
+    w: &Words,
+    v: &LedView,
+    light: bool,
+    linked: Option<&PresetLink>,
+    st: &mut LedEditState,
+    todo: &mut Option<Do>,
+    pending: &mut Vec<Command>,
+) {
+    if let Some(title) = &v.title {
+        ui.add(egui::Label::new(RichText::new(title).strong()).truncate());
+    }
     ui.horizontal(|ui| {
         if !light {
             ui.label(RichText::new(w.get("leds_action.title", &[("input", &v.input)])).strong());
@@ -695,6 +740,9 @@ fn header(
             });
         });
     });
+    if let Some(note) = &v.note {
+        ui.add(crate::theme::Signed::new(Level::Orange, note).wrap());
+    }
     if let Some(id) = st.deleting {
         confirm_delete(ui, w, v, id, linked, st, todo, pending);
     }

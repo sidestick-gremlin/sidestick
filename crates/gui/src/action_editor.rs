@@ -70,6 +70,9 @@ pub struct Editor {
     sat: crate::saturation_form::SaturationState,
     /// The Screen's window (DESIGN.md "The Screen action").
     scr: crate::screen_form::ScreenState,
+    /// Where the Screen is in its stack, and where the view still has it.
+    place: crate::key_lights::Place,
+    in_view: (StackAt, usize),
 }
 
 impl Editor {
@@ -94,6 +97,8 @@ impl Editor {
         Self {
             sat: crate::saturation_form::SaturationState::open(&action),
             scr: crate::screen_form::ScreenState::open(&action),
+            place: Default::default(),
+            in_view: (at, index),
             at,
             index,
             others: Vec::new(),
@@ -273,6 +278,23 @@ impl Editor {
         (self.scr).opened_on_taken(&view.screens, (self.at, self.index), &self.action);
     }
 
+    /// Each frame, a Screen's window: its place in its stack followed, as is another input's LED action open over it.
+    pub fn stay(&mut self, view: &crate::model::DeviceView, held: bool) {
+        if !self.is_screen() {
+            return;
+        }
+        let mut this = (self.at, self.index);
+        let screens = crate::key_lights::screens_of(view, self.at);
+        self.in_view = self.place.follow(&mut this, &screens);
+        (self.at, self.index) = this;
+        (self.scr.lights).follow(view, held, self.led.editing_preset());
+    }
+
+    /// Its action's new place isn't in the view yet: what's there is another one.
+    pub fn moving(&self) -> bool {
+        self.place.moving()
+    }
+
     /// A link of the Screen's window clicked: the mode and the input to go to, the window closed.
     pub fn take_go(
         &mut self,
@@ -294,8 +316,7 @@ impl Editor {
         view: &crate::model::DeviceView,
         on: sidestick_core::screen::DeviceScreen,
     ) {
-        let this = (self.at, self.index);
-        (self.scr).landed(&view.screens, this, on, &mut self.action);
+        (self.scr).landed(&view.screens, self.in_view, on, &mut self.action);
     }
 
     /// Ctrl + move or turn on an input, for a saturation's window.
@@ -304,8 +325,12 @@ impl Editor {
         view: &crate::model::DeviceView,
         input: sidestick_core::input::InputRef,
     ) {
-        let this = (self.at, self.index);
-        (self.scr).touched(&view.screens, this, input, &mut self.action);
+        if self.scr.lights.adding.is_some() {
+            let out = &mut self.pending;
+            (self.scr).add_light(view, self.in_view, input, &mut self.action, out);
+            return;
+        }
+        (self.scr).touched(&view.screens, self.in_view, input, &mut self.action);
         self.sat
             .touched(view, self.at.input, input, &mut self.action);
     }
@@ -461,6 +486,7 @@ pub fn show(
     // Read from the rows themselves, never last frame's reason: Cancel's restore goes out the frame it's clicked.
     let cycle_waits = |editor: &Editor| matches!(&editor.action.kind, ActionKind::Cycle { rows } if crate::cycle_sync::waits(rows));
     let mut open = editor.scr.light.is_some()
+        || editor.scr.lights.busy()
         || editor.axis.renaming()
         || editor.led.typing()
         || editor.mac.typing()
@@ -514,9 +540,10 @@ pub fn show(
                                 w,
                                 v,
                                 &editor.others,
-                                (editor.at, editor.index),
+                                editor.in_view,
                                 &mut editor.action,
                                 &mut editor.scr,
+                                &mut editor.pending,
                             );
                             // A link of it: the window closes as with Done, what changed kept.
                             open &= editor.scr.go.is_none();
@@ -573,7 +600,6 @@ pub fn show(
                         {
                             editor.conditions_asked = true;
                         }
-                        crate::screen_editor::foot(ui, w, &mut editor.action, &mut editor.scr);
                         if editor.fresh.is_some() {
                             ui.checkbox(
                                 &mut editor.as_default,
@@ -617,7 +643,8 @@ pub fn show(
                     });
                 });
         });
-    // A Screen's LED editor, over its window: it closes first.
+    // A Screen's LED editor, over its window, or another input's: it closes first.
+    let held = ctx.input(|i| i.pointer.any_down());
     if let Some(v) = scr
         && editor.scr.light.is_some()
     {
@@ -625,6 +652,7 @@ pub fn show(
             ctx,
             w,
             v,
+            &editor.others,
             (editor.at, editor.index),
             &mut editor.action,
             &mut editor.sent,
@@ -633,8 +661,23 @@ pub fn show(
             &mut editor.pending,
         );
         open = true;
+    } else if let Some(v) = scr
+        && editor.scr.lights.busy()
+    {
+        crate::screen_editor::other_light(
+            ctx,
+            w,
+            v,
+            &editor.others,
+            editor.in_view,
+            &editor.action,
+            &mut editor.scr.lights,
+            &mut editor.led,
+            held,
+            &mut editor.pending,
+        );
+        open = true;
     }
-    let held = ctx.input(|i| i.pointer.any_down());
     // A cycle the file can't hold waits in the editor: nothing sent until it can be (or Cancel puts it back).
     if editor.action != editor.sent && (!held || !open) && !cycle_waits(editor) {
         editor.sent = editor.action.clone();
@@ -652,6 +695,12 @@ pub fn show(
         editor.led.stop(&mut editor.pending);
     }
     out.append(&mut editor.pending);
+    // An LED action above the Screen went with what was just sent: the next edits go to the Screen's new place.
+    for gone in std::mem::take(&mut editor.scr.lights.removed) {
+        let mut this = (editor.at, editor.index);
+        editor.place.removed(&mut this, gone);
+        (editor.at, editor.index) = this;
+    }
     open
 }
 

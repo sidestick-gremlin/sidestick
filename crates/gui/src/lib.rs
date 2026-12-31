@@ -86,6 +86,7 @@ pub mod key_board;
 mod key_editor;
 #[cfg(windows)]
 pub mod key_layout;
+pub mod key_lights;
 pub mod launch;
 #[cfg(windows)]
 mod led_action_editor;
