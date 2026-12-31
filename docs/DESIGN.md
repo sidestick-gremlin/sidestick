@@ -1004,7 +1004,7 @@ invert = true                     # left out: not inverted
 
 **A touch key shows one stream and has three lights.** Its Screen's own input drives what it shows (a text or a value). Its **background**, its **data** and its **ring** are **each an LED**, lit by any input: the airspeed
 shown, its ring red on the overspeed warning.
-**Built**: the three lights, the Screen and its window with a list per light, "This key" in any light (steps 1 to 3, 5 and 6 below). **To build**: the looks (point 11).
+**Built**: the three lights, the Screen and its window with a list per light, "This key" in any light, the user docs (steps 1 to 6 below). **To build**: the looks (point 11).
 The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
 
 1. **As an LED action, it sits in any stack and points at the screen it shows on**: a button's, an axis's, a zone's, on any device, **a game's inputs too**.
@@ -1102,7 +1102,7 @@ What's surest first, each step tested on the device before the next: the window 
      (the keys, the strips): the profiles, the window and the other lights keep the plain colors, the round buttons too. A color typed as `#RRGGBB` is corrected as well: it's shown as it was meant.
    - **What a signal covers** is worked out by the LED thread as it plays: a light that blinks shows its lit color in the signal's other half (in step with it, its dark half would hide the light for good),
      a sequence the step it's at. ▶ Show on the device plays a signal over the device's own colors.
-2. **The Screen in the core** (built, to try on the device): the second text and the LED in it, one per key and mode, no text color, no conditions.
+2. **The Screen in the core** (built): the second text and the LED in it, one per key and mode, no text color, no conditions.
    - **Its LED plays as an LED action that's a toggle**: the second text's list its lines, the first's its `off`, the same ranks (so the first text's light gives way to any press but covers the modes' colors), clock
      ("The LED canvas", point 16). **One state for the text and the light**, so they can't disagree.
    - **It starts at its list's end** when it starts to show with no press (On, a mode entered, a zone already on), never a replay, its mode left and entered again included.
@@ -1117,8 +1117,8 @@ What's surest first, each step tested on the device before the next: the window 
      each lighting its own. A new LED action there starts on it. **Offered only where there's such a light**: a stick's lights are only addresses, which button one is on only its user knows. Brought elsewhere by a
      preset it lights nothing, orange in the editor, its hint saying so. Which devices have such buttons is this PC's to say, mounted at load as the calibrated rests are (`Profile::lit_buttons`), never in the file.
    - Two on one key in one mode (by hand, an import): [G27](EDGE_CASES.md#led-control).
-3. **The window and its LED editor** (built; step 6 changes how the lights are reached), as the first sketch, [screen-light.html](gui/screen-light.html); its new piece (a picture beside each text) goes on [the style guide](gui/style.html).
-   - **The words are built**: "Show on" across the window, then a row per text, the key's picture beside it, 130 pixels where the key has 90. The second text's box unticked keeps its words and
+3. **The window and its LED editor** (built; step 6 changes how the lights are reached), as the first sketch, [screen-light.html](gui/screen-light.html); its new piece (a picture per text) is on [the style guide](gui/style.html).
+   - **The words are built**: "Show on" across the window, then a picture of the key per text, its words under it, 130 pixels where the key has 90. The second text's box unticked keeps its words and
      its light until the window closes.
    - **The picture is the key with that text**: on the light its list ends on, a blink blinking, else on what's under, the modes' colors then the device's own. A black picture would lie about a key that
      a mode colors.
@@ -1126,7 +1126,8 @@ What's surest first, each step tested on the device before the next: the window 
    - **The LED editor is built** (point 8). **"This key" is picked on the small canvas**, the Screen's own key outlined, or above it: the key may be on another device than the one shown.
      Its Cancel puts back the light and a second text that a toggle preset ticked. "Edit for all" with a light on the first text makes the preset a toggle, or its buttons would never play it.
      The stack's line has a swatch per text, and the orange lines of an LED action (a preset missing or deleted, an LED out of the profile).
-4. **With them**: the trim's recipe, the guide's Loupedeck and LED pages, COMMANDS.md, the app signals' recipe and hint (their dark half). **After step 6**, or the pages would show a window about to change.
+4. **The user docs** (built, after step 6: they show its window): the trim's recipe, the guide's [Loupedeck](guide/loupedeck.md) and [LED](guide/led-actions.md) pages, COMMANDS.md, the app signals' recipe and hint (a blink's dark half shows what's under).
+   The Loupedeck page says why a key has a color nobody asked for: the gray line under "Background" names the mode or the device.
 5. **Data and Ring are LEDs** (built), in the core and on the device, with today's text and number: Data colors the number, Ring draws a frame around the key. Tried from a file, before any window.
    - **Their addresses**: `key:9:data` and `key:9:ring`, beside `key:9`, still the whole background. On "This key": `{ this_key = "data" }` and `"ring"`, `true` still the background. Nothing to convert; an older SideStick can't read a profile that has them (the change log says so).
    - **Not placed on the LED canvas and in no group**: that's what keeps the modes' colors, "All LEDs" and the device's own away from them.
@@ -5244,8 +5245,8 @@ only where one choice is clearly the better default.
          its `leds`; never in Load preset. A device group deleted leaves the signals too (as G14); a signal left
          naming nothing is its default again.
        - `run` works the lines out per LED against the bindings when the signal starts (`signal::plan`: a device
-         placed since is in "All LEDs"), its blinks' dark halves made dark (`signal::darken`), and hands them to the
-         LED thread; **the thread starts for it** when none runs (no baseline, no profile driving LEDs). A
+         placed since is in "All LEDs") and hands them to the
+         LED thread, which works out what a blink's dark half shows (`LedPlanner::cover_with`); **the thread starts for it** when none runs (no baseline, no profile driving LEDs). A
          restarted LED thread gets the signal again; an edit while it plays shows at once.
        - An LED first named after a wait stays as it was until then (the signal covers it from its time on).
        - When it ends, an LED nothing else drives goes back to the device's own colors (as the cover's).

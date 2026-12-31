@@ -17,7 +17,7 @@ On the button, **"+ Add"**, then **"LED"**:
 ![The LED window: when it plays, the LED, its color](img/led-actions-editor.svg)
 
 1. **Click the LED's name**: your device's LEDs open under it. A click on an LED or on a group's name adds it, another
-   click takes it out.
+   click takes it out. On a Loupedeck's key or round button, it's "This key" to start with: its own light.
 2. **Click the color** to pick another one. **"Slow"** and **"Fast"** make it blink.
 3. **Pick when it plays**: "On each press" or "While held", just below.
 4. **"Show on the device"** plays it on your LEDs right away, no need to switch on.
@@ -50,6 +50,16 @@ it, so the LED goes back to what's under.
 **The LED shows what you pressed, not what the game did.** If the game missed your press, the LED is wrong. With an
 [add-on](addons.md) for your game, put the LED on what the game says instead: it follows the game, not your press.
 
+## On a Loupedeck's key { #loupedeck-key }
+
+A key has three parts to light, so there's one more click. The key first, then its part:
+
+![The LED window: a click on the key, then on "Ring" under the LEDs](img/led-actions-key.svg)
+
+**"Background"** is the whole key, **"Data"** the number it shows and **"Ring"** a frame around it. Pick one or several.
+
+You can also start from the key: its "Screen" window [lists all that lights it](loupedeck.md#light).
+
 ## Good to know
 
 - **To make an LED go out by itself, put a wait under it.** Green, then a wait of 3 seconds: it's green for 3 seconds, then
@@ -59,7 +69,8 @@ it, so the LED goes back to what's under.
 - **A group and one of its LEDs** in the same action: the LED on its own wins. A red group with one white LED in it, for
   example.
 - **The same steps on several buttons**: "Save as preset", then "Load preset" on the others. A change to the preset
-  changes them all.
+  changes them all. With "This key", each of the Loupedeck's keys lights its own.
 - **An LED for a [condition](conditions.md#light)** has its own button, "+ Light", in the condition's window.
 - **Colors for a whole [mode](modes.md#leds)**: that's its "LED layer", in the tree of modes.
-- **Two things want the same LED?** [What shows on an LED](leds.md#led-order) has the order.
+- **Two things want the same LED?** What your game says wins over a button you pressed, as long as
+  it says so. [What shows on an LED](leds.md#led-order) has the order.

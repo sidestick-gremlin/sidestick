@@ -37,14 +37,46 @@ No need to learn the numbers: hold **Ctrl** and press, SideStick goes to the rig
 
 On the key's line, **"+ Add"**, then **"Screen"**:
 
-![The Screen window: the key, its text, its colors](img/loupedeck-window.svg)
+![The Screen window: the key, its text, what lights it](img/loupedeck-window.svg)
 
 1. **"Show on"** is that key already.
-2. **Type your text**, up to three lines. It's written as big as it fits.
-3. **Pick the colors** if you want: the text's and the background's. **"slow"** and **"fast"** make them blink.
+2. **Type your text** under the picture, up to three lines. It's written as big as it fits.
+3. **"Press again"**, if you want, adds a second text: "Lights off", then "Lights on". Each press shows the other one.
 
 "Done", then switch on: the key shows it. **While SideStick is off, the keys show their numbers**, so you can find them while
 you set up your profile.
+
+## Light it up { #light }
+
+Each key is an LED too. You can light three parts of it, each on its own:
+
+![The same key three times: its background blue, its number yellow, a red frame around it](img/loupedeck-parts.svg)
+
+The window has a list for each one. **"+"** lights that part and asks from what:
+
+- **The key itself** is first in the list. With one text it's always lit. With two, it lights up with the second one.
+- **Something else**: hold **Ctrl** and press any button or pick a [zone](zones.md) or what your [game](addons.md) says. A red ring on
+  the overspeed warning, for example.
+
+It starts green, in the window of [LED actions](led-actions.md): pick your color there, a blink or several steps. A button's light
+stays on after the press, unless you pick ["While held"](led-actions.md#when) there.
+
+Back in the list, point at a line: the picture shows the key with that light. A click changes it, the **"✕"** at its end takes it off.
+
+"Data" is there only when the key shows a number: [that's next](#read).
+
+### A color you didn't ask for? { #under }
+
+![An orange key: the gray line under Background says "Mode Combat"](img/loupedeck-under.svg)
+
+The gray line under "Background" says where it comes from:
+
+- **"Mode Combat"**: the color that this [mode](modes.md#leds) gives the key.
+- **"The device's own color"**: the one you gave it when you [set up its LEDs](leds.md#leds-set-up).
+
+It shows as long as nothing else lights the background. You want this key dark? Light its background yourself, in black.
+
+**The words turn black or white by themselves**, whichever reads best on the color behind them.
 
 ## Read data from somewhere else { #read }
 
@@ -64,7 +96,7 @@ the "Screen" action goes on the throttle's axis:
 
 1. Open your **throttle**. On the trim's axis, **"+ Add"**, then **"Screen"**.
 2. **"Show on"** is waiting for you: hold **Ctrl** and press key 12.
-3. **"Name above it"**: "Trim". "Done".
+3. Type its name under the picture: "Trim". "Done".
 
 Switch on and move the axis: the number follows on the key. There's nothing to do on the Loupedeck's own page.
 
@@ -78,15 +110,18 @@ Switch on and move the axis: the number follows on the key. There's nothing to d
 Same idea with an [add-on](addons.md) for your game. The add-on has a page too, with what the game says. The data comes from
 the game, so the "Screen" action goes there:
 
-![The Screen on the line "Gear handle is down", then key 9 with the landing gear up and down](img/loupedeck-gear.svg)
+![The Screen on the line "Gear handle is Down", then key 9 with the gear handle up and down](img/loupedeck-gear.svg)
 
-1. On key 9, a "Screen" action with the text "Gear", as [above](#key). It's what you see the rest of the time.
-2. Open the **add-on**. On the line that says the landing gear is down, **"+ Add"**, then **"Screen"**.
-3. **"Show on"**: hold **Ctrl** and press key 9.
-4. Text "Gear down", green background. **"While it's on"** is picked already: it shows only while the landing gear is down.
+1. Open the **add-on**. On the line "Gear handle is Down", **"+ Add"**, then **"Screen"**.
+2. **"Show on"**: hold **Ctrl** and press key 9.
+3. Type "Gear up" under the picture. It's what you see the rest of the time.
+4. Tick **"While it's on"** and type "Gear down" under the second picture.
+5. **"+"** beside "Background", then the first line of the list: the key turns green with "Gear down". "Done" twice.
 
-**A key shows one thing at a time.** Its own text is the base. What comes from somewhere else goes over it and when that
-stops, the base is back.
+The key follows the game, not your presses: it's right even when you move the gear with your mouse.
+
+**One "Screen" per key** in each [mode](modes.md). A key that already has one can't be picked: an orange line says what it shows, with a link to go
+there. Everything else can still [light it](#light).
 
 ## Show a knob's value beside it { #strip }
 
@@ -97,20 +132,22 @@ First, make the knob [an axis](buttons-axis.md), "Zoom" for example. Then:
 
 1. On that axis, **"+ Add"**, then **"Screen"**.
 2. **"Show on"**: hold **Ctrl** and touch the strip, right beside the knob.
-3. **"Name above it"**: "Zoom".
+3. Type its name under the picture: "Zoom".
 
 ![The strip shows its bar, then the zoom while you turn the knob, then its bar again](img/loupedeck-strip.svg)
 
 On a strip, the value shows when it changes, then the bar comes back after 1.5 seconds. **"Stays after a change"** makes it
 longer or shorter. On a key, it stays there all the time.
 
+A strip isn't an LED: **"Color…"** puts one plain color behind the words, nothing else lights it.
+
 ## Good to know
 
 - **Feel your presses**: **"Buzz on each key"**, in the menu of the Loupedeck's cog on home. A short hum at each press, while
   SideStick is on.
 - **The keys and the round buttons are LEDs**, already placed: a color of their own, a [mode's colors](modes.md#leds) or an
-  [LED action](led-actions.md). With nothing set, they're dark. On a key, the whole square lights up
-  behind the words, unless its "Screen" action has a background.
+  [LED action](led-actions.md). With nothing set, they're dark. A mode's color lights a key's background, never its number nor
+  its ring: you can still read it.
 - **Too bright at night?** Turn the [brightness](brightness.md) down: the sun at the top right of SideStick.
 - **Your finger on a strip** brings its bar back right away.
 - **A value that never stops moving**, like an airspeed, hides the strip's bar for good. Put it on a key.
