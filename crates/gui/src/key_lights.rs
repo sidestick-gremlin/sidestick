@@ -39,6 +39,17 @@ pub struct LightsState {
     pub pointed: Option<LightAt>,
     /// LED actions gone whole, for the Screen's own place ([`Place::removed`]).
     pub removed: Vec<Gone>,
+    /// What "+" made since the window opened, each input's as it was before: a new Screen cancelled takes it away.
+    added: Vec<Added>,
+}
+
+/// An input "+" lit from, and what it had before.
+#[derive(Debug, Clone, PartialEq)]
+struct Added {
+    mode: ModeId,
+    input: InputRef,
+    made: Made,
+    original: Action,
 }
 
 /// Which light: its stack, its action, what it's part of.
@@ -237,6 +248,7 @@ impl LightsState {
     ) {
         if let Some((index, action)) = led {
             let mut other = Other::new((at, *index), action, part, made);
+            other.plus = true;
             if let ActionKind::Led { lines, .. } = &mut other.action.kind {
                 lines.push(new_line(target));
             }
@@ -265,7 +277,9 @@ impl LightsState {
         if let Some(p) = &self.pending {
             let there = shown(p.mode, p.input).and_then(|s| Some((s.at, s.led.as_ref()?)));
             if let Some((at, (index, action))) = there {
-                self.other = Some(Other::new((at, *index), action, p.part, p.made));
+                let mut other = Other::new((at, *index), action, p.part, p.made);
+                other.plus = true;
+                self.other = Some(other);
                 self.pending = None;
             } else if p.since.elapsed() > SHOWN_IN {
                 self.pending = None;
@@ -277,6 +291,50 @@ impl LightsState {
                 self.other = None;
             }
         }
+    }
+
+    /// The editor open is done with: what "+" made is kept in mind, the first time on an input.
+    pub fn close_other(&mut self) {
+        let Some(o) = self.other.take().filter(|o| o.plus) else {
+            return;
+        };
+        let (mode, input) = (o.at.mode, o.at.input);
+        if !(self.added.iter()).any(|a| (a.mode, a.input) == (mode, input)) {
+            self.added.push(Added {
+                mode,
+                input,
+                made: o.made,
+                original: o.original,
+            });
+        }
+    }
+
+    /// A new Screen is cancelled: what "+" made for it goes too, an LED action that was there back as it was. One gone meanwhile (Ctrl+Z,
+    /// "×") is let be.
+    pub fn undo_added(&mut self, view: &DeviceView) -> Vec<Command> {
+        let mut out = Vec::new();
+        for a in std::mem::take(&mut self.added) {
+            let place = (a.mode, a.input);
+            let stack = (view.screens.stacks.iter()).find(|s| (s.at.mode, s.at.input) == place);
+            let Some((at, index)) = stack.and_then(|s| Some((s.at, s.led.as_ref()?.0))) else {
+                continue;
+            };
+            out.push(match a.made {
+                Made::Copy => Command::UseParentStack {
+                    mode: a.mode,
+                    input: a.input,
+                },
+                Made::Action => Command::StackEdit {
+                    at,
+                    edit: StackEdit::Remove(index),
+                },
+                Made::Line => Command::StackEdit {
+                    at,
+                    edit: StackEdit::Restore(index, Box::new(a.original)),
+                },
+            });
+        }
+        out
     }
 
     /// The editor open is cancelled: what's sent for it.
@@ -334,6 +392,8 @@ pub struct Other {
     /// As it was before "+" or the click: what Cancel puts back.
     original: Action,
     made: Made,
+    /// Opened by "+" adding to it, not by a click on a light.
+    plus: bool,
     waiting: Option<Instant>,
     /// The view has shown it: gone from it, it closes.
     seen: bool,
@@ -358,6 +418,7 @@ impl Other {
             sent: action.clone(),
             original,
             made,
+            plus: false,
             waiting: None,
             seen: false,
             since: Instant::now(),

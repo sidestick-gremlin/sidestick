@@ -474,6 +474,53 @@ fn plus_on_an_inherited_input_asks() {
     assert_eq!(edit_of(&out[1]).0, stack_at(0, input));
 }
 
+/// A new Screen cancelled takes away what "+" made for it on other inputs, whatever was changed since; a light only looked at stays.
+#[test]
+fn a_new_screen_cancelled_takes_its_lights_with_it() {
+    let input = button(DECK, 15);
+    let at = stack_at(0, input);
+    let red = leds(vec![show(vec![led(KeyPart::Ring)], "red")], Vec::new());
+    let other = leds(vec![show(vec![led(KeyPart::Data)], "red")], Vec::new());
+    let shown = |a: &Action| view(vec![in_stack(at, Some((1, a.clone())), false)]);
+    // None there: a new action, kept with Done, its color changed later. It goes.
+    let mut state = LightsState::default();
+    pick(&mut state, &view(vec![]), input);
+    state.follow(&shown(&red), false, false);
+    state.close_other();
+    let l = lit(input, KeyPart::Ring, 1);
+    state.other = Some(Other::open(&l, &(1, red.clone())));
+    state.close_other();
+    let out = state.undo_added(&shown(&red));
+    assert_eq!(out.len(), 1);
+    assert!(matches!(edit_of(&out[0]), (a, StackEdit::Remove(1)) if a == at));
+    assert!(state.undo_added(&shown(&red)).is_empty(), "once");
+    // One there: back as it was.
+    pick(&mut state, &shown(&other), input);
+    state.close_other();
+    let out = state.undo_added(&shown(&red));
+    let StackEdit::Restore(1, was) = edit_of(&out[0]).1 else {
+        panic!("{out:?}")
+    };
+    assert_eq!(**was, other);
+    // A copy made in this mode: the parent's again.
+    let theirs = in_stack(stack_at(1, input), Some((1, other)), false);
+    pick(&mut state, &view(vec![theirs]), input);
+    state.answer(Some(Answer::Copy), &mut Vec::new());
+    state.close_other();
+    let out = state.undo_added(&shown(&red));
+    assert!(matches!(&out[..], [Command::UseParentStack { .. }]));
+    // Cancelled in its own editor, only looked at, or gone since: nothing.
+    pick(&mut state, &shown(&leds(Vec::new(), Vec::new())), input);
+    state.cancel_other(&shown(&red), false);
+    state.other = Some(Other::open(&l, &(1, red.clone())));
+    state.close_other();
+    assert!(state.undo_added(&shown(&red)).is_empty());
+    pick(&mut state, &view(vec![]), input);
+    state.follow(&shown(&red), false, false);
+    state.close_other();
+    assert!(state.undo_added(&view(vec![])).is_empty());
+}
+
 /// The editor over the window follows Ctrl+Z, and closes once its action is gone from the profile.
 #[test]
 fn the_editor_over_the_window_follows_the_profile() {

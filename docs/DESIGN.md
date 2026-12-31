@@ -1010,6 +1010,7 @@ The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
    - **"+" on an input whose LED action is a preset's** adds nothing either, for the same reason: its editor opens, a line saying to detach it or edit it for all first. One turned off the same, a line saying to turn it on first.
      A button that moves an axis by steps is refused, its own stack doesn't run ("Encoder to axis"), as is an input of a device out of the profile: an orange line in the list says so.
    - **Each light is saved where it lives.** Another input's as in every editor: each change at once, that editor's Cancel puts it back; "×" is one edit (Ctrl+Z). So this window's Cancel undoes the Screen only, its own light with it.
+     **A Screen just added is the exception**: cancelled, what "+" made for it on other inputs goes too, or a light would stay on a key with no Screen, nobody seeing where it's from. "×" and changes to a light that was there stay.
    - **A condition's light and another key's Screen's** are listed too; a click goes there, nothing of theirs is edited here.
    - **Data and Ring are reached by LED actions, conditions' lights and Screens only**: a mode's colors, the device's own and the app signals light the background. An orange cockpit must still be readable.
 

@@ -637,6 +637,13 @@ pub fn show(
                             open = false;
                         }
                         if cancel {
+                            // A Screen that never was: nor were the lights made for it.
+                            if editor.added
+                                && let Some(v) = scr
+                            {
+                                let lights = editor.scr.lights.undo_added(v.view);
+                                editor.pending.extend(lights);
+                            }
                             editor.cancel();
                             open = false;
                         }

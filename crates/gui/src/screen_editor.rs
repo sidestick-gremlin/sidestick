@@ -1111,7 +1111,7 @@ pub fn other_light(
     } else {
         out.extend(o.change(held && !done));
         if done {
-            state.other = None;
+            state.close_other();
         }
     }
     if done || cancel {
