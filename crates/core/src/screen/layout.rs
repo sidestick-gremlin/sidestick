@@ -9,11 +9,11 @@ pub const HEIGHT: f32 = 90.0;
 const BIG: f32 = 44.0;
 /// Under this a text is cut.
 const SMALL: f32 = 15.0;
-/// What a device's cover hides of a key (the Loupedeck's plastic borders, measured on a photo of one): this much on its left and on its
+/// What a device's cover hides of a key (the Loupedeck's plastic borders, measured on a photo of one, from straight above): this much on its left and on its
 /// top, more on its right and on its bottom. No word goes there, only the background and the ring. Not on a strip's part, narrower: it
 /// needs none, and every pixel counts there.
-const HIDDEN: f32 = 3.0;
-const HIDDEN_FAR: f32 = 9.0;
+const HIDDEN: f32 = 4.0;
+const HIDDEN_FAR: f32 = 6.0;
 /// The room left on each side of the words.
 const SIDE: f32 = 4.0;
 /// How wide a key's ring is, from the edge of what's seen: up to where the words may start.
@@ -210,7 +210,7 @@ mod tests {
     #[test]
     fn a_text_is_as_big_as_it_fits_on_three_lines() {
         let nine = text("9");
-        assert_eq!((nine[0].size, nine[0].x, nine[0].y), (44.0, 42.0, 42.0));
+        assert_eq!((nine[0].size, nine[0].x, nine[0].y), (44.0, 44.0, 44.0));
         assert_eq!(texts(&text("Trim\noff")), ["Trim", "off"]);
         assert_eq!(text("Trim\noff").len(), 2);
         assert_eq!(texts(&text("Landing lights")), ["Landing", "lights"]);
@@ -223,9 +223,9 @@ mod tests {
             let words = text(t);
             assert!(words.len() <= LINES, "{t}: {words:?}");
             for w in &words {
-                assert!(half(&w.text, w.size) <= 70.0, "{t}: {w:?}");
+                assert!(half(&w.text, w.size) <= 72.0, "{t}: {w:?}");
                 let (top, bottom) = (w.y - w.size / 2.0, w.y + w.size / 2.0);
-                assert!(top >= 3.0 && bottom <= 81.0, "{t}: {w:?}");
+                assert!(top >= 4.0 && bottom <= 84.0, "{t}: {w:?}");
             }
         }
     }
@@ -237,7 +237,7 @@ mod tests {
         assert!(
             words
                 .iter()
-                .all(|w| w.size == SMALL && half(&w.text, w.size) <= 70.0)
+                .all(|w| w.size == SMALL && half(&w.text, w.size) <= 72.0)
         );
         assert!(
             words[0].text.ends_with('…') && words[2].text.ends_with('…'),
@@ -261,14 +261,14 @@ mod tests {
     fn a_number_keeps_its_size_and_the_minus_its_place() {
         let all = [-100, -12, -1, 0, 7, 100].map(|n| value(Some(n), (-100, 100)));
         assert!(all.iter().all(|w| w[0].size == all[0][0].size));
-        assert!(half("−100", all[0][0].size) <= 70.0);
+        assert!(half("−100", all[0][0].size) <= 72.0);
         // The digits of 12 and of -12 at the same spot: only the minus comes and goes.
         let (plus, minus) = (&value(Some(12), (-100, 100))[0], &all[1][0]);
         assert_eq!(texts(&all[1]), ["−12", "Trim", "%"]);
         let right = |w: &Words| w.x + half(&w.text, w.size) / 2.0;
         assert_eq!(right(plus), right(minus));
         // Never under zero: in the middle.
-        assert_eq!(value(Some(12), (0, 100))[0].x, 42.0);
+        assert_eq!(value(Some(12), (0, 100))[0].x, 44.0);
         assert_eq!(value(None, (0, 100))[0].text, "—");
     }
 

@@ -261,7 +261,7 @@ mod tests {
         assert_eq!((p.len(), p[0]), (8100, 0));
         let (l, t, r, b) = drawn(&p, 90);
         let (x, y) = ((l + r) / 2, (t + b) / 2);
-        assert!((38..=46).contains(&x) && (36..=48).contains(&y), "{x}, {y}");
+        assert!((40..=48).contains(&x) && (38..=50).contains(&y), "{x}, {y}");
     }
 
     /// Its own third covered to its edges, the bar everywhere else.
@@ -304,14 +304,14 @@ mod tests {
             (at.clone().min().unwrap(), at.max().unwrap())
         };
         let (top, bottom) = rows(&p, red);
-        assert!(top > 20 && bottom < 62, "the number: {top} to {bottom}");
+        assert!(top > 20 && bottom < 64, "the number: {top} to {bottom}");
         // The name above it and the unit under it keep the words' color.
         let (first, last) = rows(&p, white);
         assert!(first < top && last > bottom, "{first} to {last}");
         for (i, (&new, &old)) in p.iter().zip(&plain).enumerate() {
             let (x, y) = (i % 90, i / 90);
-            // As wide on each side once the cover is on: 3 pixels hidden on the left and the top, 9 on the others.
-            let ring = !(7..77).contains(&x) || !(7..77).contains(&y);
+            // As wide on each side once the cover is on: 4 pixels hidden on the left and the top, 6 on the others.
+            let ring = !(8..80).contains(&x) || !(8..80).contains(&y);
             assert_eq!(new == green, ring, "{x}, {y}");
             assert!(!ring || old == 0, "no words under it: {x}, {y}");
         }
@@ -341,7 +341,7 @@ mod tests {
         ] {
             assert_eq!(p[0], rgb565(packed(BLUE)));
             let (l, t, r, b) = drawn(&p, width);
-            let (edge, far) = if width == 90 { (3, 9) } else { (1, 1) };
+            let (edge, far) = if width == 90 { (4, 6) } else { (1, 1) };
             assert!(
                 l >= edge && r < width - far && t >= edge && b < 90 - far,
                 "{l} {t} {r} {b}"
