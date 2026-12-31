@@ -964,7 +964,7 @@ max = 30
 
 **A touch key shows one stream and has three lights.** Its Screen's own input drives what it shows (a text or a value). Its **background**, its **data** and its **ring** are **each an LED**, lit by any input: the airspeed
 shown, its ring red on the overspeed warning.
-**Built**: the background's light, the Screen and its window, "This key" in any light (steps 1 to 3 below). **To build**: the two other lights, the window's lists (point 8), the looks (point 11).
+**Built**: the three lights, the Screen and its window, "This key" in any light (steps 1 to 3 and 5 below); data and ring are lit from the file only, until the window's lists. **To build**: those lists (point 8), the looks (point 11).
 The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
 
 1. **As an LED action, it sits in any stack and points at the screen it shows on**: a button's, an axis's, a zone's, on any device, **a game's inputs too**.
@@ -1088,11 +1088,14 @@ What's surest first, each step tested on the device before the next: the window 
      Its Cancel puts back the light and a second text that a toggle preset ticked. "Edit for all" with a light on the first text makes the preset a toggle, or its buttons would never play it.
      The stack's line has a swatch per text, and the orange lines of an LED action (a preset missing or deleted, an LED out of the profile).
 4. **With them**: the trim's recipe, the guide's Loupedeck and LED pages, COMMANDS.md, the app signals' recipe and hint (their dark half). **After step 6**, or the pages would show a window about to change.
-5. **Data and Ring are LEDs**, in the core and on the device, with today's text and number: Data colors the number, Ring draws a frame around the key. Tried from a file, before any window.
+5. **Data and Ring are LEDs** (built, to try on the device), in the core and on the device, with today's text and number: Data colors the number, Ring draws a frame around the key. Tried from a file, before any window.
    - **Their addresses**: `key:9:data` and `key:9:ring`, beside `key:9`, still the whole background. On "This key": `{ this_key = "data" }` and `"ring"`, `true` still the background. Nothing to convert; an older SideStick can't read a profile that has them (the change log says so).
    - **Not placed on the LED canvas and in no group**: that's what keeps the modes' colors, "All LEDs" and the device's own away from them.
      A file can still name one there (a mode's color, the device's own, a group, an app signal): refused at load, as an address that doesn't exist.
    - The same ranks, blinks, waits and clock as any LED, each part on its own. **A blink's dark half shows what's under**: a lower light on that part, else the number in the words' ink, no frame.
+   - **Black is "off", not a color, on these two**: the number back to the words' ink, no frame ([G33](EDGE_CASES.md#led-control)). An LED let go is sent black, as on every device.
+   - The frame is 7 pixels wide from the key's edge, up to where the words may start: the plastic hides up to 3 of them.
+   - Today's LED editor names them on their line ("This key: data") and keeps them; picking them is step 6.
    - The words' ink is worked out from the background only. The screen's color correction applies to all three.
    - A part with nothing to light: [G32](EDGE_CASES.md#led-control).
 6. **The window's three lists** (point 8), as the sketch, [screen-looks.html](gui/screen-looks.html), without its "Look" row. They take the place of "+ LED", its dots and its bin, and of "What else lights this key". The LED editor stays as built, with the small picture

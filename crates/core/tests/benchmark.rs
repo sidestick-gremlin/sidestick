@@ -619,7 +619,8 @@ shared_condition = \"c9999\""
         )
         .unwrap();
     }
-    let light = "targets = [{ this_key = true }]";
+    // Its background, its data and its ring.
+    let light = "targets = [{ this_key = true }, { this_key = \"data\" }, { this_key = \"ring\" }]";
     for n in 0..size.screens {
         let (d, b) = (n % size.devices, n / size.devices);
         writeln!(

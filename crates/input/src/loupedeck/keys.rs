@@ -13,8 +13,18 @@ use super::pad::{KEYS, key_number};
 /// A key's words or its number change this often at most: 20 times a second (10 are a bit few). Its light doesn't wait.
 pub const REDRAW: Duration = Duration::from_millis(50);
 
-/// The keys' lights, as the LED thread sets them. None: nobody does, black.
-pub type KeyLights = [Option<Color>; KEYS];
+/// A key's lights, as the LED thread sets them. None: nobody does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct KeyLight {
+    /// None: black.
+    pub background: Option<Color>,
+    /// Its number's. None or black: not lit, as the other words.
+    pub data: Option<Color>,
+    /// A frame's. None or black: no frame.
+    pub ring: Option<Color>,
+}
+
+pub type KeyLights = [KeyLight; KEYS];
 
 /// What the engine asks of a device's screens, until it asks for something else. Nothing: every key its number, each strip its bar.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -31,17 +41,38 @@ pub struct Look {
     pub face: Face,
     pub color: Color,
     pub background: Color,
+    /// The number's own color. None: as the other words.
+    pub data: Option<Color>,
+    /// The frame's color. None: no frame.
+    pub ring: Option<Color>,
 }
 
 impl Look {
-    /// On its key's `light`.
-    pub fn of(show: &ScreenShow, light: Option<Color>) -> Self {
-        let (color, background) = show.colors(light);
+    /// On its key's `light` (a strip's part has none).
+    pub fn of(show: &ScreenShow, light: KeyLight) -> Self {
+        let (color, background) = show.colors(light.background);
+        Self::lit(show.face.clone(), color, background, light)
+    }
+
+    /// Its data's light is a value's only (EDGE_CASES G32): kept off a text, it asks for no picture there.
+    fn lit(face: Face, color: Color, background: Color, light: KeyLight) -> Self {
+        let on = |c: Option<Color>| c.filter(|c| *c != Color::OFF);
         Self {
-            face: show.face.clone(),
+            data: on(light.data).filter(|_| matches!(face, Face::Value { .. })),
+            ring: on(light.ring),
+            face,
             color,
             background,
         }
+    }
+
+    fn colors(&self) -> [Option<Color>; 4] {
+        [
+            Some(self.color),
+            Some(self.background),
+            self.data,
+            self.ring,
+        ]
     }
 }
 
@@ -102,7 +133,7 @@ impl Keys {
         };
         let look = look(panel, lights, k);
         // Before its words' turn: a light never waits for a number that runs.
-        if (look.color, look.background) != (drawn.color, drawn.background) {
+        if look.colors() != drawn.colors() {
             return Some((now, true));
         }
         (look != *drawn).then(|| ((self.keys[k].at + REDRAW).max(now), false))
@@ -122,12 +153,9 @@ fn look(panel: &Panel, lights: &KeyLights, key: usize) -> Look {
     match shows {
         Some(s) => Look::of(s, light),
         None => {
-            let background = light.unwrap_or(Color::OFF);
-            Look {
-                face: Face::Text(Arc::from(key_number(key).to_string())),
-                color: readable_on(background),
-                background,
-            }
+            let background = light.background.unwrap_or(Color::OFF);
+            let number = Face::Text(Arc::from(key_number(key).to_string()));
+            Look::lit(number, readable_on(background), background, light)
         }
     }
 }
@@ -136,7 +164,11 @@ fn look(panel: &Panel, lights: &KeyLights, key: usize) -> Look {
 mod tests {
     use super::*;
 
-    const NONE: KeyLights = [None; KEYS];
+    const NONE: KeyLights = [KeyLight {
+        background: None,
+        data: None,
+        ring: None,
+    }; KEYS];
     const WHITE: Color = Color::rgb(255, 255, 255);
     const RED: Color = Color::rgb(255, 0, 0);
 
@@ -222,7 +254,9 @@ mod tests {
         let p = panel(&[(10, text("Gear"))]);
         while keys.next(&p, &NONE, ms(0)).is_some() {}
         let mut lights = NONE;
-        lights[..2].fill(Some(Color::rgb(255, 255, 0)));
+        for l in &mut lights[..2] {
+            l.background = Some(Color::rgb(255, 255, 0));
+        }
         let mut lit = Vec::new();
         while let Some((k, look)) = keys.next(&p, &lights, ms(5)) {
             lit.push((key_number(k), look.color, look.background));
@@ -242,8 +276,54 @@ mod tests {
         drawn(&mut keys, &number("1"), NONE, ms(0));
         assert!(drawn(&mut keys, &number("2"), NONE, ms(10)).is_empty());
         let mut lights = NONE;
-        lights[0] = Some(RED);
+        lights[0].background = Some(RED);
         let now = drawn(&mut keys, &number("2"), lights, ms(20));
         assert_eq!(now, [(9, "2".into())]);
+        // Its frame's the same.
+        lights[0].ring = Some(WHITE);
+        let now = drawn(&mut keys, &number("3"), lights, ms(30));
+        assert_eq!(now, [(9, "3".into())]);
+    }
+
+    /// Its data's light is its number's, its ring's a frame; the words' ink follows the background alone. Black is not lit. A text or a
+    /// key with no Screen has no data to light, and isn't drawn for it (G32).
+    #[test]
+    fn a_keys_parts_are_lit_on_their_own() {
+        let value = ScreenShow {
+            face: Face::Value {
+                name: "Speed".into(),
+                unit: "knots".into(),
+                number: Some(120),
+                decimals: 0,
+                widest: (0, 300),
+            },
+            background: None,
+            stays: None,
+        };
+        let p = panel(&[(9, value), (10, text("Gear"))]);
+        let light = |data, ring| KeyLight {
+            background: Some(Color::rgb(255, 255, 0)),
+            data,
+            ring,
+        };
+        let parts = |k: usize, l: KeyLight| {
+            let look = look(&p, &[l; KEYS], k);
+            assert_eq!(look.color, Color::OFF, "black on yellow");
+            (look.data, look.ring)
+        };
+        let both = light(Some(RED), Some(WHITE));
+        assert_eq!(parts(0, both), (Some(RED), Some(WHITE)));
+        assert_eq!(parts(1, both), (None, Some(WHITE)), "a text");
+        assert_eq!(parts(2, both), (None, Some(WHITE)), "its number");
+        let off = light(Some(Color::OFF), Some(Color::OFF));
+        assert_eq!(parts(0, off), (None, None));
+
+        let mut keys = Keys::default();
+        let mut lights = NONE;
+        while keys.next(&p, &lights, ms(0)).is_some() {}
+        lights[1].data = Some(RED);
+        assert_eq!(keys.wake(&p, &lights, ms(5)), None, "nothing to draw");
+        lights[0].data = Some(RED);
+        assert_eq!(keys.wake(&p, &lights, ms(5)), Some(ms(5)));
     }
 }

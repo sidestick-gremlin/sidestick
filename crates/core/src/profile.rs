@@ -15,7 +15,7 @@ use crate::button::{ButtonSetup, Press};
 use crate::condition::{ConditionProblem, Conditions};
 use crate::input::{Control, DeviceId, InputRef};
 use crate::keys::{KeyCombo, MouseButton};
-use crate::led::{Color, DeviceLed, LedId, LedSequence, LedState};
+use crate::led::{Color, DeviceLed, KeyPart, LedId, LedSequence, LedState};
 use crate::macros::{Macro, Repeat};
 use crate::output::{VJOY_MAX_BUTTONS, VJOY_MAX_HATS, VJoyAxis, VJoyButton, VJoyHat, VJoyId};
 use crate::travel::{Reading, Travel};
@@ -143,24 +143,29 @@ pub enum LedTarget {
     All,
     /// "This key": in a Screen action's light, the key it shows on, whichever that is (DESIGN.md "The Screen action", point 8),
     /// so it follows "Show on"; in any other light, its input's own ([`Profile::own_light`]; none: nothing). In a preset, each lights
-    /// its own.
-    ThisKey,
+    /// its own. Or that part of it: a light without it lights nothing.
+    ThisKey(KeyPart),
 }
 
 impl LedTarget {
+    /// The whole of "This key".
+    pub const THIS_KEY: LedTarget = LedTarget::ThisKey(KeyPart::Background);
+
     /// The device it's on; none for "All LEDs".
     pub fn device(&self) -> Option<DeviceId> {
         match self {
             LedTarget::Led(l) => Some(l.device),
             LedTarget::Group { device, .. } => Some(*device),
-            LedTarget::All | LedTarget::ThisKey => None,
+            LedTarget::All | LedTarget::ThisKey(_) => None,
         }
     }
 
     /// "This key" as the LED it is, that `light` ([`Profile::this_key`]); any other target as it is.
     pub fn on_key(self, light: Option<DeviceLed>) -> Self {
         match (self, light) {
-            (LedTarget::ThisKey, Some(led)) => LedTarget::Led(led),
+            (LedTarget::ThisKey(part), Some(DeviceLed { device, led })) => {
+                (led.part(part)).map_or(self, |led| LedTarget::Led(DeviceLed { device, led }))
+            }
             (target, _) => target,
         }
     }
@@ -187,7 +192,10 @@ impl fmt::Display for LedTarget {
             LedTarget::Led(l) => l.led.fmt(f),
             LedTarget::Group { id, .. } => write!(f, "group g{}", id.0),
             LedTarget::All => f.write_str("all LEDs"),
-            LedTarget::ThisKey => f.write_str("this key"),
+            LedTarget::ThisKey(part) => match part.word() {
+                None => f.write_str("this key"),
+                Some(part) => write!(f, "this key's {part}"),
+            },
         }
     }
 }
@@ -887,7 +895,7 @@ impl Profile {
                 self.led_group(*device, *id)
                     .map_or(&[][..], |g| g.leds.as_slice()),
             )),
-            LedTarget::All | LedTarget::ThisKey => None,
+            LedTarget::All | LedTarget::ThisKey(_) => None,
         }
     }
 
@@ -896,7 +904,7 @@ impl Profile {
         let (one, group) = match target {
             LedTarget::Led(led) => (Some(led), None),
             LedTarget::Group { device, id } => (None, self.led_group(device, id)),
-            LedTarget::All | LedTarget::ThisKey => (None, None),
+            LedTarget::All | LedTarget::ThisKey(_) => (None, None),
         };
         let device = |g: &LedGroup| g.device;
         one.into_iter().chain(group.into_iter().flat_map(move |g| {
@@ -1003,7 +1011,8 @@ impl Profile {
         }
         has_off
             .into_iter()
-            .filter(|&(_, off)| !off)
+            // A key's part let go isn't dark: its number is black or white again, its frame gone.
+            .filter(|&(led, off)| !off && !led.led.is_part())
             .filter_map(|(target, _)| {
                 let binding = bindings.get(target.device);
                 let in_profile = self

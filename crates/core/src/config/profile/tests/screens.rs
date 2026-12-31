@@ -2,8 +2,7 @@
 
 use super::*;
 use crate::input::DeviceId;
-use crate::led::Color;
-use crate::led::LedState;
+use crate::led::{Color, KeyPart, LedState};
 use crate::profile::{LedLine, LedTarget};
 use crate::screen::{DeviceScreen, Screen, ScreenId, ScreenLight, Shows, Side, Third};
 
@@ -46,7 +45,7 @@ fn a_screen_action_reads_and_writes_back() {
         again: None,
         light: ScreenLight {
             off: vec![LedLine::Show {
-                targets: vec![LedTarget::ThisKey, LedTarget::Led(round)],
+                targets: vec![LedTarget::THIS_KEY, LedTarget::Led(round)],
                 show: LedState::Solid(Color::rgb(0x10, 0x20, 0x30)),
             }],
             ..ScreenLight::default()
@@ -235,5 +234,67 @@ fn what_a_screen_shows_fits_its_input() {
         ("axis = \"x\"", [0, 1, 0]),
     ] {
         assert_eq!([text, again, value].map(|s| wrong(from, s)), fits, "{from}");
+    }
+}
+
+/// A key's data and its ring by their address, on "This key" too, in an LED action, a condition's light and a Screen's: read and
+/// written back.
+#[test]
+fn a_keys_parts_read_and_write_back() {
+    let parts = "{ this_key = \"data\" }, { this_key = \"ring\" }, { this_key = true }";
+    let led = |led: &str| format!("{{ device = \"{DECK}\", led = \"{led}\" }}");
+    let p = parse_profile(&on(
+        "axis = \"rz\"",
+        &format!(
+            "screen = {{ on = {{ device = \"{DECK}\", button = 12 }}, value = \"output\", leds = [{{ targets = [{parts}], color = \"red\" }}] }}\n\
+             [[stack.action]]\nto = {{ vjoy = 1, axis = \"x\" }}\n\
+             when = [{{ device = \"{DEV}\", button = 2 }}]\nlight = [{{ targets = [{}], color = \"blue\" }}]\n\
+             [[stack]]\nfrom = {{ device = \"{DEV}\", button = 3 }}\n[[stack.action]]\nto = {{ device = \"{DECK}\", led = \"key:9:data\", color = \"green\", off = \"red\" }}",
+            led("key:20:ring")
+        ),
+    ))
+    .unwrap();
+    let targets = |lines: &[LedLine]| lines[0].targets().to_vec();
+    let (.., screen) = p.screens().next().unwrap();
+    assert_eq!(
+        targets(&screen.light.off),
+        [
+            LedTarget::ThisKey(KeyPart::Data),
+            LedTarget::ThisKey(KeyPart::Ring),
+            LedTarget::THIS_KEY
+        ]
+    );
+    let text = write_profile(&p);
+    for kept in [parts, "led = \"key:20:ring\"", "led = \"key:9:data\""] {
+        assert!(text.contains(kept), "{kept}: {text}");
+    }
+    assert_eq!(write_profile(&parse_profile(&text).unwrap()), text);
+}
+
+/// A part of a key is lit by an LED action, a condition's light or a Screen only: a mode's colors, a group and an app signal are
+/// refused it, with why.
+#[test]
+fn a_keys_parts_have_no_place_elsewhere() {
+    let refused = |e: String| assert!(e.contains("is a part of a key"), "{e}");
+    for led in ["key:9:data", "key:9:ring"] {
+        let leds = format!("leds = [{{ device = \"{DECK}\", led = \"{led}\", color = \"red\" }}]");
+        refused(parse_profile(&header(&leds)).unwrap_err().to_string());
+        let mode = format!("[[mode]]\nid = \"m1\"\nname = \"Combat\"\n{leds}\n");
+        refused(parse_profile(&header(&mode)).unwrap_err().to_string());
+        let group = format!(
+            "[[led_group]]\nid = \"g1\"\nname = \"Weapons\"\ndevice = \"{DECK}\"\nleds = [\"{led}\"]\n"
+        );
+        refused(parse_profile(&header(&group)).unwrap_err().to_string());
+    }
+    for (this, says) in [
+        ("\"dial\"", "use true"),
+        ("1", "use true"),
+        ("false", "needs its `led`"),
+    ] {
+        let line = format!("leds = [{{ targets = [{{ this_key = {this} }}], color = \"red\" }}]");
+        let e = parse_profile(&on("button = 1", &line))
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains(says), "{this}: {e}");
     }
 }

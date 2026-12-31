@@ -14,7 +14,7 @@ use crate::game::command::{GameAxis, GameCommand, SendOn};
 use crate::game::value::Act;
 use crate::input::{Control, DeviceId, InputRef};
 use crate::keys::{KeyCombo, MouseButton};
-use crate::led::{Color, DeviceLed, LedId, LedSequence, LedState};
+use crate::led::{Color, DeviceLed, KeyPart, LedId, LedSequence, LedState};
 use crate::macros::{Macro, Repeat, RepeatStop};
 use crate::output::{VJoyAxis, VJoyButton, VJoyHat, VJoyId};
 use crate::profile::{
@@ -50,7 +50,11 @@ pub(super) fn led_target(
         (Some(led), None) => {
             let device =
                 device.ok_or("an LED needs its `device` (the ID of the device it's on)")?;
-            let led: LedId = led.parse()?;
+            // An app signal lights the device's lights, never a part of a key.
+            let led = match groups.all_leds {
+                true => LedId::parse_whole(led)?,
+                false => led.parse()?,
+            };
             Ok(LedTarget::Led(DeviceLed {
                 device: DeviceId(device),
                 led,
@@ -88,12 +92,28 @@ fn line_target(t: &super::FileLedRef, groups: LedGroups<'_>) -> Result<LedTarget
             Err("`all = true` is every LED: no `device`, `led` or `group` beside it".into())
         }
         Some(true) => Ok(LedTarget::All),
-        _ if t.this_key == Some(true) => match t.device.is_some() || t.led.is_some() || t.group.is_some() {
-            true => Err("`this_key = true` is its own light: no `device`, `led` or `group` beside it".into()),
-            false if groups.all_leds => Err("\"This key\" (`this_key = true`) is one input's own light, not an app signal's".into()),
-            false => Ok(LedTarget::ThisKey),
+        _ => match this_key(t.this_key.as_ref())? {
+            Some(_) if t.device.is_some() || t.led.is_some() || t.group.is_some() => {
+                Err("`this_key` is its own light: no `device`, `led` or `group` beside it".into())
+            }
+            Some(_) if groups.all_leds => Err("\"This key\" (`this_key`) is one input's own light, not an app signal's".into()),
+            Some(part) => Ok(LedTarget::ThisKey(part)),
+            None => led_target(t.device, t.led.as_deref(), t.group.as_deref(), groups),
         },
-        _ => led_target(t.device, t.led.as_deref(), t.group.as_deref(), groups),
+    }
+}
+
+/// `this_key = true` (its background), `"data"` or `"ring"`. None: not there, or false.
+fn this_key(value: Option<&toml::Value>) -> Result<Option<KeyPart>, String> {
+    match value {
+        None | Some(toml::Value::Boolean(false)) => Ok(None),
+        Some(toml::Value::Boolean(true)) => Ok(Some(KeyPart::Background)),
+        Some(v) => (KeyPart::ALL.into_iter())
+            .find(|p| p.word().is_some() && p.word() == v.as_str())
+            .map(Some)
+            .ok_or_else(|| {
+                format!("`this_key = {v}`: use true (its background), \"data\" or \"ring\"")
+            }),
     }
 }
 

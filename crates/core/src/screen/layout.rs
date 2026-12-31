@@ -15,6 +15,9 @@ const COVERED: f32 = 3.0;
 /// The room left on each side, beside the cover's.
 const SIDE: f32 = 4.0;
 
+/// How wide a key's ring is, from its edge: up to where the words may start, the cover's share included.
+pub const RING: f32 = COVERED + SIDE;
+
 /// One line of words, its middle at (`x`, `y`), `size` high (the font's em).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Words {
@@ -24,7 +27,8 @@ pub struct Words {
     pub size: f32,
 }
 
-/// `face` on a screen this wide. `measure`: how wide a text is at a size.
+/// `face` on a screen this wide. A value's number comes first: the words a key's data light colors.
+/// `measure`: how wide a text is at a size.
 pub fn layout(face: &Face, width: f32, mut measure: impl FnMut(&str, f32) -> f32) -> Vec<Words> {
     let covered = if width < HEIGHT { 0.0 } else { COVERED };
     let (middle, room) = (width / 2.0, width - 2.0 * (SIDE + covered));

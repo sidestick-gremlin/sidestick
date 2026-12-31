@@ -213,10 +213,74 @@ impl LedId {
     }
 }
 
+impl LedId {
+    /// Whether it's a part drawn on a key (its data, its ring), not a light of the device: not on the LED canvas, in no group, so a
+    /// mode's colors, the device's own and the app signals never reach it (DESIGN.md "The Screen action", point 8).
+    pub fn is_part(self) -> bool {
+        matches!(
+            self,
+            LedId::Loupedeck(LoupedeckLed::Data(_) | LoupedeckLed::Ring(_))
+        )
+    }
+
+    /// The address of a light of the device, where a part of a key has no place.
+    pub fn parse_whole(s: &str) -> Result<LedId, String> {
+        s.parse::<LedId>()?.whole()
+    }
+
+    /// Itself, a light of the device. An error: a part of a key.
+    pub fn whole(self) -> Result<LedId, String> {
+        match self.is_part() {
+            true => Err(format!(
+                "`{self}` is a part of a key: only an LED action, a condition's light or a Screen can light it"
+            )),
+            false => Ok(self),
+        }
+    }
+
+    /// That part of the key this light is. None: it has no such part (a round button's data).
+    pub fn part(self, part: KeyPart) -> Option<LedId> {
+        match (part, self) {
+            (KeyPart::Background, _) => Some(self),
+            (KeyPart::Data, LedId::Loupedeck(LoupedeckLed::Key(n))) => {
+                Some(LedId::Loupedeck(LoupedeckLed::Data(n)))
+            }
+            (KeyPart::Ring, LedId::Loupedeck(LoupedeckLed::Key(n))) => {
+                Some(LedId::Loupedeck(LoupedeckLed::Ring(n)))
+            }
+            _ => None,
+        }
+    }
+}
+
+/// The parts of a touch key, each lit on its own (DESIGN.md "The Screen action", point 8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum KeyPart {
+    /// The whole square, behind the words.
+    Background,
+    /// The number it shows.
+    Data,
+    /// A frame around it.
+    Ring,
+}
+
+impl KeyPart {
+    pub const ALL: [KeyPart; 3] = [KeyPart::Background, KeyPart::Data, KeyPart::Ring];
+
+    /// Its word in a file. None: the background, the light itself.
+    pub fn word(self) -> Option<&'static str> {
+        match self {
+            KeyPart::Background => None,
+            KeyPart::Data => Some("data"),
+            KeyPart::Ring => Some("ring"),
+        }
+    }
+}
+
 impl FromStr for LedId {
     type Err = String;
 
-    /// Virpil's `onboard:5`; Sony's `lightbar`, `player:1`; the Loupedeck's `round:1`, `key:9`.
+    /// Virpil's `onboard:5`; Sony's `lightbar`, `player:1`; the Loupedeck's `round:1`, `key:9`, `key:9:data`.
     fn from_str(s: &str) -> Result<LedId, String> {
         let t = s.trim();
         if t.eq_ignore_ascii_case("lightbar")
@@ -307,22 +371,34 @@ impl fmt::Display for SonyLed {
     }
 }
 
-/// A Loupedeck Live's light: a round button, by the digit printed on it, or a touch key, the whole square behind its words
-/// (DESIGN.md "The Screen action").
+/// A Loupedeck Live's light: a round button, by the digit printed on it, or a touch key, the whole square behind its words, or a
+/// part drawn on that key (DESIGN.md "The Screen action"). On a part, off (black) is not lit: what the key draws without it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum LoupedeckLed {
     /// 0 ..= 7, left to right, as printed on them. Its button's number is the same, 8 for the 0.
     Round(u8),
     /// 9 ..= 20, its button's number: four in a row, from the top left.
     Key(u8),
+    /// The number a touch key shows.
+    Data(u8),
+    /// A frame around a touch key.
+    Ring(u8),
 }
 
 impl LoupedeckLed {
-    /// The round buttons, first in [`LoupedeckLed::all`]; the touch keys follow.
+    /// The round buttons, first in [`LoupedeckLed::every`]; the touch keys follow, then their data, then their rings.
     pub const ROUNDS: usize = 8;
-    pub const COUNT: usize = 20;
+    pub const KEYS: usize = 12;
+    pub const COUNT: usize = LoupedeckLed::ROUNDS + 3 * LoupedeckLed::KEYS;
 
-    /// Its lights: the round buttons left to right, then the touch keys by their numbers.
+    /// Its lights and the parts of its keys.
+    pub fn every() -> impl Iterator<Item = LoupedeckLed> {
+        LoupedeckLed::all()
+            .chain((9..=20).map(LoupedeckLed::Data))
+            .chain((9..=20).map(LoupedeckLed::Ring))
+    }
+
+    /// Its lights, those on the LED canvas: the round buttons left to right, then the touch keys by their numbers.
     pub fn all() -> impl Iterator<Item = LoupedeckLed> {
         (0..8)
             .map(LoupedeckLed::Round)
@@ -339,11 +415,18 @@ impl LoupedeckLed {
         }
     }
 
-    /// Its place in [`LoupedeckLed::all`]. None: a number it doesn't have.
+    /// Its place in [`LoupedeckLed::every`]. None: a number it doesn't have.
     pub fn index(self) -> Option<usize> {
+        let key = |n: u8, before: usize| {
+            (9..=20)
+                .contains(&n)
+                .then(|| LoupedeckLed::ROUNDS + before * LoupedeckLed::KEYS + usize::from(n) - 9)
+        };
         match self {
             LoupedeckLed::Round(n) => (n < 8).then_some(usize::from(n)),
-            LoupedeckLed::Key(n) => (9..=20).contains(&n).then(|| usize::from(n) - 1),
+            LoupedeckLed::Key(n) => key(n, 0),
+            LoupedeckLed::Data(n) => key(n, 1),
+            LoupedeckLed::Ring(n) => key(n, 2),
         }
     }
 }
@@ -351,16 +434,26 @@ impl LoupedeckLed {
 impl FromStr for LoupedeckLed {
     type Err = String;
 
-    /// `round:0` … `round:7`, `key:9` … `key:20`. `round:8` is read as the 0, button 8: an early build saved it, and an LED
+    /// `round:0` … `round:7`, `key:9` … `key:20`, a key's parts `key:9:data` and `key:9:ring`. `round:8` is read as the 0, button 8: an early build saved it, and an LED
     /// unknown would make the whole file unreadable.
     fn from_str(s: &str) -> Result<LoupedeckLed, String> {
-        let bad = || format!("unknown LED `{s}`: use round:0 to round:7 or key:9 to key:20");
-        let (kind, number) = s.trim().split_once(':').ok_or_else(bad)?;
+        let bad = || {
+            format!(
+                "unknown LED `{s}`: use round:0 to round:7 or key:9 to key:20 (a key's parts: key:9:data, key:9:ring)"
+            )
+        };
+        let (kind, rest) = s.trim().split_once(':').ok_or_else(bad)?;
+        let (number, part) = match rest.split_once(':') {
+            Some((number, part)) => (number, Some(part.trim().to_ascii_lowercase())),
+            None => (rest, None),
+        };
         let number = number.trim().parse().map_err(|_| bad())?;
-        let led = match kind.trim().to_ascii_lowercase().as_str() {
-            "round" if number == 8 => LoupedeckLed::Round(0),
-            "round" => LoupedeckLed::Round(number),
-            "key" => LoupedeckLed::Key(number),
+        let led = match (kind.trim().to_ascii_lowercase().as_str(), part.as_deref()) {
+            ("round", None) if number == 8 => LoupedeckLed::Round(0),
+            ("round", None) => LoupedeckLed::Round(number),
+            ("key", None) => LoupedeckLed::Key(number),
+            ("key", Some("data")) => LoupedeckLed::Data(number),
+            ("key", Some("ring")) => LoupedeckLed::Ring(number),
             _ => return Err(bad()),
         };
         led.index().map(|_| led).ok_or_else(bad)
@@ -372,6 +465,8 @@ impl fmt::Display for LoupedeckLed {
         match self {
             LoupedeckLed::Round(n) => write!(f, "round:{n}"),
             LoupedeckLed::Key(n) => write!(f, "key:{n}"),
+            LoupedeckLed::Data(n) => write!(f, "key:{n}:data"),
+            LoupedeckLed::Ring(n) => write!(f, "key:{n}:ring"),
         }
     }
 }
@@ -582,6 +677,45 @@ impl LedSequence {
 mod tests {
     use super::*;
 
+    /// A key's parts have addresses of their own beside it; the canvas's lights are the 20 they were.
+    #[test]
+    fn a_keys_parts_have_their_addresses() {
+        let all: Vec<LoupedeckLed> = LoupedeckLed::every().collect();
+        assert_eq!(
+            (all.len(), LoupedeckLed::all().count()),
+            (LoupedeckLed::COUNT, 20)
+        );
+        for (i, led) in all.into_iter().enumerate() {
+            assert_eq!(led.index(), Some(i), "{led}");
+            assert_eq!(led.to_string().parse(), Ok(led));
+            let led = LedId::Loupedeck(led);
+            assert_eq!(
+                LedId::parse_whole(&led.to_string()).is_err(),
+                i >= 20,
+                "{led}"
+            );
+        }
+        let part = |s: &str, p| s.parse::<LedId>().unwrap().part(p).map(|l| l.to_string());
+        assert_eq!(part("key:9", KeyPart::Data).as_deref(), Some("key:9:data"));
+        assert_eq!(part("key:9", KeyPart::Ring).as_deref(), Some("key:9:ring"));
+        assert_eq!(
+            part("round:1", KeyPart::Background).as_deref(),
+            Some("round:1")
+        );
+        assert_eq!(part("round:1", KeyPart::Data), None);
+        assert_eq!(part("onboard:1", KeyPart::Ring), None);
+        for bad in [
+            "key:8:data",
+            "key:21:ring",
+            "key:9:dial",
+            "key:9:",
+            "round:1:data",
+            "key:9:data:x",
+        ] {
+            assert!(bad.parse::<LedId>().is_err(), "{bad}");
+        }
+    }
+
     #[test]
     fn colors_by_name_or_hex() {
         assert_eq!("Red".parse(), Ok(Color::rgb(255, 0, 0)));
@@ -637,7 +771,7 @@ mod tests {
     #[test]
     fn sony_leds_by_name() {
         let all: Vec<LoupedeckLed> = LoupedeckLed::all().collect();
-        assert_eq!(all.len(), LoupedeckLed::COUNT);
+        assert_eq!(all.len(), 20);
         for (i, led) in all.into_iter().enumerate() {
             assert_eq!(led.index(), Some(i));
             assert_eq!(led.to_string().parse(), Ok(LedId::Loupedeck(led)));

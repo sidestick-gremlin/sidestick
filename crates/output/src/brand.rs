@@ -262,15 +262,17 @@ pub fn fixed_layout(vid: u16, pid: u16) -> Option<Vec<(LedId, (i32, i32))>> {
         ),
         LedBrand::Loupedeck if has_leds(vid, pid) => Some(
             LoupedeckLed::all()
-                .map(|led| {
+                .filter_map(|led| {
                     let at = match led {
                         LoupedeckLed::Round(n) => (i32::from(n), 3),
                         LoupedeckLed::Key(n) => {
                             let k = i32::from(n) - 9;
                             (2 + k % 4, k / 4)
                         }
+                        // Lit through their key, never placed.
+                        LoupedeckLed::Data(_) | LoupedeckLed::Ring(_) => return None,
                     };
-                    (LedId::Loupedeck(led), at)
+                    Some((LedId::Loupedeck(led), at))
                 })
                 .collect(),
         ),

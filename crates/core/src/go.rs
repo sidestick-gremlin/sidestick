@@ -688,7 +688,7 @@ pub fn gone_groups(profile: &Profile, bound: &[DeviceId]) -> GoneGroups {
         LedTarget::Group { device, id } => {
             bound.contains(&device) && profile.led_group(device, id).is_none()
         }
-        LedTarget::Led(_) | LedTarget::All | LedTarget::ThisKey => false,
+        LedTarget::Led(_) | LedTarget::All | LedTarget::ThisKey(_) => false,
     };
     let mut found = GoneGroups::default();
     for s in &profile.stacks {

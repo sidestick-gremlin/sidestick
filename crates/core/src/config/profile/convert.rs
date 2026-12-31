@@ -413,7 +413,7 @@ pub(super) fn convert(
         });
         let mut leds: Vec<LedId> = Vec::new();
         for l in &g.leds {
-            match l.parse::<LedId>() {
+            match LedId::parse_whole(l) {
                 Ok(led) if leds.contains(&led) => {
                     problems.push(format!("{at}: {l} is listed twice"))
                 }
@@ -806,7 +806,11 @@ pub(super) fn convert(
                 l.led.as_deref(),
                 l.group.as_deref(),
                 led_target_groups,
-            );
+            )
+            .and_then(|target| match target {
+                crate::profile::LedTarget::Led(l) => l.led.whole().map(|_| target),
+                _ => Ok(target),
+            });
             let show = super::actions::blink(l.blink, l.blink_ms).and_then(|blink| {
                 led_show(
                     l.color.as_deref(),
