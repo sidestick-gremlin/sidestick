@@ -1094,7 +1094,7 @@ What's surest first, each step tested on the device before the next: the window 
      A file can still name one there (a mode's color, the device's own, a group, an app signal): refused at load, as an address that doesn't exist.
    - The same ranks, blinks, waits and clock as any LED, each part on its own. **A blink's dark half shows what's under**: a lower light on that part, else the number in the words' ink, no frame.
    - **Black is "off", not a color, on these two**: the number back to the words' ink, no frame ([G33](EDGE_CASES.md#led-control)). An LED let go is sent black, as on every device.
-   - The frame is 7 pixels wide from the key's edge, up to where the words may start: the plastic hides up to 3 of them.
+   - The frame is 4 pixels wide from the edge of what the plastic leaves in sight, up to where the words may start; it goes on under the plastic.
    - Today's LED editor names them on their line ("This key: data") and keeps them; picking them is step 6.
    - The words' ink is worked out from the background only. The screen's color correction applies to all three.
    - A part with nothing to light: [G32](EDGE_CASES.md#led-control).
@@ -1131,7 +1131,8 @@ The colors, the conditions and "Always" / "While held" are gone from what's belo
   as on the keys, the bar follows the finger every 15 ms. A cable pulled and back: each part shows once again.
 - **As built, the engine** (`crates/core/src/screen.rs`, `eval/screens.rs`). The top mode's shows, whichever input it's on. A number whose range isn't known is sized for 0 to 100 at least. An axis reads as the live output does; a game's axis resting at an end (a throttle) from 0 to 100. In the
   file, one table: `screen = { on = { device = "…", button = 12 }, value = "output", name = "Trim" }`.
-- **Nothing under the plastic**: the device's cover hides a key's edges, so words keep 3 pixels more from each; the background goes to the edge. **Not on the strips**, tried and taken back: they don't need it and are "already small", so their bars and their three parts keep every pixel.
+- **Nothing under the plastic**: the device's cover hides a key's edges, and not evenly: about 3 pixels on the left and the top, 9 on the right and the bottom (measured on a photo of a Live). So what a key shows is
+  laid out in the 78 by 78 pixels in sight and centered there (centered on its 90, it sat 3 too low and too far right), the window's picture the same; the background and the ring go on to the edge. **Not on the strips**, tried and taken back: they don't need it and are "already small", so their bars and their three parts keep every pixel.
 - **As built, the device and the window** (`loupedeck/keys.rs`, `screen/layout.rs`, `app/src/screens.rs`, `screen_editor.rs`). No thread of its own: the engine leaves each
   device's thread what to show, a lock and a wake, and that thread keeps it through a cable pulled and back. The words are placed by one function, for the device and the window's
   preview. Tried on the Live: a number running for 6 s asked for 1,118 pictures and drew 73 (at 10 a second). "Buzz on each key" is the

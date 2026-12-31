@@ -1,7 +1,7 @@
 //! A key's picture, and a strip's with its parts: their words in one color on another, drawn by Windows (GDI: no font of ours, no crate).
 
 use sidestick_core::led::Color;
-use sidestick_core::screen::layout::{HEIGHT, RING, layout};
+use sidestick_core::screen::layout::{HEIGHT, RING, layout, seen};
 use windows::Win32::Foundation::{COLORREF, SIZE};
 use windows::Win32::Graphics::Gdi::{
     ANTIALIASED_QUALITY, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CLIP_DEFAULT_PRECIS,
@@ -25,7 +25,7 @@ pub fn picture(look: &Look, width: u16) -> Vec<u16> {
         return vec![rgb565(packed(background)); n];
     };
     if let Some(ring) = look.ring {
-        canvas.frame(usize::from(width), RING as usize, shown(ring));
+        canvas.frame(usize::from(width), shown(ring));
     }
     let words = layout(&look.face, f32::from(width), |text, size| {
         canvas.extent(text, size).0 as f32
@@ -140,17 +140,18 @@ impl Canvas {
         }
     }
 
-    /// A frame along the edges, that wide.
-    fn frame(&mut self, width: usize, wide: usize, color: Color) {
-        let height = self.count / width;
+    /// A frame along the edges of what's seen, under the cover too.
+    fn frame(&mut self, width: usize, color: Color) {
+        let seen = seen(width as f32);
+        let within = |from: f32, long: f32| (from + RING) as usize..(from + long - RING) as usize;
+        let (columns, rows) = (within(seen.x, seen.width), within(seen.y, seen.height));
         // SAFETY: as `pixels`: Windows is done with the bitmap once flushed, `count` is its size.
         let bits = unsafe {
             let _ = GdiFlush();
             std::slice::from_raw_parts_mut(self.bits, self.count)
         };
         for (i, p) in bits.iter_mut().enumerate() {
-            let (x, y) = (i % width, i / width);
-            if x.min(y) < wide || (width - 1 - x).min(height - 1 - y) < wide {
+            if !columns.contains(&(i % width)) || !rows.contains(&(i / width)) {
                 *p = packed(color);
             }
         }
@@ -260,7 +261,7 @@ mod tests {
         assert_eq!((p.len(), p[0]), (8100, 0));
         let (l, t, r, b) = drawn(&p, 90);
         let (x, y) = ((l + r) / 2, (t + b) / 2);
-        assert!((40..=50).contains(&x) && (38..=52).contains(&y), "{x}, {y}");
+        assert!((38..=46).contains(&x) && (36..=48).contains(&y), "{x}, {y}");
     }
 
     /// Its own third covered to its edges, the bar everywhere else.
@@ -303,18 +304,16 @@ mod tests {
             (at.clone().min().unwrap(), at.max().unwrap())
         };
         let (top, bottom) = rows(&p, red);
-        assert!(top > 20 && bottom < 68, "the number: {top} to {bottom}");
+        assert!(top > 20 && bottom < 62, "the number: {top} to {bottom}");
         // The name above it and the unit under it keep the words' color.
         let (first, last) = rows(&p, white);
         assert!(first < top && last > bottom, "{first} to {last}");
         for (i, (&new, &old)) in p.iter().zip(&plain).enumerate() {
             let (x, y) = (i % 90, i / 90);
-            let edge = x.min(y).min(89 - x).min(89 - y);
-            assert_eq!(new == green, edge < RING as usize, "{x}, {y}");
-            assert!(
-                edge >= RING as usize || old == 0,
-                "no words under it: {x}, {y}"
-            );
+            // As wide on each side once the cover is on: 3 pixels hidden on the left and the top, 9 on the others.
+            let ring = !(7..77).contains(&x) || !(7..77).contains(&y);
+            assert_eq!(new == green, ring, "{x}, {y}");
+            assert!(!ring || old == 0, "no words under it: {x}, {y}");
         }
     }
 
@@ -342,9 +341,9 @@ mod tests {
         ] {
             assert_eq!(p[0], rgb565(packed(BLUE)));
             let (l, t, r, b) = drawn(&p, width);
-            let edge = if width == 90 { 3 } else { 1 };
+            let (edge, far) = if width == 90 { (3, 9) } else { (1, 1) };
             assert!(
-                l >= edge && r < width - edge && t >= edge && b < 90 - edge,
+                l >= edge && r < width - far && t >= edge && b < 90 - far,
                 "{l} {t} {r} {b}"
             );
         }

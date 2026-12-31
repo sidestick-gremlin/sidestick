@@ -9,7 +9,7 @@ use sidestick_core::input::Control;
 use sidestick_core::led::{Color, LedState};
 use sidestick_core::level::Level;
 use sidestick_core::profile::{Action, ActionKind};
-use sidestick_core::screen::layout::{HEIGHT, layout};
+use sidestick_core::screen::layout::{HEIGHT, layout, seen};
 use sidestick_core::screen::{
     DECIMALS_MOST, DeviceScreen, LINES, NAME_MOST, Screen, ScreenId, ScreenShow, Shows, TEXT_MOST,
 };
@@ -140,9 +140,11 @@ fn picture(
     paint(ui, rect, &show, color);
 }
 
-/// A screen's picture in `rect`, as big as it is, on its key's `light`.
+/// What's seen of a screen in `rect`, as big as it is, on its key's `light`.
 fn paint(ui: &egui::Ui, rect: Rect, show: &ScreenShow, light: Option<Color>) {
-    let scale = rect.height() / HEIGHT;
+    let width = HEIGHT * rect.width() / rect.height();
+    let seen = seen(width);
+    let scale = rect.height() / seen.height;
     let (color, background) = show.colors(light);
     let (color, background) = (theme::device(color), theme::device(background));
     let painter = ui.painter().with_clip_rect(rect);
@@ -152,8 +154,8 @@ fn paint(ui: &egui::Ui, rect: Rect, show: &ScreenShow, light: Option<Color>) {
         let galley = painter.layout_no_wrap(text.to_string(), font(size), color);
         galley.size().x / scale
     };
-    for words in layout(&show.face, rect.width() / scale, measure) {
-        let at = rect.min + Vec2::new(words.x, words.y) * scale;
+    for words in layout(&show.face, width, measure) {
+        let at = rect.min + Vec2::new(words.x - seen.x, words.y - seen.y) * scale;
         painter.text(
             at,
             Align2::CENTER_CENTER,
