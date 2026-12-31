@@ -73,13 +73,15 @@ pub fn size(w: &Words, line: &PreMapLine) -> String {
     .join(" · ")
 }
 
-/// "axes 6/8 · buttons 40/128 · hats 1/4", and whether one is over (red).
+/// "axes 6/8 · buttons 40/128 · hats 1/4", and whether one is over (the whole line red). Fitting, its numbers are marked
+/// (`**6/8**`): sky blue, so the eye goes to the vJoy device's count, not the devices' own.
 pub fn room(w: &Words, r: &VJoyRoom) -> (String, bool) {
     if r.missing {
         return (w.get("pre_map.missing", &[]), true);
     }
-    let part = |(used, of): (usize, usize)| format!("{used}/{of}");
     let over = [r.axes, r.buttons, r.hats].iter().any(|(u, of)| u > of);
+    let mark = if over { "" } else { "**" };
+    let part = |(used, of): (usize, usize)| format!("{mark}{used}/{of}{mark}");
     let text = w.get(
         "pre_map.room",
         &[
@@ -386,6 +388,18 @@ mod tests {
         assert_eq!(
             room(&w, &r),
             ("axes 9/8 · buttons 40/128 · hats 1/4".into(), true)
+        );
+        // It fits, full or not: its numbers marked.
+        let full = VJoyRoom {
+            axes: (8, 8),
+            ..r.clone()
+        };
+        assert_eq!(
+            room(&w, &full),
+            (
+                "axes **8/8** · buttons **40/128** · hats **1/4**".into(),
+                false
+            )
         );
         // A vJoy device gone under what's mapped on it: its card red, no pick, Do it gray.
         let gone = VJoyRoom {

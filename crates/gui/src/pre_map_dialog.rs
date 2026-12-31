@@ -311,7 +311,8 @@ fn rooms(ui: &mut egui::Ui, w: &Words, view: &PreMapView, out: &mut Vec<Command>
                         } else {
                             DARK.muted
                         };
-                        ui.add(egui::Label::new(RichText::new(text).color(color)).truncate());
+                        let font = egui::TextStyle::Body.resolve(ui.style());
+                        ui.add(egui::Label::new(theme::marked_on(&text, font, color)).truncate());
                         // "Leave alone": never grown, no device proposed on it, on this PC. Not on
                         // a vJoy device that's gone: there's nothing to leave alone.
                         if r.missing {

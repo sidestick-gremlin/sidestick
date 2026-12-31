@@ -203,7 +203,8 @@ clever: each device's axes to axes, buttons to buttons, hats to hats, on a vJoy 
    Accepted: two small sticks can share one vJoy device, the second one's axes renamed (its X on Rx); the
    user moves one if they want it alone.
 3. **The user changes it as they want** before anything happens: a vJoy device per line (each vJoy device's room
-   shown, e.g. "axes 6/8, buttons 40/128"; a choice that doesn't fit is red and **Do it** stays grayed until it's
+   shown, e.g. "axes 6/8, buttons 40/128", its numbers sky blue: they are what to read, not the devices' own counts, as an input
+   that drives no vJoy output takes no room; a choice that doesn't fit is red and **Do it** stays grayed until it's
    fixed), or **Ignore**, a checkbox in the device's line:
    it stays in the profile with nothing mapped, doesn't light the button again, and shows
    ignored in the list next time; unticked, the line takes its proposal back. "Ignore" alone lights Do it (it's kept). Adding vJoy devices from here: later (below).
