@@ -86,6 +86,7 @@ pub mod key_board;
 mod key_editor;
 #[cfg(windows)]
 pub mod key_layout;
+pub mod key_lights;
 pub mod launch;
 #[cfg(windows)]
 mod led_action_editor;
@@ -109,6 +110,7 @@ pub mod macro_try;
 #[cfg(windows)]
 mod merge_dialog;
 pub mod merge_form;
+pub mod mode_follow;
 pub mod mode_tree;
 pub mod mode_walk;
 pub mod model;

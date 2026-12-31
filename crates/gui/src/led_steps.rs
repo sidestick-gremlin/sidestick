@@ -242,18 +242,74 @@ pub fn this_key_word(part: KeyPart) -> &'static str {
     }
 }
 
-/// What a click on `led` picks on the small canvas: "This key" on the Screen's own key (it follows "Show on"), unless the line names
-/// that LED itself.
+/// A key's part in words, by the key's name: "Gear: data"; the key itself, its name alone.
+pub fn part_name(w: &Words, name: &str, part: KeyPart) -> String {
+    let key = match part {
+        KeyPart::Background => return name.to_string(),
+        KeyPart::Data => "leds_action.part_data",
+        KeyPart::Ring => "leds_action.part_ring",
+    };
+    w.get(key, &[("name", name)])
+}
+
+/// A part's name and what it is, in the GUI's words: their keys.
+pub fn part_words(part: KeyPart) -> [&'static str; 2] {
+    match part {
+        KeyPart::Background => [
+            "leds_action.part.background",
+            "leds_action.part_hint.background",
+        ],
+        KeyPart::Data => ["leds_action.part.data", "leds_action.part_hint.data"],
+        KeyPart::Ring => ["leds_action.part.ring", "leds_action.part_hint.ring"],
+    }
+}
+
+/// The part `part` of a light, as its address. None: it has no such part (a round button's ring).
+pub fn part_led(light: DeviceLed, part: KeyPart) -> Option<DeviceLed> {
+    light.led.part(part).map(|led| DeviceLed { led, ..light })
+}
+
+/// What a click on `led`, or on its part `part`, picks on the small canvas: "This key" on the Screen's own key (it follows "Show on"),
+/// unless the line names that LED itself. None: it has no such part.
 pub fn spot_target(
     targets: &[LedTarget],
     led: DeviceLed,
+    part: KeyPart,
     this_key: Option<DeviceLed>,
-) -> LedTarget {
-    let itself = LedTarget::Led(led);
-    match this_key == Some(led) && !targets.contains(&itself) {
-        true => LedTarget::THIS_KEY,
+) -> Option<LedTarget> {
+    let itself = LedTarget::Led(part_led(led, part)?);
+    Some(match this_key == Some(led) && !targets.contains(&itself) {
+        true => LedTarget::ThisKey(part),
         false => itself,
-    }
+    })
+}
+
+/// The parts a line picks of the key `led`.
+pub fn picked_parts(
+    targets: &[LedTarget],
+    led: DeviceLed,
+    this_key: Option<DeviceLed>,
+) -> Vec<KeyPart> {
+    (KeyPart::ALL.into_iter())
+        .filter(|&p| spot_target(targets, led, p, this_key).is_some_and(|t| targets.contains(&t)))
+        .collect()
+}
+
+/// The parts "This key" offers in a line: those its light has, and one it lacks that the line names, to be taken off.
+pub fn this_key_parts(targets: &[LedTarget], this_key: Option<DeviceLed>) -> Vec<KeyPart> {
+    let has = |p| this_key.is_some_and(|l| part_led(l, p).is_some());
+    (KeyPart::ALL.into_iter())
+        .filter(|&p| has(p) || targets.contains(&LedTarget::ThisKey(p)))
+        .collect()
+}
+
+/// Whether a target is a key's data where that key shows no number (EDGE_CASES G32). `values`: the keys that show one.
+pub fn no_data(t: &LedTarget, this_key: Option<DeviceLed>, values: &[DeviceLed]) -> bool {
+    let LedTarget::Led(l) = t.on_key(this_key) else {
+        return false;
+    };
+    let (led, part) = l.led.key_and_part();
+    part == KeyPart::Data && !values.contains(&DeviceLed { led, ..l })
 }
 
 /// The input's own light, "This key" in its LED action (the engine's `Profile::own_light`): a Loupedeck's button's, on its canvas.
@@ -271,22 +327,24 @@ pub fn own_light(canvases: &[LedCanvas], input: InputRef) -> Option<DeviceLed> {
         })
 }
 
-/// A target in words: an LED by its name on the canvas (else its address), a group by its name; with the device's
-/// label when it isn't `here` (the input's device). None for a group gone (G16). `all`: "All LEDs" in the GUI's words.
+/// A target in words: an LED by its name on the canvas (else its address), a key's part by its key's, a group by its name; with the
+/// device's label when it isn't `here` (the input's device). None for a group gone (G16).
 pub fn target_name(
+    w: &Words,
     canvases: &[LedCanvas],
     t: &LedTarget,
     here: Option<DeviceId>,
-    all: &str,
 ) -> Option<String> {
     let c = canvases.iter().find(|c| Some(c.device) == t.device());
     let name = match *t {
-        LedTarget::Led(l) => c
-            .and_then(|c| c.spots.iter().find(|s| s.led == l.led))
-            .and_then(|s| s.name.clone())
-            .unwrap_or_else(|| l.led.to_string()),
+        LedTarget::Led(l) => {
+            let (key, part) = l.led.key_and_part();
+            c.and_then(|c| c.spots.iter().find(|s| s.led == key))
+                .and_then(|s| s.name.as_deref())
+                .map_or_else(|| l.led.to_string(), |n| part_name(w, n, part))
+        }
         LedTarget::Group { id, .. } => groups(c?).iter().find(|g| g.id == id)?.name.clone(),
-        LedTarget::All => all.to_string(),
+        LedTarget::All => w.get("leds_action.all_leds", &[]),
         LedTarget::ThisKey(_) => return None,
     };
     Some(match c {
@@ -676,19 +734,20 @@ mod tests {
             id: ItemId(1),
         };
         assert_eq!(leds_of(&c, &weapons), [led(3), led(2)]);
+        let w = Words::english();
         assert_eq!(
-            target_name(&c, &weapons, Some(dev()), "All LEDs").as_deref(),
+            target_name(&w, &c, &weapons, Some(dev())).as_deref(),
             Some("Weapons")
         );
         assert_eq!(
-            target_name(&c, &LedTarget::Led(led(1)), None, "All LEDs").as_deref(),
+            target_name(&w, &c, &LedTarget::Led(led(1)), None).as_deref(),
             Some("Throttle › Gear")
         );
         let gone = LedTarget::Group {
             device: dev(),
             id: ItemId(9),
         };
-        assert_eq!(target_name(&c, &gone, None, "All LEDs"), None);
+        assert_eq!(target_name(&w, &c, &gone, None), None);
         // The top-left placed LED of the input's device.
         assert_eq!(first_target(&c, dev(), false), Some(LedTarget::Led(led(2))));
         let mut not_set_up = canvas();
@@ -756,10 +815,13 @@ mod tests {
     fn a_screens_own_key_is_this_key() {
         let key = Some(led(3));
         let own = LedTarget::Led(led(3));
-        assert_eq!(spot_target(&[], led(3), key), LedTarget::THIS_KEY);
-        assert_eq!(spot_target(&[own], led(3), key), own);
-        assert_eq!(spot_target(&[], led(1), key), LedTarget::Led(led(1)));
-        assert_eq!(spot_target(&[], led(3), None), own);
+        let spot = |targets: &[LedTarget], n, key| {
+            spot_target(targets, led(n), KeyPart::Background, key).unwrap()
+        };
+        assert_eq!(spot(&[], 3, key), LedTarget::THIS_KEY);
+        assert_eq!(spot(&[own], 3, key), own);
+        assert_eq!(spot(&[], 1, key), LedTarget::Led(led(1)));
+        assert_eq!(spot(&[], 3, None), own);
         let list = [LedLine::Show {
             targets: vec![LedTarget::THIS_KEY, LedTarget::Led(led(1))],
             show: LedState::Solid(NEW_COLOR),
@@ -770,6 +832,54 @@ mod tests {
         );
         let (cover, _) = show_cover(&on_key(&list, key), &[canvas()]);
         assert_eq!(cover.leds.len(), 2);
+    }
+
+    /// A key's parts, picked after the key: "This key"'s on its own key, by their addresses elsewhere; a round button has none.
+    #[test]
+    fn a_keys_parts_are_picked_after_it_and_named_by_it() {
+        let deck = DeviceId(uuid::Uuid::from_u128(77));
+        let at = |s: &str| DeviceLed {
+            device: deck,
+            led: s.parse().unwrap(),
+        };
+        let (key, ring) = (at("key:9"), LedTarget::Led(at("key:9:ring")));
+        let on = |t: &[LedTarget], part, this| spot_target(t, key, part, this);
+        assert_eq!(on(&[], KeyPart::Ring, None), Some(ring));
+        assert_eq!(
+            on(&[], KeyPart::Ring, Some(key)),
+            Some(LedTarget::ThisKey(KeyPart::Ring))
+        );
+        assert_eq!(on(&[ring], KeyPart::Ring, Some(key)), Some(ring));
+        assert_eq!(spot_target(&[], at("round:1"), KeyPart::Data, None), None);
+        // What's picked shows and comes off, named by its address or as "This key".
+        assert_eq!(picked_parts(&[ring], key, None), [KeyPart::Ring]);
+        let this = [LedTarget::THIS_KEY, LedTarget::ThisKey(KeyPart::Data)];
+        assert_eq!(
+            picked_parts(&this, key, Some(key)),
+            [KeyPart::Background, KeyPart::Data]
+        );
+        assert_eq!(this_key_parts(&[], Some(key)), KeyPart::ALL);
+        let round = Some(at("round:1"));
+        assert_eq!(this_key_parts(&[], round), [KeyPart::Background]);
+        assert_eq!(this_key_parts(&this[1..], None), [KeyPart::Data]);
+        // Data on a key with no number (G32).
+        let data = LedTarget::ThisKey(KeyPart::Data);
+        assert!(no_data(&data, Some(key), &[]) && !no_data(&data, Some(key), &[key]));
+        assert!(!no_data(&ring, None, &[]) && !no_data(&data, None, &[]));
+        // By the key's name; unnamed, its address.
+        let w = Words::english();
+        let mut c = canvas();
+        c.device = deck;
+        c.spots = vec![LedSpot {
+            led: key.led,
+            name: Some("Gear".into()),
+            ..spot(1, None, None)
+        }];
+        let name = |c: &LedCanvas, t| target_name(&w, std::slice::from_ref(c), &t, Some(deck));
+        assert_eq!(name(&c, ring).as_deref(), Some("Gear: ring"));
+        assert_eq!(name(&c, LedTarget::Led(key)).as_deref(), Some("Gear"));
+        c.spots[0].name = None;
+        assert_eq!(name(&c, ring).as_deref(), Some("key:9:ring"));
     }
 
     /// A round button and a touch key have a light of their own; a stick's button 3 has none we know, though it has lights.

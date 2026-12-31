@@ -392,11 +392,22 @@
       <div style="padding:3px 6px;background:rgba(255,255,255,.055);border-radius:4px;display:flex">⏱ wait <button class="btn" style="margin-left:6px">1.0 s</button><span class="sp" style="flex:1"></span><span class="muted">🗑</span></div></div>
     <div class="rowb" style="margin-top:8px"><button class="btn">Add LEDs</button><button class="btn">Add wait</button></div></div></div></div>
 
-<div class="piece"><div class="about"><b>A picture beside each text</b> <span class="tag">built: the Screen's window</span><p>What a
-  device's screen shows, drawn beside the field that makes it: 130 pixels square (a strip's part two thirds as wide), one per text, 16 to its
-  field. The words black or white, whichever reads best on the color behind. That color is what the key really has: its own light,
-  else what's under.</p><p class="src">screen_editor::with_picture</p></div>
+<div class="piece"><div class="about"><b>A picture over each text</b> <span class="tag">built: the Screen's window</span><p>What a
+  device's screen shows, drawn over the field that makes it: 130 pixels square (a strip's part two thirds as wide), one per text. The words black
+  or white, whichever reads best on the color behind. That color is what the key really has: its own light, else what's under.
+  <b>Clickable</b>: a part under the mouse (the background, the number, the frame) lights its list's name in sky blue, a click opens what lights
+  it. 90 pixels beside an LED editor's title, not clickable.</p><p class="src">screen_editor::one_picture, screen_editor::picture</p></div>
   <div class="stage"><div style="display:flex;gap:16px"><span style="width:130px;height:130px;background:#00ff00;color:#000;display:flex;align-items:center;justify-content:center;text-align:center;font-size:40px;line-height:1.1">Lights<br>on</span><span style="width:130px;height:130px;background:#5500aa;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-size:40px;line-height:1.1">Gear<br>down</span></div></div></div>
+
+<div class="piece"><div class="about"><b>A list of lights</b> <span class="tag">built: the Screen's window</span><p>What sets one thing, the winner
+  first: its name in bold with a "+" on the right, then a line each, 27 high under a thin line: the input's name, its color in a 14 px square (two, one
+  per state; an empty square for nothing; a blink blinks). Lit under the mouse, its "✕" on the right only then, in a column of its own; none on a line that
+  can't be taken off. What's under them all is faint, with nothing to click. <b>"+" opens a list with a search</b>: "Ctrl + press" in sky blue, the field, then the
+  choices by name, 220 high before they scroll; why an input isn't taken in orange in place of its first line.</p><p class="src">screen_editor::list, screen_editor::Line, screen_editor::menu</p></div>
+  <div class="stage"><div style="width:360px">
+    <div style="display:flex;padding:3px 0"><b style="flex:1">Ring</b><span class="muted" style="width:27px;text-align:center">+</span></div>
+    <div style="display:flex;align-items:center;border-top:0.5px solid var(--line)"><span style="flex:1;display:flex;align-items:center;gap:6px;padding:4px 6px;background:rgba(255,255,255,.055);border-radius:4px"><span style="flex:1">Throttle Button 5</span><span style="width:14px;height:14px;border-radius:3px;border:1px solid var(--muted);background:#00ff00"></span><span style="width:14px;height:14px;border-radius:3px;border:1px solid var(--muted);background:#ff0000"></span></span><span class="muted" style="width:27px;text-align:center">✕</span></div>
+    <div style="display:flex;align-items:center;border-top:0.5px solid var(--line)"><span style="flex:1;display:flex;align-items:center;gap:6px;padding:4px 6px"><span style="flex:1">Zone Full</span><span style="width:14px;height:14px;border-radius:3px;border:1px solid var(--muted);background:#ffff00"></span></span><span style="width:27px"></span></div></div></div></div>
 
 <div class="piece"><div class="about"><b>The levels' legend</b> <span class="tag">validated</span><p>What the
   colors mean, in the user's words: right after the welcome's opening words, and at the top of the doctor on first run

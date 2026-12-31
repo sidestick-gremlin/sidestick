@@ -485,7 +485,7 @@ impl Evaluator {
 /// held, its group's held, its own `off`, its group's `off` (EDGE_CASES G7: the game beats a press, a pressed one beats a
 /// released one, then an LED's own setting beats its group's). A game's `off` is as any `off`. Among equals the last one
 /// wins (C10).
-fn led_rank(group: bool, held: bool, game: bool) -> u8 {
+pub fn led_rank(group: bool, held: bool, game: bool) -> u8 {
     u8::from(held && game) * 4 + u8::from(held) * 2 + u8::from(!group)
 }
 
