@@ -1588,8 +1588,7 @@ fn targets_panel(
         let has = |k: &DeviceLed| logic::part_led(*k, KeyPart::Ring).is_some();
         if let Some(k) = key.filter(|k| !v.signal && v.this_key != Some(*k) && has(k)) {
             let named = c.spots.iter().find(|s| s.led == k.led);
-            let name = named.and_then(|s| s.name.clone());
-            let name = name.unwrap_or_else(|| k.led.to_string());
+            let name = logic::led_name(w, named.and_then(|s| s.name.as_deref()), k.led);
             key_parts(ui, w, &name, &KeyPart::ALL, targets, |p| {
                 LedTarget::Led(logic::part_led(k, p).unwrap_or(k))
             });
@@ -1735,7 +1734,7 @@ fn board(
             let round = CornerRadius::same(3);
             (ui.painter()).rect_stroke(rect, round, edge, egui::StrokeKind::Inside);
         }
-        let mut name = s.name.clone().unwrap_or_else(|| s.led.to_string());
+        let mut name = logic::led_name(w, s.name.as_deref(), s.led);
         if this_key == Some(led) {
             let edge = Stroke::new(OUTLINE, DARK.text);
             let round = CornerRadius::same(4);

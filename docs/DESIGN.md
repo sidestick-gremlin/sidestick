@@ -1135,7 +1135,7 @@ What's surest first, each step tested on the device before the next: the window 
    - The same ranks, blinks, waits and clock as any LED, each part on its own. **A blink's dark half shows what's under**: a lower light on that part, else the number in the words' ink, no frame.
    - **Black is "off", not a color, on these two**: the number back to the words' ink, no frame ([G33](EDGE_CASES.md#led-control)). An LED let go is sent black, as on every device.
    - The frame is 4 pixels wide from the edge of what the plastic leaves in sight, up to where the words may start; it goes on under the plastic.
-   - The LED editor names them on their line, by the key's own name when it has one ("This key: data", "Gear: ring").
+   - The LED editor and the stack's line name them by their key: the name the user gave it ("Gear: ring"), else its button's ("Button 9: ring"), a round button's light the same ("Button 8"), never the address in the file.
    - The words' ink is worked out from the background only. The screen's color correction applies to all three.
    - A part with nothing to light: [G32](EDGE_CASES.md#led-control).
 6. **The window's three lists** (built, point 8), as the sketch, [screen-looks.html](gui/screen-looks.html), without its "Look" row: the pictures on the left, each with its words under it, the lists on the right.

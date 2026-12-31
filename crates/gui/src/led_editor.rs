@@ -1095,7 +1095,7 @@ fn tray(ui: &mut egui::Ui, w: &Words, c: &LedCanvas, lu: &mut LedUi) {
     let inner = ui.horizontal_wrapped(|ui| {
         ui.set_max_width(lu.canvas_rect.map_or(400.0, |r| r.width().max(400.0)));
         for s in unplaced {
-            let label = s.name.clone().unwrap_or_else(|| s.led.to_string());
+            let label = crate::led_steps::led_name(w, s.name.as_deref(), s.led);
             let (rect, r) = ui.allocate_exact_size(Vec2::new(CHIP + 70.0, CHIP), Sense::drag());
             let square = Rect::from_min_size(rect.min, Vec2::splat(CHIP));
             let painter = ui.painter();
