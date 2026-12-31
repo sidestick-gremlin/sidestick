@@ -22,9 +22,10 @@ use sidestick_core::stepped::{SteppedSpec, stepped_input, stepped_of};
 use sidestick_core::travel::shown_range;
 use sidestick_gui::model::{
     ActionLine, AxisChoice, CurveKind, DeviceTab, DeviceView, Driver, GameLine, GameName, Group,
-    How, InputLine, Look, MergeLine, MergeTag, ModeLine, ModeRef, MovedLine, NameCheck, NumberZone,
-    Piece, SharedLine, StackBlock, StackView, SteppedLine, SteppedRole, SteppedTag, Summary,
-    SwitchKind, SwitchLine, Target, TrimLine, UnitCheck, UnitWords, UseInput, UseLine, ZoneBlock,
+    How, InputLine, LedCalled, Look, MergeLine, MergeTag, ModeLine, ModeRef, MovedLine, NameCheck,
+    NumberZone, Piece, SharedLine, StackBlock, StackView, SteppedLine, SteppedRole, SteppedTag,
+    Summary, SwitchKind, SwitchLine, Target, TrimLine, UnitCheck, UnitWords, UseInput, UseLine,
+    ZoneBlock,
 };
 
 /// An add-on in the folder, for its tab: its list in its own order and its game.
@@ -1196,23 +1197,23 @@ impl<'a> Lens<'a> {
                     .or(targets.first())?;
                 let (led, part) = match target {
                     LedTarget::Led(l) => {
-                        // A key's part by its key's name; with no name, by its own address.
+                        // A key's part by its key.
                         let (key, part) = l.led.key_and_part();
                         let name = (self.bindings).led_name(DeviceLed { led: key, ..l });
                         match name {
-                            Some(name) => (name.to_string(), part),
-                            None => (l.led.to_string(), KeyPart::Background),
+                            Some(name) => (LedCalled::Name(name.to_string()), part),
+                            None => (LedCalled::Unnamed(key), part),
                         }
                     }
                     LedTarget::Group { device, id } => {
                         let name = (self.p.led_group(device, id))
                             .map_or_else(|| target.to_string(), |g| g.name.clone());
-                        (name, KeyPart::Background)
+                        (LedCalled::Name(name), KeyPart::Background)
                     }
                     // Signals only: never in a profile (refused at load).
-                    LedTarget::All => (target.to_string(), KeyPart::Background),
+                    LedTarget::All => (LedCalled::Name(target.to_string()), KeyPart::Background),
                     // No light of its own here: said in the GUI's words.
-                    LedTarget::ThisKey(part) => (String::new(), part),
+                    LedTarget::ThisKey(part) => (LedCalled::ThisKey, part),
                 };
                 Target::Led {
                     device: (target.device()).map_or_else(String::new, |d| self.label(d).0),
@@ -2288,8 +2289,8 @@ leds = [{{ targets = [{data}], color = "red" }}]
                 other => panic!("{other:?}"),
             }
         };
-        assert_eq!(line(1), ("Gear".into(), KeyPart::Ring));
-        assert_eq!(line(2), ("Gear".into(), KeyPart::Data));
+        assert_eq!(line(1), (LedCalled::Name("Gear".into()), KeyPart::Ring));
+        assert_eq!(line(2), (LedCalled::Name("Gear".into()), KeyPart::Data));
     }
 
     /// A light through a group in one list and on the key itself in the other ranks by the list that plays, as in the engine (EDGE_CASES
@@ -2378,8 +2379,11 @@ leds_off = [{{ targets = [{group}], color = "green" }}]
                 other => panic!("{other:?}"),
             }
         };
-        assert_eq!(named(1), ("onboard:3".to_string(), 1));
-        assert_eq!(named(2), (String::new(), 0));
+        assert_eq!(
+            named(1),
+            (LedCalled::Unnamed("onboard:3".parse().unwrap()), 1)
+        );
+        assert_eq!(named(2), (LedCalled::ThisKey, 0));
     }
 
     /// A trim beside a saturation under its output, "Trim of" on its knob, whose Screen has "What the game gets" with no output of its

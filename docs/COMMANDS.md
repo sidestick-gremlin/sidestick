@@ -519,8 +519,7 @@ Opens **home**, as in `docs/gui/home-review-fixes.html`:
   Load preset's list; a deleted one goes to `presets\leds\deleted\`, each button keeping an orange "copied from deleted
   preset" copy. A preset missing (a profile from another PC): an orange finding, the button's LEDs dark, Switch on
   still works.
-- **App signals**: **App signals…** in the doctor's footer, beside Startup options (the doctor steps aside, back once
-  you close them). A list
+- **App signals**: **F3**, or the cog at the top right, then the **App signals** tab. A list
   (today "Inputs held": by default **All LEDs**, medium orange, slow blink over what each LED shows, while inputs are held), each
   opening the LED editor trimmed (no Press again, no presets; **Reset to default**). Changes apply at once, Cancel
   puts them all back. An edited one is a file in `profiles\presets\signals\`. What to expect: Ctrl+Shift+A while On,
@@ -1501,7 +1500,7 @@ back full; so does it after a crash, On or Off (below full, a second `sidestick 
 
 **The Screen action** (DESIGN.md "The Screen action"), with a Loupedeck Live in the profile: **+ Add** › **Screen** on any input. Expect: its window opens; Ctrl + press on a
 touch key fills "Show on", a round button is refused in orange, a click on the field opens the 12 keys between the strips' six parts, with a dot on those that show something, grayed when another input's Screen has it
-in this mode: picked or pressed, refused, an orange line says by what, "Go to that input" goes there. The picture beside a text is the key with it, its value live, on its light, else on the mode's color or the
+in this mode: picked or pressed, refused, an orange line says by what, "Go to that input" goes there. The picture over a text is the key with it, its value live, on its light, else on the mode's color or the
 device's own; "Press again" ("While it's on" on a zone or a game's state) adds a second text and its picture.
 **What lights the key**, beside the pictures: a list each for Background, Data (not on a text) and Ring, the winner first, a color per state, then the mode's color or the device's own. Pointed at, a light shows on the pictures; a part pointed at on a
 picture lights its list's name. A click on either opens the LED editor on the step that lights it, a small picture of the key beside its title. "+", then Ctrl + press an input or pick a game's state or a zone: green, its editor opens, Cancel takes it

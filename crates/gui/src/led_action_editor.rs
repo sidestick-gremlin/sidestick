@@ -111,7 +111,7 @@ pub struct LedView<'a> {
     pub input: String,
     /// The input's device (a zone's: its axis's): the target picker starts on it, names on it go without it.
     pub device: DeviceId,
-    /// An app signal's editor (point 17): "All LEDs" offered, a blink's dark half dark.
+    /// An app signal's editor (point 17): "All LEDs" offered, a blink's hint in the signal's words.
     pub signal: bool,
     /// "This key": the LED of the key a Screen shows on, else the input's own. None: not offered, a line that names it lights nothing.
     pub this_key: Option<DeviceLed>,
@@ -299,7 +299,7 @@ pub fn whole(
 }
 
 /// An app signal's editor (DESIGN.md "The LED canvas", point 17): the LED action editor trimmed. One steps list, "while
-/// it lasts" (`when`), with its ▶ Show on the device (as the signal plays it, its blinks' dark halves dark); no "Press
+/// it lasts" (`when`), with its ▶ Show on the device (over the device's own colors); no "Press
 /// again", no "On each press" / "While held", no presets. `lines` edited in place.
 pub fn signal_body(
     ui: &mut egui::Ui,
@@ -1405,7 +1405,7 @@ fn look_panel(
     signal: bool,
     open: &mut Option<(Which, usize, Panel)>,
 ) {
-    // In a signal a blink's dark half is dark, never what's under (point 17).
+    // In a signal a blink's dark half shows what each LED shows without it (point 17).
     let blink_hint = if signal {
         "leds_action.blink_hint_signal"
     } else {
@@ -1588,8 +1588,7 @@ fn targets_panel(
         let has = |k: &DeviceLed| logic::part_led(*k, KeyPart::Ring).is_some();
         if let Some(k) = key.filter(|k| !v.signal && v.this_key != Some(*k) && has(k)) {
             let named = c.spots.iter().find(|s| s.led == k.led);
-            let name = named.and_then(|s| s.name.clone());
-            let name = name.unwrap_or_else(|| k.led.to_string());
+            let name = logic::led_name(w, named.and_then(|s| s.name.as_deref()), k.led);
             key_parts(ui, w, &name, &KeyPart::ALL, targets, |p| {
                 LedTarget::Led(logic::part_led(k, p).unwrap_or(k))
             });
@@ -1735,7 +1734,7 @@ fn board(
             let round = CornerRadius::same(3);
             (ui.painter()).rect_stroke(rect, round, edge, egui::StrokeKind::Inside);
         }
-        let mut name = s.name.clone().unwrap_or_else(|| s.led.to_string());
+        let mut name = logic::led_name(w, s.name.as_deref(), s.led);
         if this_key == Some(led) {
             let edge = Stroke::new(OUTLINE, DARK.text);
             let round = CornerRadius::same(4);

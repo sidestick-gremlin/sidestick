@@ -1670,6 +1670,17 @@ pub enum Piece {
     Screens,
 }
 
+/// An LED action's first target, for the GUI to put in words.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum LedCalled {
+    /// An LED by its name on the canvas, or a group.
+    Name(String),
+    /// An LED with no name.
+    Unnamed(sidestick_core::led::LedId),
+    /// "This key" on an input with no light of its own.
+    ThisKey,
+}
+
 /// What an action drives: the output line of a group (DESIGN.md "What it drives vs how").
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Target {
@@ -1682,8 +1693,8 @@ pub enum Target {
     /// An LED action: its first target, and how many more its list has.
     Led {
         device: String,
-        led: String,
-        /// The part of a key it is, when `led` is the key's name.
+        led: LedCalled,
+        /// The part of a key it is, `led` being the key.
         part: sidestick_core::led::KeyPart,
         more: usize,
     },

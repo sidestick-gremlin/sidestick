@@ -9,8 +9,8 @@ use sidestick_core::modifier::ModifierKind;
 
 use crate::i18n::Words;
 use crate::model::{
-    ActionLine, CurveKind, Driver, How, InputLine, Piece, SteppedRole, SteppedTag, SwitchKind,
-    SwitchLine, Target, ZoneBlock,
+    ActionLine, CurveKind, Driver, How, InputLine, LedCalled, Piece, SteppedRole, SteppedTag,
+    SwitchKind, SwitchLine, Target, ZoneBlock,
 };
 
 /// "X axis", "Button 3", "Hat 1".
@@ -77,16 +77,23 @@ pub fn target(w: &Words, t: &Target) -> String {
         }
         Target::Mouse(b) => w.get("device.mouse", &[("button", &mouse(w, *b))]),
         // "This key" on an input with no light of its own.
-        Target::Led { led, part, .. } if led.is_empty() => {
-            w.get(crate::led_steps::this_key_word(*part), &[])
-        }
+        Target::Led {
+            led: LedCalled::ThisKey,
+            part,
+            ..
+        } => w.get(crate::led_steps::this_key_word(*part), &[]),
         Target::Led {
             device,
             led,
             part,
             more,
         } => {
-            let led = crate::led_steps::part_name(w, led, *part);
+            let name = match led {
+                LedCalled::Name(name) => name.clone(),
+                LedCalled::Unnamed(led) => crate::led_steps::led_name(w, None, *led),
+                LedCalled::ThisKey => String::new(),
+            };
+            let led = crate::led_steps::part_name(w, &name, *part);
             let more = more.to_string();
             let args = [("device", device.as_str()), ("led", &led), ("more", &more)];
             match more.as_str() {
@@ -479,6 +486,14 @@ mod tests {
             axis: Axis::X,
         });
         assert_eq!(target(&w, &x), "vJoy 1 X");
+        // A Loupedeck's key with no name: its button's, never the address in the file.
+        let key = Target::Led {
+            device: "Deck".into(),
+            led: LedCalled::Unnamed("key:9".parse().unwrap()),
+            part: sidestick_core::led::KeyPart::Ring,
+            more: 0,
+        };
+        assert_eq!(target(&w, &key), "Deck LED Button 9: ring");
         let mut targets = vec![
             x.clone(),
             Target::VJoyButton(VJoyButton {
@@ -492,13 +507,13 @@ mod tests {
             Target::Key("LCtrl+F1".into()),
             Target::Led {
                 device: "WarBRD".into(),
-                led: "1".into(),
+                led: LedCalled::Name("1".into()),
                 part: Default::default(),
                 more: 0,
             },
             Target::Led {
                 device: "WarBRD".into(),
-                led: "1".into(),
+                led: LedCalled::Name("1".into()),
                 part: Default::default(),
                 more: 2,
             },

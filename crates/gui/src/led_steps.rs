@@ -252,6 +252,18 @@ pub fn part_name(w: &Words, name: &str, part: KeyPart) -> String {
     w.get(key, &[("name", name)])
 }
 
+/// An LED in words, a key's part by its key: its name on the canvas, else its button's where we know it (a Loupedeck's: "Button 9"), else
+/// its address.
+pub fn led_name(w: &Words, name: Option<&str>, led: LedId) -> String {
+    let (key, part) = led.key_and_part();
+    let name = match (name, key) {
+        (Some(name), _) => name.to_string(),
+        (None, LedId::Loupedeck(l)) => crate::describe::input(w, Control::Button(l.button())),
+        (None, _) => key.to_string(),
+    };
+    part_name(w, &name, part)
+}
+
 /// A part's name and what it is, in the GUI's words: their keys.
 pub fn part_words(part: KeyPart) -> [&'static str; 2] {
     match part {
@@ -327,7 +339,7 @@ pub fn own_light(canvases: &[LedCanvas], input: InputRef) -> Option<DeviceLed> {
         })
 }
 
-/// A target in words: an LED by its name on the canvas (else its address), a key's part by its key's, a group by its name; with the
+/// A target in words: an LED as [`led_name`] says it, a group by its name; with the
 /// device's label when it isn't `here` (the input's device). None for a group gone (G16).
 pub fn target_name(
     w: &Words,
@@ -338,10 +350,9 @@ pub fn target_name(
     let c = canvases.iter().find(|c| Some(c.device) == t.device());
     let name = match *t {
         LedTarget::Led(l) => {
-            let (key, part) = l.led.key_and_part();
-            c.and_then(|c| c.spots.iter().find(|s| s.led == key))
-                .and_then(|s| s.name.as_deref())
-                .map_or_else(|| l.led.to_string(), |n| part_name(w, n, part))
+            let key = l.led.key_and_part().0;
+            let spot = c.and_then(|c| c.spots.iter().find(|s| s.led == key));
+            led_name(w, spot.and_then(|s| s.name.as_deref()), l.led)
         }
         LedTarget::Group { id, .. } => groups(c?).iter().find(|g| g.id == id)?.name.clone(),
         LedTarget::All => w.get("leds_action.all_leds", &[]),
@@ -866,7 +877,7 @@ mod tests {
         let data = LedTarget::ThisKey(KeyPart::Data);
         assert!(no_data(&data, Some(key), &[]) && !no_data(&data, Some(key), &[key]));
         assert!(!no_data(&ring, None, &[]) && !no_data(&data, None, &[]));
-        // By the key's name; unnamed, its address.
+        // By the key's name; unnamed, its button's.
         let w = Words::english();
         let mut c = canvas();
         c.device = deck;
@@ -879,7 +890,14 @@ mod tests {
         assert_eq!(name(&c, ring).as_deref(), Some("Gear: ring"));
         assert_eq!(name(&c, LedTarget::Led(key)).as_deref(), Some("Gear"));
         c.spots[0].name = None;
-        assert_eq!(name(&c, ring).as_deref(), Some("key:9:ring"));
+        assert_eq!(name(&c, ring).as_deref(), Some("Button 9: ring"));
+        assert_eq!(name(&c, LedTarget::Led(key)).as_deref(), Some("Button 9"));
+        // The round button marked 0; another brand's LED keeps its address.
+        assert_eq!(led_name(&w, None, at("round:0").led), "Button 8");
+        assert_eq!(
+            led_name(&w, None, "onboard:5".parse().unwrap()),
+            "onboard:5"
+        );
     }
 
     /// A round button and a touch key have a light of their own; a stick's button 3 has none we know, though it has lights.

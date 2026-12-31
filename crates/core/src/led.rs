@@ -429,6 +429,17 @@ impl LoupedeckLed {
         }
     }
 
+    /// The button this light is on, a key's parts too: [`LoupedeckLed::of_button`] the other way.
+    pub fn button(self) -> u16 {
+        match self {
+            LoupedeckLed::Round(0) => 8,
+            LoupedeckLed::Round(n)
+            | LoupedeckLed::Key(n)
+            | LoupedeckLed::Data(n)
+            | LoupedeckLed::Ring(n) => u16::from(n),
+        }
+    }
+
     /// Its place in [`LoupedeckLed::every`]. None: a number it doesn't have.
     pub fn index(self) -> Option<usize> {
         let key = |n: u8, before: usize| {
@@ -789,6 +800,7 @@ mod tests {
         for (i, led) in all.into_iter().enumerate() {
             assert_eq!(led.index(), Some(i));
             assert_eq!(led.to_string().parse(), Ok(LedId::Loupedeck(led)));
+            assert_eq!(LoupedeckLed::of_button(led.button()), Some(led));
         }
         for bad in [
             "round:9", "round:-1", "round:", "round", "key:8", "key:21", "key",
