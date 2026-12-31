@@ -111,6 +111,10 @@ fn body(
         device: first,
         signal: true,
         this_key: None,
+        values: Vec::new(),
+        picture: None,
+        title: None,
+        note: None,
     };
     let mut ends = Ends::default();
     ui.label(RichText::new(w.get("signals.intro", &[])).color(DARK.faint));
