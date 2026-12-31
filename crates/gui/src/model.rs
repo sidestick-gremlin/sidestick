@@ -780,6 +780,13 @@ pub struct BrokenAt {
 }
 
 impl HomeView {
+    /// Whether a profile here has this name, one that doesn't load too: fixed, it's back with it.
+    pub fn name_taken(&self, name: &str) -> bool {
+        let loaded = self.profiles.iter().map(|p| &p.name);
+        (loaded.chain(self.broken.iter().map(|b| &b.name)))
+            .any(|n| sidestick_core::same_name(n.trim(), name.trim()))
+    }
+
     /// The profile used last when it doesn't load.
     pub fn broken_last(&self) -> Option<&BrokenProfile> {
         self.broken.iter().find(|b| b.last)
@@ -4219,6 +4226,22 @@ fn group<'a, T>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// "+ New" refuses a name in the list, a profile that doesn't load included.
+    #[test]
+    fn a_broken_profiles_name_is_taken() {
+        let home = HomeView {
+            broken: vec![BrokenProfile {
+                name: "Combat".into(),
+                file: "combat.toml".into(),
+                problems: Vec::new(),
+                last: false,
+            }],
+            ..HomeView::default()
+        };
+        assert!(home.name_taken(" combat "));
+        assert!(!home.name_taken("Combat 2") && !home.name_taken(""));
+    }
 
     /// "Add all" takes what a ⊕ would add at once: never a device set to "Ignore".
     #[test]

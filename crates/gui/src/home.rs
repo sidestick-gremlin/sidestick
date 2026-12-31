@@ -2043,10 +2043,7 @@ fn dialogs(
     if let Some(name) = &mut homeui.new_profile {
         // A name already taken says so here, the field outlined in orange, and Create waits (else it isn't clear
         // whether a profile was made).
-        let taken = home
-            .profiles
-            .iter()
-            .any(|p| sidestick_core::same_name(&p.name, name.trim()));
+        let taken = home.name_taken(name);
         let fresh = !std::mem::replace(&mut homeui.new_profile_shown, true);
         let kind = crate::dialog::Kind::Form;
         let open = crate::dialog::show(ctx, "new-profile", DARK.muted, 352.0, kind, |ui| {

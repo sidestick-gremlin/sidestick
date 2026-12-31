@@ -57,6 +57,22 @@ impl Broken {
             outline: profile_outline(text),
         }
     }
+
+    /// Its own name, or its file's when that doesn't read.
+    pub fn name(&self) -> String {
+        self.outline.name.clone().unwrap_or_else(|| {
+            (self.file.file_stem())
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        })
+    }
+}
+
+/// The names profiles have here, those that don't load too (EDGE_CASES P24): the ones a new one can't take.
+pub fn names(loaded: &[Loaded], broken: &[Broken]) -> Vec<String> {
+    (loaded.iter().map(|l| l.profile.name.clone()))
+        .chain(broken.iter().map(Broken::name))
+        .collect()
 }
 
 /// As the command line and the log say it.
@@ -311,8 +327,33 @@ pub fn delete(file: &Path, backups: bool) -> Result<(), String> {
 }
 
 #[cfg(test)]
-mod own_files_tests {
+mod tests {
     use super::*;
+
+    /// A profile that doesn't load keeps its name, or its file's when the text says none.
+    #[test]
+    fn a_broken_profiles_name_is_taken() {
+        let broken = |file: &str, text: &str| {
+            let e = sidestick_core::config::parse_profile(text).unwrap_err();
+            Broken::new(Path::new(file), text, e)
+        };
+        let fine = Loaded {
+            file: "sc.toml".into(),
+            profile: Profile {
+                name: "SC".into(),
+                ..Profile::default()
+            },
+        };
+        let slip = "format = 2\n[profile]\nname = \"Combat\"\nslip = 1\n";
+        let left_out = [
+            broken("profiles/combat-2.toml", slip),
+            broken("profiles/racing.toml", "not = = TOML"),
+        ];
+        let names = names(&[fine], &left_out);
+        assert_eq!(names, ["SC", "Combat", "racing"]);
+        let free = |n: &str| sidestick_core::name_free(n, names.iter().map(String::as_str));
+        assert!(!free("combat") && !free("Racing") && free("Combat 2"));
+    }
 
     #[test]
     fn a_profiles_own_files_and_delete() {

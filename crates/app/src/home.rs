@@ -537,11 +537,7 @@ impl Home {
         let last = profiles::last_used_of(self.broken.iter().map(|b| b.file.as_path()));
         (self.broken.iter().enumerate())
             .map(|(i, b)| sidestick_gui::model::BrokenProfile {
-                name: b.outline.name.clone().unwrap_or_else(|| {
-                    (b.file.file_stem())
-                        .map(|s| s.to_string_lossy().into_owned())
-                        .unwrap_or_default()
-                }),
+                name: b.name(),
                 file: b.file.display().to_string(),
                 problems: (b.problems.iter())
                     .map(|p| {
@@ -1305,11 +1301,7 @@ impl Home {
 
     /// "Import…"'s file read and its devices found here (this PC's bindings, the profiles' names).
     pub fn import_read(&self, path: &Path) -> Result<crate::transfer::Pending, String> {
-        let names: Vec<String> = self
-            .profiles
-            .iter()
-            .map(|l| l.profile.name.clone())
-            .collect();
+        let names = profiles::names(&self.profiles, &self.broken);
         crate::transfer::read_import(path, &self.bindings_read, &names)
     }
 
@@ -1362,8 +1354,9 @@ impl Home {
         if name.is_empty() {
             return Err("a profile needs a name".to_string());
         }
-        // The one name rule: "Équipe" and "équipe" are one name.
-        if !sidestick_core::name_free(name, self.profiles.iter().map(|l| l.profile.name.as_str())) {
+        // The one name rule: "Équipe" and "équipe" are one name. A profile that doesn't load keeps its own.
+        let names = profiles::names(&self.profiles, &self.broken);
+        if !sidestick_core::name_free(name, names.iter().map(String::as_str)) {
             return Err(format!("there's a profile \"{name}\" already"));
         }
         let dir = profiles::profiles_dir();
