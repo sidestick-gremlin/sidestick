@@ -6,8 +6,12 @@
 use std::fmt;
 use std::ops::RangeInclusive;
 
+use crate::axis::{AxisRange, AxisSetup};
 use crate::input::{Axis, Control, DeviceId, InputRef};
-use crate::profile::{ItemId, Merge, ModeId, Profile, ProfileDevice, Stack, merge_input, merge_of};
+use crate::profile::{
+    ActionKind, AxisTarget, ItemId, Merge, ModeId, Profile, ProfileDevice, Stack, merge_input,
+    merge_of,
+};
 
 /// How many clicks from end to end: "Coarse" to "Fine".
 pub const CLICKS: RangeInclusive<u16> = 10..=400;
@@ -28,6 +32,37 @@ pub struct SteppedAxis {
     pub clicks: u16,
     /// Its switch, per mode, as a merge's ([`Merge::modes`]): only the modes that say otherwise than their parent.
     pub modes: Vec<(ModeId, bool)>,
+}
+
+/// The decimals a number in % needs for each click of `step` % to show: none when they're whole.
+fn decimals_for(step: f64) -> u8 {
+    match step {
+        _ if (step - step.round()).abs() < 1e-6 => 0,
+        0.1.. => 1,
+        _ => 2,
+    }
+}
+
+/// The decimals of what `clicks` from end to end add as a trim, up to `max` % (DESIGN.md "Trim", point 8).
+pub fn trim_decimals(max: u8, clicks: u16) -> u8 {
+    decimals_for(2.0 * f64::from(max) / f64::from(clicks.max(1)))
+}
+
+/// The same where such an axis is, or what a straight output of it gives: from 0 to 100 % `one_sided`, else from -100.
+pub fn place_decimals(one_sided: bool, clicks: u16) -> u8 {
+    let span = if one_sided { 100.0 } else { 200.0 };
+    decimals_for(span / f64::from(clicks.max(1)))
+}
+
+/// The same on an output of such an axis. Curved, its clicks are no longer all one size.
+pub fn output_decimals(setup: &AxisSetup, part: bool, clicks: u16) -> u8 {
+    let one_sided = part || setup.range == AxisRange::OneSided;
+    let straight = place_decimals(one_sided, clicks);
+    if setup.is_plain() {
+        straight
+    } else {
+        straight.max(1)
+    }
 }
 
 impl SteppedAxis {
@@ -136,6 +171,25 @@ pub(crate) fn set_switch(switches: &mut Vec<(ModeId, bool)>, mode: ModeId, paren
 }
 
 impl Profile {
+    /// The decimals an axis output is shown with, so each click of what moves it shows: an axis moved by steps sent there, or trimming it
+    /// there. None on any other.
+    pub fn axis_decimals(&self, target: &AxisTarget) -> u8 {
+        let clicks = |input: InputRef| Some(self.stepped.get(stepped_of(input)?)?.clicks);
+        (self.stacks.iter())
+            .flat_map(|s| s.actions.iter().map(move |a| (s.input, a)))
+            .filter_map(|(input, a)| match &a.kind {
+                ActionKind::Axis { setup, target: to } if to == target => {
+                    Some(output_decimals(setup, a.part.is_some(), clicks(input)?))
+                }
+                ActionKind::Trim(t) if t.target == *target => {
+                    Some(trim_decimals(t.max, clicks(t.by?)?))
+                }
+                _ => None,
+            })
+            .max()
+            .unwrap_or(0)
+    }
+
     /// The stepped axis a button moves or resets, if any.
     pub fn stepped_by(&self, input: InputRef) -> Option<usize> {
         self.stepped

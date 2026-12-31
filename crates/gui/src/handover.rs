@@ -240,6 +240,7 @@ mod tests {
                     value: x,
                     rest: 0.0,
                     one_sided: false,
+                    decimals: 0,
                 }],
                 buttons,
                 hats: vec![],

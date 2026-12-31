@@ -13,6 +13,7 @@ use crate::input::{Control, InputRef, InputValue};
 use crate::led::Color;
 use crate::profile::{ActionKind, ModeId, Profile, zone_of};
 use crate::screen::{DeviceScreen, Face, ScreenId, ScreenShow, Shows, steady};
+use crate::stepped::{output_decimals, place_decimals, stepped_of, trim_decimals};
 use crate::times::TimeOf;
 use crate::travel::{Reading, Travel};
 
@@ -32,6 +33,8 @@ pub(super) struct ScreenPlan {
     decimals: u8,
     background: Option<Color>,
     stays: Option<Duration>,
+    /// Its input is an axis moved by steps: it never trembles, so its number follows each click, with no margin.
+    steps: bool,
 }
 
 /// When a Screen's second text shows.
@@ -158,6 +161,11 @@ impl Evaluator {
                     }
                 }
             };
+            // On an axis moved by steps, enough decimals for each click to show.
+            let decimals = match stepped_of(stack.input).and_then(|i| profile.stepped.get(i)) {
+                Some(moved) => self.click_decimals(profile, s, moved.clicks, &reads),
+                None => decimals,
+            };
             self.screen_slots.push(first[s] + a);
             let (unit, unit_one) = unit_of(profile, stack.input);
             self.screen_plans[first[s] + a] = Some(ScreenPlan {
@@ -183,6 +191,7 @@ impl Evaluator {
                 decimals,
                 background: screen.background,
                 stays: (on.screen.is_strip()).then(|| self.times.or(screen.stays, TimeOf::Strip)),
+                steps: stepped_of(stack.input).is_some(),
             });
         }
     }
@@ -199,6 +208,28 @@ impl Evaluator {
             on: trims.iter().filter_map(|t| slot(t)?.key).collect(),
             max: max.into(),
         })
+    }
+
+    /// The decimals of a Screen's number on the `s`-th stack's input, an axis moved by `clicks` from end to end.
+    fn click_decimals(&self, profile: &Profile, s: usize, clicks: u16, reads: &Reads) -> u8 {
+        let actions = &profile.stacks[s].actions;
+        let all = match reads {
+            Reads::Text(_) | Reads::Number => return 0,
+            Reads::Input(reading) => return place_decimals(reading.is_some(), clicks),
+            Reads::Output(_) => (actions.iter())
+                .filter_map(|a| match &a.kind {
+                    ActionKind::Axis { setup, .. } if a.enabled => {
+                        Some(output_decimals(setup, a.part.is_some(), clicks))
+                    }
+                    _ => None,
+                })
+                .max(),
+            Reads::Trim { by, .. } => (profile.trims())
+                .filter(|(.., t)| t.by == Some(*by))
+                .map(|(.., t)| trim_decimals(t.max, clicks))
+                .max(),
+        };
+        all.unwrap_or(0)
     }
 
     /// Whether an axis output reads from 0 to 100 %, as the live output shows it: one-sided, or a game's axis resting at an end (a
@@ -340,10 +371,13 @@ impl Evaluator {
         let state = &mut self.screens[claim.slot];
         state.on = true;
         state.second = turn.second;
+        // In last digits.
+        let ten = 10i64.pow(u32::from(plan.decimals));
         let percent = |reading: Reading| match reading {
-            None => (-100, 100),
-            Some(_) => (0, 100),
+            None => (-100 * ten, 100 * ten),
+            Some(_) => (0, 100 * ten),
         };
+        let digits = |v: f64| v * ten as f64;
         let number = match (&plan.reads, value) {
             (Reads::Text(_), _) => return,
             (Reads::Output(last), value) => {
@@ -356,35 +390,32 @@ impl Evaluator {
                 let reading = one_sided.then_some(false);
                 state.widest = Some(percent(reading));
                 now.filter(|_| value.is_some())
-                    .map(|v| Travel::from_raw(v.clamp(-1.0, 1.0)).shown(reading))
+                    .map(|v| digits(Travel::from_raw(v.clamp(-1.0, 1.0)).shown(reading)))
             }
             (Reads::Trim { by, on, max }, value) => {
-                state.widest = Some((-max, *max));
+                state.widest = Some((-max * ten, max * ten));
                 let now = (on.iter().rev().filter_map(|k| self.axes.get(k)))
                     .find(|x| x.modified[1].is_some_and(|(_, knob)| knob == *by))
                     .map_or(0.0, |x| x.trim * 100.0);
-                value.map(|_| now)
+                value.map(|_| digits(now))
             }
             (Reads::Input(reading), value) => {
                 state.widest = Some(percent(*reading));
                 match value {
                     Some(InputValue::Axis(v)) => {
-                        Some(Travel::from_raw(v.clamp(-1.0, 1.0)).shown(*reading))
+                        Some(digits(Travel::from_raw(v.clamp(-1.0, 1.0)).shown(*reading)))
                     }
                     _ => None,
                 }
             }
-            (Reads::Number, Some(InputValue::Number(v))) => {
-                Some(v * 10f64.powi(i32::from(plan.decimals)))
-            }
+            (Reads::Number, Some(InputValue::Number(v))) => Some(digits(v)),
             (Reads::Number, _) => None,
         };
-        state.drawn = number.map(|v| steady(state.drawn, v));
+        let drawn = state.drawn.filter(|_| !plan.steps);
+        state.drawn = number.map(|v| steady(drawn, v));
         if matches!(plan.reads, Reads::Number) {
             // Not known: the widest read since On, from 0 to 100 at least.
-            let (low, high) = state
-                .widest
-                .unwrap_or((0, 100 * 10i64.pow(u32::from(plan.decimals))));
+            let (low, high) = state.widest.unwrap_or((0, 100 * ten));
             let n = state.drawn.unwrap_or(0);
             state.widest = Some((low.min(n), high.max(n)));
         }

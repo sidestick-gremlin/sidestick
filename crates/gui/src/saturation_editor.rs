@@ -78,7 +78,7 @@ pub fn whole(
     ui.horizontal_top(|ui| {
         ui.vertical(|ui| {
             ui.set_width(GRAPH);
-            graph(ui, w, v, |curve, raw| curve.at(raw, strength));
+            graph(ui, w, v, 0, |curve, raw| curve.at(raw, strength));
         });
         ui.add_space(14.0);
         ui.vertical(|ui| {
@@ -503,6 +503,7 @@ pub fn graph(
     ui: &mut egui::Ui,
     w: &Words,
     v: &SaturationView,
+    decimals: u8,
     output: impl Fn(&Shaped, f64) -> f64,
 ) {
     const MARGIN: f32 = 6.0;
@@ -546,8 +547,8 @@ pub fn graph(
         let dot = at((raw, now(raw)));
         p.circle_filled(dot, 5.0, DARK.bg);
         p.circle_filled(dot, 4.0, DARK.text);
-        let (i, o) = curve.shown(raw, now(raw));
-        let (i, o) = (w.number(i, 0), w.number(o, 0));
+        let (i, o) = curve.shown(raw, now(raw), decimals);
+        let (i, o) = (w.number(i, 0), w.number(o, decimals.into()));
         says = w.get("device.axis_editor.live", &[("in", &i), ("out", &o)]);
     }
     ui.label(RichText::new(says).color(DARK.muted));

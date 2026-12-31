@@ -252,14 +252,15 @@ impl Shaped {
     }
 
     /// A raw input and its output in whole %, as the curve editor says them.
-    pub fn shown(&self, raw: f64, out: f64) -> (f64, f64) {
+    /// The output with this many decimals.
+    pub fn shown(&self, raw: f64, out: f64, decimals: u8) -> (f64, f64) {
         let shown = |v: f64, one_sided| match one_sided {
             true => (v + 1.0) * 50.0,
             false => v * 100.0,
         };
         (
             shown(raw.clamp(-1.0, 1.0), self.one_sided().0).round(),
-            shown(out, self.reads_one_sided()).round(),
+            crate::live_lines::percent(out, self.reads_one_sided(), decimals),
         )
     }
 
@@ -277,21 +278,32 @@ pub fn line(output: impl Fn(f64) -> f64, n: usize) -> Vec<(f64, f64)> {
         .collect()
 }
 
-/// "+ 12 %", "- 12 %": what a trim adds.
-pub fn signed(w: &Words, offset: f64) -> String {
-    let n = (offset * 100.0).round();
+/// The decimals of what a trim adds, so each click of its knob shows.
+pub fn trim_decimals(view: &DeviceView, trim: &trim::Trim) -> u8 {
+    let knob = trim
+        .by
+        .and_then(stepped_of)
+        .and_then(|i| view.stepped.get(i));
+    knob.map_or(0, |k| {
+        sidestick_core::stepped::trim_decimals(trim.max, k.spec.clicks)
+    })
+}
+
+/// "+ 12 %", "- 0.6 %": what a trim adds.
+pub fn signed(w: &Words, offset: f64, decimals: u8) -> String {
+    let n = crate::live_lines::percent(offset, false, decimals);
     let key = if n < 0.0 { "trim.down" } else { "trim.up" };
-    w.get(key, &[("n", &w.number(n.abs(), 0))])
+    w.get(key, &[("n", &w.number(n.abs(), decimals.into()))])
 }
 
 /// "Now: + 12 %.": what the knob adds.
-pub fn now_trimmed(w: &Words, moved: bool, offset: f64) -> String {
+pub fn now_trimmed(w: &Words, moved: bool, offset: f64, decimals: u8) -> String {
     if !moved {
         w.get("trim.now_unmoved", &[])
-    } else if offset.abs() < 0.005 {
+    } else if crate::live_lines::percent(offset, false, decimals) == 0.0 {
         w.get("trim.now_curve", &[])
     } else {
-        w.get("trim.now", &[("amount", &signed(w, offset))])
+        w.get("trim.now", &[("amount", &signed(w, offset, decimals))])
     }
 }
 
@@ -543,7 +555,7 @@ mod tests {
         assert_ne!(says(&curve, 0.2), says(&curve, -0.2));
         assert_eq!(says(&curve, 0.001), says(&curve, 0.0));
         assert_ne!(now(&w, &curve, false, 0.0), says(&curve, 0.0));
-        assert_eq!(curve.shown(0.8, curve.at(0.8, 0.2)), (80.0, 100.0));
+        assert_eq!(curve.shown(0.8, curve.at(0.8, 0.2), 0), (80.0, 100.0));
         // An end deadzone: full was at 90 % already, 72 % now.
         curve.setup.deadzone = Deadzone::new(0.1, 0.0, 0.1).unwrap();
         assert_eq!(curve.full_at(0.2), 72.0);
@@ -551,16 +563,17 @@ mod tests {
         // A lever: from 0 at its rest.
         curve.setup.range = AxisRange::OneSided;
         curve.rest = Rest::Low;
-        assert_eq!(curve.shown(-1.0, curve.at(-1.0, 0.2)), (0.0, 0.0));
-        assert_eq!(curve.shown(1.0, curve.at(1.0, -0.3)), (100.0, 70.0));
+        assert_eq!(curve.shown(-1.0, curve.at(-1.0, 0.2), 0), (0.0, 0.0));
+        assert_eq!(curve.shown(1.0, curve.at(1.0, -0.3), 0), (100.0, 70.0));
         assert_eq!(line(|x| curve.at(x, 0.2), 4).len(), 5);
         // Trimmed: in the lever's own %, never below its rest.
-        assert_eq!(curve.shown(-1.0, curve.trimmed(-1.0, 0.12)), (0.0, 12.0));
-        assert_eq!(curve.shown(-1.0, curve.trimmed(-1.0, -0.12)), (0.0, 0.0));
-        let says = |k| now_trimmed(&w, true, k);
+        assert_eq!(curve.shown(-1.0, curve.trimmed(-1.0, 0.12), 0), (0.0, 12.0));
+        assert_eq!(curve.shown(-1.0, curve.trimmed(-1.0, -0.12), 0), (0.0, 0.0));
+        let says = |k| now_trimmed(&w, true, k, 0);
         assert!(says(0.12).contains("+ 12 %") && says(-0.3).contains("- 30 %"));
+        assert!(now_trimmed(&w, true, -0.006, 1).contains("- 0.6 %"));
         assert_eq!(says(0.001), says(0.0));
-        assert_ne!(now_trimmed(&w, false, 0.0), says(0.0));
+        assert_ne!(now_trimmed(&w, false, 0.0, 0), says(0.0));
     }
 
     /// A trim's field: a knob that trims this axis already (a second output, its merge) is taken, one that trims another isn't

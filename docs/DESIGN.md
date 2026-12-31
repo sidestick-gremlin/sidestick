@@ -869,7 +869,9 @@ trim ([T5, T6](EDGE_CASES.md#merged-split-and-trim-axes)), widened. **On every d
      as set there, from the middle, On or Off. The window's own, it sends nothing; it moves by the engine's own stepping (`eval::Stepped`), so what's felt there is what's played.
      **None on the card**: a zone there shows the point moving, as on any axis; while Off that point waits in the middle, where it will start.
    - Merged, its buttons show the merge's stack; "Merge with another axis…" lists it by its name.
-9. *The performance questions*: a step runs on a click, a press or a held repeat only (its own wake, none while nothing is held); no
+9. **Every click shows**: a number in % that such an axis moves gets a decimal when a click isn't a whole %, two under 0.1 %. 100 clicks on a trim of ± 30 % are 0.6 % each: 0.6, 1.2,
+   1.8, where whole numbers read 1, 1, 2 and seem to miss clicks. On its Screen, in the trim's window and in the live output, all three rounded alike, so they never disagree.
+10. *The performance questions*: a step runs on a click, a press or a held repeat only (its own wake, none while nothing is held); no
    thread, wait or I/O of its own; no budget change. In the benchmark profiles and the step skip's walk.
 
 In the file (an older build refuses a profile that has one):
@@ -976,7 +978,7 @@ two toe brakes couldn't be trimmed; and the curve and its deadzone came after th
 7. **Its window**: Saturation's without the preset's line, "Inverted" beside the maximum. The graph: the line moved, the curve alone dashed under it, the live point, "Now: + 12 %". On the knob's card: "Trim of" and the axis, a click goes there.
 8. **On a screen, the knob shows the trim, not itself**: a [Screen](#the-screen-action) on the knob says "Trim 12 %" (the knob at 40 % of ± 30 %), as a plane does. Its choice is as on any axis: "What the game gets" is the trim, signed as the game gets it, "Where it is" the knob. A knob with an output of its own shows that output, as today.
    **The number is the trim the output has in it now**: 0 % when there's none (its condition off, no curve driving the output, another input driving it, its stack not running in this mode). An axis a mode change left where it was
-   ([M20](EDGE_CASES.md#modes)) still has its trim in it: the number stays too. It's sized for the maximum.
+   ([M20](EDGE_CASES.md#modes)) still has its trim in it: the number stays too. It's sized for the maximum. By a knob's clicks it has the decimals they need ([Encoder to axis](#encoder-to-axis), point 9).
 9. **"Both added" leaves the merges**, in the window and in the file ([T18](EDGE_CASES.md#merged-split-and-trim-axes)). The two other ways stay.
 
 In the file (an older build refuses a profile that has one):
@@ -1156,7 +1158,7 @@ The colors, the conditions and "Always" / "While held" are gone from what's belo
   whether it goes back to something of its own); the engine says per screen what it shows (a text, or a name with a value and its unit; its colors resolved, a blink, its seconds); the device's own thread draws it.
 - **An output of its own beside `Outputs::leds`**, resolved after the axes (`axes`, `game_axes`), so it reads this update's. It fits any input, as an LED action does. Handed over only when it changes; a value
   counts as changed once its shown text does. **A screen is redrawn 20 times a second at most** (10 were "a bit low"). Touches come first, as today.
-- **The display's margin**: the number drawn stays until the value is 0.9 of its last digit away from it (12 stays from 11.1 to 12.9), then it's the value rounded. Tried on a made-up axis, 100 readings
+- **The display's margin** (none on an [axis moved by steps](#encoder-to-axis), which never trembles: its point 9): the number drawn stays until the value is 0.9 of its last digit away from it (12 stays from 11.1 to 12.9), then it's the value rounded. Tried on a made-up axis, 100 readings
   a second at the worst place: trembling by 0.3 %, it changes 1 time a minute instead of about 3,000; every number and both ends still show, one click of 1 % always does. Trembling by 0.5 % or more it
   still flickers: accepted (that much noise "starts to be a problem in its own way", the game gets it too). To tune on a devices.
 - **"What the game gets" is the output's own value**, read after `drive_axes`: the ease, a value kept (M20) and another input driving it are in it. A merged axis: its own stack doesn't run, so the

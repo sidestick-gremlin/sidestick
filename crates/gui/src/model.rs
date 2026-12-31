@@ -2750,6 +2750,8 @@ pub struct LiveAxis {
     pub rest: f64,
     /// One-sided (every axis action on it is): shown 0 … 100 %, filled from the left.
     pub one_sided: bool,
+    /// Its number's, so each click of a knob moving it shows ([`sidestick_core::profile::Profile::axis_decimals`]).
+    pub decimals: u8,
 }
 
 /// The live mix (DESIGN.md "Live output display", points 3 and 4): the mode layers and, per vJoy device, the real

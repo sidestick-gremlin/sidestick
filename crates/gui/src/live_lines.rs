@@ -6,17 +6,18 @@ use sidestick_core::input::HatValue;
 
 use crate::model::LiveDevice;
 
-/// An axis's value as the card writes it: -100 … 100 %, or 0 … 100 % for a one-sided axis,
-/// whole numbers ("-0" never shows).
-pub fn percent(value: f64, one_sided: bool) -> i32 {
+/// An axis's value as the card writes it: -100 … 100 %, or 0 … 100 % for a one-sided axis, rounded to this many
+/// `decimals` ("-0" never shows).
+pub fn percent(value: f64, one_sided: bool, decimals: u8) -> f64 {
     let v = value.clamp(-1.0, 1.0);
     let p = if one_sided {
         (v + 1.0) * 50.0
     } else {
         v * 100.0
-    }
-    .round() as i32;
-    if p == 0 { 0 } else { p }
+    };
+    let ten = 10f64.powi(decimals.into());
+    let p = (p * ten).round() / ten;
+    if p == 0.0 { 0.0 } else { p }
 }
 
 /// One chip on a card: a button or a hat, in number order (buttons first, then hats).
@@ -84,16 +85,18 @@ mod tests {
 
     #[test]
     fn percent_rounds_and_never_shows_minus_zero() {
-        assert_eq!(percent(-1.0, false), -100);
-        assert_eq!(percent(1.0, false), 100);
-        assert_eq!(percent(0.004, false), 0);
-        assert_eq!(percent(-0.004, false), 0);
-        assert_eq!(percent(0.335, false), 34);
-        assert_eq!(percent(3.0, false), 100);
+        assert_eq!(percent(-1.0, false, 0), -100.0);
+        assert_eq!(percent(1.0, false, 0), 100.0);
+        assert_eq!(percent(0.004, false, 0), 0.0);
+        assert_eq!(percent(-0.004, false, 0), 0.0);
+        assert_eq!(percent(0.335, false, 0), 34.0);
+        assert_eq!(percent(3.0, false, 0), 100.0);
+        // A click of 0.6 %.
+        assert_eq!(percent(-0.006, false, 1), -0.6);
         // One-sided: its rest at 0 %, the middle of vJoy's range at 50 %.
-        assert_eq!(percent(-1.0, true), 0);
-        assert_eq!(percent(0.0, true), 50);
-        assert_eq!(percent(1.0, true), 100);
+        assert_eq!(percent(-1.0, true, 0), 0.0);
+        assert_eq!(percent(0.0, true, 0), 50.0);
+        assert_eq!(percent(1.0, true, 0), 100.0);
     }
 
     #[test]
@@ -140,6 +143,7 @@ mod tests {
                     value: 0.7,
                     rest: 0.0,
                     one_sided: false,
+                    decimals: 0,
                 },
                 // A brake or throttle rests at its low end.
                 LiveAxis {
@@ -147,6 +151,7 @@ mod tests {
                     value: 0.4,
                     rest: -1.0,
                     one_sided: true,
+                    decimals: 0,
                 },
                 // A calibrated throttle with a curve drawn on centered: at its low end too.
                 LiveAxis {
@@ -154,6 +159,7 @@ mod tests {
                     value: 0.4,
                     rest: -1.0,
                     one_sided: false,
+                    decimals: 0,
                 },
             ],
             buttons: vec![1],

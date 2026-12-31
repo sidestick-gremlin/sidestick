@@ -35,11 +35,12 @@ pub fn whole(
     if let Some(next) = next {
         ui.ctx().request_repaint_after(next.saturating_sub(now));
     }
+    let decimals = form::trim_decimals(v.view, &trim);
     let offset = trim.offset(knob.unwrap_or(0.0));
     ui.horizontal_top(|ui| {
         ui.vertical(|ui| {
             ui.set_width(GRAPH);
-            graph(ui, w, v, |curve, raw| curve.trimmed(raw, offset));
+            graph(ui, w, v, decimals, |curve, raw| curve.trimmed(raw, offset));
         });
         ui.add_space(14.0);
         ui.vertical(|ui| {
@@ -50,7 +51,7 @@ pub fn whole(
                 max_slider(ui, w, &mut t.max, state);
                 ui.add_space(4.0);
                 for (key, knob) in [("trim.end_up", 1.0), ("trim.end_down", -1.0)] {
-                    let amount = form::signed(w, t.offset(knob));
+                    let amount = form::signed(w, t.offset(knob), 0);
                     let text = w.get(key, &[("amount", &amount)]);
                     ui.label(RichText::new(text).color(DARK.faint));
                 }
@@ -63,7 +64,7 @@ pub fn whole(
             }
             ui.add_space(14.0);
             if v.curve.is_some() {
-                ui.label(form::now_trimmed(w, moved, offset));
+                ui.label(form::now_trimmed(w, moved, offset, decimals));
             }
         });
     });

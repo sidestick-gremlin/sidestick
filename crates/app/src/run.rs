@@ -2449,13 +2449,14 @@ fn live_output(
                 vjoy: id.0,
                 axes: (holds.axes.into_iter())
                     .filter_map(|(axis, value, rest)| {
-                        let one_sided =
-                            *driven.get(&sidestick_core::output::VJoyAxis { device: id, axis })?;
+                        let target = sidestick_core::output::VJoyAxis { device: id, axis };
+                        let one_sided = *driven.get(&target)?;
                         Some(LiveAxis {
                             axis,
                             value,
                             rest,
                             one_sided,
+                            decimals: profile.axis_decimals(&target.into()),
                         })
                     })
                     .collect(),
