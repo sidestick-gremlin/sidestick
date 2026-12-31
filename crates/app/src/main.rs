@@ -1315,8 +1315,8 @@ fn run_import(bindings: &Path, file: &Path) -> ExitCode {
             return Err("SideStick is running: close it first (Quit, in its tray menu), or use Import… in it".to_string());
         }
         let devices = bindings::load(bindings)?;
-        let (all, _) = profiles::load_folder(&profiles::profiles_dir());
-        let names: Vec<String> = all.iter().map(|l| l.profile.name.clone()).collect();
+        let (all, left_out) = profiles::load_folder(&profiles::profiles_dir());
+        let names = profiles::names(&all, &left_out.profiles);
         let pending = transfer::read_import(file, &devices, &names)?;
         for d in &pending.plan.devices {
             let label = &d.device.label;
