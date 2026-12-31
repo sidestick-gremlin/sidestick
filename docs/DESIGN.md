@@ -1088,7 +1088,7 @@ What's surest first, each step tested on the device before the next: the window 
      Its Cancel puts back the light and a second text that a toggle preset ticked. "Edit for all" with a light on the first text makes the preset a toggle, or its buttons would never play it.
      The stack's line has a swatch per text, and the orange lines of an LED action (a preset missing or deleted, an LED out of the profile).
 4. **With them**: the trim's recipe, the guide's Loupedeck and LED pages, COMMANDS.md, the app signals' recipe and hint (their dark half). **After step 6**, or the pages would show a window about to change.
-5. **Data and Ring are LEDs** (built, to try on the device), in the core and on the device, with today's text and number: Data colors the number, Ring draws a frame around the key. Tried from a file, before any window.
+5. **Data and Ring are LEDs** (built), in the core and on the device, with today's text and number: Data colors the number, Ring draws a frame around the key. Tried from a file, before any window.
    - **Their addresses**: `key:9:data` and `key:9:ring`, beside `key:9`, still the whole background. On "This key": `{ this_key = "data" }` and `"ring"`, `true` still the background. Nothing to convert; an older SideStick can't read a profile that has them (the change log says so).
    - **Not placed on the LED canvas and in no group**: that's what keeps the modes' colors, "All LEDs" and the device's own away from them.
      A file can still name one there (a mode's color, the device's own, a group, an app signal): refused at load, as an address that doesn't exist.
