@@ -27,6 +27,7 @@ use crate::model::{
     Command, DeviceView, EngineState, LiveInputs, Look, NameCheck, NumberZone, StackBlock,
     StackView, Touch, UnitCheck, ZoneBlock,
 };
+use crate::new_action::{Next, next_of};
 use crate::split_form::SplitForm;
 use crate::stepped_form::SteppedForm;
 use crate::theme::{self, DARK, Hint, MERGED, OUTLINE, RADIUS, YELLOW};
@@ -950,11 +951,12 @@ pub fn body(
     // An action just added (a key, the mouse, a switch): its editor opens once the view shows it.
     if let Some(o) = &dui.open_new {
         let shown = o.stack(view).and_then(|at| {
-            let action = shown_action(view, at, o.index).filter(Editor::fits)?;
-            Some((at, action))
+            let index = o.place(view, at)?;
+            let action = shown_action(view, at, index).filter(Editor::fits)?;
+            Some((at, index, action))
         });
-        if let Some((at, action)) = shown {
-            let mut editor = Editor::new(at, o.index, action).fresh(o.fresh);
+        if let Some((at, index, action)) = shown {
+            let mut editor = Editor::new(at, index, action).fresh(o.fresh);
             editor.name_screen(crate::game_lines::find(&view.games, at.input).map(|g| {
                 g.label
                     .clone()
@@ -3751,10 +3753,11 @@ fn plus(
                 let clicked = ui.button(add).hint(hint).clicked();
                 if let (true, Some(at)) = (clicked, at) {
                     ed.send(Some(at), StackEdit::Add(new));
-                    // Its window opens once the view shows it: right after the output's last action.
+                    // Its window opens once the view shows it.
                     *ed.open_new = Some(OpenNew {
                         at,
-                        index: last + 1,
+                        index: last,
+                        modifier: Some(kind),
                         since: Instant::now(),
                         fresh: None,
                         zone_after: None,
@@ -3786,6 +3789,7 @@ fn another_screen(
         *ed.open_new = Some(OpenNew {
             at,
             index: last + 1,
+            modifier: None,
             since: Instant::now(),
             fresh: None,
             zone_after: None,
@@ -4692,39 +4696,14 @@ pub(crate) fn led_swatch(ui: &mut egui::Ui, show: Option<&sidestick_core::led::L
     );
 }
 
-/// Where the next action lands in a stack (as core places it): before the mode switch, or at the end for a
-/// new switch. Lets the editor open on an action just added.
-#[derive(Debug, Clone, Copy, Default)]
-struct Next {
-    action: usize,
-    switch: usize,
-}
-
-fn next_of(block: Option<&StackBlock>) -> Next {
-    let Some(b) = block else {
-        return Next::default();
-    };
-    let last = b
-        .groups
-        .iter()
-        .flat_map(|g| g.actions.iter().map(|a| a.index))
-        .chain(b.zones.iter().map(|z| z.action))
-        .chain(b.leds.iter().map(|a| a.index))
-        .chain(b.switch.iter().map(|s| s.action))
-        .max();
-    let len = last.map_or(0, |l| l + 1);
-    Next {
-        action: b.switch.as_ref().map_or(len, |s| s.action),
-        switch: len,
-    }
-}
-
 /// An editor to open as soon as the view shows the action just added there.
 #[derive(Debug, Clone)]
 struct OpenNew {
     /// The stack it went to; for a new zone, the axis's.
     at: StackAt,
+    /// Its place there; a saturation's or a trim's: a curve's of its output.
     index: usize,
+    modifier: Option<ModifierKind>,
     since: Instant,
     /// Its kind's name in `settings.toml` (the editor's "Set as default").
     fresh: Option<&'static str>,
@@ -4746,6 +4725,14 @@ impl OpenNew {
             .flat_map(|b| &b.zones)
             .find(|z| !before.contains(&z.name))
             .map(|z| (self.at, z.action))
+    }
+
+    /// Its place in that stack, once the view shows it.
+    fn place(&self, view: &DeviceView, at: StackAt) -> Option<usize> {
+        match self.modifier {
+            Some(kind) => crate::new_action::modifier(view, at, self.index, kind),
+            None => Some(self.index),
+        }
     }
 
     /// The stack the editor opens on, once the view shows it.
@@ -5055,6 +5042,7 @@ fn add_menu(
         *open_new = Some(OpenNew {
             at,
             index: 0,
+            modifier: None,
             since: Instant::now(),
             fresh: None,
             zone_after: Some(zone.0),
@@ -5080,6 +5068,7 @@ fn add_menu(
         *open_new = Some(OpenNew {
             at,
             index: next.action,
+            modifier: None,
             since: Instant::now(),
             fresh: None,
             zone_after: None,
@@ -5111,6 +5100,7 @@ fn add_menu(
                 *open_new = Some(OpenNew {
                     at,
                     index: 0,
+                    modifier: None,
                     since: Instant::now(),
                     fresh: key,
                     zone_after: Some(zone.0),
@@ -5136,6 +5126,7 @@ fn add_menu(
                 *open_new = Some(OpenNew {
                     at,
                     index,
+                    modifier: None,
                     since: Instant::now(),
                     fresh: key,
                     zone_after: None,

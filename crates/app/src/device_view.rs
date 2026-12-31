@@ -2565,6 +2565,67 @@ screen = {{ text = "Fire" }}
         );
     }
 
+    /// The editor opens on the action just added, never on a saturation or a trim that was there: Cancel would take that one away
+    /// and leave the new one. Each kind first, another output below, the actions "+ Add" puts last.
+    #[test]
+    fn a_new_action_is_found_beside_a_saturation_or_a_trim() {
+        use sidestick_core::modifier::{Modifier, ModifierKind};
+        use sidestick_core::profile::ActionKind;
+        use sidestick_gui::new_action::{modifier, next_of};
+        let at = |block| StackAt {
+            mode: ModeId(0),
+            input: InputRef {
+                device: DeviceId(STICK.parse().unwrap()),
+                control: Control::Axis(Axis::X),
+            },
+            block,
+        };
+        let profile = |more: &str| {
+            let text = format!(
+                r#"
+format = 1
+[profile]
+name = "t"
+next_id = 9
+[[stack]]
+from = {{ device = "{STICK}", axis = "x" }}
+[[stack.action]]
+to = {{ vjoy = 1, axis = "x" }}
+{more}"#
+            );
+            parse_profile(&text).unwrap()
+        };
+        let view = |p: &Profile| {
+            let look = look(0, STICK, Control::Axis(Axis::X));
+            build(Some(p), &bindings(), look, &[])
+        };
+        let below = "[[stack.action]]\nto = { vjoy = 1, axis = \"y\" }\n";
+        let kinds = [
+            (ModifierKind::Saturation, NewAction::Saturation(0)),
+            (ModifierKind::Trim, NewAction::Trim(0)),
+        ];
+        for more in ["", below] {
+            for [first, second] in [kinds, [kinds[1], kinds[0]]] {
+                let mut p = profile(more);
+                for (kind, new) in [first, second] {
+                    let was = view(&p);
+                    assert_eq!(modifier(&was, at(0), 0, kind), None, "not shown yet");
+                    p.edit_stack(at(0), StackEdit::Add(new)).unwrap();
+                    let found = modifier(&view(&p), at(0), 0, kind).unwrap();
+                    let there = Modifier::of(&p.stacks[0].actions[found]).unwrap();
+                    let on = there.target.vjoy().unwrap().axis;
+                    assert_eq!((there.kind, on), (kind, Axis::X));
+                }
+                // "+ Add", a Screen: after them all.
+                let next = next_of(Some(&view(&p).stack.unwrap().blocks[0])).action;
+                p.edit_stack(at(0), StackEdit::Add(NewAction::Screen(None)))
+                    .unwrap();
+                let kind = &p.stacks[0].actions[next].kind;
+                assert!(matches!(kind, ActionKind::Screen(_)), "{more:?}: {kind:?}");
+            }
+        }
+    }
+
     /// A saturation under its output's curves, wherever it sits, and "Saturation of" on what moves it (DESIGN.md "Saturation").
     #[test]
     fn a_saturation_shows_under_its_output_and_on_its_knob() {

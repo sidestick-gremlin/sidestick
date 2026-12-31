@@ -116,6 +116,7 @@ pub mod mode_walk;
 pub mod model;
 #[cfg(windows)]
 mod modes;
+pub mod new_action;
 pub mod notifications;
 pub mod number_zone;
 #[cfg(any(windows, test))]
