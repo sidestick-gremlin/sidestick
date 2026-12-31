@@ -1545,12 +1545,17 @@ pub fn list_icon(ui: &mut egui::Ui, text: &str, rest: Color32) -> egui::Response
 /// A tip's or a hint's text with its marked words (`**+ New**`) in sky blue, the rest white: the opening words' color
 /// code.
 pub fn marked(text: &str, font: egui::FontId) -> egui::text::LayoutJob {
+    marked_on(text, font, DARK.text)
+}
+
+/// [`marked`], the rest in `rest`.
+pub fn marked_on(text: &str, font: egui::FontId, rest: Color32) -> egui::text::LayoutJob {
     use crate::changelog::Span;
     let mut job = egui::text::LayoutJob::default();
     for span in crate::changelog::spans(text) {
         let (t, color) = match span {
             Span::Bold(t) => (t, HINT),
-            Span::Plain(t) | Span::Code(t) => (t, DARK.text),
+            Span::Plain(t) | Span::Code(t) => (t, rest),
         };
         job.append(&t, 0.0, egui::TextFormat::simple(font.clone(), color));
     }

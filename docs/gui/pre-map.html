@@ -35,7 +35,7 @@ select.bad { border-color: var(--red); color: var(--red); }
 .why { font-size: 12px; } .why.red { color: var(--red); } .why.orange { color: var(--orange); }
 .room { display: flex; gap: 10px; margin: 12px 0 4px; }
 .vj { flex: 1; border: 1px solid #333; border-radius: 6px; padding: 6px 8px; font-size: 12px; }
-.vj b { font-weight: 500; } .vj .over { color: var(--red); } .vj .who { color: var(--faint); }
+.vj b { font-weight: 500; } .vj .n { color: var(--accent); } .vj .over, .vj .over .n { color: var(--red); } .vj .who { color: var(--faint); }
 .foot { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
 .foot .left { color: var(--faint); font-size: 12px; margin-right: auto; }
 .go { border: 1px solid var(--green); color: var(--green); border-radius: 4px; padding: 2px 14px; background: none; font: inherit; cursor: pointer; }
@@ -125,8 +125,8 @@ function draw() {
   });
   const u = used(), room = document.getElementById('room'); room.innerHTML = '';
   VJOY.forEach(v => { const w = u[v.id], el = document.createElement('div'); el.className = 'vj';
-    const n = (a, b) => a > b ? `<span class="over">${a}/${b}</span>` : `${a}/${b}`;
-    el.innerHTML = `<b>vJoy ${v.id}</b> <span class="who">${w.who.join(', ') || 'empty'}</span><br>axes ${n(w.axes, v.axes)} · buttons ${n(w.buttons, v.buttons)} · hats ${n(w.hats, v.hats)}`;
+    const n = (a, b) => `<span class="n">${a}/${b}</span>`, over = w.axes > v.axes || w.buttons > v.buttons || w.hats > v.hats;
+    el.innerHTML = `<b>vJoy ${v.id}</b> <span class="who">${w.who.join(', ') || 'empty'}</span><br><span class="${over ? 'over' : ''}">axes ${n(w.axes, v.axes)} · buttons ${n(w.buttons, v.buttons)} · hats ${n(w.hats, v.hats)}</span>`;
     room.appendChild(el); });
   const todo = DEVICES.filter((d, i) => mapped[i] === null && choice[i]).length
              + DEVICES.filter((d, i) => mapped[i] !== null && choice[i] !== mapped[i]).length;

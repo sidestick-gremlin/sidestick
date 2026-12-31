@@ -32,6 +32,8 @@ need to report a known bug again, unless you have something new on it.
 - **"This key"** in an LED action: the button's own light, on the Loupedeck. One preset then does for all its keys.
 - **Your game wins over a press** when both want the same LED, as long as the game says so.
 - **A key can show your trim**, "Trim 12 %". Every click of a knob shows, with a decimal when it's not a whole %.
+- **The pre-map's numbers are easier to read**: what each vJoy device holds is in sky blue. A lever that drives nothing on vJoy takes no
+  room there.
 
 ### Fixed
 
