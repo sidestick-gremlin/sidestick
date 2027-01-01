@@ -21,6 +21,8 @@ const TITLE: f32 = 12.0;
 const TITLE_AT: f32 = 9.0;
 /// Under this contrast with what's behind it, a line or an icon gets a thin edge in the words' ink.
 const FADES: f32 = 1.9;
+/// How round a bar's corners are.
+const ROUND: f32 = 3.0;
 /// A graph's least height, in last digits and as a part of its value: a steady number stays flat, its trembling is no mountain.
 const FLAT: (i64, i64) = (10, 50);
 
@@ -209,12 +211,17 @@ fn bar(sheet: &mut Sheet, v: &Value) {
     let (left, long) = (width * 0.14, width * 0.72);
     let y = height - 18.0;
     let at = |place: f64| left + long * place as f32;
-    sheet.faint(&line((left, y), (left + long, y)), 8.0, 0.24);
+    sheet.strip((left, left + long), y, 8.0, sheet.look.color, 0.24);
     if let Some(n) = v.numbers.number {
         let (from, to) = (at(v.scale.zero()), at(v.scale.place(n)));
         if (to - from).abs() > 0.5 {
             let color = sheet.look.data.unwrap_or(OWN);
-            sheet.flat(&line((from, y), (to, y)), 8.0, color);
+            let ends = (from.min(to), from.max(to));
+            if sheet.fades(color, FADES) {
+                let (from, to) = (ends.0 - 1.1, ends.1 + 1.1);
+                sheet.strip((from, to), y, 10.2, sheet.look.color, 1.0);
+            }
+            sheet.strip(ends, y, 8.0, color, 1.0);
         }
     }
     let zero = v.scale.zero();
@@ -334,12 +341,12 @@ impl Sheet<'_> {
         self.stroke(path, width, color, 1.0, true);
     }
 
-    /// A lit line with square ends.
-    fn flat(&mut self, path: &str, width: f32, color: Color) {
-        if self.fades(color, FADES) {
-            self.stroke(path, width + 2.2, self.look.color, 1.0, false);
-        }
-        self.stroke(path, width, color, 1.0, false);
+    /// A bar from left to right, `thick` around `y`, its corners a bit round.
+    fn strip(&mut self, (from, to): Point, y: f32, thick: f32, color: Color, much: f32) {
+        let (color, top, long) = (self.ink(color), y - thick / 2.0, to - from);
+        self.add(format_args!(
+            r#"<rect x="{from:.2}" y="{top}" width="{long:.2}" height="{thick}" rx="{ROUND}" fill="{color}" fill-opacity="{much}"/>"#
+        ));
     }
 
     /// In the words' ink, seen through: what a needle or a ring moves over.
