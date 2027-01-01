@@ -48,6 +48,7 @@ mod tests {
             background: BLUE,
             data: None,
             ring: None,
+            trace: None,
         }
     }
 

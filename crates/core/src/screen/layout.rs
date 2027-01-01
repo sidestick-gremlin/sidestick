@@ -14,6 +14,8 @@ const SMALL: f32 = 15.0;
 /// needs none, and every pixel counts there.
 const HIDDEN: f32 = 4.0;
 const HIDDEN_FAR: f32 = 6.0;
+/// A number too long for its place gets this small, no less; in a gauge, where it starts smaller, a little under.
+const LEAST: f32 = 13.0;
 /// The room left on each side of the words.
 const SIDE: f32 = 4.0;
 /// How wide a key's ring is, from the edge of what's seen: up to where the words may start.
@@ -39,6 +41,17 @@ pub fn seen(width: f32) -> Seen {
         y: near,
         width: width - hidden,
         height: HEIGHT - hidden,
+    }
+}
+
+/// A name's middle, under the top of what's seen.
+pub const NAME: f32 = 13.0;
+/// How big a value's name and its unit are on a screen this wide.
+pub fn small(width: f32) -> f32 {
+    if width < HEIGHT - HIDDEN - HIDDEN_FAR {
+        13.0
+    } else {
+        SMALL
     }
 }
 
@@ -84,43 +97,20 @@ pub fn layout(face: &Face, width: f32, mut measure: impl FnMut(&str, f32) -> f32
             widest: (low, high),
             ..
         } => {
-            // Sized once for the widest it can be, the minus's place kept when it can be under zero.
-            let signed = *low < 0;
-            let widest = [*low, *high].map(|n| {
-                let sign = match (*plus && n > 0, signed) {
-                    (true, _) => "+",
-                    (false, true) => "−",
-                    (false, false) => "",
-                };
-                format!("{sign}{}", digits(n, *decimals))
-            });
-            let mut size = if name.is_empty() { 46.0 } else { 40.0 };
-            while size > 13.0 && widest.iter().any(|w| measure(w, size) > room) {
-                size -= 1.0;
-            }
-            let y = if name.is_empty() {
-                center - 6.0
-            } else {
-                center
+            let (y, most) = match name.is_empty() {
+                true => (center - 6.0, 46.0),
+                false => (center, 40.0),
             };
-            let (text, x) = match number {
-                None => ("—".to_string(), middle),
-                Some(n) if *n < 0 => (format!("−{}", digits(*n, *decimals)), middle),
-                // Its digits where a minus would leave them.
-                Some(n) if *n > 0 && *plus => {
-                    let shift = (measure("−", size) - measure("+", size)) / 2.0;
-                    (format!("+{}", digits(*n, *decimals)), middle + shift)
-                }
-                // Beside the place of a minus: where it is when there's one.
-                Some(n) if signed => {
-                    let shift = measure("−", size) / 2.0;
-                    (digits(*n, *decimals), middle + shift)
-                }
-                Some(n) => (digits(*n, *decimals), middle),
+            let n = Numbers {
+                number: *number,
+                plus: *plus,
+                decimals: *decimals,
+                widest: (*low, *high),
             };
-            let small = if width < HEIGHT { 13.0 } else { SMALL };
-            let mut words = vec![Words { text, x, y, size }];
-            for (text, y) in [(name, seen.y + 13.0), (unit, seen.y + seen.height - 14.0)] {
+            let n = n.words(middle, y, most, room, &mut measure);
+            let small = small(width);
+            let mut words = vec![n];
+            for (text, y) in [(name, seen.y + NAME), (unit, seen.y + seen.height - 14.0)] {
                 if !text.is_empty() {
                     words.push(Words {
                         text: cut(text, small, room, &mut measure),
@@ -132,6 +122,57 @@ pub fn layout(face: &Face, width: f32, mut measure: impl FnMut(&str, f32) -> f32
             }
             words
         }
+    }
+}
+
+/// A value's number, wherever a look puts it.
+#[derive(Debug, Clone, Copy)]
+pub struct Numbers {
+    pub number: Option<i64>,
+    pub plus: bool,
+    pub decimals: u8,
+    pub widest: (i64, i64),
+}
+
+impl Numbers {
+    /// Its middle at (`x`, `y`), `most` high if it fits in `room`. Sized once for the widest it can be, the minus's place kept when it can
+    /// be under zero.
+    pub fn words(
+        self,
+        x: f32,
+        y: f32,
+        most: f32,
+        room: f32,
+        measure: &mut impl FnMut(&str, f32) -> f32,
+    ) -> Words {
+        let (low, high) = self.widest;
+        let signed = low < 0;
+        let widest = [low, high].map(|n| {
+            let sign = match (self.plus && n > 0, signed) {
+                (true, _) => "+",
+                (false, true) => "−",
+                (false, false) => "",
+            };
+            format!("{sign}{}", digits(n, self.decimals))
+        });
+        let least = LEAST.min(most * 0.6);
+        let mut size = most;
+        while size > least && widest.iter().any(|w| measure(w, size) > room) {
+            size -= 1.0;
+        }
+        let (text, x) = match self.number {
+            None => ("—".to_string(), x),
+            Some(n) if n < 0 => (format!("−{}", digits(n, self.decimals)), x),
+            // Its digits where a minus would leave them.
+            Some(n) if n > 0 && self.plus => {
+                let shift = (measure("−", size) - measure("+", size)) / 2.0;
+                (format!("+{}", digits(n, self.decimals)), x + shift)
+            }
+            // Beside the place of a minus: where it is when there's one.
+            Some(n) if signed => (digits(n, self.decimals), x + measure("−", size) / 2.0),
+            Some(n) => (digits(n, self.decimals), x),
+        };
+        Words { text, x, y, size }
     }
 }
 
@@ -193,7 +234,7 @@ fn broken(
 }
 
 /// `text`, its end replaced by "…" when it's too wide.
-fn cut(text: &str, size: f32, room: f32, measure: &mut impl FnMut(&str, f32) -> f32) -> String {
+pub fn cut(text: &str, size: f32, room: f32, measure: &mut impl FnMut(&str, f32) -> f32) -> String {
     if measure(text, size) <= room {
         return text.to_string();
     }

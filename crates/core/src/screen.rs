@@ -374,6 +374,20 @@ pub fn steady(drawn: Option<i64>, value: f64) -> i64 {
 
 /// Black or white, whichever reads best on `background` (the two contrasts of WCAG 2 are equal at 0.179).
 pub fn readable_on(background: Color) -> Color {
+    match luminance(background) > 0.179 {
+        true => Color::OFF,
+        false => Color::rgb(255, 255, 255),
+    }
+}
+
+/// How far apart two colors look (WCAG 2): 1, the same, to 21, black on white.
+pub fn contrast(a: Color, b: Color) -> f64 {
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// How bright a color looks, 0 to 1.
+fn luminance(c: Color) -> f64 {
     let channel = |v: u8| {
         let v = f64::from(v) / 255.0;
         match v <= 0.04045 {
@@ -381,13 +395,7 @@ pub fn readable_on(background: Color) -> Color {
             false => ((v + 0.055) / 1.055).powf(2.4),
         }
     };
-    let light = 0.2126 * channel(background.r)
-        + 0.7152 * channel(background.g)
-        + 0.0722 * channel(background.b);
-    match light > 0.179 {
-        true => Color::OFF,
-        false => Color::rgb(255, 255, 255),
-    }
+    0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b)
 }
 
 /// Several Screens on one screen in one mode (by hand, an import: the window makes one per key and mode): the last one shows, the

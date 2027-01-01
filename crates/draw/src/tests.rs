@@ -13,6 +13,7 @@ fn look(face: Face, background: Color) -> Look {
         background,
         data: None,
         ring: None,
+        trace: None,
     }
 }
 
@@ -176,6 +177,209 @@ mod words {
                 l >= edge && r < wide - far && t >= edge && b < 90 - far,
                 "{face:?}: {l} {t} {r} {b}"
             );
+        }
+    }
+}
+
+/// The looks past the words.
+mod looks {
+    use sidestick_core::screen::{Scale, Turned, ValueLook};
+
+    use super::*;
+
+    const DIALS: [ValueLook; 4] = [
+        ValueLook::Dial(Turned::Up),
+        ValueLook::Dial(Turned::Right),
+        ValueLook::Dial(Turned::Down),
+        ValueLook::Dial(Turned::Left),
+    ];
+
+    fn all() -> impl Iterator<Item = ValueLook> {
+        let others = [ValueLook::Ring, ValueLook::Bar, ValueLook::Graph];
+        others.into_iter().chain(DIALS)
+    }
+
+    /// On black, its needle or its bar in red, its ring in green, its words out of the way: no name, no unit, no number's color.
+    fn lit(to: ValueLook, number: Option<i64>, ends: (i64, i64)) -> Look {
+        let mut face = value("", "", 0, ends);
+        if let Face::Value {
+            look,
+            number: n,
+            scale,
+            ..
+        } = &mut face
+        {
+            (*look, *n, *scale) = (to, number, Scale::of(ends));
+        }
+        let mut look = look(face, Color::OFF);
+        (look.data, look.ring) = (Some(RED), Some(GREEN));
+        look
+    }
+
+    /// Where a color is, in what's seen of the key.
+    fn middle(look: &Look, color: Color) -> Option<(f32, f32)> {
+        let p: Vec<Color> = in_sight(look, 90, 80).colors().collect();
+        let at: Vec<usize> = (0..p.len()).filter(|&i| p[i] == color).collect();
+        let n = at.len() as f32;
+        let sum = |f: fn(usize) -> usize| at.iter().map(|&i| f(i) as f32).sum::<f32>() / n;
+        (!at.is_empty()).then(|| (sum(|i| i % 80), sum(|i| i / 80)))
+    }
+
+    /// A ring fills from the top: to the right above zero, to the left under it. Nothing at zero.
+    #[test]
+    fn a_centered_ring_fills_both_ways() {
+        let of = |n| middle(&lit(ValueLook::Ring, Some(n), (-30, 30)), GREEN);
+        let (right, left) = (of(10).unwrap(), of(-10).unwrap());
+        assert!(right.0 > 50.0 && left.0 < 30.0, "{right:?} {left:?}");
+        assert!((right.1 - left.1).abs() < 1.0);
+        assert_eq!(of(0), None);
+        // From an end: half of it is its right half.
+        let half = middle(&lit(ValueLook::Ring, Some(50), (0, 100)), GREEN).unwrap();
+        assert!(half.0 > 55.0 && (half.1 - 40.0).abs() < 2.0, "{half:?}");
+    }
+
+    /// The low end by the side it's turned to: on the left up and down, at the top to the right (flaps), at the bottom to the left (a trim).
+    #[test]
+    fn a_dials_low_end_is_by_its_side() {
+        let ends = DIALS.map(|d| {
+            // Its needle alone: the number has its color too, and doesn't move.
+            [0, 100].map(|n| {
+                let mut look = lit(d, Some(n), (0, 100));
+                look.data = None;
+                middle(&look, gauge::OWN).unwrap()
+            })
+        });
+        let [up, right, down, left] = ends;
+        assert!(
+            up[0].0 < up[1].0 && down[0].0 < down[1].0,
+            "{up:?} {down:?}"
+        );
+        assert!(right[0].1 < right[1].1, "{right:?}");
+        assert!(left[0].1 > left[1].1, "{left:?}");
+    }
+
+    /// Its value away: no needle, no fill, whatever the look.
+    #[test]
+    fn nothing_moves_with_no_value() {
+        for to in all() {
+            let mut look = lit(to, None, (0, 100));
+            (look.data, look.ring) = (None, None);
+            assert_eq!(middle(&look, gauge::OWN), None, "{to:?}");
+        }
+    }
+
+    /// Nothing under the cover but a frame, on a key with everything on it, in any color.
+    #[test]
+    fn a_look_stays_in_sight() {
+        for to in all() {
+            for (back, n) in [(BLUE, -30), (BLUE, 30), (Color::rgb(0x24, 0xBD, 0x8D), 12)] {
+                let mut look = lit(to, Some(n), (-30, 30));
+                (look.background, look.ring, look.data) = (back, None, None);
+                if let Face::Value {
+                    name, unit, marks, ..
+                } = &mut look.face
+                {
+                    (*name, *unit) = ("Elevator trim".into(), "feet per minute".into());
+                    *marks = [(-30, -10), (20, i64::MAX)].into();
+                }
+                let p = pixels(&look, 90);
+                let [l, t, r, b] = place(&p, 90, |c| c != back);
+                assert!(
+                    l >= 4 && t >= 4 && r < 84 && b < 84,
+                    "{to:?}: {l} {t} {r} {b}"
+                );
+            }
+        }
+    }
+
+    /// A strip's part, narrower, has a bar that fits.
+    #[test]
+    fn a_bar_fits_a_strips_part() {
+        let bar = |n| {
+            let p = pixels(&lit(ValueLook::Bar, Some(n), (0, 100)), 60);
+            // Under its number.
+            let under: Vec<Color> = p[60 * 66..].to_vec();
+            place(&under, 60, |c| c == RED)
+        };
+        let (half, full) = (bar(50), bar(100));
+        assert!(half[0] >= 4 && full[2] < 56, "{half:?} {full:?}");
+        let wide = |b: [usize; 4]| b[2] - b[0] + 1;
+        assert!(
+            wide(full).abs_diff(2 * wide(half)) <= 2,
+            "{half:?} {full:?}"
+        );
+    }
+
+    /// Its past from left to right; a hole where its value was away.
+    #[test]
+    fn a_graph_goes_from_then_to_now() {
+        let of = |columns: Vec<Option<i64>>, ends| {
+            let mut look = lit(ValueLook::Graph, None, ends);
+            (look.trace, look.data, look.ring) = (Some(columns.into()), None, None);
+            let p: Vec<Color> = in_sight(&look, 90, 80).colors().collect();
+            p
+        };
+        let line = |p: &[Color], x: usize| (0..80).find(|y| p[y * 80 + x] == gauge::OWN);
+        let climb = of((0..66).map(|n| Some(n * 100 / 65)).collect(), (0, 100));
+        let (start, end) = (line(&climb, 12).unwrap(), line(&climb, 68).unwrap());
+        assert!(start > end + 15, "{start} {end}");
+        let holed = (0..66).map(|n| (!(20..40).contains(&n)).then_some(50));
+        let holed = of(holed.collect(), (0, 100));
+        assert!(line(&holed, 15).is_some() && line(&holed, 70).is_some());
+        assert_eq!(line(&holed, 38), None);
+    }
+
+    /// Nobody knows its range: its height is what's on it, but a steady number stays flat.
+    #[test]
+    fn a_graph_fits_its_height() {
+        let fitted = |all: &[i64]| {
+            let s = gauge::fitted(&all.iter().map(|n| Some(*n)).collect::<Vec<_>>());
+            (s.low, s.high)
+        };
+        assert_eq!(fitted(&[3200, 3400, 3560]), (3200, 3560));
+        // 2 ft of trembling at 3,560: a fiftieth of it at least.
+        let (low, high) = fitted(&[3560, 3562, 3561]);
+        assert!(
+            high - low == 71 && low < 3560 && high > 3562,
+            "{low} {high}"
+        );
+        assert_eq!(fitted(&[0, 0]), (-5, 5));
+        assert!(gauge::fitted(&[None]).low < 0);
+        fitted(&[i64::MIN, i64::MAX]);
+    }
+
+    /// An icon in its data's color in its ring; one this version doesn't have: its name, in a frame.
+    #[test]
+    fn an_icon_is_drawn() {
+        let of = |icon: &str| {
+            let face = Face::Icon {
+                icon: icon.parse().unwrap(),
+                name: "".into(),
+            };
+            let mut look = look(face, Color::OFF);
+            (look.data, look.ring) = (Some(RED), Some(GREEN));
+            look
+        };
+        let known = of("airplane-landing");
+        let (x, y) = middle(&known, RED).unwrap();
+        assert!((30.0..50.0).contains(&x) && (30.0..50.0).contains(&y));
+        assert_eq!(pixels(&known, 90)[0], Color::OFF, "a circle");
+        assert_eq!(pixels(&of("nothing-here"), 90)[0], GREEN, "a frame");
+    }
+
+    /// Every ready-made icon is one: a name the file takes, once, and something drawn inside its ring.
+    #[test]
+    fn every_icon_is_there() {
+        let mut names = std::collections::BTreeSet::new();
+        for (name, path) in icons::ALL {
+            assert!(names.insert(name), "{name}: twice");
+            let svg = format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path d="{path}"/></svg>"#
+            );
+            name.parse::<sidestick_core::screen::Icon>().unwrap();
+            let p = render(&svg, 24, 24, Transform::identity()).unwrap();
+            let inked = p.as_chunks::<4>().0.iter().filter(|c| c[3] > 128).count();
+            assert!(inked > 30, "{name}: {inked}");
         }
     }
 }
