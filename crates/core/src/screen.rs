@@ -376,6 +376,16 @@ impl ActionKind {
             _ => None,
         }
     }
+
+    /// The key a saturation or a trim shows on picked, or taken off. Nothing on any other action.
+    pub fn set_built_in(&mut self, screen: Option<Screen>) {
+        let screen = screen.map(Box::new);
+        match self {
+            Self::Saturation(s) => s.screen = screen,
+            Self::Trim(t) => t.screen = screen,
+            _ => {}
+        }
+    }
 }
 
 impl Profile {
@@ -385,6 +395,34 @@ impl Profile {
             (stack.actions.iter().enumerate())
                 .filter_map(move |(a, action)| Some((s, a, Screen::of(action)?)))
         })
+    }
+
+    /// A new Screen on a trim's knob shows where the knob is, whatever else it moves: the trim's amount is its built-in screen's.
+    pub(crate) fn screen_on_a_knob(&self, input: InputRef, screen: &mut Screen) {
+        if let Shows::Value { raw, .. } = &mut screen.shows
+            && !self.trimmed_by(input).is_empty()
+        {
+            *raw = true;
+        }
+    }
+
+    /// `knob` was just picked to trim an axis, its first: the Screens on it go on showing where it is, none turns into the trim's.
+    pub(crate) fn screens_stay_on(&mut self, knob: InputRef) {
+        if self.trimmed_by(knob).len() != 1 {
+            return;
+        }
+        let drives = |a: &Action| a.enabled && matches!(a.kind, ActionKind::Axis { .. });
+        for stack in
+            (self.stacks.iter_mut()).filter(|s| s.input == knob && !s.actions.iter().any(drives))
+        {
+            for a in &mut stack.actions {
+                if let ActionKind::Screen(s) = &mut a.kind
+                    && let Shows::Value { raw, .. } = &mut s.shows
+                {
+                    *raw = true;
+                }
+            }
+        }
     }
 
     /// Whether two actions' built-in screens, (stack, action), are one to the user: a saturation preset's, whichever axis says it, or
