@@ -858,6 +858,8 @@ pub struct DeviceCard {
     pub breaks_away: Vec<sidestick_core::go::AddonAway>,
     /// Its stacks parked when it was removed from the profile, to bring back.
     pub parked: Option<ParkedCard>,
+    /// Out of the profile: the axes made from its buttons that wait for it there.
+    pub own_axes: Option<OwnAxes>,
     pub optional: bool,
     /// The vJoy devices its stacks drive in this profile.
     pub vjoy: Vec<u8>,
@@ -953,16 +955,33 @@ pub struct CardHealth {
 }
 
 impl DeviceCard {
-    /// Its card has a green ⊕ that adds it at once: out of the profile, nothing parked to ask about, not set to "Ignore this
+    /// Its card has a green ⊕ that adds it at once: out of the profile, nothing of its own to ask about, not set to "Ignore this
     /// device" ("Add all" leaves an ignored one alone).
     pub fn addable(&self) -> bool {
-        !self.used && self.parked.is_none() && !self.not_used
+        !self.used && !self.asks_back() && !self.not_used
+    }
+
+    /// Adding it asks first whether what it had in the profile comes back (EDGE_CASES P25).
+    pub fn asks_back(&self) -> bool {
+        self.parked.is_some() || self.own_axes.is_some()
     }
 
     /// Every axis calibrated (a skipped one doesn't count): else a yellow "Axes not calibrated" on its card.
     pub fn axes_setup_done(&self) -> bool {
         sidestick_core::calibration::fully_calibrated(&self.calibration, &self.axis_list)
     }
+}
+
+/// The axes made from a removed device's buttons, at least one, and what "Add without them" does with them: they go.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OwnAxes {
+    pub names: Vec<String>,
+    /// The saturations and the trims they move on other devices: they stay, moved by nothing.
+    pub moves: Vec<MovedLine>,
+    /// The merges reading one: they go too.
+    pub merges: Vec<String>,
+    /// The conditions reading their zones.
+    pub breaks: Vec<sidestick_core::go::BrokenCondition>,
 }
 
 /// A removed device's parked stacks, as "Add to profile" offers them back (DESIGN.md "GUI", use case 3).
@@ -2441,6 +2460,8 @@ pub enum Command {
     /// "Add to profile", or home's "Add all": the selected profile lists these devices (parked stacks, if any, stay
     /// parked). While Off.
     AddDevices(Vec<DeviceId>),
+    /// "Add without them": the device alone, what it had in the profile gone, its own axes too. An edit, Ctrl+Z. While Off.
+    AddAfresh(DeviceId),
     /// "Add to profile" with its parked stacks back: `take_parked[i]` decides [`Preview::clashes`]`[i]`.
     BringBack {
         device: DeviceId,
@@ -4338,6 +4359,7 @@ mod tests {
             breaks: Vec::new(),
             breaks_away: Vec::new(),
             parked: None,
+            own_axes: None,
             optional: false,
             vjoy: Vec::new(),
             axes: 0,
@@ -4371,6 +4393,13 @@ mod tests {
             preview: Err(String::new()),
         };
         assert!(!with(&|c| c.parked = Some(parked.clone())));
+        let own = OwnAxes {
+            names: vec!["Zoom".into()],
+            moves: Vec::new(),
+            merges: Vec::new(),
+            breaks: Vec::new(),
+        };
+        assert!(!with(&|c| c.own_axes = Some(own.clone())));
     }
 
     /// A device's color picked while On: the live output's drivers take home's at once.

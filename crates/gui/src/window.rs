@@ -1481,11 +1481,8 @@ impl eframe::App for Window {
                             } else if !home.profiles.is_empty() {
                                 // Ends on a new device's card, its ⊕ pointed out: adding it is one click.
                                 // First run goes back to the doctor instead, to Continue.
-                                let addable = |d| {
-                                    (home.cards.iter()).any(|c| {
-                                        c.id == d && !c.used && !c.not_used && c.parked.is_none()
-                                    })
-                                };
+                                let addable =
+                                    |d| (home.cards.iter()).any(|c| c.id == d && c.addable());
                                 if let Some(device) = self.setup_turn.ends_on(addable) {
                                     self.homeui.point_add = Some((device, None));
                                 }

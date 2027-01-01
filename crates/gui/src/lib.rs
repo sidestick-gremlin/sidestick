@@ -124,6 +124,7 @@ mod one_click;
 pub mod opening;
 #[cfg(windows)]
 mod opening_ui;
+pub mod own_axes_words;
 pub mod own_form;
 #[cfg(windows)]
 mod pre_map_dialog;

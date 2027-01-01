@@ -1539,6 +1539,13 @@ fn control(bindings: &Path, engine: &EngineSide, commands: &Receiver<Command>, w
                 }
                 rescan = true;
             }
+            Ok(Command::AddAfresh(device)) if running.is_none() => {
+                match home.add_afresh(device, &mut history, engine) {
+                    Ok(()) => home.succeeded(),
+                    Err(e) => home.failed(e),
+                }
+                rescan = true;
+            }
             Ok(Command::BringBack {
                 device,
                 take_parked,

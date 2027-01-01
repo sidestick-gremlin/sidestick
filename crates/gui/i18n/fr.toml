@@ -357,6 +357,14 @@ keep_new = "Garder la nouvelle"
 take_parked = "Prendre celle mise de côté"
 bring_back = "Récupérer"
 add_without = "Ajouter sans elles"
+# Ce que "Ajouter sans elles" emporte : les axes faits de ses boutons (EDGE_CASES P25).
+bring_axes_title = { one = "{device} : récupérer l'axe fait de ses boutons, {names} ?", other = "{device} : récupérer les axes faits de ses boutons, {names} ?" }
+without_axes = { one = "\"Ajouter sans elles\" enlève aussi l'axe fait de ses boutons : {names}.", other = "\"Ajouter sans elles\" enlève aussi les axes faits de ses boutons : {names}." }
+without_trims = "Le trim de {places} reste là, réglé par rien tant que vous ne choisissez pas une autre molette."
+without_saturates = "La saturation de {places} reste là, réglée par rien tant que vous ne choisissez pas une autre molette."
+without_merges = { one = "La fusion {names} lit l'un d'eux : elle s'en va aussi.", other = "Les fusions {names} lisent l'un d'eux : elles s'en vont aussi." }
+without_undo = "Ctrl+Z l'annule."
+without_breaks = "Des conditions lisent leurs zones : elles les liront comme off."
 cant_bring_back = "{device} : ses piles mises de côté ne peuvent pas revenir telles quelles."
 input_axis = "L'axe {axis}"
 input_button = "Bouton {n}"

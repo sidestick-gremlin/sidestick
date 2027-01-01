@@ -646,13 +646,12 @@ pub fn body(
                     Some(MenuPick::TellApart) => out.push(Command::TellApart(Some(card.id))),
                     Some(MenuPick::TakeBack) => out.push(Command::TakeBackPick(card.id)),
                     Some(MenuPick::Forget) => out.push(Command::ForgetAsk(Some(card.id))),
-                    Some(MenuPick::Add) => match &card.parked {
-                        Some(p) => {
-                            let clashes = p.preview.as_ref().map_or(0, |p| p.clashes.len());
-                            homeui.bring_back = Some((card.id, vec![false; clashes]));
-                        }
-                        None => out.push(Command::AddDevices(vec![card.id])),
-                    },
+                    Some(MenuPick::Add) if card.asks_back() => {
+                        let preview = card.parked.as_ref().and_then(|p| p.preview.as_ref().ok());
+                        let clashes = preview.map_or(0, |p| p.clashes.len());
+                        homeui.bring_back = Some((card.id, vec![false; clashes]));
+                    }
+                    Some(MenuPick::Add) => out.push(Command::AddDevices(vec![card.id])),
                     // It breaks conditions: asked first (P16).
                     Some(MenuPick::Remove)
                         if !card.breaks.is_empty() || !card.breaks_away.is_empty() =>
@@ -2235,9 +2234,9 @@ pub(crate) fn go_no_go(
     clicked
 }
 
-/// "Add to profile" on a device with parked stacks (DESIGN.md "GUI", use case 3): bring them back? An input that
-/// got a new stack meanwhile is asked: keep the new one, or take the parked one. What comes back with them (a
-/// mode, a macro deleted meanwhile, P17) is named.
+/// "Add to profile" on a device with parked stacks (DESIGN.md "GUI", use case 3) or with axes of its own there: bring them back? An
+/// input that got a new stack meanwhile is asked: keep the new one, or take the parked one. What comes back with them (a
+/// mode, a macro deleted meanwhile, P17) is named, and what "Add without them" takes with it (P25).
 fn bring_back(
     ctx: &egui::Context,
     w: &Words,
@@ -2248,22 +2247,50 @@ fn bring_back(
     let Some((device, choices)) = &mut homeui.bring_back else {
         return;
     };
-    let Some((card, parked)) = home
-        .cards
-        .iter()
-        .find(|c| c.id == *device)
-        .and_then(|c| Some((c, c.parked.as_ref()?)))
-    else {
+    let Some(card) = (home.cards.iter()).find(|c| c.id == *device && c.asks_back()) else {
         homeui.bring_back = None;
         return;
+    };
+    // What goes without them.
+    let without = |ui: &mut egui::Ui| {
+        let Some(own) = &card.own_axes else { return };
+        ui.add_space(6.0);
+        for line in crate::own_axes_words::lines(w, own, card.parked.is_some()) {
+            crate::dialog::text(ui, line);
+            ui.add_space(4.0);
+        }
+        if !own.breaks.is_empty() {
+            let label = |id: DeviceId| device_label(w, home, id);
+            broken_ui(ui, w, &label, &own.breaks, false, &mut Vec::new());
+        }
     };
     let device = *device;
     let mut close = false;
     // Yellow, as every question that may not be what was meant.
     let kind = crate::dialog::Kind::Form;
     let open = crate::dialog::show(ctx, "bring-back", theme::YELLOW, 452.0, kind, |ui| {
-        match &parked.preview {
-            Ok(preview) => {
+        match card.parked.as_ref().map(|p| (p, &p.preview)) {
+            // Nothing parked: only axes made from its buttons.
+            None => {
+                let own = card.own_axes.as_ref().map_or(&[][..], |o| &o.names);
+                let names = w.list(own);
+                let args = [("device", card.label.as_str()), ("names", &names)];
+                crate::dialog::title(ui, w.count("home.bring_axes_title", own.len(), &args));
+                without(ui);
+                ui.add_space(6.0);
+                let (_, cancel) = crate::dialog::buttons(ui, w.get("home.cancel", &[]), |ui| {
+                    if theme::suggested(ui, w.get("home.bring_back", &[])).clicked() {
+                        out.push(Command::AddDevices(vec![device]));
+                        close = true;
+                    }
+                    if ui.button(w.get("home.add_without", &[])).clicked() {
+                        out.push(Command::AddAfresh(device));
+                        close = true;
+                    }
+                });
+                close |= cancel;
+            }
+            Some((parked, Ok(preview))) => {
                 crate::dialog::title(
                     ui,
                     w.count(
@@ -2305,6 +2332,7 @@ fn bring_back(
                         ui.radio_value(take, true, w.get("home.take_parked", &[]));
                     });
                 }
+                without(ui);
                 ui.add_space(10.0);
                 let (_, cancel) = crate::dialog::buttons(ui, w.get("home.cancel", &[]), |ui| {
                     // Suggested: it brings back what its zones' conditions lost.
@@ -2316,22 +2344,23 @@ fn bring_back(
                         close = true;
                     }
                     if ui.button(w.get("home.add_without", &[])).clicked() {
-                        out.push(Command::AddDevices(vec![device]));
+                        out.push(Command::AddAfresh(device));
                         close = true;
                     }
                 });
                 close |= cancel;
             }
-            Err(why) => {
+            Some((_, Err(why))) => {
                 crate::dialog::title(
                     ui,
                     w.get("home.cant_bring_back", &[("device", &card.label)]),
                 );
                 ui.label(RichText::new(why).color(DARK.muted));
+                without(ui);
                 ui.add_space(10.0);
                 let (_, cancel) = crate::dialog::buttons(ui, w.get("home.cancel", &[]), |ui| {
                     if ui.button(w.get("home.add_without", &[])).clicked() {
-                        out.push(Command::AddDevices(vec![device]));
+                        out.push(Command::AddAfresh(device));
                         close = true;
                     }
                 });

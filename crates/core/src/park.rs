@@ -433,6 +433,35 @@ pub fn park(profile: &Profile, device: DeviceId, date: &str) -> (Profile, Parked
     )
 }
 
+/// The axes moved by steps that are the device's own, by their places: every button that moves them is on it. One with a button on
+/// another device is the profile's.
+pub fn own_axes(profile: &Profile, device: DeviceId) -> Vec<usize> {
+    (profile.stepped.iter().enumerate())
+        .filter(|(_, a)| a.buttons().all(|b| b.device == device))
+        .map(|(i, _)| i)
+        .collect()
+}
+
+/// "Add without them": the device back in the profile with nothing it had there. Its own axes go as "Delete…" takes them, with their
+/// stacks and the merges reading them; a saturation or a trim they moved stays on its axis, moved by nothing. They were still there,
+/// so that bringing the device back finds what they move.
+pub fn start_afresh(profile: &Profile, device: DeviceId) -> Profile {
+    let mut p = profile.clone();
+    // The last first: each one gone renumbers those after it.
+    for i in own_axes(profile, device).into_iter().rev() {
+        // Its place was just looked up.
+        let _ = p.delete_stepped(i);
+    }
+    if !p.device_list.iter().any(|d| d.id == device) {
+        p.device_list.push(ProfileDevice {
+            id: device,
+            optional: false,
+            mapped_by_hand: false,
+        });
+    }
+    p
+}
+
 /// How many times the profile reads a device from elsewhere than its own stacks: conditions, merge sources, stepped axes, what
 /// moves a saturation or a trim, LED actions, mode LED colors and what its screens show. For a removed device's card: they're off (false, still, dark) while it's out.
 pub fn read_elsewhere(profile: &Profile, device: DeviceId) -> usize {
