@@ -56,7 +56,8 @@ With a [Loupedeck](loupedeck.md) in your profile, both windows have a **"Screen"
 1. **"Show on"**: click its red dot, then hold **Ctrl** and press the key you want.
 2. Turn the knob: the key says what your axis really gets, "+12 %" or "−12 %".
 
-It's called "Trim", "Saturation" or like your preset. **"Name and lights…"** changes that and [lights the key](loupedeck.md#light).
+It's called "Trim", "Saturation" or like your preset. **"Name and lights…"** changes that, [lights the key](loupedeck.md#light)
+or gives it [another look](loupedeck.md#look): a dial turned to the left is a real trim indicator.
 
 **Several axes on one preset** share one key: pick it on one of them, it's there for all.
 

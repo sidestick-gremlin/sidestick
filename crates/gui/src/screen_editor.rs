@@ -1,4 +1,4 @@
-//! The Screen action's window (DESIGN.md "The Screen action"; sketch `docs/gui/screen-looks.html`, without its looks): where it shows, a
+//! The Screen action's window (DESIGN.md "The Screen action"; sketch `docs/gui/screen-looks.html`): where it shows, its look ([`crate::screen_looks_ui`]), a
 //! text or its value and a second text, each under a picture of the key; beside them what lights each part of it, a strip's color; the LED
 //! editors over it. Its body, in the action editor's frame; its rules are in [`crate::screen_form`] and [`crate::key_lights`].
 
@@ -10,11 +10,11 @@ use sidestick_core::led::{Color, DeviceLed, KeyPart, LedState};
 use sidestick_core::level::Level;
 use sidestick_core::profile::{Action, ActionKind};
 use sidestick_core::screen::{
-    DECIMALS_MOST, DeviceScreen, Face, LINES, NAME_MOST, Screen, ScreenId, Shows, TEXT_MOST,
+    DeviceScreen, Face, LINES, NAME_MOST, Screen, ScreenId, ScreenShow, Shows, TEXT_MOST,
 };
 use sidestick_core::stack_edit::StackAt;
 use sidestick_core::times::TimeOf;
-use sidestick_draw::KeyLight;
+use sidestick_draw::{Columns, KeyLight, Look};
 
 use crate::i18n::Words;
 use crate::input_field::{self, Asked};
@@ -23,6 +23,8 @@ use crate::led_action_editor::{LedEditState, LedView};
 use crate::model::{Command, DeviceView, KeyLit, LiveInputs, SCREENS_PER_ROW, ScreenValue};
 use crate::saturation_form::Amount;
 use crate::screen_form::{self as form, Refused, ScreenState};
+use crate::screen_looks::{self, Pick};
+use crate::screen_looks_ui;
 use crate::screen_picture;
 use crate::theme::{self, DARK, Hint, OUTLINE, RADIUS};
 
@@ -47,6 +49,8 @@ pub struct ScreenView<'a> {
     pub live: &'a LiveInputs,
     /// Its input in words: "Rz axis".
     pub input: String,
+    /// The stack it's in.
+    pub stack: StackAt,
     /// Its stack's own input: a zone's is a button, on its axis.
     pub control: Control,
     pub of: ScreenValue,
@@ -54,6 +58,24 @@ pub struct ScreenView<'a> {
     pub axis: Option<f64>,
     /// A saturation's or a trim's own: what it says now, its input's value aside.
     pub amount: Option<Amount>,
+    /// Its value's last seconds, a graph's.
+    pub past: Option<Columns>,
+}
+
+impl<'a> ScreenView<'a> {
+    /// With the past the window has kept.
+    pub fn since(&self, state: &ScreenState) -> Self {
+        Self {
+            past: state.trace.columns(),
+            ..self.clone()
+        }
+    }
+
+    /// The unit of a game's number, after most numbers. Empty: none.
+    pub fn unit(&self) -> &'a str {
+        let line = crate::game_lines::find(&self.view.games, self.stack.input);
+        (line.and_then(|g| g.unit.as_ref())).map_or("", |u| u.many.as_str())
+    }
 }
 
 /// The picture beside "Show on" in a saturation's or a trim's window.
@@ -73,6 +95,8 @@ pub fn built_in(
     if v.view.screens.devices.is_empty() && Screen::of(action).is_none() {
         return;
     }
+    hear(ui.ctx(), v, &[], this, action, state);
+    let v = &v.since(state);
     ui.add_space(10.0);
     ui.separator();
     ui.add_space(6.0);
@@ -137,6 +161,7 @@ pub fn name_window(
         state.window = false;
         return;
     }
+    let v = &v.since(state);
     let fresh = std::mem::take(&mut state.fresh);
     let busy = state.light.is_some() || state.lights.busy();
     let done = framed(ctx, "screen-name", WIDTH, busy, fresh, |ui| {
@@ -145,6 +170,9 @@ pub fn name_window(
             ui.label(RichText::new(same).color(DARK.muted));
         }
         ui.add_space(12.0);
+        if let Some(s) = action.kind.screen_mut() {
+            screen_looks_ui::show(ui, w, v, &[], this, s, state);
+        }
         pictures_and_lights(ui, w, v, &[], this, action, state, out);
         ui.add_space(10.0);
         ui.separator();
@@ -177,12 +205,43 @@ pub fn whole(
     if Screen::of(action).is_none() {
         return;
     }
+    hear(ui.ctx(), v, outputs, this, action, state);
+    let v = &v.since(state);
     show_on(ui, w, v, this, action, state, WIDTH, None);
-    ui.add_space(GAP);
+    ui.add_space(4.0);
     if let ActionKind::Screen(s) = &mut action.kind {
-        kinds(ui, w, v, this.0, state.trim_choice, s);
+        screen_looks_ui::show(ui, w, v, outputs, this, s, state);
     }
     pictures_and_lights(ui, w, v, outputs, this, action, state, out);
+}
+
+/// The value now, for a graph: its last seconds are kept as long as the window is open, whatever the look.
+fn hear(
+    ctx: &egui::Context,
+    v: &ScreenView,
+    outputs: &[Action],
+    this: (StackAt, usize),
+    action: &Action,
+    state: &mut ScreenState,
+) {
+    let now = now(ctx);
+    let show = Screen::of(action)
+        .filter(|_| v.control.reads_as_axis() || v.amount.is_some())
+        .map(|s| {
+            let mut graph = s.clone();
+            graph.shows = state
+                .aside
+                .with(s, Pick::Graph, state.raw(v.view, this.0.input));
+            // Its name typed meanwhile starts no other graph.
+            if let Shows::Value { name, .. } = &mut graph.shows {
+                name.clear();
+            }
+            show_now(v, outputs, this, &graph, false)
+        });
+    state.trace.hear(show.as_ref(), now);
+    if let Some(at) = state.trace.wake(now) {
+        ctx.request_repaint_after(at.saturating_sub(now));
+    }
 }
 
 /// Its pictures and their words, beside them what lights each part of the key, or a strip's color.
@@ -225,7 +284,7 @@ fn pictures_and_lights(
     });
 }
 
-fn faint(ui: &mut egui::Ui, w: &Words, key: &str) {
+pub fn faint(ui: &mut egui::Ui, w: &Words, key: &str) {
     ui.label(RichText::new(w.get(key, &[])).color(DARK.faint));
 }
 
@@ -266,7 +325,12 @@ fn pictures(
         ui.add_space(4.0);
         one_picture(ui, v, outputs, this, s, true, state, lists);
         if let Some(text) = &mut s.again {
-            ui.push_id("again", |ui| words(ui, text, w.get("screen.the_same", &[])));
+            let same = w.get("screen.the_same", &[]);
+            let icon = matches!(s.shows, Shows::Icon { .. });
+            ui.push_id("again", |ui| match icon {
+                true => one_line(ui, text, same),
+                false => words(ui, text, same),
+            });
         }
     }
 }
@@ -302,7 +366,7 @@ fn one_picture(
 /// The screen as it shows in `place`: its words where the device draws them, its value now, on its lights (`stacks`: a part each, the one
 /// on top first).
 #[allow(clippy::too_many_arguments)]
-fn picture(
+pub fn picture(
     ui: &mut egui::Ui,
     place: Rect,
     v: &ScreenView,
@@ -312,7 +376,45 @@ fn picture(
     second: bool,
     stacks: &[Vec<LedState>; 3],
 ) {
-    let show = match v.amount {
+    let show = show_now(v, outputs, this, s, second);
+    // A strip's part: as high, two thirds as wide.
+    let rect = match form::on_strip(s) {
+        true => {
+            let size = Vec2::new(place.height() * 2.0 / 3.0, place.height());
+            Rect::from_center_size(place.center(), size)
+        }
+        false => place,
+    };
+    // A blink blinks, its other half what's under.
+    let now = now(ui.ctx());
+    let [background, data, ring] = stacks.each_ref().map(|stack| {
+        let (color, next) = lights::color(stack, now);
+        if let Some(next) = next {
+            ui.request_repaint_after(next.saturating_sub(now));
+        }
+        color
+    });
+    let light = KeyLight {
+        background,
+        data,
+        ring,
+    };
+    let mut look = Look::of(&show, light);
+    if s.shows.is_graph() {
+        look.trace = v.past.clone();
+    }
+    screen_picture::paint(ui, rect, look);
+}
+
+/// What the screen says now, its `second` text or its first.
+fn show_now(
+    v: &ScreenView,
+    outputs: &[Action],
+    this: (StackAt, usize),
+    s: &Screen,
+    second: bool,
+) -> ScreenShow {
+    match v.amount {
         Some(a) => {
             let max = i64::from(a.max);
             let limits = Some((-max, max));
@@ -327,36 +429,24 @@ fn picture(
             let (number, unit, limits) =
                 form::value_now(v.view, v.live, this.0, v.axis, raw, outputs);
             let clicks = form::click_decimals(v.view, this.0.input, raw, outputs);
-            form::preview(s, second, number, &unit, limits, clicks)
+            let mut show = form::preview(s, second, number, &unit, limits, clicks);
+            if let Face::Value {
+                look,
+                marks,
+                decimals,
+                ..
+            } = &mut show.face
+                && look.has_marks()
+            {
+                *marks = screen_looks::marks(v.view, this.0, v.of, raw, *decimals);
+            }
+            show
         }
-    };
-    // A strip's part: as high, two thirds as wide.
-    let rect = match form::on_strip(s) {
-        true => {
-            let size = Vec2::new(place.height() * 2.0 / 3.0, place.height());
-            Rect::from_center_size(place.center(), size)
-        }
-        false => place,
-    };
-    // A blink blinks, its other half what's under.
-    let now = now(ui);
-    let [background, data, ring] = stacks.each_ref().map(|stack| {
-        let (color, next) = lights::color(stack, now);
-        if let Some(next) = next {
-            ui.request_repaint_after(next.saturating_sub(now));
-        }
-        color
-    });
-    let light = KeyLight {
-        background,
-        data,
-        ring,
-    };
-    screen_picture::paint(ui, rect, &show, light);
+    }
 }
 
-fn now(ui: &egui::Ui) -> Duration {
-    Duration::from_secs_f64(ui.input(|i| i.time).max(0.0))
+fn now(ctx: &egui::Context) -> Duration {
+    Duration::from_secs_f64(ctx.input(|i| i.time).max(0.0))
 }
 
 /// "Show on": the field, `width` wide, its device's grid, and under it how to fill it, who has the key picked or what else shows there.
@@ -519,55 +609,6 @@ fn cell(ui: &egui::Ui, rect: Rect, screen: ScreenId, edge: Stroke, used: bool, t
     }
 }
 
-/// "Its value" or "A text", on what has a value, and what else there is to say about it. On a trim's knob its value is where the knob
-/// is, unless it had the choice (`trim_choice`).
-fn kinds(
-    ui: &mut egui::Ui,
-    w: &Words,
-    v: &ScreenView,
-    at: StackAt,
-    trim_choice: bool,
-    s: &mut Screen,
-) {
-    let said = |key: &str| w.get(key, &[]);
-    if !v.control.reads_as_axis() {
-        return;
-    }
-    let knob = !trim_choice && form::trims(v.view, at.input);
-    ui.horizontal(|ui| {
-        let kinds = [said("screen.value"), said("screen.text")];
-        let at = usize::from(!s.shows.is_value());
-        match theme::segmented(ui, &kinds, at) {
-            Some(0) => s.shows = Shows::value("", knob),
-            Some(_) => s.shows = Shows::Text(String::new()),
-            None => {}
-        }
-        let Shows::Value { raw, decimals, .. } = &mut s.shows else {
-            return;
-        };
-        if v.of == ScreenValue::Output && !knob {
-            ui.add_space(8.0);
-            let which = [said("screen.game"), said("screen.where_it_is")];
-            ui.push_id("which", |ui| {
-                if let Some(at) = theme::segmented(ui, &which, usize::from(*raw)) {
-                    *raw = at == 1;
-                }
-            });
-        }
-        if matches!(v.control, Control::Number(_)) {
-            ui.add_space(8.0);
-            faint(ui, w, "screen.decimals");
-            let all: Vec<_> = (0..=DECIMALS_MOST).map(|n| n.to_string()).collect();
-            ui.push_id("decimals", |ui| {
-                if let Some(n) = theme::segmented(ui, &all, usize::from(*decimals)) {
-                    *decimals = n as u8;
-                }
-            });
-        }
-    });
-    ui.add_space(GAP);
-}
-
 /// A text field of a screen's words, `empty` said in it when it has none.
 fn words(ui: &mut egui::Ui, text: &mut String, empty: String) -> egui::Response {
     let edit = egui::TextEdit::multiline(text)
@@ -582,21 +623,25 @@ fn words(ui: &mut egui::Ui, text: &mut String, empty: String) -> egui::Response 
     r
 }
 
-/// Its first text, or its value's name.
+/// A name's field, `empty` said in it when it has none.
+fn one_line(ui: &mut egui::Ui, name: &mut String, empty: String) -> egui::Response {
+    let empty = RichText::new(empty).color(DARK.faint);
+    let edit = egui::TextEdit::singleline(name).hint_text(empty);
+    ui.add(edit.desired_width(PICTURE - 8.0).char_limit(NAME_MOST))
+}
+
+/// Its first text, or its value's or its icon's name.
 fn first_words(ui: &mut egui::Ui, w: &Words, s: &mut Screen) {
     let [empty, hint] = match form::on_strip(s) {
         true => ["screen.its_bar", "screen.words_hint_strip"],
         false => ["screen.its_number", "screen.words_hint"],
     };
     match &mut s.shows {
-        Shows::Text(text) | Shows::Icon { name: text, .. } => {
+        Shows::Text(text) => {
             words(ui, text, w.get(empty, &[])).hint(w.get(hint, &[]));
         }
-        Shows::Value { name, .. } => {
-            let empty = RichText::new(w.get("screen.no_name", &[])).color(DARK.faint);
-            let edit = egui::TextEdit::singleline(name).hint_text(empty);
-            ui.add(edit.desired_width(PICTURE - 8.0).char_limit(NAME_MOST))
-                .hint(w.get("screen.above", &[]));
+        Shows::Icon { name, .. } | Shows::Value { name, .. } => {
+            one_line(ui, name, w.get("screen.no_name", &[])).hint(w.get("screen.above", &[]));
         }
     }
 }
@@ -838,9 +883,15 @@ fn lit_hint(w: &Words, view: &DeviceView, l: &KeyLit, name: &str) -> String {
     let [off, on] = &l.looks;
     let said =
         |key: &str, look: &Option<LedState>| w.get(key, &[("look", &look_said(w, look.as_ref()))]);
-    lines.push(said("screen.look_on", on));
+    // "MSFS Gear is Up": "While it is", never "is Off … While it's on".
+    let state = l.at.input.device.is_game() && matches!(l.at.input.control, Control::Button(_));
+    let keys = match state {
+        true => ["screen.look_is", "screen.look_is_not"],
+        false => ["screen.look_on", "screen.look_off"],
+    };
+    lines.push(said(keys[0], on));
     if off.is_some() {
-        lines.push(said("screen.look_off", off));
+        lines.push(said(keys[1], off));
     }
     lines.push(match lights::editable(view, l) {
         None => w.get("screen.go", &[]),
@@ -879,7 +930,7 @@ impl Line<'_> {
             (ui.painter()).rect_filled(who.shrink2(Vec2::new(0.0, 1.0)), 4.0, fill);
         }
         let mut x = who.right() - 6.0;
-        let now = now(ui);
+        let now = now(ui.ctx());
         for look in self.looks.iter().rev() {
             let at = Pos2::new(x - SWATCH / 2.0, who.center().y);
             swatch(
@@ -1068,7 +1119,7 @@ fn values(v: &ScreenView, s: &Screen) -> Vec<DeviceLed> {
     let own = s.key_light();
     let mut values = form::values(&v.view.screens);
     values.retain(|k| Some(*k) != own);
-    values.extend(own.filter(|_| s.shows.is_value()));
+    values.extend(own.filter(|_| s.shows.has_data()));
     values
 }
 
@@ -1086,6 +1137,7 @@ pub fn light_editor(
     st: &mut LedEditState,
     out: &mut Vec<Command>,
 ) {
+    let v = &v.since(state);
     let Some(light) = state.light.as_mut() else {
         return;
     };

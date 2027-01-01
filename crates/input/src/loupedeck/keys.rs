@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use sidestick_core::led::Color;
 use sidestick_core::screen::{Face, ScreenId, ScreenShow, readable_on};
-use sidestick_draw::{KeyLight, Look};
+use sidestick_draw::{KeyLight, Look, Trace};
 
 use super::pad::{KEYS, key_number};
 
@@ -31,6 +31,8 @@ struct Key {
     /// None: never drawn since the connection.
     drawn: Option<Look>,
     at: Duration,
+    /// A graph's last seconds.
+    trace: Trace,
 }
 
 /// The keys of one connection.
@@ -50,24 +52,38 @@ impl Keys {
         lights: &KeyLights,
         now: Duration,
     ) -> Option<(usize, Look)> {
+        self.hear(panel, now);
         let due = (0..KEYS)
             .filter_map(|k| Some((self.due(k, panel, lights, now)?, k)))
             .filter(|((at, _), _)| *at <= now)
             .min_by_key(|((_, colors), k)| (!colors, self.keys[*k].at, *k));
         let (_, k) = due?;
-        let look = look(panel, lights, k);
-        self.keys[k] = Key {
-            drawn: Some(look.clone()),
-            at: now,
-        };
+        let look = self.look(panel, lights, k);
+        let key = &mut self.keys[k];
+        (key.drawn, key.at) = (Some(look.clone()), now);
         Some((k, look))
     }
 
     /// When [`Self::next`] has a key to draw, if nothing changes before.
-    pub fn wake(&self, panel: &Panel, lights: &KeyLights, now: Duration) -> Option<Duration> {
-        (0..KEYS)
-            .filter_map(|k| self.due(k, panel, lights, now).map(|d| d.0))
-            .min()
+    pub fn wake(&mut self, panel: &Panel, lights: &KeyLights, now: Duration) -> Option<Duration> {
+        self.hear(panel, now);
+        let due = (0..KEYS).filter_map(|k| self.due(k, panel, lights, now).map(|d| d.0));
+        let graphs = self.keys.iter().filter_map(|k| k.trace.wake(now));
+        due.chain(graphs).min()
+    }
+
+    /// The graphs' numbers now.
+    fn hear(&mut self, panel: &Panel, now: Duration) {
+        for (k, key) in self.keys.iter_mut().enumerate() {
+            key.trace.hear(screen(panel, k), now);
+        }
+    }
+
+    fn look(&self, panel: &Panel, lights: &KeyLights, k: usize) -> Look {
+        Look {
+            trace: self.keys[k].trace.columns(),
+            ..look(panel, lights, k)
+        }
     }
 
     /// When key `k` is to be drawn (now or its turn), and whether its colors change. None: it shows what it should.
@@ -81,7 +97,7 @@ impl Keys {
         let Some(drawn) = &self.keys[k].drawn else {
             return Some((now, false));
         };
-        let look = look(panel, lights, k);
+        let look = self.look(panel, lights, k);
         // Before its words' turn: a light never waits for a number that runs.
         if look.colors() != drawn.colors() {
             return Some((now, true));
@@ -96,11 +112,14 @@ impl Keys {
     }
 }
 
+fn screen(panel: &Panel, key: usize) -> Option<&ScreenShow> {
+    (panel.screens).get(&ScreenId::Button(key_number(key) as u16))
+}
+
 /// What a key shows: its words, else its number, on its light.
 fn look(panel: &Panel, lights: &KeyLights, key: usize) -> Look {
     let light = lights[key];
-    let shows = (panel.screens).get(&ScreenId::Button(key_number(key) as u16));
-    match shows {
+    match screen(panel, key) {
         Some(s) => Look::of(s, light),
         None => {
             let background = light.background.unwrap_or(Color::OFF);
@@ -279,5 +298,49 @@ mod tests {
         assert_eq!(keys.wake(&p, &lights, ms(5)), None, "nothing to draw");
         lights[0].data = Some(RED);
         assert_eq!(keys.wake(&p, &lights, ms(5)), Some(ms(5)));
+    }
+
+    /// A graph moves on by itself, its value still or not, until it's a flat line; its own past only, gone with its Screen.
+    #[test]
+    fn a_graph_goes_on_by_itself() {
+        let graph = |n| {
+            let face = Face::Value {
+                name: "Altitude".into(),
+                unit: "ft".into(),
+                number: Some(n),
+                plus: false,
+                decimals: 0,
+                widest: (0, 100),
+                look: sidestick_core::screen::ValueLook::Graph,
+                scale: sidestick_core::screen::Scale::of((0, 100)),
+                marks: Default::default(),
+            };
+            let show = ScreenShow {
+                face,
+                background: None,
+                stays: None,
+            };
+            panel(&[(9, show)])
+        };
+        let mut keys = Keys::default();
+        while keys.next(&graph(10), &NONE, ms(1000)).is_some() {}
+        while keys.next(&graph(50), &NONE, ms(1100)).is_some() {}
+        let (mut now, mut drawn) = (ms(1100), 0);
+        while let Some(at) = keys.wake(&graph(50), &NONE, now) {
+            now = at;
+            while let Some((k, look)) = keys.next(&graph(50), &NONE, now) {
+                assert_eq!(k, 0);
+                assert_eq!(look.trace.unwrap().last(), Some(&Some(50)));
+                drawn += 1;
+            }
+            assert!(now < ms(40_000) && drawn < 100, "{now:?}");
+        }
+        // About 66 columns in 30 seconds: twice a second, never 20 times.
+        assert!((60..=70).contains(&drawn), "{drawn}");
+        assert!(now > ms(30_000));
+        // Its number again, then the graph: it starts anew.
+        while keys.next(&Panel::default(), &NONE, now).is_some() {}
+        let (_, look) = keys.next(&graph(50), &NONE, now + ms(100)).unwrap();
+        assert_eq!(look.trace.unwrap().len(), 1);
     }
 }

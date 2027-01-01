@@ -67,7 +67,7 @@ impl Turned {
     }
 }
 
-/// An icon by its name ("landing-gear"). One this version doesn't have is no error: the key shows its words alone.
+/// An icon by its name ("airplane-landing"). One this version doesn't have is no error: the key shows its words alone.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Icon(Arc<str>);
 
@@ -84,7 +84,7 @@ impl FromStr for Icon {
         let plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
         match (1..=40).contains(&s.len()) && s.chars().all(plain) {
             true => Ok(Self(s.into())),
-            false => Err(format!("{s:?} isn't an icon's name (\"landing-gear\")")),
+            false => Err(format!("{s:?} isn't an icon's name (\"airplane-landing\")")),
         }
     }
 }
@@ -249,8 +249,8 @@ mod tests {
     #[test]
     fn an_icons_name() {
         assert_eq!(
-            "landing-gear".parse::<Icon>().unwrap().name(),
-            "landing-gear"
+            "airplane-landing".parse::<Icon>().unwrap().name(),
+            "airplane-landing"
         );
         for wrong in ["", "Gear", "../gear", "a b", &"a".repeat(41)] {
             assert!(wrong.parse::<Icon>().is_err(), "{wrong}");

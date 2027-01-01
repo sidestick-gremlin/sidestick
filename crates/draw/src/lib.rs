@@ -8,12 +8,17 @@ use std::sync::LazyLock;
 use resvg::tiny_skia::{Pixmap, Transform};
 use resvg::usvg::{Options, Resolvers, Tree};
 use sidestick_core::led::Color;
-use sidestick_core::screen::layout::{HEIGHT, RING, Seen, layout, seen};
-use sidestick_core::screen::{Face, ScreenShow};
+use sidestick_core::screen::layout::{HEIGHT, RING, Seen, Words, layout, seen};
+use sidestick_core::screen::{Face, ScreenShow, contrast};
 
 mod fonts;
+mod gauge;
+pub mod icons;
+mod trace;
 
 use fonts::Fonts;
+pub use gauge::part_at;
+pub use trace::{Columns, Trace};
 
 /// A key's lights. None: nobody lights it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -32,10 +37,12 @@ pub struct Look {
     pub face: Face,
     pub color: Color,
     pub background: Color,
-    /// The number's own color. None: as the other words.
+    /// The number's own color, its needle's, its icon's. None: as the other words.
     pub data: Option<Color>,
-    /// The frame's color. None: no frame.
+    /// The frame's color, or a look's own ring's. None: no frame.
     pub ring: Option<Color>,
+    /// A graph's past ([`Trace`]), whoever draws it keeps it. None: its number now alone.
+    pub trace: Option<Columns>,
 }
 
 impl Look {
@@ -45,15 +52,16 @@ impl Look {
         Self::lit(show.face.clone(), color, background, light)
     }
 
-    /// Its data's light is a value's only (EDGE_CASES G32): kept off a text, it asks for no picture there.
+    /// Its data's light is a value's or an icon's (EDGE_CASES G32): kept off a text, it asks for no picture there.
     pub fn lit(face: Face, color: Color, background: Color, light: KeyLight) -> Self {
         let on = |c: Option<Color>| c.filter(|c| *c != Color::OFF);
         Self {
-            data: on(light.data).filter(|_| matches!(face, Face::Value { .. })),
+            data: on(light.data).filter(|_| !matches!(face, Face::Text(_))),
             ring: on(light.ring),
             face,
             color,
             background,
+            trace: None,
         }
     }
 
@@ -106,6 +114,23 @@ pub fn in_sight(look: &Look, width: u16, high: u32) -> Picture {
     draw(look, f32::from(width), seen, scale, |c| c)
 }
 
+/// A ready-made icon alone, this many pixels on a side, in one color on another. None: this version doesn't have it.
+pub fn icon(name: &str, side: u32, color: Color, background: Color) -> Option<Picture> {
+    let path = icons::path(name)?;
+    let hex = |c: Color| format!("#{:02x}{:02x}{:02x}", c.r, c.g, c.b);
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path fill="{}" d="M0 0H24V24H0Z"/><path fill="{}" d="{path}"/></svg>"#,
+        hex(background),
+        hex(color)
+    );
+    let scale = side as f32 / 24.0;
+    Some(Picture {
+        width: side,
+        height: side,
+        rgba: render(&svg, side, side, Transform::from_scale(scale, scale))?,
+    })
+}
+
 fn draw(look: &Look, width: f32, part: Seen, scale: f32, shown: fn(Color) -> Color) -> Picture {
     let [w, h] = [part.width, part.height].map(|n| ((n * scale).round() as u32).max(1));
     let back = shown(look.background);
@@ -138,47 +163,105 @@ fn render(svg: &str, width: u32, height: u32, at: Transform) -> Option<Vec<u8>> 
 
 /// The drawing, in the screen's own pixels.
 fn svg(look: &Look, width: f32, shown: fn(Color) -> Color) -> String {
-    let ink = |c: Color| {
-        let c = shown(c);
-        format!("#{:02x}{:02x}{:02x}", c.r, c.g, c.b)
+    let mut sheet = Sheet {
+        look,
+        shown,
+        seen: seen(width),
+        out: String::with_capacity(2048),
     };
-    let mut out = String::with_capacity(1024);
-    // To a string: never fails.
-    let _ = write!(
-        out,
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{HEIGHT}"><path fill="{}" d="M0 0H{width}V{HEIGHT}H0Z"/>"#,
-        ink(look.background)
-    );
-    if let Some(ring) = look.ring {
-        // Along the edges of what's seen, and on under the cover.
-        let seen = seen(width);
-        let [left, top] = [seen.x + RING, seen.y + RING];
-        let [right, bottom] = [seen.x + seen.width - RING, seen.y + seen.height - RING];
-        let _ = write!(
-            out,
-            r#"<path fill="{}" fill-rule="evenodd" d="M0 0H{width}V{HEIGHT}H0ZM{left} {top}H{right}V{bottom}H{left}Z"/>"#,
-            ink(ring)
-        );
+    let back = sheet.ink(look.background);
+    sheet.add(format_args!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{HEIGHT}"><path fill="{back}" d="M0 0H{width}V{HEIGHT}H0Z"/>"#
+    ));
+    // A look is drawn in what's seen.
+    let (x, y) = (sheet.seen.x, sheet.seen.y);
+    sheet.add(format_args!(r#"<g transform="translate({x} {y})">"#));
+    let drawn = gauge::draw(&mut sheet);
+    if !drawn {
+        sheet.frame();
     }
-    let baseline = FONTS.baseline();
-    let words = layout(&look.face, width, |text, size| FONTS.width(text, size));
-    for (i, w) in words.iter().enumerate() {
-        // Its data is a value's number, the first of its words.
-        let color = look.data.filter(|_| i == 0).unwrap_or(look.color);
-        let _ = write!(
-            out,
-            r#"<text text-anchor="middle" x="{}" y="{}" font-size="{}" fill="{c}" stroke="{c}" stroke-width="{}">"#,
-            w.x,
-            w.y + baseline * w.size,
-            w.size,
-            thicker(w.size),
-            c = ink(color),
-        );
-        escape(&w.text, &mut out);
-        out.push_str("</text>");
+    sheet.out.push_str("</g>");
+    if !drawn {
+        let words = layout(&look.face, width, |text, size| FONTS.width(text, size));
+        for (i, w) in words.into_iter().enumerate() {
+            // Its data is a value's number, the first of its words.
+            sheet.words(w, look.data.filter(|_| i == 0));
+        }
     }
-    out.push_str("</svg>");
-    out
+    sheet.out.push_str("</svg>");
+    sheet.out
+}
+
+/// How round a frame's inside corners are.
+const ROUND: f32 = 7.0;
+/// Under this contrast with its background a number is hard to read.
+const READS: f32 = 3.0;
+
+/// A drawing under way.
+struct Sheet<'a> {
+    look: &'a Look,
+    shown: fn(Color) -> Color,
+    seen: Seen,
+    out: String,
+}
+
+impl Sheet<'_> {
+    fn add(&mut self, what: fmt::Arguments) {
+        // To a string: never fails.
+        let _ = self.out.write_fmt(what);
+    }
+
+    /// A color as the device is to be told it.
+    fn ink(&self, c: Color) -> String {
+        let c = (self.shown)(c);
+        format!("#{:02x}{:02x}{:02x}", c.r, c.g, c.b)
+    }
+
+    /// Whether `color` is hard to tell from the background: under this contrast. The words' own never is.
+    fn fades(&self, color: Color, least: f32) -> bool {
+        color != self.look.color && contrast(color, self.look.background) < f64::from(least)
+    }
+
+    /// Its ring on a look with none of its own: along the edges of what's seen, and on under the cover.
+    fn frame(&mut self) {
+        let Some(ring) = self.look.ring.map(|c| self.ink(c)) else {
+            return;
+        };
+        let Seen { width, height, .. } = self.seen;
+        // Its inside, the corners a bit round.
+        let (right, bottom, r) = (width - RING, height - RING, ROUND);
+        let (near, wide, high) = (RING + r, right - r, bottom - r);
+        // Wider than any cover.
+        let (out, far, low) = (-20, width + 20.0, height + 20.0);
+        self.add(format_args!(
+            r#"<path fill="{ring}" fill-rule="evenodd" d="M{out} {out}H{far}V{low}H{out}ZM{near} {RING}H{wide}A{r} {r} 0 0 1 {right} {near}V{high}A{r} {r} 0 0 1 {wide} {bottom}H{near}A{r} {r} 0 0 1 {RING} {high}V{near}A{r} {r} 0 0 1 {near} {RING}Z"/>"#
+        ));
+    }
+
+    /// A line of words, in this color (None: their own).
+    fn words(&mut self, w: Words, color: Option<Color>) {
+        if w.text.is_empty() {
+            return;
+        }
+        let color = color.unwrap_or(self.look.color);
+        let (x, size, thick) = (w.x, w.size, thicker(w.size));
+        let y = w.y + FONTS.baseline() * size;
+        // A color hard to read on its background: an edge in the words' ink around it.
+        if self.fades(color, READS) {
+            let (ink, edge) = (self.ink(self.look.color), thick + 2.0);
+            self.add(format_args!(
+                r#"<text text-anchor="middle" x="{x}" y="{y}" font-size="{size}" stroke="{ink}" stroke-width="{edge}" stroke-linejoin="round">"#
+            ));
+            escape(&w.text, &mut self.out);
+            self.out.push_str("</text>");
+        }
+        let color = self.ink(color);
+        self.add(format_args!(
+            r#"<text text-anchor="middle" x="{x}" y="{y}" font-size="{size}" fill="{color}" stroke="{color}" stroke-width="{thick}">"#
+        ));
+        escape(&w.text, &mut self.out);
+        self.out.push_str("</text>");
+    }
 }
 
 /// The outline that keeps small words readable, in pixels: at 15 a letter's lines are thinner than two pixels, and fade.

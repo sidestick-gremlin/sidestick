@@ -120,6 +120,7 @@ mod tests {
             stacked: Vec::new(),
             addon: signature.map(|_| "Fake game".to_string()),
             signature: signature.map(str::to_string),
+            short: String::new(),
         }
     }
 
