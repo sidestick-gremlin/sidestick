@@ -383,3 +383,53 @@ mod looks {
         }
     }
 }
+
+/// What's under the pointer on a round look: its ring, what's in it, else the key. The others have a frame.
+#[test]
+fn the_parts_of_a_look() {
+    use sidestick_core::led::KeyPart::{Background, Data, Ring};
+    use sidestick_core::screen::{Shows, Turned, ValueLook};
+    let of = |to| {
+        let mut shows = Shows::value("Trim", false);
+        if let Shows::Value { look, .. } = &mut shows {
+            *look = to;
+        }
+        shows
+    };
+    let at = |shows: &Shows, x, y| part_at(shows, x, y).unwrap();
+    let ring = of(ValueLook::Ring);
+    let parts = [(40.0, 46.0), (65.0, 46.0), (40.0, 9.0), (3.0, 78.0)];
+    assert_eq!(
+        parts.map(|(x, y)| at(&ring, x, y)),
+        [Data, Ring, Background, Background]
+    );
+    let gear = Shows::Icon {
+        icon: "airplane-landing".parse().unwrap(),
+        name: "".into(),
+    };
+    assert_eq!(at(&gear, 40.0, 40.0), Data);
+    assert_eq!(at(&gear, 73.0, 40.0), Ring);
+    for (turned, arc) in [
+        (Turned::Up, (40.0, 18.0)),
+        (Turned::Right, (49.0, 46.0)),
+        (Turned::Down, (40.0, 54.0)),
+        (Turned::Left, (31.0, 46.0)),
+    ] {
+        let dial = of(ValueLook::Dial(turned));
+        assert_eq!(at(&dial, arc.0, arc.1), Ring, "{turned:?}");
+        assert_eq!(at(&dial, 40.0, 5.0), Background, "{turned:?}: its name");
+    }
+    for framed in [ValueLook::Number, ValueLook::Bar, ValueLook::Graph] {
+        assert_eq!(part_at(&of(framed), 40.0, 40.0), None);
+    }
+    assert_eq!(part_at(&Shows::Text("a".into()), 40.0, 40.0), None);
+}
+
+#[test]
+fn an_icon_alone() {
+    let p = icon("bomb", 48, WHITE, BLUE).unwrap();
+    assert_eq!((p.width, p.height), (48, 48));
+    let all: Vec<Color> = p.colors().collect();
+    assert!(all[0] == BLUE && all.contains(&WHITE));
+    assert_eq!(icon("nothing-here", 48, WHITE, BLUE), None);
+}

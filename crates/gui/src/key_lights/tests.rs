@@ -633,6 +633,20 @@ fn the_parts_of_a_picture() {
     for (x, y) in [(0.02, 0.5), (0.98, 0.5), (0.5, 0.02), (0.5, 0.98)] {
         assert_eq!(part_at(&value, x, y), KeyPart::Ring);
     }
+    // A look's own ring is where it's drawn, an icon is data.
+    let mut ring = value.clone();
+    if let Shows::Value { look, .. } = &mut ring.shows {
+        *look = ValueLook::Ring;
+    }
+    assert_eq!(part_at(&ring, 0.02, 0.02), KeyPart::Background);
+    assert_eq!(part_at(&ring, 0.94, 0.5), KeyPart::Ring);
+    let mut icon = text.clone();
+    icon.shows = Shows::Icon {
+        icon: "bomb".parse().unwrap(),
+        name: "".into(),
+    };
+    assert_eq!(parts(&icon), KeyPart::ALL);
+    assert_eq!(part_at(&icon, 0.5, 0.5), KeyPart::Data);
 }
 
 /// "+" lists its own input first, then the zones, found by name whatever the case; one that lights the part already isn't there.

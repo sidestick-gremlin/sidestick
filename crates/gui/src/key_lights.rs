@@ -8,7 +8,7 @@ use sidestick_core::input::InputRef;
 use sidestick_core::led::{Color, DeviceLed, KeyPart, LedState};
 use sidestick_core::profile::{Action, ActionKind, LedLine, LedTarget, ModeId, zone_of};
 use sidestick_core::screen::layout::{HEIGHT, seen};
-use sidestick_core::screen::{DeviceScreen, Screen};
+use sidestick_core::screen::{DeviceScreen, Screen, Shows, ValueLook};
 use sidestick_core::stack_edit::{NewAction, StackAt, StackEdit};
 
 use crate::i18n::Words;
@@ -662,10 +662,10 @@ fn own_looks(
     })
 }
 
-/// The parts a Screen's key has with what it shows: no data on a text.
+/// The parts a Screen's key has with its look: no data on a text.
 pub fn parts(s: &Screen) -> Vec<KeyPart> {
     (KeyPart::ALL.into_iter())
-        .filter(|p| *p != KeyPart::Data || s.shows.is_value())
+        .filter(|p| *p != KeyPart::Data || s.shows.has_data())
         .collect()
 }
 
@@ -789,11 +789,23 @@ pub fn color(stack: &[LedState], now: Duration) -> (Option<Color>, Option<Durati
 /// Which part of a key's picture is at (`x`, `y`), from 0 to 1 across what's seen of it.
 pub fn part_at(s: &Screen, x: f32, y: f32) -> KeyPart {
     let side = seen(HEIGHT).width;
+    if let Some(part) = sidestick_draw::part_at(&s.shows, x * side, y * side) {
+        return part;
+    }
+    // Its number in the middle, or that and what's under it.
+    let data = match &s.shows {
+        Shows::Value {
+            look: ValueLook::Number,
+            ..
+        } => 0.25..0.75,
+        Shows::Value { .. } => 0.25..0.95,
+        Shows::Text(_) | Shows::Icon { .. } => 0.0..0.0,
+    };
     let edge = [x, y, 1.0 - x, 1.0 - y].into_iter().fold(1.0, f32::min) * side;
     // Wider than the frame drawn: a thin thing to point at.
     if edge < 9.0 {
         KeyPart::Ring
-    } else if s.shows.is_value() && (0.25..0.75).contains(&y) {
+    } else if data.contains(&y) {
         KeyPart::Data
     } else {
         KeyPart::Background

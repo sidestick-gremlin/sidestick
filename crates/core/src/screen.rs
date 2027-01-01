@@ -169,6 +169,16 @@ impl Shows {
     pub fn is_value(&self) -> bool {
         matches!(self, Self::Value { .. })
     }
+
+    pub fn is_graph(&self) -> bool {
+        let graph = ValueLook::Graph;
+        matches!(self, Self::Value { look, .. } if *look == graph)
+    }
+
+    /// Whether a data light has something to light: a number or an icon.
+    pub fn has_data(&self) -> bool {
+        !matches!(self, Self::Text(_))
+    }
 }
 
 /// A Screen action: its words, and its light behind them.

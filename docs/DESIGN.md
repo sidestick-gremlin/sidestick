@@ -1211,7 +1211,7 @@ What's surest first, each step tested on the device before the next: the window 
    - **One drawing for the key and the window** (built, `crates/draw`), Number and Text with it: an SVG of what the screen says and its lights, drawn by resvg, in the screen's own pixels for the device, as big as it's shown in the window.
      Before, the window drew its own, in another weight of the font. The device's correction of its colors (`panel.rs`) is given to the drawing, which passes every color through it; the window's keeps the plain ones.
    - **The fonts are Windows' own**: Segoe UI Semibold, and for a letter it lacks the first of a short list that has it, looked for once. Small words get a hair of outline, or they'd fade on the device.
-   - **The looks are drawn** (built, `crates/draw/src/gauge.rs`; the window's "Look" row is next), in the 80 × 80 pixels the plastic leaves in sight.
+   - **The looks are drawn** (built, `crates/draw/src/gauge.rs`), in the 80 × 80 pixels the plastic leaves in sight.
      - A ring, a needle, a bar or a graph that nobody lights is in the design's own green. One too close to the background's color gets a thin edge in the words' ink, **a colored number too**, on every look (under a contrast of 3).
      - **A Ring, a Dial and an Icon have a smaller title, higher up** (12 pixels for 15), so what's round sits near the middle of the key. With no title it's in the middle.
      - **A Ring light is the look's own ring** on Ring, Dial (its arc) and Icon (its circle), a frame around the key on the others. **Data** is the number with the needle, the bar or the graph's line, or the icon.
@@ -1219,6 +1219,13 @@ What's surest first, each step tested on the device before the next: the window 
      - **The Graph's past is kept by whoever draws it** (`trace.rs`), 66 columns: the device's thread for the key. It starts as the key starts to show it and is gone with it (Off, another mode). It moves on twice a second until it's a flat line, then asks
        for nothing. Its least height: 10 of the number's last digits, or a fiftieth of its value.
      - **48 ready-made icons** (`icons.rs`), from the [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache 2.0, in the release's licences page), under their own names in the file. No landing gear among them: a plane landing says it.
+   - **The window's "Look" row** (built, `screen_looks.rs` and `screen_looks_ui.rs`), between "Show on" and the pictures, in "Name and lights…" too; not there when one look fits alone (a button on a strip's part).
+     - **Each picture is the key with that look**, its words, its value and its first text's light as they are now. Picked, **the words follow** from a look to another; a text's lines, a value's settings and an icon are back if that look is picked again
+       before the window closes. Pointed at a strip's part, a look with no room there becomes the number, an icon its text.
+     - **"From" and "To"** are on a game's number, on all its looks but the number. One alone changes nothing: a gray line says so. A wrong one is orange and the last good ones stay.
+     - **The icons' list** is found by its words, in the user's language or in the file's. An icon with no name says its words on the stack's line.
+     - **The window keeps its own past for a graph**, from when it opens, whatever the look: picked, it's there already.
+     - **The parts of a round look are where they're drawn**: its ring is the ring, not the key's edge.
    - **The engine** (built, `crates/core/src/screen/look.rs`): in the file, beside a `value`, `look = "ring"`, `"dial"` (with `turned = "left"`), `"bar"` or `"graph"`, none for the number; `from = 0, to = 320`
      on a game's number. Beside a `text`, its name, `icon = "airplane-landing"`. A strip's part takes a number or a bar. Beside a saturation or a trim, `look` and `turned`. An older SideStick can't read a profile that has one.
      - **A gauge follows the number drawn**, not the value under it: it doesn't tremble either and asks for no picture of its own. So it moves by the number's last digit: a game's number that goes from 0 to 4 wants a decimal or two.

@@ -17,6 +17,7 @@ pub mod icons;
 mod trace;
 
 use fonts::Fonts;
+pub use gauge::part_at;
 pub use trace::{Columns, Trace};
 
 /// A key's lights. None: nobody lights it.
@@ -111,6 +112,23 @@ pub fn in_sight(look: &Look, width: u16, high: u32) -> Picture {
     let seen = seen(f32::from(width));
     let scale = high as f32 / seen.height;
     draw(look, f32::from(width), seen, scale, |c| c)
+}
+
+/// A ready-made icon alone, this many pixels on a side, in one color on another. None: this version doesn't have it.
+pub fn icon(name: &str, side: u32, color: Color, background: Color) -> Option<Picture> {
+    let path = icons::path(name)?;
+    let hex = |c: Color| format!("#{:02x}{:02x}{:02x}", c.r, c.g, c.b);
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path fill="{}" d="M0 0H24V24H0Z"/><path fill="{}" d="{path}"/></svg>"#,
+        hex(background),
+        hex(color)
+    );
+    let scale = side as f32 / 24.0;
+    Some(Picture {
+        width: side,
+        height: side,
+        rgba: render(&svg, side, side, Transform::from_scale(scale, scale))?,
+    })
 }
 
 fn draw(look: &Look, width: f32, part: Seen, scale: f32, shown: fn(Color) -> Color) -> Picture {

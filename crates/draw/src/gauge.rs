@@ -4,9 +4,9 @@
 use std::f32::consts::PI;
 use std::fmt::Write;
 
-use sidestick_core::led::Color;
+use sidestick_core::led::{Color, KeyPart};
 use sidestick_core::screen::layout::{NAME, Numbers, Seen, Words, cut, small};
-use sidestick_core::screen::{Face, Scale, Turned, ValueLook};
+use sidestick_core::screen::{Face, Scale, Shows, Turned, ValueLook};
 
 use super::{FONTS, Sheet, icons};
 
@@ -86,10 +86,7 @@ struct Value<'a> {
 fn an_icon(sheet: &mut Sheet, path: &str, name: &str) {
     sheet.title(name);
     // With no name it has the whole key.
-    let (at, radius, side) = match name.is_empty() {
-        true => ((MIDDLE, MIDDLE), 33.0, 40.0),
-        false => ((MIDDLE, 46.0), 26.0, 31.0),
-    };
+    let (at, radius, side) = icon_places(name.is_empty());
     let edge = sheet.look.ring.unwrap_or(OWN);
     sheet.line(&arc(at, radius, 0.0, 360.0), 3.4, edge);
     let color = sheet.look.data.unwrap_or(sheet.look.color);
@@ -104,13 +101,68 @@ fn an_icon(sheet: &mut Sheet, path: &str, name: &str) {
     ));
 }
 
+/// The part of a look at (`x`, `y`), in what's seen of a key. None: a look whose ring is a frame around the key.
+pub fn part_at(shows: &Shows, x: f32, y: f32) -> Option<KeyPart> {
+    let far = |(a, b): Point| (x - a).hypot(y - b);
+    // Easier to point at than they're thick.
+    let round = |at: Point, inside: f32, outside: f32| {
+        let far = far(at);
+        match far {
+            _ if far > outside + 3.0 => KeyPart::Background,
+            _ if far > inside - 2.0 => KeyPart::Ring,
+            _ => KeyPart::Data,
+        }
+    };
+    Some(match shows {
+        Shows::Icon { icon, name } => {
+            icons::path(icon.name())?;
+            let (at, radius, _) = icon_places(name.is_empty());
+            round(at, radius - 1.7, radius + 1.7)
+        }
+        Shows::Value { name, look, .. } => match look {
+            ValueLook::Ring => {
+                let (at, radius, thick) = ring_places(name.is_empty());
+                round(at, radius - thick / 2.0, radius + thick / 2.0)
+            }
+            ValueLook::Dial(turned) => {
+                let (at, radius, half, number) = dial_places(*turned, name.is_empty());
+                let (dx, dy) = (x - at.0, y - at.1);
+                let angle = dx.atan2(-dy) * 180.0 / PI - dial_middle(*turned);
+                let aside = ((angle + 540.0).rem_euclid(360.0) - 180.0).abs();
+                match far(at) {
+                    _ if (x - number.0).abs() < 20.0 && (y - number.1).abs() < 9.0 => KeyPart::Data,
+                    _ if aside > half + 8.0 => KeyPart::Background,
+                    far if far > radius + 6.0 => KeyPart::Background,
+                    far if far > radius - 6.0 => KeyPart::Ring,
+                    _ => KeyPart::Data,
+                }
+            }
+            ValueLook::Number | ValueLook::Bar | ValueLook::Graph => return None,
+        },
+        Shows::Text(_) => return None,
+    })
+}
+
+/// Where an icon's circle is, how wide, and how big the icon.
+fn icon_places(alone: bool) -> (Point, f32, f32) {
+    match alone {
+        true => ((MIDDLE, MIDDLE), 33.0, 40.0),
+        false => ((MIDDLE, 46.0), 26.0, 31.0),
+    }
+}
+
+/// Where a ring is, how wide and how thick.
+fn ring_places(alone: bool) -> (Point, f32, f32) {
+    match alone {
+        true => ((MIDDLE, MIDDLE), 35.0, 7.0),
+        false => ((MIDDLE, 46.0), 25.0, 6.0),
+    }
+}
+
 /// A full circle, filled from the top: zero's place.
 fn ring(sheet: &mut Sheet, v: &Value) {
     sheet.title(v.name);
-    let (at, radius, thick) = match v.name.is_empty() {
-        true => ((MIDDLE, MIDDLE), 35.0, 7.0),
-        false => ((MIDDLE, 46.0), 25.0, 6.0),
-    };
+    let (at, radius, thick) = ring_places(v.name.is_empty());
     let angle = |place: f64| (360.0 * (place - v.scale.zero())) as f32;
     sheet.faint(&arc(at, radius, 0.0, 360.0), thick, 0.24);
     if let Some(n) = v.numbers.number {
@@ -139,28 +191,33 @@ fn ring(sheet: &mut Sheet, v: &Value) {
 }
 
 /// Where a dial's needle turns, how long it is, how far it goes on each side and where its number is.
-fn dial_places(turned: Turned) -> (Point, f32, f32, Point) {
-    match turned {
+fn dial_places(turned: Turned, alone: bool) -> (Point, f32, f32, Point) {
+    let (at, radius, half, number) = match turned {
         Turned::Up => ((MIDDLE, 48.5), 30.0, 72.0, (MIDDLE, 65.0)),
         Turned::Right => ((12.0, 46.0), 37.0, 42.0, (62.0, 66.0)),
         Turned::Down => ((MIDDLE, 23.5), 30.0, 62.0, (MIDDLE, 65.0)),
         Turned::Left => ((68.0, 46.0), 37.0, 42.0, (18.0, 66.0)),
+    };
+    // With no title, in the middle.
+    let up = if alone { 4.0 } else { 0.0 };
+    ((at.0, at.1 - up), radius, half, (number.0, number.1 - up))
+}
+
+/// The angle a dial's middle is at.
+fn dial_middle(turned: Turned) -> f32 {
+    match turned {
+        Turned::Up => 0.0,
+        Turned::Right => 90.0,
+        Turned::Down => 180.0,
+        Turned::Left => 270.0,
     }
 }
 
 /// A needle. Its low end is on the left; turned to the right, at the top; to the left, at the bottom.
 fn dial(sheet: &mut Sheet, v: &Value, turned: Turned) {
     sheet.title(v.name);
-    let (at, radius, half, (x, y)) = dial_places(turned);
-    // With no title, in the middle.
-    let up = if v.name.is_empty() { 4.0 } else { 0.0 };
-    let (at, y) = ((at.0, at.1 - up), y - up);
-    let middle = match turned {
-        Turned::Up => 0.0,
-        Turned::Right => 90.0,
-        Turned::Down => 180.0,
-        Turned::Left => 270.0,
-    };
+    let (at, radius, half, (x, y)) = dial_places(turned, v.name.is_empty());
+    let middle = dial_middle(turned);
     // Down, the left is past the middle.
     let way = if turned == Turned::Down { -1.0 } else { 1.0 };
     let angle = |place: f64| middle + way * half * (2.0 * place as f32 - 1.0);

@@ -3155,6 +3155,7 @@ fn screen_view<'a>(
         view,
         live: live_inputs,
         input,
+        stack: at,
         control: at.input.control,
         of: match at.input.control {
             Control::Value(_) | Control::Number(_) => ScreenValue::Game,
@@ -3163,6 +3164,7 @@ fn screen_view<'a>(
         },
         axis,
         amount: None,
+        past: None,
     }
 }
 

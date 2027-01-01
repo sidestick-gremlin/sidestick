@@ -43,6 +43,14 @@ pub struct ScreenState {
     pub fresh: bool,
     /// What a new one of those is called, until the user says.
     pub called: String,
+    /// What the looks left aside had.
+    pub aside: crate::screen_looks::Aside,
+    /// "From" and "To" as typed.
+    pub ends: crate::screen_looks::EndsFields,
+    /// What the icons' list is searched for.
+    pub icon_find: String,
+    /// Its value's last seconds, a graph's.
+    pub trace: sidestick_draw::Trace,
 }
 
 /// A second text put aside, and its light's list when the Screen had a light then.
@@ -90,6 +98,11 @@ impl ScreenState {
             kind => kind.set_built_in(None),
         }
         (self.refused, self.window) = (None, false);
+    }
+
+    /// Whether a value picked on this input says where it is: on a trim's knob, unless it had the choice.
+    pub fn raw(&self, view: &DeviceView, input: InputRef) -> bool {
+        !self.trim_choice && trims(view, input)
     }
 
     pub fn record(&mut self) {
@@ -398,6 +411,9 @@ pub fn goes_with_preset(w: &Words, here: Option<&Screen>, elsewhere: bool) -> Ve
 
 /// A text of its, quoted on one line; empty, what shows instead.
 fn quoted(w: &Words, s: &Screen, text: &str) -> String {
+    if let (Shows::Icon { icon, .. }, "") = (&s.shows, text.trim()) {
+        return crate::screen_looks::icon_words(w, icon.name());
+    }
     match text.trim().is_empty() {
         true if on_strip(s) => w.get("screen.its_bar", &[]),
         true => w.get("screen.its_number", &[]),
@@ -512,10 +528,10 @@ pub fn others(
         .filter(move |l| l.screen.on == Some(on) && !one(screens, this, (l.at, l.index)))
 }
 
-/// The keys that show a number in this mode: a data light has something to light there (EDGE_CASES G32).
+/// The keys that show a number or an icon in this mode: a data light has something to light there (EDGE_CASES G32).
 pub fn values(screens: &Screens) -> Vec<DeviceLed> {
     (screens.lines.iter())
-        .filter(|l| l.screen.shows.is_value())
+        .filter(|l| l.screen.shows.has_data())
         .filter_map(|l| l.screen.key_light())
         .collect()
 }
@@ -651,14 +667,19 @@ pub fn preview(
             let ten = 10i64.pow(u32::from(decimals));
             let number = number.map(|n| (n * ten as f64).round() as i64);
             let now = number.unwrap_or(0);
-            let widest = limits.map_or((now.min(0), now.max(100 * ten)), |(l, h)| {
-                (l * ten, h * ten)
-            });
-            let scale = match limits {
-                Some(_) => Scale::of(widest),
-                None => ends
-                    .scale(decimals)
-                    .unwrap_or_else(|| Scale::grown(widest, decimals)),
+            // As the engine's: what an axis reads, else the user's two ends, else 0 to 100, and what's read past it.
+            let typed = ends.scale(decimals);
+            let (low, high) = match limits {
+                Some((low, high)) => (low * ten, high * ten),
+                None => {
+                    let (low, high) = typed.map_or((0, 100 * ten), |s| (s.low, s.high));
+                    (low.min(now), high.max(now))
+                }
+            };
+            let scale = match (limits, typed) {
+                (Some(_), _) => Scale::of((low, high)),
+                (None, Some(typed)) => typed,
+                (None, None) => Scale::grown((low, high), decimals),
             };
             Face::Value {
                 name: name.trim().into(),
@@ -666,7 +687,7 @@ pub fn preview(
                 number,
                 plus: false,
                 decimals,
-                widest,
+                widest: (low, high),
                 look: *look,
                 scale,
                 marks: Default::default(),
@@ -906,6 +927,13 @@ mod tests {
         v.on = Some(key(12));
         assert_eq!(said(&v, true), "\"Trim\", where it is");
         assert_eq!(said(&text(Some(key(9)), " "), true), "the key's number");
+        // An icon with no name says itself.
+        let mut icon = text(Some(key(9)), "");
+        icon.shows = Shows::Icon {
+            icon: "bomb".parse().unwrap(),
+            name: "".into(),
+        };
+        assert_eq!(said(&icon, true), "Bomb");
         // On a strip: how long it stays.
         v.on = Some(part());
         assert_eq!(
