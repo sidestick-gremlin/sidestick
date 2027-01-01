@@ -1280,7 +1280,7 @@ A saturation (`saturation = { vjoy = 1, axis = "x" }` on a `[[stack.action]]`, D
 
 A screen (`screen = { on = { device = "…", button = 12 }, text = "Gear" }`, or `value = "output"`; on a strip `strip = "left", part = "top"` for the button, DESIGN.md "The Screen action") is refused
 without a `text` or a `value`, with more than 3 lines or 3 decimals, with a value on a button or a hat, with `held = true` on an axis, with
-a `stays_ms` outside 500 to 60000 or with anything beside it in its action. Its look (`look = "dial", turned = "left"`, `from` and `to`, `icon = "landing-gear"`) is refused
+a `stays_ms` outside 500 to 60000 or with anything beside it in its action. Its look (`look = "dial", turned = "left"`, `from` and `to`, `icon = "airplane-landing"`) is refused
 beside the wrong one of the two (`look` goes with a `value`, `icon` with a `text`), with `from` over `to` or on an axis, and on a strip unless it's `"number"` or `"bar"`.
 
 With axis presets (`preset = { id = "…", name = "…" }` on an axis action, or the name alone in older files), `check` mounts them from the presets folder and says where
@@ -1503,9 +1503,11 @@ back full; so does it after a crash, On or Off (below full, a second `sidestick 
 
 **The Screen action** (DESIGN.md "The Screen action"), with a Loupedeck Live in the profile: **+ Add** › **Screen** on any input. Expect: its window opens; Ctrl + press on a
 touch key fills "Show on", a round button is refused in orange, a click on the field opens the 12 keys between the strips' six parts, with a dot on those that show something, grayed when another input's Screen has it
-in this mode: picked or pressed, refused, an orange line says by what, "Go to that input" goes there. The picture over a text is the key with it, its value live, on its light, else on the mode's color or the
+in this mode: picked or pressed, refused, an orange line says by what, "Go to that input" goes there. **Look**: a row of live pictures of the key, only those its input can feed (Text and Icon on a button; a strip: Number, Bar and Text), a click picks one and the words stay. Under it, what the one picked has to set: the side a
+dial is turned to, "What the game gets / Where it is" on an axis, a game's number's decimals, its "From" and "To" (empty: a scale that grows), the icon from its list, found by its words. A graph shows the value since the window opened.
+The picture over a text is the key with it, its value live, on its light, else on the mode's color or the
 device's own; "Press again" ("While it's on" on a zone or a game's state) adds a second text and its picture.
-**What lights the key**, beside the pictures: a list each for Background, Data (not on a text) and Ring, the winner first, a color per state, then the mode's color or the device's own. Pointed at, a light shows on the pictures; a part pointed at on a
+**What lights the key**, beside the pictures: a list each for Background, Data (a number, an icon; not on a text) and Ring (the look's own ring, or a frame), the winner first, a color per state, then the mode's color or the device's own. Pointed at, a light shows on the pictures; a part pointed at on a
 picture lights its list's name. A click on either opens the LED editor on the step that lights it, a small picture of the key beside its title. "+", then Ctrl + press an input or pick a game's state or a zone: green, its editor opens, Cancel takes it
 away; so does Cancel on a Screen just added. On an input whose stack is another mode's it asks where the light goes; on a preset's it adds nothing and says why. "×" takes the part off, Ctrl+Z brings it back; none on a light from a group or a preset. On, a mode switch leaves the open window as it is: the view follows once it closes. A strip has "Color…" instead.
 On: the key shows it on its light, nothing changes under a finger, a running number redrawn 20 times a second at most; its cable pulled and back, the same again; Off,

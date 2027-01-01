@@ -1641,6 +1641,8 @@ pub struct DeviceTab {
     pub addon: Option<String>,
     /// An add-on's signature ("msfs"), as a profile names it: a wait linked to the game names its add-on so.
     pub signature: Option<String>,
+    /// An add-on's game in short ("MSFS"), beside its inputs' names. Empty on a device.
+    pub short: String,
 }
 
 /// One input in the list, with its one-line summary (DESIGN.md "GUI", use case 2: "vJoy 1 X + curve + 2 zones").

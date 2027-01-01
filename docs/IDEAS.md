@@ -3643,6 +3643,7 @@ colors, a mode's colors, the LED actions, blinks, sequences and app signals reac
    **Measured on Windows, with the sending** (a Ryzen 7 9800X3D, a Loupedeck Live, the sketch's seven looks): **0.15 ms a key on average** (0.11 an icon, 0.18 a graph), 0.22 ms for all but 1 in 100, 0.5 ms the worst.
    Windows' own drawing, used before it, took 0.26. **The sending is the slower part, the same whatever draws: 0.87 ms a key**, and 0.05 to show it. 12 keys changing at once: 13.6 ms, a touch read between any two of them;
    20 times a second: 5 % of a core, the sending in it. Flat out: 880 pictures a second. So resvg draws them (`crates/draw`).
+   The looks as built, their edges on a color close to the light's with them: 0.18 ms (a bar) to 0.32 (a graph) on average, under 0.45 for 99 in 100.
    **We pick its fonts ourselves**: its own search for a letter Segoe UI lacks goes through every font of Windows, 12 ms a picture.
    **At 90 × 90 pixels** the lines hold from 1.5 pixels up; thinner ticks fade, and so does a thin font under 14 pixels. To judge on the device. The keys' pictures can then be tested without one, a tool of ours only.
 8. **Later, maybe**: a key grayed while its game is away or its press can't work.

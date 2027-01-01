@@ -753,7 +753,7 @@ pub fn show(
         crate::screen_editor::other_light(
             ctx,
             w,
-            v,
+            &v.since(&editor.scr),
             &editor.others,
             editor.in_view,
             &editor.action,

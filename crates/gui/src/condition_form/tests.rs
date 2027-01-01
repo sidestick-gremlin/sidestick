@@ -156,6 +156,7 @@ fn rows_and_the_result_are_worded() {
             stacked: vec![Control::Button(5)],
             addon: None,
             signature: None,
+            short: String::new(),
         }],
         zones: zones(),
         ..DeviceView::default()

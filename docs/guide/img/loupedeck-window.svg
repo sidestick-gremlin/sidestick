@@ -1,39 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 342" font-family="system-ui, sans-serif">
-  <!-- Our own drawing (no screenshot), the guide: the Screen's window on a key: Show on, the key's picture with its text under it, the box for a second text, the lists of what lights it. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 434" font-family="system-ui, sans-serif">
+  <!-- Our own drawing (no screenshot), the guide: the Screen's window on a key: Show on, the two looks a key's press can have, the key's picture with its text under it, the box for a second text, the lists of what lights it. -->
   <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#85b7eb"/></marker></defs>
-  <rect x="10" y="10" width="500" height="322" rx="8" fill="#2c2c2a" stroke="#b4b2a9" stroke-width="0.8"/>
+  <rect x="10" y="10" width="500" height="414" rx="8" fill="#2c2c2a" stroke="#b4b2a9" stroke-width="0.8"/>
   <text x="26" y="34" font-size="12.5" fill="#f1efe8" text-anchor="start" font-weight="600">Screen, on Button 12</text>
   <text x="26" y="58" font-size="10.5" fill="#888780" text-anchor="start">Show on</text>
   <rect x="26" y="64" width="434" height="24" rx="4" fill="#1f1e1c" stroke="#6b6a66" stroke-width="1"/>
   <text x="36" y="80" font-size="11.5" fill="#f1efe8" text-anchor="start">Loupedeck Live · Button 12</text>
   <text x="446" y="80" font-size="11" fill="#b4b2a9" text-anchor="middle">▾</text>
   <circle cx="478" cy="76" r="5" fill="#e0524a" stroke="#1f1e1c" stroke-width="1.2"/>
-  <rect x="26" y="106" width="112" height="112" rx="0" fill="#000" stroke="#444441" stroke-width="1"/>
-  <text x="82" y="155" font-size="25" fill="#f1efe8" text-anchor="middle">Landing</text>
-  <text x="82" y="185" font-size="25" fill="#f1efe8" text-anchor="middle">lights</text>
-  <rect x="26" y="224" width="112" height="36" rx="4" fill="#1f1e1c" stroke="#6b6a66" stroke-width="1"/>
-  <text x="34" y="239" font-size="11" fill="#f1efe8" text-anchor="start">Landing</text>
-  <text x="34" y="253" font-size="11" fill="#f1efe8" text-anchor="start">lights</text>
-  <rect x="26" y="272" width="11" height="11" rx="2" fill="none" stroke="#b4b2a9" stroke-width="1"/>
-  <text x="44" y="282" font-size="11.5" fill="#f1efe8" text-anchor="start">Press again</text>
-  <text x="160" y="120" font-size="11.5" fill="#f1efe8" text-anchor="start" font-weight="600">Background</text>
-  <text x="478" y="121" font-size="14" fill="#b4b2a9" text-anchor="middle">+</text>
-  <text x="160" y="152" font-size="11.5" fill="#f1efe8" text-anchor="start" font-weight="600">Ring</text>
-  <text x="478" y="153" font-size="14" fill="#b4b2a9" text-anchor="middle">+</text>
-  <line x1="26" y1="294" x2="496" y2="294" stroke="#444441" stroke-width="1"/>
-  <rect x="384" y="302" width="50" height="22" rx="5" fill="#2c2c2a" stroke="#b4b2a9" stroke-width="1"/>
-  <text x="409" y="317" font-size="10.5" fill="#f1efe8" text-anchor="middle">Done</text>
-  <rect x="440" y="302" width="56" height="22" rx="5" fill="#2c2c2a" stroke="#444441" stroke-width="1"/>
-  <text x="468" y="317" font-size="10.5" fill="#b4b2a9" text-anchor="middle">Cancel</text>
+  <text x="26" y="106" font-size="10.5" fill="#888780" text-anchor="start">Look</text>
+  <g transform="translate(27 113) scale(0.7)">
+  <rect x="0" y="0" width="80" height="80" rx="3" fill="#000" stroke="#6b6a66" stroke-width="1.2"/>
+  <text x="40" y="37" font-size="18" fill="#f1efe8" text-anchor="middle" font-weight="600">Landing</text>
+  <text x="40" y="58" font-size="18" fill="#f1efe8" text-anchor="middle" font-weight="600">lights</text>
+  </g>
+  <rect x="25" y="111" width="60" height="60" rx="4" fill="none" stroke="#85b7eb" stroke-width="1.8"/>
+  <text x="55" y="184" font-size="10.5" fill="#f1efe8" text-anchor="middle">Text</text>
+  <g transform="translate(99 113) scale(0.7)">
+  <rect x="0" y="0" width="80" height="80" rx="3" fill="#000" stroke="#6b6a66" stroke-width="1.2"/>
+  <text x="40" y="13" font-size="11" fill="#f1efe8" text-anchor="middle" font-weight="600">Gear</text>
+  <circle cx="40" cy="46" r="26" fill="none" stroke="#24bd8d" stroke-width="3.4"/>
+  <path transform="translate(24.5 30.5) scale(1.292)" fill="#f1efe8" d="M2.5,19H21.5V21H2.5V19M9.68,13.27L14.03,14.43L19.34,15.85C20.14,16.06 20.96,15.59 21.18,14.79C21.39,14 20.92,13.17 20.12,12.95L14.81,11.53L12.05,2.5L10.12,2V10.28L5.15,8.95L4.22,6.63L2.77,6.24V11.41L4.37,11.84L9.68,13.27Z"/>
+  </g>
+  <text x="127" y="184" font-size="10.5" fill="#888780" text-anchor="middle">Icon</text>
+  <rect x="26" y="198" width="112" height="112" rx="0" fill="#000" stroke="#444441" stroke-width="1"/>
+  <text x="82" y="247" font-size="25" fill="#f1efe8" text-anchor="middle">Landing</text>
+  <text x="82" y="277" font-size="25" fill="#f1efe8" text-anchor="middle">lights</text>
+  <rect x="26" y="316" width="112" height="36" rx="4" fill="#1f1e1c" stroke="#6b6a66" stroke-width="1"/>
+  <text x="34" y="331" font-size="11" fill="#f1efe8" text-anchor="start">Landing</text>
+  <text x="34" y="345" font-size="11" fill="#f1efe8" text-anchor="start">lights</text>
+  <rect x="26" y="364" width="11" height="11" rx="2" fill="none" stroke="#b4b2a9" stroke-width="1"/>
+  <text x="44" y="374" font-size="11.5" fill="#f1efe8" text-anchor="start">Press again</text>
+  <text x="160" y="212" font-size="11.5" fill="#f1efe8" text-anchor="start" font-weight="600">Background</text>
+  <text x="478" y="213" font-size="14" fill="#b4b2a9" text-anchor="middle">+</text>
+  <text x="160" y="244" font-size="11.5" fill="#f1efe8" text-anchor="start" font-weight="600">Ring</text>
+  <text x="478" y="245" font-size="14" fill="#b4b2a9" text-anchor="middle">+</text>
+  <line x1="26" y1="386" x2="496" y2="386" stroke="#444441" stroke-width="1"/>
+  <rect x="384" y="394" width="50" height="22" rx="5" fill="#2c2c2a" stroke="#b4b2a9" stroke-width="1"/>
+  <text x="409" y="409" font-size="10.5" fill="#f1efe8" text-anchor="middle">Done</text>
+  <rect x="440" y="394" width="56" height="22" rx="5" fill="#2c2c2a" stroke="#444441" stroke-width="1"/>
+  <text x="468" y="409" font-size="10.5" fill="#b4b2a9" text-anchor="middle">Cancel</text>
   <path d="M556 76 L502 76" stroke="#85b7eb" stroke-width="2" fill="none" marker-end="url(#ah)"/>
   <text x="564" y="72" font-size="11.5" fill="#85b7eb" text-anchor="start">this key already</text>
   <text x="564" y="87" font-size="11.5" fill="#85b7eb" text-anchor="start">or pick another</text>
-  <path d="M556 136 L502 136" stroke="#85b7eb" stroke-width="2" fill="none" marker-end="url(#ah)"/>
-  <text x="564" y="132" font-size="11.5" fill="#85b7eb" text-anchor="start">its colors,</text>
-  <text x="564" y="147" font-size="11.5" fill="#85b7eb" text-anchor="start">a part at a time</text>
-  <path d="M556 242 L146 242" stroke="#85b7eb" stroke-width="2" fill="none" marker-end="url(#ah)"/>
-  <text x="564" y="246" font-size="11.5" fill="#85b7eb" text-anchor="start">your text</text>
-  <path d="M556 278 L116 278" stroke="#85b7eb" stroke-width="2" fill="none" marker-end="url(#ah)"/>
-  <text x="564" y="274" font-size="11.5" fill="#85b7eb" text-anchor="start">a second text,</text>
-  <text x="564" y="289" font-size="11.5" fill="#85b7eb" text-anchor="start">at each press</text>
+  <path d="M556 142 L166 142" stroke="#85b7eb" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+  <text x="564" y="146" font-size="11.5" fill="#85b7eb" text-anchor="start">words or an icon</text>
+  <path d="M556 228 L502 228" stroke="#85b7eb" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+  <text x="564" y="224" font-size="11.5" fill="#85b7eb" text-anchor="start">its colors,</text>
+  <text x="564" y="239" font-size="11.5" fill="#85b7eb" text-anchor="start">a part at a time</text>
+  <path d="M556 334 L146 334" stroke="#85b7eb" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+  <text x="564" y="338" font-size="11.5" fill="#85b7eb" text-anchor="start">your text</text>
+  <path d="M556 370 L116 370" stroke="#85b7eb" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+  <text x="564" y="366" font-size="11.5" fill="#85b7eb" text-anchor="start">a second text,</text>
+  <text x="564" y="381" font-size="11.5" fill="#85b7eb" text-anchor="start">at each press</text>
 </svg>

@@ -761,7 +761,7 @@ struct FileAction {
 /// `screen = { on = { device = "…", button = 12 }, value = "output", name = "Trim" }`, or `text = "Lights\noff", again = { text =
 /// "Lights\non", leds = [{ targets = [{ this_key = true }], color = "green" }] }`, `leds` beside `text` for the first one's light (or
 /// `led_preset` for both). No `on`: not picked yet. On a strip: `on = { device = "…", strip = "left", part = "top" }, background =
-/// "medium blue", stays_ms = 5000`. Its look: `icon = "landing-gear"` beside a `text`; `look = "dial", turned = "left"` beside a `value`, `from = 0, to = 320`
+/// "medium blue", stays_ms = 5000`. Its look: `icon = "airplane-landing"` beside a `text`; `look = "dial", turned = "left"` beside a `value`, `from = 0, to = 320`
 /// too on a game's number.
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
