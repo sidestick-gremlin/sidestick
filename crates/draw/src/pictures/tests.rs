@@ -187,32 +187,92 @@ fn the_folder_says_what_there_is() {
         ..Store::default()
     };
     s.look(true);
-    assert!(s.copies.is_empty() && s.get(&gear).is_none());
+    let now = Instant::now();
+    assert!(s.copies.is_empty() && s.get(&gear, now).is_none());
     std::fs::write(file(&gear), &copy).unwrap();
     std::fs::write(file(&arm), "broken").unwrap();
     s.look(true);
     assert_eq!((s.copies.len(), s.changes), (2, 1));
-    let first = s.get(&gear).unwrap();
-    assert_eq!(s.get(&gear), Some(first.clone()), "read once");
-    assert_eq!(s.get(&arm), None, "never a panic");
+    let first = s.get(&gear, now).unwrap();
+    assert_eq!(s.get(&gear, now), Some(first.clone()), "read once");
+    assert_eq!(s.get(&arm, now), None, "never a panic");
+    assert!(s.have(&gear, now) && !s.have(&arm, now), "damaged");
+    assert!(is_good(&file(&gear)) && !is_good(&file(&arm)));
     // The same file under another name is the same picture.
     assert_eq!(
-        s.get(&OwnPicture::of("Other.png", &bytes)),
+        s.get(&OwnPicture::of("Other.png", &bytes), now),
         Some(first.clone())
     );
     // Another one added: this one isn't read again.
     s.look(true);
-    assert_eq!(s.get(&gear), Some(first));
+    assert_eq!(s.get(&gear, now), Some(first));
     assert_eq!(s.changes, 1, "nothing new");
     // Off the list: still drawn.
     std::fs::rename(file(&gear), dir.join(DELETED).join(format!("{gear}.png"))).unwrap();
     s.look(true);
-    assert!(!s.copies[gear.mark()].listed && s.get(&gear).is_some());
+    assert!(!s.copies[gear.mark()].listed && s.get(&gear, now).is_some());
     std::fs::remove_dir_all(&dir).unwrap();
     s.look(false);
     assert!(
-        s.copies.is_empty() && s.get(&gear).is_none(),
+        s.copies.is_empty() && s.get(&gear, now).is_none(),
         "gone by hand"
     );
     assert_eq!(s.changes, 3);
+}
+
+/// A file Windows refuses for a moment (an antivirus on one just written) is read again later, never taken for a damaged one.
+#[cfg(windows)]
+#[test]
+fn a_copy_refused_once_comes_back() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let dir = std::env::temp_dir().join(format!("sidestick-refused-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (gear, copy) = take("Gear.png", &png(plain(20, 20, [255, 0, 0, 255]))).unwrap();
+    let file = dir.join(format!("{gear}.png"));
+    std::fs::write(&file, &copy).unwrap();
+    let mut s = Store {
+        folder: dir.clone(),
+        ..Store::default()
+    };
+    s.look(true);
+    let held = (std::fs::OpenOptions::new().read(true).share_mode(0))
+        .open(&file)
+        .unwrap();
+    let start = Instant::now();
+    let at = |ms| start + Duration::from_millis(ms);
+    assert!(s.get(&gear, at(0)).is_none());
+    assert!(s.have(&gear, at(0)), "no warning for a moment's refusal");
+    for t in (1000..=5000).step_by(1000) {
+        assert!(s.get(&gear, at(t)).is_none());
+    }
+    assert!(!s.have(&gear, at(5000)), "said once it lasts");
+    drop(held);
+    assert!(s.get(&gear, at(5500)).is_none(), "not asked every time");
+    let changes = s.changes;
+    assert!(s.get(&gear, at(6000)).is_some(), "readable again");
+    assert!(s.have(&gear, at(6000)));
+    assert_eq!(s.changes, changes + 1, "its keys look again");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Looked at before any key draws it: a damaged copy is said at once, a good one is ready. The one test on the app's own folder.
+#[test]
+fn a_damaged_copy_is_known_before_its_key_shows_it() {
+    let dir = std::env::temp_dir().join(format!("sidestick-checked-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let pictures = [1, 2].map(|n| {
+        let (picture, copy) = take("a.png", &png(plain(20, 20, [255, n, 0, 255]))).unwrap();
+        let copy = if n == 1 { copy } else { vec![0; copy.len()] };
+        std::fs::write(dir.join(format!("{picture}.png")), copy).unwrap();
+        picture
+    });
+    open(dir.clone());
+    assert!(pictures.iter().all(have), "on the disk, not read yet");
+    assert_eq!(pictures.each_ref().map(check), [true, false]);
+    assert_eq!(pictures.each_ref().map(have), [true, false]);
+    let ready = (store().read.values()).filter(|r| matches!(r, Read::Good(_)));
+    assert_eq!(ready.count(), 1);
+    let _ = std::fs::remove_dir_all(&dir);
 }

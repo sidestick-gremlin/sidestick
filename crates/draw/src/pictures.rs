@@ -6,7 +6,7 @@ use std::fmt;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
-use std::time::SystemTime;
+use std::time::{Duration, Instant, SystemTime};
 
 use image::imageops::{self, FilterType};
 use image::metadata::Orientation;
@@ -214,6 +214,34 @@ struct Copy {
     listed: bool,
 }
 
+/// A file Windows refused (an antivirus on one just written) is tried again this long after, and said to be missing once refused for
+/// [`REFUSED_FOR`].
+const TRY_AGAIN: Duration = Duration::from_secs(1);
+const REFUSED_FOR: Duration = Duration::from_secs(5);
+
+/// What reading a copy gave.
+enum Read {
+    Good(Own),
+    /// Not a picture any more (zeros after a blue screen): read again only once its file changes.
+    Damaged,
+    Refused {
+        since: Instant,
+        tried: Instant,
+    },
+}
+
+impl Read {
+    fn of(file: &Path, now: Instant) -> Self {
+        match std::fs::read(file) {
+            Ok(png) => Ready::read(&png).map_or(Self::Damaged, |r| Self::Good(Own(Arc::new(r)))),
+            Err(_) => Self::Refused {
+                since: now,
+                tried: now,
+            },
+        }
+    }
+}
+
 /// The folder of our copies, and those read.
 #[derive(Default)]
 struct Store {
@@ -222,9 +250,8 @@ struct Store {
     changed: [Option<SystemTime>; 2],
     /// By their marks: the same picture, whatever its file was called.
     copies: BTreeMap<String, Copy>,
-    /// None: a file that isn't a picture.
-    read: BTreeMap<String, Option<Own>>,
-    /// How many times they changed.
+    read: BTreeMap<String, Read>,
+    /// How many times they changed, one refused at first and read since with them.
     changes: u64,
 }
 
@@ -265,16 +292,53 @@ impl Store {
         self.changes += u64::from(was != self.copies);
     }
 
-    fn get(&mut self, picture: &OwnPicture) -> Option<Own> {
-        let mark = picture.mark();
-        if let Some(known) = self.read.get(mark) {
-            return known.clone();
+    /// The copy to read now: one not read yet, or refused a while ago.
+    fn to_read(&self, mark: &str, now: Instant) -> Option<&Copy> {
+        let due = match self.read.get(mark) {
+            None => true,
+            Some(Read::Refused { tried, .. }) => now.duration_since(*tried) >= TRY_AGAIN,
+            Some(Read::Good(_) | Read::Damaged) => false,
+        };
+        self.copies.get(mark).filter(|_| due)
+    }
+
+    /// What reading `copy` gave, unless it changed or another thread read it meanwhile.
+    fn keep(&mut self, copy: &Copy, mut read: Read) {
+        let mark = copy.picture.mark();
+        if self.copies.get(mark) != Some(copy) {
+            return;
         }
-        let file = &self.copies.get(mark)?.file;
-        let png = std::fs::read(file).ok();
-        let own = (png.and_then(|png| Ready::read(&png))).map(|r| Own(Arc::new(r)));
-        self.read.insert(mark.to_string(), own.clone());
-        own
+        match (self.read.get(mark), &mut read) {
+            (Some(Read::Good(_) | Read::Damaged), _) => return,
+            (Some(Read::Refused { since: first, .. }), Read::Refused { since, .. }) => {
+                *since = *first;
+            }
+            // Its keys show their words: they look again.
+            (Some(Read::Refused { .. }), _) => self.changes += 1,
+            (None, _) => {}
+        }
+        self.read.insert(mark.to_string(), read);
+    }
+
+    fn get(&mut self, picture: &OwnPicture, now: Instant) -> Option<Own> {
+        let mark = picture.mark();
+        if let Some(copy) = self.to_read(mark, now).cloned() {
+            self.keep(&copy, Read::of(&copy.file, now));
+        }
+        match self.read.get(mark) {
+            Some(Read::Good(own)) => Some(own.clone()),
+            _ => None,
+        }
+    }
+
+    fn have(&self, picture: &OwnPicture, now: Instant) -> bool {
+        let mark = picture.mark();
+        self.copies.contains_key(mark)
+            && match self.read.get(mark) {
+                None | Some(Read::Good(_)) => true,
+                Some(Read::Damaged) => false,
+                Some(Read::Refused { since, .. }) => now.duration_since(*since) < REFUSED_FOR,
+            }
     }
 }
 
@@ -322,16 +386,31 @@ pub fn changes() -> u64 {
     store().changes
 }
 
-/// Whether this PC has it, one taken off the list too: else its keys show their words.
+/// Whether this PC has it, one taken off the list too, as far as it was read: else its keys show their words.
 pub fn have(picture: &OwnPicture) -> bool {
-    let s = store();
-    let mark = picture.mark();
-    s.copies.contains_key(mark) && !matches!(s.read.get(mark), Some(None))
+    store().have(picture, Instant::now())
+}
+
+/// The same, read now if it wasn't: a damaged copy is known before a key shows it, and the keys find it ready. The others aren't kept
+/// waiting for the disk.
+pub fn check(picture: &OwnPicture) -> bool {
+    let now = Instant::now();
+    let copy = store().to_read(picture.mark(), now).cloned();
+    if let Some(copy) = copy {
+        let read = Read::of(&copy.file, now);
+        store().keep(&copy, read);
+    }
+    have(picture)
 }
 
 /// The copy of `picture`, read the first time.
 pub fn get(picture: &OwnPicture) -> Option<Own> {
-    store().get(picture)
+    store().get(picture, Instant::now())
+}
+
+/// Whether the file at `copy` is there and can be drawn.
+pub fn is_good(copy: &Path) -> bool {
+    matches!(Read::of(copy, Instant::now()), Read::Good(_))
 }
 
 #[cfg(test)]

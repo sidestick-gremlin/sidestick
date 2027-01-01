@@ -872,15 +872,16 @@ impl Home {
             use sidestick_core::go::{screens_away, screens_shared};
             (screens_away(p), screens_shared(p))
         });
-        // The user's own pictures this PC doesn't have; the list reads the folder again if it changed.
+        // The user's own pictures this PC doesn't have; the list reads the folder again if it changed. Each is read here the first
+        // time, so that no device's thread waits for the disk as its keys light up.
         sidestick_draw::pictures::list();
+        let pictures = profile.map_or_else(Vec::new, |p| {
+            sidestick_core::go::pictures_gone(p, sidestick_draw::pictures::check)
+        });
         let changes = sidestick_draw::pictures::changes();
         if std::mem::replace(&mut self.pictures_seen, changes) != changes {
             sidestick_input::loupedeck::hub::look_again();
         }
-        let pictures = profile.map_or_else(Vec::new, |p| {
-            sidestick_core::go::pictures_gone(p, sidestick_draw::pictures::have)
-        });
         let profile_check = Verdict::Go
             .with_screens(&screens.0, &screens.1)
             .with_missing_presets(&missing)
