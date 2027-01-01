@@ -2937,6 +2937,71 @@ by = {{ stepped_axis = "sa2" }}
         assert_eq!(v.stepped[0].moves.len(), 2, "said before deleting it");
     }
 
+    /// "Set an axis to…" and a cycle's rows that do (DESIGN.md "Set an axis"): their cards say the axis by its name, an axis gone its
+    /// warning (EDGE_CASES T21), and deleting the axis how many buttons set it.
+    #[test]
+    fn a_button_that_sets_an_axis_says_which_and_where() {
+        let text = format!(
+            r#"
+format = 2
+[profile]
+name = "t"
+next_id = 9
+[[stepped_axis]]
+id = "sa2"
+name = "Strength"
+up = {{ device = "{THROTTLE}", button = 1 }}
+down = {{ device = "{THROTTLE}", button = 2 }}
+clicks = 100
+[[stack]]
+from = {{ device = "{THROTTLE}", button = 3 }}
+[[stack.action]]
+rows = [
+  {{ steps = [{{ set_axis = {{ stepped_axis = "sa2", to = 21 }} }}] }},
+  {{ steps = [{{ set_axis = {{ stepped_axis = "sa2", to = -15 }} }}] }},
+]
+[[stack.action]]
+set_axis = {{ stepped_axis = "sa2", to = 0 }}
+press = "long"
+[[stack]]
+from = {{ device = "{THROTTLE}", button = 4 }}
+[[stack.action]]
+set_axis = {{ stepped_axis = "sa2", to = 50 }}
+"#
+        );
+        let mut p = parse_profile(&text).unwrap();
+        let w = sidestick_gui::i18n::Words::english();
+        let cards = |p: &Profile| -> Vec<(String, String)> {
+            let button = look(0, THROTTLE, Control::Button(3));
+            let v = build(Some(p), &bindings(), button, &[]);
+            let groups = &v.stack.as_ref().unwrap().blocks[0].groups;
+            (groups.iter())
+                .map(|g| {
+                    let how = sidestick_gui::describe::how(&w, &g.actions[0]);
+                    (sidestick_gui::describe::target(&w, &g.target), how)
+                })
+                .collect()
+        };
+        let said = |a: &str, b: &str| (a.to_string(), b.to_string());
+        assert_eq!(
+            cards(&p),
+            [
+                said("Cycle", "Strength: 21 % → -15 %"),
+                said("Strength to 0 %", "long press")
+            ]
+        );
+        let v = build(Some(&p), &bindings(), Look::default(), &[]);
+        assert_eq!(v.stepped[0].set_by, 2, "two buttons, one of them twice");
+        p.delete_stepped(0).unwrap();
+        assert_eq!(
+            cards(&p),
+            [
+                said("Cycle", "No axis 21 % → No axis -15 %"),
+                said("Set an axis to…", "long press")
+            ]
+        );
+    }
+
     /// A removed device's own axes, for the question on adding it back (EDGE_CASES P25): what they move elsewhere, the merge that reads
     /// one; not what's on a merge or an axis that goes too.
     #[test]

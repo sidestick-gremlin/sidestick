@@ -17,7 +17,7 @@ On the button, **"+ Add"**, then **"Cycle"**. It opens with two rows, here is on
 ![The cycle's window: three rows numbered 1 to 3, "Add row" and what a press and a hold do](img/cycles-editor.svg)
 
 1. **Click what a row sends** to change it.
-2. **"Add row ›"**: one more, a vJoy button, a key or a mouse button.
+2. **"Add row ›"**: one more, a vJoy button, a key, a mouse button or a place for [an axis made from a knob](buttons-axis.md#set).
 3. **Drag** a row to move it. Row 1 is the first one sent.
 
 The button already does something, after the pre-map for example? Delete that action, otherwise it goes out at every press

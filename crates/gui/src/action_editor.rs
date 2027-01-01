@@ -350,14 +350,10 @@ impl Editor {
         view: &crate::model::DeviceView,
         input: sidestick_core::input::InputRef,
     ) {
-        let set = match &mut self.action.kind {
-            ActionKind::SetAxis(s) => Some((s, &mut self.set)),
-            ActionKind::Cycle { rows } => self.cyc.sets(rows),
-            _ => None,
-        };
-        if let Some((set, state)) = set {
-            state.touched(view, input, set);
-            return;
+        match &mut self.action.kind {
+            ActionKind::SetAxis(s) => return self.set.touched(view, input, s),
+            ActionKind::Cycle { rows } => return self.cyc.touched(view, input, rows),
+            _ => {}
         }
         if self.scr.lights.adding.is_some() {
             let out = &mut self.pending;

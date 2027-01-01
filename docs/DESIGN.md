@@ -476,7 +476,7 @@ next (synced to the game, a row as a whole macro).
 - **Its card in the stack**: "Cycle" (synced: "Cycle · follows Gear lever", ⚠ on a problem, its line on hover), then its rows in one line, "21 → 22 → 23 → G → Left click" (a vJoy button by its
   number, a key by its name, a mouse button "… click"), cut with "…" at the card's width; a double click opens the
   editor.
-- **A row can set an axis moved by steps** ([Set an axis](#set-an-axis), to build): a saturation knob's click goes through
+- **A row can set an axis moved by steps** ([Set an axis](#set-an-axis)): a saturation knob's click goes through
   21, -15 and 0 %. The cycle's rules stay as they are: a hold sends nothing, it goes back to row 1 or gives way to a long press.
 - **Its vJoy buttons are used**: the device view shows them on the button as any action's outputs,
   and picking a free vJoy button (a new action, a new cycle's rows) never hands them out again.
@@ -903,7 +903,7 @@ Parked, with the use cases: [IDEAS.md](IDEAS.md#encoder-to-axis-steps-driving-an
 
 ### Set an axis
 
-**A button puts an axis [moved by steps](#encoder-to-axis) at a place** (to build; sketch: [set-an-axis.html](gui/set-an-axis.html)). The case: a knob moves the
+**A button puts an axis [moved by steps](#encoder-to-axis) at a place** (sketch: [set-an-axis.html](gui/set-an-axis.html)). The case: a knob moves the
 saturation of a few axes, its click goes through two presets, combat and landing. A long press puts it back at 0. The knob stays precise in between.
 
 1. **Two ways to it**: a [cycle](#the-cycle)'s row ("Add row ›", "Axis") and an action of its own, "Set an axis to…" in "+ Add" (it makes no axis: it moves one that exists), with every press, a short one or a
@@ -918,11 +918,12 @@ saturation of a few axes, its click goes through two presets, combat and landing
    something.
 6. **The button is free for it only if the axis doesn't use it**: picked as the axis's reset, it has the axis's stack, not its own ([Encoder to axis](#encoder-to-axis), 6).
 7. **It goes there at once**, as on a reset. The next click of the knob goes to its next place from there ([Encoder to axis](#encoder-to-axis), 3): from 21 %, 22 or 20 with 2 % a click.
+   A cycle's row that sets one has no click to send, so it never waits behind another row's ([O15](EDGE_CASES.md#mapping-evaluation)).
 8. **On a real button only**, as a cycle: never a zone's (one on the same axis could set it back and forth without end) nor a game's input.
 9. **Not in a macro**: a macro preset is the PC's and an axis moved by steps exists in its profile only. Parked until a use case asks for it.
 10. **The cards**: "Saturation knob to 0 %" for the action; a cycle whose rows all set one axis says its name once, "Saturation knob: 21 % → -15 % → 0 %".
-    The axis deleted, they stay, do nothing and say so in orange ([T21](EDGE_CASES.md#merged-split-and-trim-axes)).
-11. *The performance questions*: one value written on a press, nothing on the other updates; no thread, wait or I/O; no budget change. In the benchmark profiles.
+    The axis deleted, they stay, do nothing and say so in orange ([T21](EDGE_CASES.md#merged-split-and-trim-axes)); "Delete…" says how many buttons set it.
+11. *The performance questions*: one value written on a press and one more step at once for what reads it, nothing on the other updates; no thread, wait or I/O; no budget change. In the benchmark profiles.
 
 In the file (an older build refuses a profile that has one):
 

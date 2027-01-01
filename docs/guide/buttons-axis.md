@@ -44,6 +44,22 @@ opposite.
 Don't count, feel it: press or turn and watch **"Try it"** move, then slide "Step" until you like it. Hold a button down
 and it keeps going.
 
+## Put it at a place, on a press { #set }
+
+A zoom you always set the same way? **One button puts the axis where you want it.** On that button, **"+ Add"**, then
+**"Set an axis to…"**:
+
+1. **Axis**: hold Ctrl and turn the encoder or press one of its two buttons.
+2. **Set to**: the place, from -100 to 100 %. 0 is the middle.
+3. **Which presses**: every press, a short one or a long one.
+
+The encoder goes on from there. **Several places on one button?** That's a [cycle](cycles.md): **"Add row ›"**, then **"Axis"**,
+one row per place. Add a "long press" that sets it to 0 and a hold puts it back in the middle.
+
+If the button is the axis's **Reset**, take it off there first: a button can't do both.
+
+Only an axis made from buttons can be set: a lever is where your hand puts it.
+
 ## What becomes of the buttons
 
 As with a [merge](merge-split.md#merge), nothing is lost:

@@ -77,16 +77,18 @@ impl CycleEditState {
         self.axis_row = None;
     }
 
-    /// The axis the open row sets, if it does, for Ctrl + turn.
-    pub fn sets<'a>(
+    /// Ctrl + turn on `input`, for the axis the open row sets, if it does. Its card stays: this change is its own.
+    pub fn touched(
         &mut self,
-        rows: &'a mut [CycleRow],
-    ) -> Option<(
-        &'a mut sidestick_core::set_axis::SetAxis,
-        &mut crate::set_axis_form::SetAxisState,
-    )> {
-        let set = rows.get_mut(self.open?)?.set_axis_mut()?;
-        Some((set, &mut self.axis))
+        view: &crate::model::DeviceView,
+        input: sidestick_core::input::InputRef,
+        rows: &mut [CycleRow],
+    ) {
+        let row = self.open.and_then(|i| rows.get_mut(i));
+        if let Some(set) = row.and_then(|r| r.set_axis_mut()) {
+            self.axis.touched(view, input, set);
+            self.last = Some(rows.to_vec());
+        }
     }
 
     /// Whether the open row sets an axis.

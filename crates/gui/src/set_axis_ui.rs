@@ -56,6 +56,8 @@ pub fn settings(
             .speed(0.5)
             .max_decimals(1)
             .update_while_editing(false)
+            // "21", never "21.0", and never "-0".
+            .custom_formatter(|x, _| (form::place(x) + 0.0).to_string())
             .custom_parser(crate::value_form::typed)
             .suffix(" %");
         if ui.add(field).changed() {

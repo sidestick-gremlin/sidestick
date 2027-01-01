@@ -1050,6 +1050,40 @@ by = { stepped_axis = "sa1" }
 
 Both ways count from where the axis rests, so a throttle stays at idle when you turn the knob. A zone doesn't follow: one at 90 % of a lever stays at 90 % of the lever.
 
+### Presets for a knob, on its click
+
+*My saturation knob has two places I always come back to: one for combat, one for landing. I want them on its click and the knob to stay precise in between.*
+
+On the knob's click, **+ Add** › **Cycle**. **Add row ›** › **Axis**, hold Ctrl and turn the knob to fill **Axis**, then type the place in **Set to**: 21. The same again for -15
+and 0: the axis and the last place are filled already. Delete the two rows the cycle came with. Each click goes to the next place and the knob goes on from there.
+
+To put it back at 0 from anywhere, **+ Add** › **Set an axis to…** on the same button: the knob again, 0 % and **long press**.
+
+```toml
+[[stepped_axis]]
+id = "sa1"
+name = "Saturation knob"
+up = { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 28 }
+down = { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 27 }
+clicks = 100
+
+[[stack]]
+from = { device = "0b1c2d3e-0000-4000-8000-000000000001", button = 21 }
+
+[[stack.action]]
+rows = [
+  { steps = [{ set_axis = { stepped_axis = "sa1", to = 21 } }] },
+  { steps = [{ set_axis = { stepped_axis = "sa1", to = -15 } }] },
+  { steps = [{ set_axis = { stepped_axis = "sa1", to = 0 } }] },
+]
+
+[[stack.action]]
+set_axis = { stepped_axis = "sa1", to = 0 }
+press = "long"
+```
+
+The place is the knob's own, whatever it moves. If the click is the knob's **Reset**, take it off there first (the green button's menu, **Edit…**): a button can't do both.
+
 ### Both pedals on one brake axis
 
 *I sent both toe brakes to the same vJoy axis and only the right one brakes.*
