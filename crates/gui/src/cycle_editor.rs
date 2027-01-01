@@ -38,7 +38,7 @@ pub struct CycleEditState {
     axis_row: Option<usize>,
     /// The rows as this editor left them last frame: changed under it (an undo), its picker closes.
     last: Option<Vec<CycleRow>>,
-    /// Why Done waits (a row past the input's last value): the editor's changes wait in it, Esc does nothing, Cancel
+    /// Why Done waits (fewer than two rows, a row past the input's last value): the editor's changes wait in it, Esc does nothing, Cancel
     /// puts back the last good version. None: Done closes.
     pub done_reason: Option<String>,
 }
@@ -162,6 +162,7 @@ pub fn whole(
         w,
         egui::Id::unique("cycle-rows"),
         n,
+        // Any row goes, the last too: Done waits for two.
         ("cycle_editor.empty", "cycle_editor.keep"),
         !busy,
         // Numbered, row 1 (the one armed at load) in the hints' blue (the sketch); synced, the game says which is armed.
@@ -174,7 +175,7 @@ pub fn whole(
                 })
                 .monospace()
         },
-        |_| logic::deletable(n),
+        |_| true,
         |ui, i| {
             let list = list.borrow();
             let target = list[i].click().map(|(target, _)| target);
@@ -232,7 +233,7 @@ pub fn whole(
             sync::move_row(rows, from, to);
             st.close();
         }
-        Some(ListEdit::Delete(i)) if logic::deletable(rows.len()) && i < rows.len() => {
+        Some(ListEdit::Delete(i)) if i < rows.len() => {
             sync::delete_row(rows, i);
             st.close();
         }
@@ -302,6 +303,9 @@ pub fn whole(
             level(ui, line);
         }
         st.done_reason = done;
+    }
+    if sync::too_few(rows) {
+        st.done_reason = Some(w.get("cycle_editor.keep", &[]));
     }
     // A half-tagged cycle the file can't hold never leaves the editor (DESIGN.md: Done grayed, Esc does nothing).
     if st.done_reason.is_none() && sync::waits(rows) {

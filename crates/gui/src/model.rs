@@ -1623,6 +1623,8 @@ pub enum LineWarning {
     SetsNoAxis,
     /// The same on one of a cycle's rows.
     RowSetsNoAxis,
+    /// A cycle with no row: it does nothing.
+    NoRows,
 }
 
 /// One config of the game state layer (on screen "a game state"): a mode of its own layer, used when one of its entries

@@ -242,20 +242,20 @@ impl Editor {
         }
     }
 
-    /// A cycle it can't save yet (a row with no value): its changes wait in the editor.
+    /// A cycle it can't save yet (fewer than two rows, a row with no value): its changes wait in the editor.
     pub fn holds_cycle(&self) -> bool {
         matches!(&self.action.kind, ActionKind::Cycle { rows } if crate::cycle_sync::waits(rows))
     }
 
-    /// Ctrl+Z on a cycle held in the editor (a row with no value, not saved): it goes back to its last saved version, the
-    /// one before the hold; true when it did (the Ctrl+Z is used). The next Ctrl+Z undoes as usual.
+    /// Ctrl+Z on a cycle held in the editor ([`Self::holds_cycle`], not saved): it goes back to its last saved version, the
+    /// one before the hold; true when it did (the Ctrl+Z is used). The next Ctrl+Z undoes as usual, a new cycle with no row too.
     pub fn undo_held(&mut self) -> bool {
-        let held = self.holds_cycle();
-        if held && self.action != self.sent {
+        let back = self.holds_cycle() && self.action != self.sent;
+        if back {
             self.action = self.sent.clone();
             self.cyc.close();
         }
-        held
+        back
     }
 
     /// A macro's editor: it takes Ctrl + press (as the conditions editor).

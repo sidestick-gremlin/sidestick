@@ -127,8 +127,12 @@ impl CycleRow {
 }
 
 /// Why these rows aren't a cycle the engine plays (for now: at least two, each a single tap of a vJoy button, a key or
-/// a mouse button, or an axis set; no wheel step, no device button). The message names the row, counted from 1.
+/// a mouse button, or an axis set; no wheel step, no device button). The message names the row, counted from 1. None at all: a new
+/// one whose editor isn't done yet, it does nothing.
 pub fn check_rows(rows: &[CycleRow]) -> Result<(), String> {
+    if rows.is_empty() {
+        return Ok(());
+    }
     if rows.len() < MIN_ROWS {
         return Err(format!("a cycle has at least {MIN_ROWS} rows"));
     }
@@ -255,6 +259,7 @@ mod tests {
         let ok = [CycleRow::tap(vjoy(21)), CycleRow::tap(vjoy(22))];
         assert_eq!(check_rows(&ok), Ok(()));
         assert!(check_rows(&ok[..1]).unwrap_err().contains("at least 2"));
+        assert_eq!(check_rows(&[]), Ok(()), "a new one");
         let two_taps = CycleRow {
             plays: Plays::Steps(Macro::new(vec![Step::tap(vjoy(1)), Step::tap(vjoy(2))])),
             sets: None,

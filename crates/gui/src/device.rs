@@ -4145,6 +4145,9 @@ fn block_body(
                         crate::model::LineWarning::RowSetsNoAxis => {
                             (w.get("set_axis.row_nothing", &[]), Level::Orange)
                         }
+                        crate::model::LineWarning::NoRows => {
+                            (w.get("cycle_editor.nothing", &[]), Level::Orange)
+                        }
                         crate::model::LineWarning::CopiedFromDeletedPreset(name) => (
                             w.get("device.copied_from_deleted_preset", &[("name", name)]),
                             Level::Orange,
@@ -4599,8 +4602,9 @@ fn led_card(
         if let Some(warning) = &a.warning {
             use sidestick_core::level::Level;
             let text = match warning {
-                // A game command's or an axis set's, never an LED's.
-                crate::model::LineWarning::SetsNoAxis
+                // A game command's, a cycle's or an axis set's, never an LED's.
+                crate::model::LineWarning::NoRows
+                | crate::model::LineWarning::SetsNoAxis
                 | crate::model::LineWarning::RowSetsNoAxis
                 | crate::model::LineWarning::Value(_)
                 | crate::model::LineWarning::ValueInSteps

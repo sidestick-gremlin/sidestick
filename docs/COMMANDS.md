@@ -631,7 +631,8 @@ Opens **home**, as in `docs/gui/home-review-fixes.html`:
   preset and Detach, as for curves.
   **The cycle's editor** (+ Add → Cycle on a button, not a zone): its rows numbered, each sent by one press when you
   let go, row 1 again after the last; a click on a row's chip (or a double click on the row) picks its vJoy button,
-  key or mouse button; **Add row ›** adds one (a vJoy button on a free number); drag to reorder; two rows at least.
+  key or mouse button; **Add row ›** adds one (a vJoy button on a free number); drag to reorder. A new one
+  starts empty: Done is gray until it has two rows, its hover says why, Cancel takes the cycle away.
   Its card reads "Cycle" then "21 → 22 → 23". The notes under the list say what a hold does: 0.6 s back to row 1, or
   "the long press takes it" when the button has a long-press action.
   **Set an axis to…** (+ Add on a button, with an axis moved by steps in the profile; DESIGN.md "Set an axis"): Ctrl + turn the knob fills "Axis", "Set to" says

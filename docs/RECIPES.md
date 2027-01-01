@@ -1055,7 +1055,7 @@ Both ways count from where the axis rests, so a throttle stays at idle when you 
 *My saturation knob has two places I always come back to: one for combat, one for landing. I want them on its click and the knob to stay precise in between.*
 
 On the knob's click, **+ Add** › **Cycle**. **Add row ›** › **Axis**, hold Ctrl and turn the knob to fill **Axis**, then type the place in **Set to**: 21. The same again for -15
-and 0: the axis and the last place are filled already. Delete the two rows the cycle came with. Each click goes to the next place and the knob goes on from there.
+and 0: the axis and the last place are filled already. Each click goes to the next place and the knob goes on from there.
 
 To put it back at 0 from anywhere, **+ Add** › **Set an axis to…** on the same button: the knob again, 0 % and **long press**.
 

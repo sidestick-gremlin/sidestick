@@ -414,7 +414,7 @@ next (synced to the game, a row as a whole macro).
   from day one, so the growth and the game's tag need no new format. **The game state a row sets** (step 5): `{ steps = [...], sets
   = { game = "msfs", state = "gear", is = "down" } }`, one value of a game state by name, as any game input (a rename
   of one of the user's names follows into it); every row tagged or none, never one value on two rows, **one game input per cycle** (a state's values now, one number's zones later; never two inputs, which could be on at once). **Until the cycle grows, a row is a single tap**
-  of a vJoy button, a key or a mouse button (its `hold_ms` as a macro's tap), two rows at least; a row of more, a wait,
+  of a vJoy button, a key or a mouse button (its `hold_ms` as a macro's tap), two rows at least (or none: a new one, not done yet); a row of more, a wait,
   a wheel step or a device button is refused when read (the file never says more than the engine plays). Nothing
   beside `rows` but `enabled` and conditions: no `press`, pulse, toggle or repeat. On a real button only: refused on
   an axis, a zone's button (resting in a zone would read as a hold) and a game input.
@@ -448,7 +448,9 @@ next (synced to the game, a row as a whole macro).
   opens a list: vJoy button, key, mouse button (all three from day one); a later kind joins that list. A click on a
   row's chip, or a double click anywhere on the row, opens **the row's own card over the editor** ("Row 3 · Key": a
   vJoy button's device and number, the key editor's keyboard, a mouse button), the list grayed until its Done (not grown inside the cycle's).
-  Two rows at least: under three, the 🗑 is grayed and its hover says why. Two notes under the list: the step fires
+  **A new one starts empty and needs two rows at least**: until then Done is grayed, its hover says why, Esc does nothing, Cancel
+  takes the cycle away. Any row can be deleted, the last two as well: Done waits again, the rows saved before stay meanwhile. Left with no row (the
+  app closed under its editor), the card says so in orange and the button does nothing. Two notes under the list: the step fires
   when you let go, after the last row 1 again; held 0.6 s or more, back to row 1 with nothing sent, or, with a
   long-press action on the button, "the long press takes it" and the cycle stays (O13).
 - **Its editor, synced to the game** ([cycle-sync.html](gui/cycle-sync.html)):

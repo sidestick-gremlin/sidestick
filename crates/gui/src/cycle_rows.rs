@@ -9,6 +9,7 @@ use sidestick_core::input::InputRef;
 use sidestick_core::keys::MouseButton;
 use sidestick_core::macros::Target;
 use sidestick_core::output::{VJOY_MAX_BUTTONS, VJoyButton, VJoyId};
+use sidestick_core::profile::ActionKind;
 
 use crate::target_form::{self, Kind};
 
@@ -116,9 +117,10 @@ pub fn next_act(
     }
 }
 
-/// Whether row `i` of `n` can go: a cycle keeps two rows at least.
-pub fn deletable(n: usize) -> bool {
-    n > sidestick_core::cycle::MIN_ROWS
+/// The card's orange line: a new cycle left with no row, its editor never done (the app closed under it).
+pub fn warning(kind: &ActionKind) -> Option<crate::model::LineWarning> {
+    matches!(kind, ActionKind::Cycle { rows } if rows.is_empty())
+        .then_some(crate::model::LineWarning::NoRows)
 }
 
 #[cfg(test)]
@@ -172,7 +174,22 @@ mod tests {
     }
 
     #[test]
-    fn the_card_says_each_row_by_its_kind_and_two_rows_stay() {
+    fn a_cycle_waits_for_two_rows() {
+        let one = [row(vjoy(1, 21))];
+        let two = [row(vjoy(1, 21)), row(vjoy(1, 22))];
+        for (rows, waits) in [(&[][..], true), (&one[..], true), (&two[..], false)] {
+            assert_eq!(crate::cycle_sync::waits(rows), waits);
+        }
+        let cycle = |rows: &[CycleRow]| ActionKind::Cycle {
+            rows: rows.to_vec(),
+        };
+        let none = Some(crate::model::LineWarning::NoRows);
+        assert_eq!(warning(&cycle(&[])), none);
+        assert_eq!(warning(&cycle(&two)), None);
+    }
+
+    #[test]
+    fn the_card_says_each_row_by_its_kind() {
         let rows = [
             row(vjoy(1, 21)),
             CycleRow::tap(Target::Key(KeyCombo::parse("G").unwrap())),
@@ -208,7 +225,5 @@ mod tests {
         let presets = [put(21.0), put(-15.5), put(0.0)];
         assert_eq!(said(&presets), "Knob: 21 % → -15.5 % → 0 %");
         assert_eq!(said(&[put(21.0), row(vjoy(1, 7))]), "Knob 21 % → 7");
-        assert!(deletable(3));
-        assert!(!deletable(2));
     }
 }
