@@ -1154,6 +1154,8 @@ dependencies = [
  "num-traits",
  "png",
  "tiff",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -2496,6 +2498,7 @@ dependencies = [
  "clap",
  "sidestick-core",
  "sidestick-doctor",
+ "sidestick-draw",
  "sidestick-game-detect",
  "sidestick-gui",
  "sidestick-input",
@@ -2535,6 +2538,8 @@ dependencies = [
 name = "sidestick-draw"
 version = "0.9.3"
 dependencies = [
+ "flate2",
+ "image",
  "resvg",
  "sidestick-core",
  "skrifa 0.50.0",

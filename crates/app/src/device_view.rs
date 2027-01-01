@@ -253,6 +253,7 @@ pub fn build(
         // Filled by home, which has the presets and every profile (`Home::device_view`).
         presets: Vec::new(),
         led_presets: Vec::new(),
+        pictures: Default::default(),
         macro_presets: Vec::new(),
         saturation_presets: Vec::new(),
         moves: (device.zip(input)).map_or_else(Vec::new, |(device, control)| {

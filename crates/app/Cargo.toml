@@ -23,6 +23,7 @@ practice = ["sidestick-core/practice"]
 clap = { version = "4.6.7", features = ["derive"] }
 sidestick-core.workspace = true
 sidestick-game-detect.workspace = true
+sidestick-draw.workspace = true
 sidestick-input.workspace = true
 sidestick-output.workspace = true
 sidestick-gui.workspace = true

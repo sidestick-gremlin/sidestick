@@ -1477,6 +1477,16 @@ fn reason_ui(
         Reason::AloneLinked(alone) => {
             return alone_ui(ui, w, &label, alone, links).map(Goto::Place);
         }
+        // The user's own pictures this PC doesn't have: yellow, each place a link.
+        Reason::PicturesGone(gone) => {
+            let mut clicked = None;
+            for g in gone {
+                let title = w.get("go.picture_gone", &[("name", g.picture.words())]);
+                let place = places_ui(ui, w, &label, &title, &g.places, links, Level::Yellow);
+                clicked = clicked.or(place.map(Goto::Place));
+            }
+            return clicked;
+        }
         // An LED preset missing (point 16): orange, each place a link.
         Reason::LedPresetMissing(missing) => {
             let title = w.get("go.led_preset_missing", &[("name", &missing.name)]);

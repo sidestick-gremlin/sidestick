@@ -28,6 +28,7 @@ pub fn is_profile(r: &Reason) -> bool {
             | Reason::MacroPresetMissing(_)
             | Reason::SaturationPresetMissing(_)
             | Reason::AloneLinked(_)
+            | Reason::PicturesGone(_)
             | Reason::Unmapped(_)
             | Reason::NoDevices
             | Reason::NotUsedRequired(_)

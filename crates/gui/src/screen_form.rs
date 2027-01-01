@@ -8,7 +8,7 @@ use sidestick_core::modifier::{Modifier, ModifierKind};
 use sidestick_core::preset_store::PresetLink;
 use sidestick_core::profile::{Action, ActionKind, ItemId, LedLine, LedTarget, part_travel};
 use sidestick_core::screen::{
-    DeviceScreen, Face, Scale, Screen, ScreenId, ScreenLight, ScreenShow, Shows,
+    DeviceScreen, Face, OwnPicture, Scale, Screen, ScreenId, ScreenLight, ScreenShow, Shows,
 };
 use sidestick_core::stack_edit::StackAt;
 use sidestick_core::times::TimeOf;
@@ -49,6 +49,10 @@ pub struct ScreenState {
     pub ends: crate::screen_looks::EndsFields,
     /// What the icons' list is searched for.
     pub icon_find: String,
+    /// A picture's file asked for, and why the last one wasn't taken.
+    pub asked: crate::screen_looks::Asked,
+    /// The second text's own picture, while its box is unticked.
+    second_picture: Option<OwnPicture>,
     /// Its value's last seconds, a graph's.
     pub trace: sidestick_draw::Trace,
 }
@@ -146,10 +150,16 @@ impl ScreenState {
             let (text, lines) = self.kept.take().unwrap_or_default();
             s.again = Some(text);
             s.light.lines = lines.unwrap_or_else(|| s.light.off.clone());
+            if let Shows::Picture { second, .. } = &mut s.shows {
+                *second = self.second_picture.take();
+            }
         } else if let Some(text) = s.again.take() {
             let had = has_light(s);
             let lines = std::mem::take(&mut s.light.lines);
             self.kept = Some((text, had.then_some(lines)));
+            if let Shows::Picture { second, .. } = &mut s.shows {
+                self.second_picture = second.take();
+            }
         }
         if let Some(p) = preset {
             (s.light.lines, s.light.off) = match s.again {
@@ -868,7 +878,7 @@ mod tests {
     use sidestick_core::input::{Axis, DeviceId};
     use sidestick_core::output::{VJoyAxis, VJoyId};
     use sidestick_core::profile::{ItemId, ModeId};
-    use sidestick_core::screen::{OwnPicture, Side, Third};
+    use sidestick_core::screen::{Side, Third};
 
     fn id(n: u128) -> DeviceId {
         DeviceId(uuid::Uuid::from_u128(n))

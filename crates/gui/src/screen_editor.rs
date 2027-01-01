@@ -171,7 +171,7 @@ pub fn name_window(
         }
         ui.add_space(12.0);
         if let Some(s) = action.kind.screen_mut() {
-            screen_looks_ui::show(ui, w, v, &[], this, s, state);
+            screen_looks_ui::show(ui, w, v, &[], this, s, state, out);
         }
         pictures_and_lights(ui, w, v, &[], this, action, state, out);
         ui.add_space(10.0);
@@ -210,7 +210,7 @@ pub fn whole(
     show_on(ui, w, v, this, action, state, WIDTH, None);
     ui.add_space(4.0);
     if let ActionKind::Screen(s) = &mut action.kind {
-        screen_looks_ui::show(ui, w, v, outputs, this, s, state);
+        screen_looks_ui::show(ui, w, v, outputs, this, s, state, out);
     }
     pictures_and_lights(ui, w, v, outputs, this, action, state, out);
 }

@@ -71,6 +71,12 @@ pub fn draw(sheet: &mut Sheet) -> bool {
             }
             true
         }
+        // The picture itself is under the drawing already.
+        Face::Picture { name, .. } if look.picture.is_some() => {
+            sheet.frame();
+            sheet.title(name);
+            true
+        }
         Face::Text(_) | Face::Picture { .. } => false,
     }
 }
@@ -148,6 +154,14 @@ fn icon_places(alone: bool) -> (Point, f32, f32) {
     match alone {
         true => ((MIDDLE, MIDDLE), 33.0, 40.0),
         false => ((MIDDLE, 46.0), 26.0, 31.0),
+    }
+}
+
+/// Where a user's own picture is, and how big: with no name it has the whole key, as its name is often in it.
+pub fn picture_place(face: &Face) -> (f32, f32, f32) {
+    match face {
+        Face::Picture { name, .. } if !name.is_empty() => (9.0, 17.0, 62.0),
+        _ => (0.0, 0.0, 80.0),
     }
 }
 

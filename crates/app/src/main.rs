@@ -94,6 +94,8 @@ mod one_engine;
 #[cfg(windows)]
 mod passthrough;
 #[cfg(windows)]
+mod pictures;
+#[cfg(windows)]
 mod pre_map;
 #[cfg(windows)]
 mod presets;
@@ -553,6 +555,9 @@ fn main() -> ExitCode {
     crash::install(&command_name(&command_given));
     #[cfg(windows)]
     let bindings = cli.bindings.unwrap_or_else(bindings::default_path);
+    // What draws a key finds the user's own pictures there, a command's too.
+    #[cfg(windows)]
+    sidestick_draw::pictures::open(pictures::folder());
     #[cfg(not(windows))]
     let bindings = cli.bindings.unwrap_or_default();
     #[cfg(windows)]

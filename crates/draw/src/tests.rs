@@ -14,6 +14,7 @@ fn look(face: Face, background: Color) -> Look {
         data: None,
         ring: None,
         trace: None,
+        picture: None,
     }
 }
 
@@ -114,7 +115,12 @@ fn any_text_is_drawn() {
     ] {
         let drawing = svg(&look(text(t), BLUE), 90.0, |c| c);
         assert!(
-            render(&drawing, 90, 90, Transform::identity()).is_some(),
+            render(
+                &drawing,
+                Pixmap::new(90, 90).unwrap(),
+                Transform::identity()
+            )
+            .is_some(),
             "{t:?}"
         );
     }
@@ -386,7 +392,7 @@ mod looks {
                 r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path d="{path}"/></svg>"#
             );
             name.parse::<sidestick_core::screen::Icon>().unwrap();
-            let p = render(&svg, 24, 24, Transform::identity()).unwrap();
+            let p = render(&svg, Pixmap::new(24, 24).unwrap(), Transform::identity()).unwrap();
             let inked = p.as_chunks::<4>().0.iter().filter(|c| c[3] > 128).count();
             assert!(inked > 30, "{name}: {inked}");
         }
@@ -441,4 +447,89 @@ fn an_icon_alone() {
     let all: Vec<Color> = p.colors().collect();
     assert!(all[0] == BLUE && all.contains(&WHITE));
     assert_eq!(icon("nothing-here", 48, WHITE, BLUE), None);
+}
+
+/// A picture of the user's own on a key: a red one, black on its left half.
+fn pictured(name: &str, background: Color) -> Look {
+    let mut image = image::RgbaImage::from_pixel(80, 80, image::Rgba([255, 0, 0, 255]));
+    for (x, _, p) in image.enumerate_pixels_mut() {
+        if x < 40 {
+            *p = image::Rgba([0, 0, 0, 255]);
+        }
+    }
+    let face = Face::Picture {
+        picture: OwnPicture::of("arm.png", b""),
+        name: name.into(),
+    };
+    Look {
+        picture: Some(pictures::Own(std::sync::Arc::new(pictures::Ready::of(
+            image,
+        )))),
+        ..look(face, background)
+    }
+}
+
+/// With no name it fills what's seen of the key, its light in place of its black, under the ring. With one it's under it.
+#[test]
+fn a_picture_fills_its_key() {
+    let mut lit = pictured("", BLUE);
+    let p = pixels(&lit, 90);
+    assert_eq!(place(&p, 90, |c| c == RED), [44, 4, 83, 83]);
+    assert!(p.iter().all(|c| *c != Color::OFF), "no black left");
+    lit.ring = Some(GREEN);
+    let p = pixels(&lit, 90);
+    assert_eq!(place(&p, 90, |c| c == RED), [44, 8, 79, 79]);
+    assert_eq!(p[0], GREEN);
+    // No light: as it was made.
+    assert_eq!(
+        pixels(&pictured("", Color::OFF), 90)[45 * 90 + 20],
+        Color::OFF
+    );
+    let named = pixels(&pictured("Arm", BLUE), 90);
+    assert_eq!(place(&named, 90, |c| c == RED), [45, 21, 74, 82]);
+    assert!(place(&named, 90, |c| c == WHITE)[1] < 20, "its name on top");
+}
+
+/// The window's is the device's, its hidden edges left out. Every color of it is corrected for the device.
+#[test]
+fn a_picture_is_one_drawing_too() {
+    for name in ["", "Arm"] {
+        let lit = pictured(name, BLUE);
+        let device = pixels(&lit, 90);
+        for (i, c) in in_sight(&lit, 90, 80).colors().enumerate() {
+            assert_eq!(c, device[(i / 80 + 4) * 90 + i % 80 + 4], "{name} {i}");
+        }
+    }
+    let p = whole(&pictured("", BLUE), 90, |_| GREEN);
+    assert!(p.colors().all(|c| c == GREEN));
+}
+
+/// One this PC doesn't have: its key's words, or the picture's, never blank. No part of it is lit as data.
+#[test]
+fn a_picture_gone_is_its_words() {
+    let of = |name: &str| ScreenShow {
+        face: Face::Picture {
+            picture: OwnPicture::of("Gear up.png", b"not here"),
+            name: name.into(),
+        },
+        background: None,
+        stays: None,
+    };
+    let light = KeyLight {
+        background: Some(BLUE),
+        data: Some(RED),
+        ring: None,
+    };
+    for (name, words) in [("", "Gear up"), ("Flaps", "Flaps")] {
+        let gone = Look::of(&of(name), light);
+        assert_eq!((gone.picture.clone(), gone.data), (None, None));
+        let same = Look::of(
+            &ScreenShow {
+                face: text(words),
+                ..of(name)
+            },
+            light,
+        );
+        assert_eq!(pixels(&gone, 90), pixels(&same, 90));
+    }
 }
