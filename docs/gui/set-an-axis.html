@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SideStick set an axis sketch</title>
-<!-- To validate. An axis moved by steps (DESIGN.md "Encoder to axis") put at a place by a button: a cycle's row, or an action of its own, "Set an axis".
+<!-- To validate. An axis moved by steps (DESIGN.md "Encoder to axis") put at a place by a button: a cycle's row, or an action of its own, "Set an axis to…".
      The number is where the knob is, -100 to 100 %, never what it makes of a saturation or a trim. The cycle's rules don't change: a hold goes back to row 1, nothing sent,
      or a long-press action takes it (here: back to 0). The cycle doesn't follow the axis: 0 is its last row, so the first press does something.
      Pieces (style.html): the cycle's Steps list and its row's card (cycle-editor.html), the Input field, the Segmented choice, the Menu. Nothing new.
@@ -98,7 +98,7 @@
     'The cycle': () => open('cycle'),
     'Add a row': () => { open('cycle'); S.menu = 'row'; },
     'A row': () => { open('cycle'); card(1); },
-    'Set an axis': () => open('set'),
+    'Set an axis to…': () => open('set'),
     '+ Add': () => { S.set = null; S.menu = 'add'; },
     'Not a stick': () => { S.set = { axis: null, to: 0, press: 'any' }; open('set'); D.rec = true; refuse(); },
     'No long press': () => { S.set = null; open('cycle'); },
@@ -122,7 +122,7 @@
     const c = S.cycle, s = S.set;
     return `<b>Button 21</b> <span class="says">the knob's click</span>
       ${c ? `<div class="out"><button data-do="cycle">Cycle<small>${shut()}</small>${lost(c) ? '<small class="bad">An axis a row sets is gone: that row does nothing</small>' : ''}</button><button class="x" data-do="nocycle" aria-label="Delete">×</button></div>` : ''}
-      ${s ? `<div class="out"><button data-do="set">${named(s.axis) ? `${named(s.axis)} to ${pct(s.to)}` : 'Set an axis'}<small>${PRESS.find((p) => p[0] === s.press)[1]}</small>${named(s.axis) ? '' : `<small class="bad">${s.axis ? 'Its axis is gone' : 'No axis yet'}: it does nothing</small>`}</button><button class="x" data-do="noset" aria-label="Delete">×</button></div>` : ''}
+      ${s ? `<div class="out"><button data-do="set">${named(s.axis) ? `${named(s.axis)} to ${pct(s.to)}` : 'Set an axis to…'}<small>${PRESS.find((p) => p[0] === s.press)[1]}</small>${named(s.axis) ? '' : `<small class="bad">${s.axis ? 'Its axis is gone' : 'No axis yet'}: it does nothing</small>`}</button><button class="x" data-do="noset" aria-label="Delete">×</button></div>` : ''}
       <button class="add" data-do="add">+ Add</button>`;
   }
   // The two settings, the same in a row's card and in the action's editor.
@@ -141,12 +141,12 @@
       ${D.row === null ? '' : `<div class="shade over"><div class="dlg" style="width:380px" role="dialog" aria-label="Row"><h2>Row ${D.row + 1} · Axis</h2><div class="grid">${settings(S.cycle[D.row])}</div>
       <div class="foot"><span class="sp"></span><button class="btn sug" data-do="rowdone">Done</button><button class="btn" data-do="rowcancel">Cancel</button></div></div></div>`}`;
   }
-  const action = () => `<div class="shade"><div class="dlg" role="dialog" aria-label="Set an axis"><h2>Set an axis · Button 21</h2><div class="grid">${settings(S.set)}
+  const action = () => `<div class="shade"><div class="dlg" role="dialog" aria-label="Set an axis to…"><h2>Set an axis to… · Button 21</h2><div class="grid">${settings(S.set)}
       <span>Which presses</span><div class="seg">${PRESS.map(([k, t]) => `<button class="${S.set.press === k ? 'on' : ''}" data-do="press" data-p="${k}">${t}</button>`).join('')}</div></div>
       <div class="foot"><button class="btn">Conditions…</button><span class="sp"></span><button class="btn sug" data-do="done">Done</button><button class="btn" data-do="cancel">Cancel</button></div></div></div>`;
   function menu() {
     if (S.menu === 'row') return `<div class="menu" id="menu" data-at="row">${['vJoy button', 'Key', 'Mouse button'].map((t) => `<button class="rest" data-do="other" data-t="${t}">${t}</button>`).join('')}<button data-do="newrow">Axis</button></div>`;
-    if (S.menu === 'add') return `<div class="menu" id="menu" data-at="add">${['Brightness', 'Cycle', 'Key', 'LED', 'Macro', 'Mode switch', 'Mouse', 'Screen', 'Set an axis', 'vJoy button'].map((t) => `<button ${t === 'Set an axis' ? 'data-do="newset"' : 'class="rest"'}>${t}</button>`).join('')}</div>`;
+    if (S.menu === 'add') return `<div class="menu" id="menu" data-at="add">${['Brightness', 'Cycle', 'Key', 'LED', 'Macro', 'Mode switch', 'Mouse', 'Screen', 'Set an axis to…', 'vJoy button'].map((t) => `<button ${t === 'Set an axis to…' ? 'data-do="newset"' : 'class="rest"'}>${t}</button>`).join('')}</div>`;
     return '';
   }
   function hand() {

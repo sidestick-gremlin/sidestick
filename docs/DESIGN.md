@@ -906,14 +906,14 @@ Parked, with the use cases: [IDEAS.md](IDEAS.md#encoder-to-axis-steps-driving-an
 **A button puts an axis [moved by steps](#encoder-to-axis) at a place** (to build; sketch: [set-an-axis.html](gui/set-an-axis.html)). The case: a knob moves the
 saturation of a few axes, its click goes through two presets, combat and landing. A long press puts it back at 0. The knob stays precise in between.
 
-1. **Two ways to it**: a [cycle](#the-cycle)'s row ("Add row ›", "Axis") and an action of its own, "Set an axis" in "+ Add", with every press, a short one or a
+1. **Two ways to it**: a [cycle](#the-cycle)'s row ("Add row ›", "Axis") and an action of its own, "Set an axis to…" in "+ Add" (it makes no axis: it moves one that exists), with every press, a short one or a
    long one. Both are offered when the profile has an axis moved by steps.
 2. **Two settings, the same in both**: the axis, an Input field (Ctrl + turn), and the place, from -100 to 100 %, a decimal allowed. **The place is the knob's own**,
    never what it makes of a saturation or a trim: one knob can move several, each with its own maximum.
 3. **Only an axis moved by steps**: SideStick holds its value. A stick is where the hand puts it: the field refuses it and says why, in orange. So does a merge. A knob that isn't an
    axis yet: the field names "Make it an axis with another button…", as a saturation's does.
 4. **The cycle's rules don't change**: it steps on the release, a hold of 0.6 s goes back to row 1 with nothing sent, so the knob stays where it is. To put it back at 0 with a hold, add
-   "Set an axis" on the long press: it takes the hold, as any long press does ([O13](EDGE_CASES.md#mapping-evaluation)).
+   "Set an axis to…" on the long press: it takes the hold, as any long press does ([O13](EDGE_CASES.md#mapping-evaluation)).
 5. **The cycle doesn't follow the axis**: it counts its presses, wherever the knob was turned since. The axis starts at 0, so a row that sets 0 goes last: the first press then does
    something.
 6. **The button is free for it only if the axis doesn't use it**: picked as the axis's reset, it has the axis's stack, not its own ([Encoder to axis](#encoder-to-axis), 6).
