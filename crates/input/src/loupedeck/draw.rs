@@ -49,6 +49,7 @@ mod tests {
             data: None,
             ring: None,
             trace: None,
+            picture: None,
         }
     }
 

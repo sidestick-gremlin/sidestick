@@ -11,8 +11,14 @@ publish.workspace = true
 sidestick-core.workspace = true
 # Its text only: the fonts are Windows' own, picked by us (`fonts.rs`), and no picture inside an SVG.
 resvg = { version = "0.51.0", default-features = false, features = ["text"] }
+# A user's own pictures, PNG and JPG. The window's toolkit brings it with PNG already, and what reads a JPG.
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
 # How wide a text is: the crate resvg reads its fonts with.
 skrifa = "0.50.0"
+
+[dev-dependencies]
+# A PNG's check sum, for one that lies about its size.
+flate2 = "1"
 
 [lints]
 workspace = true

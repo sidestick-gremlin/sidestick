@@ -43,7 +43,7 @@ On the key's line, **"+ Add"**, then **"Screen"**:
 2. **Type your text** under the picture, up to three lines. It's written as big as it fits.
 3. **"Press again"**, if you want, adds a second text: "Lights off", then "Lights on". Each press shows the other one.
 
-You'd rather have a picture? Click **"Icon"** under "Look", then pick one of the 48: type "gear" or "fuel" to find it. Your text becomes its name.
+You'd rather have a picture? Click **"Icon"** under "Look", then pick one of the 48: type "gear" or "fuel" to find it. Your text becomes its name. You have your own? [Use your own picture](#picture).
 
 "Done", then switch on: the key shows it. **While SideStick is off, the keys show their numbers**, so you can find them while
 you set up your profile.
@@ -150,6 +150,24 @@ it? Type it in **"From"** and **"To"**, 0 and 320 for example.
 **A long number gets small** in a ring or a dial. For an altitude, take a bar or a graph.
 
 On a ring, a dial or an icon, the light called "Ring" is its own circle. On the others it's a frame around the key.
+
+## Use your own picture { #picture }
+
+You have an icon pack or a picture you like? Put it on a key:
+
+1. Under "Look", click **"Icon"**, then the button with the icon's name.
+2. **"A picture of yours…"**: pick a PNG or a JPG, 20 MB at most.
+
+SideStick keeps its own small copy, so you can move or delete your file. Your pictures stay at the top of that list for your other keys.
+
+- **No name? It fills the key.** With a name, it's a bit smaller, under it.
+- **Its black lights up.** The color of the key takes the place of the black in your picture. No black in it, like a photo? Light the
+  [ring](#light) instead: you get a frame around it.
+- **Two pictures on one key**: with "Press again" or "While it's on" ticked, click **"+ Another for the second text"**. Gear up, gear down.
+- **Remove one from the list**: point at it, then click its **"✕"**. It has none? One of your profiles uses it: point at it to see which one.
+
+**You share a profile? Your pictures don't go with it**, as many icon packs can't be passed on. The other person sees your words on the keys. If they add the same
+file, the picture is back. "Back up everything", in Settings, does keep your pictures.
 
 ## Show a knob's value beside it { #strip }
 

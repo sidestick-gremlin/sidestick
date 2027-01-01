@@ -4,11 +4,11 @@
 use std::sync::Arc;
 
 use sidestick_core::input::Control;
-use sidestick_core::screen::{Ends, Icon, NAME_MOST, Screen, Shows, Turned, ValueLook};
+use sidestick_core::screen::{Ends, Icon, NAME_MOST, OwnPicture, Screen, Shows, Turned, ValueLook};
 use sidestick_core::stack_edit::StackAt;
 
 use crate::i18n::Words;
-use crate::model::{DeviceView, ScreenValue, UnitCheck};
+use crate::model::{DeviceView, PictureAdded, PictureLine, PictureTrouble, ScreenValue, UnitCheck};
 use crate::number_zone::{self, Typed};
 
 /// A look, as the window offers it: what there's to set besides is the Screen's.
@@ -196,6 +196,78 @@ pub fn found(w: &Words, typed: &str) -> Vec<&'static str> {
         .collect()
 }
 
+/// The user's own pictures whose names have what's typed.
+pub fn own_found<'a>(lines: &'a [PictureLine], typed: &str) -> Vec<&'a PictureLine> {
+    let typed = typed.trim().to_lowercase();
+    (lines.iter())
+        .filter(|l| l.picture.words().to_lowercase().contains(&typed))
+        .collect()
+}
+
+/// A picture's file asked for, until it's there.
+#[derive(Debug, Clone, Default)]
+pub struct Asked {
+    /// For the second text or the first, and how many files were picked before.
+    waits: Option<(bool, u32)>,
+    /// Why the last one wasn't taken.
+    pub trouble: Option<PictureTrouble>,
+}
+
+impl Asked {
+    pub fn ask(&mut self, second: bool, added: &PictureAdded) {
+        (self.waits, self.trouble) = (Some((second, added.count)), None);
+    }
+
+    /// The file picked, once it's there: on the key, unless another look was picked meanwhile.
+    pub fn hear(&mut self, s: &mut Screen, added: &PictureAdded) {
+        let Some((second, _)) = self.waits.filter(|(_, before)| added.count > *before) else {
+            return;
+        };
+        self.waits = None;
+        match &added.last {
+            Some(Ok(picture)) => set_picture(s, second, picture),
+            Some(Err(why)) => self.trouble = Some(why.clone()),
+            None => {}
+        }
+    }
+}
+
+/// A picture of the user's own picked, for the second text or the first. The name stays. The second's the same as the first's: none of its
+/// own.
+pub fn set_picture(s: &mut Screen, for_second: bool, new: &OwnPicture) {
+    match &mut s.shows {
+        Shows::Picture {
+            picture, second, ..
+        } => {
+            match for_second {
+                true => *second = Some(new.clone()),
+                false => *picture = new.clone(),
+            }
+            if second.as_ref().is_some_and(|p| p.mark() == picture.mark()) {
+                *second = None;
+            }
+        }
+        Shows::Icon { name, .. } if !for_second => {
+            s.shows = Shows::Picture {
+                picture: new.clone(),
+                second: None,
+                name: std::mem::take(name),
+            };
+        }
+        _ => {}
+    }
+}
+
+/// A ready-made icon picked: one for both texts.
+pub fn set_icon(s: &mut Screen, new: Icon) {
+    if let Shows::Icon { name, .. } | Shows::Picture { name, .. } = &mut s.shows {
+        s.shows = Shows::Icon {
+            icon: new,
+            name: std::mem::take(name),
+        };
+    }
+}
+
 /// "From" and "To" as typed.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct EndsFields {
@@ -288,7 +360,6 @@ pub fn marks(
 #[cfg(test)]
 mod tests {
     use sidestick_core::input::{Axis, DeviceId, InputRef};
-    use sidestick_core::screen::OwnPicture;
 
     use super::*;
 
@@ -383,6 +454,65 @@ mod tests {
         assert_eq!(s.shows, Shows::Text("Gear".into()));
         aside.pick(&mut s, Pick::Icon, false);
         assert_eq!(s.shows, was);
+    }
+
+    /// A file picked goes where it was asked for, once it's there; what it can't be says why and changes nothing.
+    #[test]
+    fn a_file_picked_goes_on_the_key() {
+        let [up, down] = ["up.png", "down.png"].map(|f| OwnPicture::of(f, f.as_bytes()));
+        let mut s = screen(Control::Button(1));
+        s.shows = Shows::Icon {
+            icon: first_icon(),
+            name: "Gear".into(),
+        };
+        let mut added = PictureAdded {
+            count: 4,
+            last: Some(Ok(down.clone())),
+        };
+        let (was, mut asked) = (s.clone(), Asked::default());
+        asked.hear(&mut s, &added);
+        asked.ask(false, &added);
+        asked.hear(&mut s, &added);
+        assert_eq!(s, was, "another key's, before this one asked");
+        (added.count, added.last) = (5, Some(Ok(up.clone())));
+        asked.hear(&mut s, &added);
+        let with = |second| Shows::Picture {
+            picture: up.clone(),
+            second,
+            name: "Gear".into(),
+        };
+        assert_eq!(s.shows, with(None));
+        asked.ask(true, &added);
+        (added.count, added.last) = (6, Some(Ok(down.clone())));
+        asked.hear(&mut s, &added);
+        assert_eq!(s.shows, with(Some(down.clone())));
+        asked.ask(false, &added);
+        (added.count, added.last) = (7, Some(Err(PictureTrouble::TooBig)));
+        asked.hear(&mut s, &added);
+        assert_eq!(asked.trouble, Some(PictureTrouble::TooBig));
+        assert_eq!(s.shows, with(Some(down.clone())));
+        // The same for both is no second one. A ready-made one is for both.
+        set_picture(&mut s, true, &up);
+        assert_eq!(s.shows, with(None));
+        set_icon(&mut s, first_icon());
+        assert_eq!(s, was);
+        set_picture(&mut s, true, &up);
+        assert_eq!(s, was, "no second one beside an icon");
+        // Another look picked while the file was: left as it is.
+        s.shows = Shows::Text("Gear".into());
+        set_picture(&mut s, false, &up);
+        assert_eq!(s.shows, Shows::Text("Gear".into()));
+    }
+
+    #[test]
+    fn own_pictures_are_found_by_their_names() {
+        let line = |file: &str| PictureLine {
+            picture: OwnPicture::of(file, b""),
+            used: Vec::new(),
+        };
+        let lines = [line("Gear UP.png"), line("été.jpg")];
+        let found = |typed: &str| own_found(&lines, typed).len();
+        assert_eq!(["", " up", "ÉT", "jpg"].map(found), [2, 1, 1, 0]);
     }
 
     #[test]

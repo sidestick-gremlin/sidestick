@@ -5,7 +5,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use eframe::egui::emath::GuiRounding;
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Stroke};
 use sidestick_core::led::Color;
+use sidestick_core::screen::OwnPicture;
 use sidestick_core::screen::layout::HEIGHT;
+use sidestick_draw::pictures::Own;
 use sidestick_draw::{Look, Picture};
 
 use crate::theme::{DARK, OUTLINE};
@@ -17,6 +19,8 @@ enum Of {
     Screen(Box<Look>, u16),
     /// A ready-made icon, in one color on another.
     Icon(&'static str, Color32, Color32),
+    /// A picture of the user's own, read, on what's behind it.
+    Own(OwnPicture, Option<Own>, Color32),
 }
 
 /// A picture on the graphics card.
@@ -47,6 +51,13 @@ pub fn icon(ui: &egui::Ui, rect: Rect, name: &'static str, color: Color32, back:
     put(ui, rect, Of::Icon(name, color, back));
 }
 
+/// A picture of the user's own, `rect` a square.
+pub fn own(ui: &egui::Ui, rect: Rect, picture: &OwnPicture, back: Color32) {
+    let rect = rect.round_to_pixels(ui.ctx().pixels_per_point());
+    let read = sidestick_draw::pictures::get(picture);
+    put(ui, rect, Of::Own(picture.clone(), read, back));
+}
+
 fn put(ui: &egui::Ui, rect: Rect, of: Of) {
     let high = (rect.height() * ui.ctx().pixels_per_point()).round() as u32;
     let whole = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
@@ -62,6 +73,7 @@ fn drawn(of: &Of, high: u32) -> Option<Picture> {
         Of::Icon(name, color, back) => {
             sidestick_draw::icon(name, high, plain(*color), plain(*back))
         }
+        Of::Own(picture, _, back) => sidestick_draw::own(picture, high, plain(*back)),
     }
 }
 

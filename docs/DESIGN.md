@@ -1103,7 +1103,7 @@ An older SideStick can't read a profile that has one: the change log says so.
 
 **A touch key shows one stream and has three lights.** Its Screen's own input drives what it shows (a text or a value). Its **background**, its **data** and its **ring** are **each an LED**, lit by any input: the airspeed
 shown, its ring red on the overspeed warning.
-**Built**: the three lights, the Screen and its window with a list per light, "This key" in any light, the user docs (steps 1 to 6 below). **To build**: the looks (point 11).
+**Built**: the three lights, the Screen and its window with a list per light, "This key" in any light, the user docs, the looks (point 11).
 The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
 
 1. **As an LED action, it sits in any stack and points at the screen it shows on**: a button's, an axis's, a zone's, on any device, **a game's inputs too**.
@@ -1180,8 +1180,14 @@ The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
       350 ft on a scale of 5,000 would be 2 pixels high; never under a least height, so a steady number stays flat and its trembling isn't a mountain.
     - **The screen built into a saturation or a trim** picks among the five that show its amount, in "Name and lights…": Number, Ring, Dial, Bar and Graph, from minus its maximum to plus its maximum, zero in the middle. No Text and no Icon:
       the key would no longer say the amount. Its look is the preset's, as its name and its lights are.
-    - **The ready-made icons first**, a user's own pictures as a step of their own after the other looks.
-    - **The icon is picked once**, for both texts: the states only change the words and the lights. A picture of the user's own can have another for the second text (gear up, gear down). It has no Data: nothing inside it is recolored.
+    - **The icon is picked once**, for both texts: the states only change the words and the lights.
+    - **A picture of the user's own** is in the icons' list too: "A picture of yours…", a PNG or a JPG, 20 MB at most. It can have another for the second text (gear up, gear down).
+      - **Its light takes the place of its black**; a see-through one gets it behind. It has no Data: nothing inside it is recolored. Its ring is a frame around the key.
+      - **With no name it fills the key**, as its name is often in it. One that isn't square is whole, the light on its sides.
+      - **SideStick keeps its own small copy**, so the user's file can move or go. "Back up everything" takes the copies, "Restore…" puts them back.
+      - **The list shows them first**, found by their files' names. One that no profile uses has a "×"; the others say which profiles use them, so a click there never changes a key out of sight.
+      - **Never in an exported profile**: many icon packs are sold and can't be passed on. On another PC the key shows its words, or the picture's name, never blank. The same file added there is the same picture: the key has it at once.
+      - **One this PC doesn't have** is said in the Screen's window, orange, and in the profile's findings, yellow, each place a link. Switch on never stops for it: it's only a look.
     - How a look is drawn, its colors with no light and a game's own design: [IDEAS.md](IDEAS.md#a-keys-look-and-a-games-design).
 
 **The example to test with**: a trim on the throttle's Rz, switched by the Loupedeck's key 12. Button 12: mode Trim, on then off at each press; Screen "Trim off".
@@ -1264,6 +1270,14 @@ What's surest first, each step tested on the device before the next: the window 
      - **The Graph's past is kept by whoever draws it** (`trace.rs`), 66 columns: the device's thread for the key. It starts as the key starts to show it and is gone with it (Off, another mode). It moves on twice a second until it's a flat line, then asks
        for nothing. Its least height: 10 of the number's last digits, or a fiftieth of its value.
      - **48 ready-made icons** (`icons.rs`), from the [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache 2.0, in the release's licences page), under their own names in the file. No landing gear among them: a plane landing says it.
+   - **A user's own pictures** (built, `crates/draw/src/pictures.rs`):
+     - **The copy**: a PNG in `%APPDATA%\SideStick\icons`, 256 pixels on its longest side at most (10 to 30 KB), upright, nothing of what the file said besides (where a photo was taken). A file is known by what's in it, not by its name's ending;
+       more than 64 million pixels is refused before they're read.
+     - **The light in place of the black**: wholly behind what's darker than 3 % (a JPG's black is never quite black), not at all from 30 % up, blended between the two, so the edges stay smooth. With no light the picture is as it was made.
+     - **See-through**: one with more than a quarter of it see-through has a shape of its own and keeps its black. Less is a finished picture with round corners: its black goes too, or its light would show in the corners only.
+     - **Its place**: the 80 × 80 pixels in sight, 62 under a name. Read once and kept ready at the sizes asked for: 0.1 ms a key, the device's color correction in it, 0.5 to 2 ms the first time, on the device's own thread.
+     - **Taken off the list, a copy goes to `icons\deleted`** and is still found there: an undo or a device brought back into a profile has its picture.
+     - The folder's date is looked at once a second: a file put there or deleted by hand counts at once.
    - **The window's "Look" row** (built, `screen_looks.rs` and `screen_looks_ui.rs`), between "Show on" and the pictures, in "Name and lights…" too; not there when one look fits alone (a button on a strip's part).
      - **Each picture is the key with that look**, its words, its value and its first text's light as they are now. Picked, **the words follow** from a look to another; a text's lines, a value's settings and an icon are back if that look is picked again
        before the window closes. Pointed at a strip's part, a look with no room there becomes the number, an icon its text.
@@ -2166,7 +2180,7 @@ for debugging and bug reports:
     The groups travel as the profile's own copy (the copy switch,
     "The LED canvas" point 3), so a linked LED preset finds them through the copy's `origin`. **Never** the
     calibration, the baselines or the numbered backups (the units' and the PC's: a friend never gets your
-    stick's wear).
+    stick's wear), nor **the user's own pictures** (["The Screen action"](#the-screen-action), point 11).
   - **Where**: **the profile row's button, today's "Archive", becomes "Export…"**;
     the delete's "Archive a copy, then delete" becomes "Export a copy, then delete", its numbered backups
     staying next to it (as a delete without an archive today). "Export…" asks where (Windows' Save dialog, in

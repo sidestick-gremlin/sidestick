@@ -1043,6 +1043,7 @@ pub struct DeviceView {
     pub presets: Vec<PresetLine>,
     /// The LED presets of this PC, by name (the LED action editor's "Load preset", point 16).
     pub led_presets: Vec<LedPresetLine>,
+    pub pictures: Pictures,
     /// The macro presets of this PC, by name (the macro editor's "Load preset", point 9).
     pub macro_presets: Vec<MacroPresetLine>,
     /// The saturation presets of this PC, by name.
@@ -1397,6 +1398,37 @@ pub struct SignalLine {
     pub lines: Vec<sidestick_core::profile::LedLine>,
     /// No file: the app's default ("Reset to default" grayed).
     pub default: bool,
+}
+
+/// The user's own pictures on this PC (DESIGN.md "The Screen action", point 11), by their names.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Pictures {
+    pub lines: Vec<PictureLine>,
+    pub added: PictureAdded,
+}
+
+/// One of them, and the profiles whose keys show it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PictureLine {
+    pub picture: sidestick_core::screen::OwnPicture,
+    pub used: Vec<String>,
+}
+
+/// How many files were picked so far ([`Command::AddPicture`]), and the last one: taken, or why not.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PictureAdded {
+    pub count: u32,
+    pub last: Option<Result<sidestick_core::screen::OwnPicture, PictureTrouble>>,
+}
+
+/// Why a file isn't taken as a picture.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PictureTrouble {
+    TooBig,
+    /// Not a PNG nor a JPG, or a damaged one.
+    NotAPicture,
+    /// Read or written, as Windows says it.
+    Failed(String),
 }
 
 /// One LED preset (point 16): its lists as the selected profile reads its groups (a profile with its own copy of a
@@ -2442,6 +2474,10 @@ pub enum Command {
     /// "Export…": this profile (by its place in [`HomeView::profiles`]) as one file, where Windows' Save dialog says
     /// (DESIGN.md "Files, storage and import / export"). While Off.
     ExportProfile(usize),
+    /// "A picture of yours…" in a Screen's window: Windows' Open dialog, then our copy. The answer: [`Pictures::added`].
+    AddPicture,
+    /// The × of a picture no profile shows: off the list.
+    RemovePicture(sidestick_core::screen::OwnPicture),
     /// "+ New" › "Import…": Windows' Open dialog, then the import (its ties asked first). While Off.
     ImportProfile,
     /// The ties' window answered (the file's device → this PC's, or None: "None of them"), or cancelled (None).

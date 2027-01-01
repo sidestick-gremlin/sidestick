@@ -661,6 +661,13 @@ fn control(bindings: &Path, engine: &EngineSide, commands: &Receiver<Command>, w
                         Ok(_) => restore_ask = Some(path),
                         Err(e) => engine.notice(Notice::RestoreFailed { why: e }),
                     },
+                    Picking::Picture => {
+                        let list = sidestick_draw::pictures::list();
+                        let added = crate::pictures::add(&path, &crate::pictures::folder(), &list);
+                        sidestick_draw::pictures::changed();
+                        home.picture_added.count += 1;
+                        home.picture_added.last = Some(added);
+                    }
                     // Read whole and checked; nothing is touched before the answer.
                     Picking::Addon => match crate::addon_zip::read(
                         &path,
@@ -1452,6 +1459,22 @@ fn control(bindings: &Path, engine: &EngineSide, commands: &Receiver<Command>, w
                         .spawn()
                         .map(|j| (Picking::Import, j));
                 }
+            }
+            // On too: an edit counts at once.
+            Ok(Command::AddPicture) => {
+                if picking.is_none() {
+                    picking = crate::transfer::Pick::picture()
+                        .spawn()
+                        .map(|j| (Picking::Picture, j));
+                }
+            }
+            Ok(Command::RemovePicture(picture)) => {
+                match crate::pictures::remove(&picture, &crate::pictures::folder()) {
+                    Ok(()) => home.succeeded(),
+                    Err(e) => engine.notice(Notice::EditRefused { why: e.to_string() }),
+                }
+                sidestick_draw::pictures::changed();
+                rescan = true;
             }
             Ok(Command::ImportTies(answer)) => {
                 import_ties = None;
@@ -2836,6 +2859,8 @@ enum Picking {
     Addon,
     /// "Find it…" on this add-on: the file it needs (its name: the picked one must be it).
     Needs(sidestick_core::input::DeviceId, String),
+    /// "A picture of yours…" in a Screen's window.
+    Picture,
 }
 
 /// The import, its ties answered: written, then said (the devices missing here named); the new profile is selected.

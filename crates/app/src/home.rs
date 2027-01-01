@@ -76,6 +76,10 @@ pub enum LedEdited {
 pub struct Home {
     bindings: PathBuf,
     profiles: Vec<Loaded>,
+    /// The last picture file picked, counted: taken, or why not.
+    pub picture_added: sidestick_gui::model::PictureAdded,
+    /// How many times the pictures had changed when the devices were last told.
+    pictures_seen: u64,
     last_scan: Option<Instant>,
     /// Bound devices plugged in, at the last scan.
     online: BTreeSet<DeviceId>,
@@ -249,6 +253,8 @@ impl Home {
         Self {
             bindings: bindings.to_path_buf(),
             profiles: Vec::new(),
+            picture_added: Default::default(),
+            pictures_seen: Default::default(),
             last_scan: None,
             online: BTreeSet::new(),
             addons_found: Default::default(),
@@ -866,6 +872,15 @@ impl Home {
             use sidestick_core::go::{screens_away, screens_shared};
             (screens_away(p), screens_shared(p))
         });
+        // The user's own pictures this PC doesn't have; the list reads the folder again if it changed.
+        sidestick_draw::pictures::list();
+        let changes = sidestick_draw::pictures::changes();
+        if std::mem::replace(&mut self.pictures_seen, changes) != changes {
+            sidestick_input::loupedeck::hub::look_again();
+        }
+        let pictures = profile.map_or_else(Vec::new, |p| {
+            sidestick_core::go::pictures_gone(p, sidestick_draw::pictures::have)
+        });
         let profile_check = Verdict::Go
             .with_screens(&screens.0, &screens.1)
             .with_missing_presets(&missing)
@@ -877,6 +892,7 @@ impl Home {
             .with_missing_macro_presets(&macro_missing)
             .with_missing_saturation_presets(&saturation_missing)
             .with_alone_linked(&alone)
+            .with_pictures_gone(&pictures)
             .with_unmapped(&unmapped)
             .with_not_used(&not_used_required, &not_used_optional)
             .with_no_devices(no_devices)
@@ -926,6 +942,7 @@ impl Home {
                 .with_missing_macro_presets(&macro_missing)
                 .with_missing_saturation_presets(&saturation_missing)
                 .with_alone_linked(&alone)
+                .with_pictures_gone(&pictures)
                 .with_unmapped(&unmapped)
                 .with_not_used(&not_used_required, &not_used_optional)
                 .with_no_devices(no_devices)
@@ -1631,6 +1648,10 @@ impl Home {
                 default: self.signals.is_default(signal),
             })
             .collect();
+        view.pictures = sidestick_gui::model::Pictures {
+            lines: crate::pictures::lines(sidestick_draw::pictures::list(), &self.profiles),
+            added: self.picture_added.clone(),
+        };
         // The LED presets (point 16), their lists as this profile reads its groups.
         let led_used = preset_store::uses(all(), &self.presets.leds);
         // The conditions' lights linking one (DESIGN.md "A condition's light"), each listed on its stack.

@@ -3500,8 +3500,8 @@ probe, nothing sent but the handshake). The way above holds:
    it shows of a game is allowed (CIG's terms: "a display may update automatically in response to telemetry").
 5. **The first step past the text: an icon from a file**, right after the first
    build: the screen action browses for an image, **copied into `%APPDATA%\SideStick\icons`** (a closed loop: the
-   profile points at our copy, the PC's like the presets), PNG and JPG first, scaled to the key's 90 × 90 (its light, its name: point 9 of the section linked below); a profile shared
-   without its icons falls back to the keys' text, never blank. Some ready-made ones ship too, from a free set ([point 6](#a-keys-look-and-a-games-design)). **CIG's icons are SVG**
+   profile points at our copy, the PC's like the presets), PNG and JPG first, scaled to the key's 90 × 90 (its light, its name: point 9 of the section linked below); a profile is shared
+   without them and falls back to the keys' text, never blank. **Built**. Some ready-made ones ship too, from a free set ([point 6](#a-keys-look-and-a-games-design)). **CIG's icons are SVG**
    (221 in StarDeck): SVG comes with them if RSI ever says yes.
    **Then the rest** (["A key's look and a game's design"](#a-keys-look-and-a-games-design)): CIG's [StarDeck](https://github.com/cig-oss/sc-stardeck-plugin) (its Stream Deck
    plugin, Rust) as **the inspiration, ideas only**: its licence (CIG's developer terms) is source-available, Star
@@ -3647,9 +3647,9 @@ colors, a mode's colors, the LED actions, blinks, sequences and app signals reac
    **We pick its fonts ourselves**: its own search for a letter Segoe UI lacks goes through every font of Windows, 12 ms a picture.
    **At 90 × 90 pixels** the lines hold from 1.5 pixels up; thinner ticks fade, and so does a thin font under 14 pixels. To judge on the device. The keys' pictures can then be tested without one, a tool of ours only.
 8. **Later, maybe**: a key grayed while its game is away or its press can't work.
-9. **A user's own pictures** (the Icon look, a file of theirs; tried on a finished icon pack at 90 × 90, not on the device). Packs are mostly finished pictures: a black background, the name and a frame drawn in, nothing see-through.
-   - **The light takes the place of the black**, the darkest shades blended so the edges stay smooth. No light: the picture as it was made. Nothing to set, nothing to detect.
-     A see-through picture gets the light behind it, its own black kept.
+9. **A user's own pictures** (**built**: [DESIGN.md](DESIGN.md#the-screen-action), point 11; the Icon look, a file of theirs; tried on a finished icon pack at 90 × 90). Packs are mostly finished pictures: a black background, the name and a frame drawn in, nothing see-through.
+   - **The light takes the place of the black**, the darkest shades blended so the edges stay smooth. No light: the picture as it was made. Nothing to set.
+     A see-through picture gets the light behind it, its own black kept; one with see-through corners alone counts as finished.
    - Known limits: a part of the picture close to the light's color fades (a red bolt on red); a picture with no black hides its light: the light goes on **Ring** then (point 2), a frame around it. Turned down: a frame for every picture (always
      readable, but the key no longer lights whole).
    - **No name set: the picture fills the key**, as its name is often in it.

@@ -487,6 +487,17 @@ impl Pick {
         }
     }
 
+    /// "A picture of yours…", from where Windows was last.
+    pub fn picture() -> Self {
+        Self {
+            save: false,
+            pattern: "*.png;*.jpg;*.jpeg".into(),
+            dir: PathBuf::new(),
+            name: String::new(),
+            ours: false,
+        }
+    }
+
     /// "Add or update an add-on…": the zip the user downloaded.
     pub fn addon() -> Self {
         Self {

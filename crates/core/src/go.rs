@@ -347,6 +347,8 @@ pub enum Reason {
     /// Axes linked to a shared condition left alone in their stack (A7): they rest centered unless it holds. Yellow:
     /// it works as set, it may surprise.
     AloneLinked(Vec<AloneLinked>),
+    /// Pictures of the user's own that aren't on this PC: their keys show their words. Yellow: it's only a look.
+    PicturesGone(Vec<PictureGone>),
     /// Devices in the profile with nothing on vJoy yet (the Pre-map button lit): they drive nothing. Orange, never a
     /// block; the footer says what to do, "Pre-map".
     Unmapped(Vec<DeviceId>),
@@ -365,7 +367,7 @@ impl Reason {
     /// Its level (DESIGN.md GUI "Levels"): red when it warrants a no-go, orange when it only works partly.
     pub fn level(&self) -> Level {
         match self {
-            Self::AloneLinked(_) => Level::Yellow,
+            Self::AloneLinked(_) | Self::PicturesGone(_) => Level::Yellow,
             Self::Setup(f) => f.level,
             Self::GoneInputs(_)
             | Self::GoneReadByConditions(_)
@@ -481,6 +483,12 @@ impl Verdict {
     /// Axes linked to a shared condition left alone (A7): a yellow warning, never a block.
     pub fn with_alone_linked(self, alone: &[AloneLinked]) -> Self {
         let more = (!alone.is_empty()).then(|| Reason::AloneLinked(alone.to_vec()));
+        self.warned(more.into_iter().collect())
+    }
+
+    /// Pictures this PC doesn't have: a yellow warning, never a block.
+    pub fn with_pictures_gone(self, gone: &[PictureGone]) -> Self {
+        let more = (!gone.is_empty()).then(|| Reason::PicturesGone(gone.to_vec()));
         self.warned(more.into_iter().collect())
     }
 
@@ -887,6 +895,14 @@ mod tests {
         );
         assert_eq!(gone(&["00000002"]), [("up".into(), vec![one])]);
         assert!(gone(&["00000001", "00000002"]).is_empty());
+        // Said, and never in the way of Switch on.
+        let none = pictures_gone(&p, |_| true);
+        assert_eq!(Verdict::Go.with_pictures_gone(&none), Verdict::Go);
+        let all = pictures_gone(&p, |_| false);
+        let Verdict::GoWithWarnings(said) = Verdict::Go.with_pictures_gone(&all) else {
+            panic!("never a block");
+        };
+        assert_eq!(said[0].level(), Level::Yellow);
     }
 
     /// "Nothing on vJoy yet": a profile with no output at all, whatever its list holds; any output, vJoy or not, and it isn't said.

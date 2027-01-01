@@ -328,7 +328,7 @@ cargo run -p sidestick-app -- export "<profile>" --to "<file>.sidestick.toml"
 cargo run -p sidestick-app -- import "<file>.sidestick.toml"
 ```
 `export` writes the profile, its parked stacks, the presets it links and the devices it needs (no serial, no USB path,
-no calibration) as one text file; without `--to`, into `Documents\SideStick backups\<profile>.sidestick.toml`.
+no calibration, none of your own pictures) as one text file; without `--to`, into `Documents\SideStick backups\<profile>.sidestick.toml`.
 `import` says for each device whether it's this PC's (kept), found here (same vendor and controls; name and product ID
 ignored), a tie (two that fit: left missing here, the window asks) or missing, then writes it: a name taken gets
 "(2)", a preset already here the same is reused, another with its ID kept beside yours as "Name (2)".
@@ -1280,8 +1280,8 @@ A saturation (`saturation = { vjoy = 1, axis = "x" }` on a `[[stack.action]]`, D
 
 A screen (`screen = { on = { device = "…", button = 12 }, text = "Gear" }`, or `value = "output"`; on a strip `strip = "left", part = "top"` for the button, DESIGN.md "The Screen action") is refused
 without a `text` or a `value`, with more than 3 lines or 3 decimals, with a value on a button or a hat, with `held = true` on an axis, with
-a `stays_ms` outside 500 to 60000 or with anything beside it in its action. Its look (`look = "dial", turned = "left"`, `from` and `to`, `icon = "airplane-landing"`) is refused
-beside the wrong one of the two (`look` goes with a `value`, `icon` with a `text`), with `from` over `to` or on an axis, and on a strip unless it's `"number"` or `"bar"`.
+a `stays_ms` outside 500 to 60000 or with anything beside it in its action. Its look (`look = "dial", turned = "left"`, `from` and `to`, `icon = "airplane-landing"`, `picture = "Master arm-1f3a9c2e"`) is refused
+beside the wrong one of the two (`look` goes with a `value`, `icon` or `picture` with a `text`, one of the two; `again` has a `picture` only beside another), with `from` over `to` or on an axis, and on a strip unless it's `"number"` or `"bar"`.
 
 With axis presets (`preset = { id = "…", name = "…" }` on an axis action, or the name alone in older files), `check` mounts them from the presets folder and says where
 else each is used: `Presets: "Soft pitch" (1 here, used by 2 axes in 1 profile elsewhere)`. A preset that isn't
@@ -1504,7 +1504,8 @@ back full; so does it after a crash, On or Off (below full, a second `sidestick 
 **The Screen action** (DESIGN.md "The Screen action"), with a Loupedeck Live in the profile: **+ Add** › **Screen** on any input. Expect: its window opens; Ctrl + press on a
 touch key fills "Show on", a round button is refused in orange, a click on the field opens the 12 keys between the strips' six parts, with a dot on those that show something, grayed when another input's Screen has it
 in this mode: picked or pressed, refused, an orange line says by what, "Go to that input" goes there. **Look**: a row of live pictures of the key, only those its input can feed (Text and Icon on a button; a strip: Number, Bar and Text), a click picks one and the words stay. Under it, what the one picked has to set: the side a
-dial is turned to, "What the game gets / Where it is" on an axis, a game's number's decimals, its "From" and "To" (empty: a scale that grows), the icon from its list, found by its words. A graph shows the value since the window opened.
+dial is turned to, "What the game gets / Where it is" on an axis, a game's number's decimals, its "From" and "To" (empty: a scale that grows), the icon from its list, found by its words. "A picture of yours…" in that list takes a PNG or a JPG (`%APPDATA%\SideStick\icons` has the copy); it's then first in the list, with a "×" while no profile uses it, and "+ Another for the second text" gives the second text its own.
+Delete the copy by hand: the key shows its words, the window says so in orange and the findings in yellow. A graph shows the value since the window opened.
 The picture over a text is the key with it, its value live, on its light, else on the mode's color or the
 device's own; "Press again" ("While it's on" on a zone or a game's state) adds a second text and its picture.
 **What lights the key**, beside the pictures: a list each for Background, Data (a number, an icon; not on a text) and Ring (the look's own ring, or a frame), the winner first, a color per state, then the mode's color or the device's own. Pointed at, a light shows on the pictures; a part pointed at on a

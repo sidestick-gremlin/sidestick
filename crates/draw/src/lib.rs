@@ -5,15 +5,16 @@ use std::fmt;
 use std::fmt::Write;
 use std::sync::LazyLock;
 
-use resvg::tiny_skia::{Pixmap, Transform};
+use resvg::tiny_skia::{IntSize, Pixmap, Transform};
 use resvg::usvg::{Options, Resolvers, Tree};
 use sidestick_core::led::Color;
 use sidestick_core::screen::layout::{HEIGHT, RING, Seen, Words, layout, seen};
-use sidestick_core::screen::{Face, ScreenShow, contrast};
+use sidestick_core::screen::{Face, OwnPicture, ScreenShow, contrast};
 
 mod fonts;
 mod gauge;
 pub mod icons;
+pub mod pictures;
 mod trace;
 
 use fonts::Fonts;
@@ -43,6 +44,8 @@ pub struct Look {
     pub ring: Option<Color>,
     /// A graph's past ([`Trace`]), whoever draws it keeps it. None: its number now alone.
     pub trace: Option<Columns>,
+    /// The user's own picture it shows. None: this PC doesn't have it, its words are drawn.
+    pub picture: Option<pictures::Own>,
 }
 
 impl Look {
@@ -58,6 +61,10 @@ impl Look {
         Self {
             data: on(light.data).filter(|_| !matches!(face, Face::Text(_) | Face::Picture { .. })),
             ring: on(light.ring),
+            picture: match &face {
+                Face::Picture { picture, .. } => pictures::get(picture),
+                _ => None,
+            },
             face,
             color,
             background,
@@ -127,19 +134,44 @@ pub fn icon(name: &str, side: u32, color: Color, background: Color) -> Option<Pi
     Some(Picture {
         width: side,
         height: side,
-        rgba: render(&svg, side, side, Transform::from_scale(scale, scale))?,
+        rgba: render(
+            &svg,
+            Pixmap::new(side, side)?,
+            Transform::from_scale(scale, scale),
+        )?,
+    })
+}
+
+/// A picture of the user's own alone, this many pixels on a side, on a color. None: this PC doesn't have it.
+pub fn own(picture: &OwnPicture, side: u32, background: Color) -> Option<Picture> {
+    let pictures::Own(ready) = pictures::get(picture)?;
+    let Color { r, g, b } = background;
+    let mut rgba = [r, g, b, 255].repeat((side * side) as usize);
+    ready.draw(&mut rgba, side, (0, 0), side, background, |c| c);
+    Some(Picture {
+        width: side,
+        height: side,
+        rgba,
     })
 }
 
 fn draw(look: &Look, width: f32, part: Seen, scale: f32, shown: fn(Color) -> Color) -> Picture {
     let [w, h] = [part.width, part.height].map(|n| ((n * scale).round() as u32).max(1));
     let back = shown(look.background);
-    let plain = || {
-        let pixel = [back.r, back.g, back.b, 255];
-        pixel.repeat((w * h) as usize)
-    };
+    let mut rgba = [back.r, back.g, back.b, 255].repeat((w * h) as usize);
+    if let Some(pictures::Own(ready)) = &look.picture {
+        // Its square, where the drawing has it.
+        let (x, y, side) = gauge::picture_place(&look.face);
+        let seen = seen(width);
+        let [x, y] = [seen.x + x - part.x, seen.y + y - part.y].map(|n| (n * scale).round() as i32);
+        let side = ((side * scale).round() as u32).max(1);
+        ready.draw(&mut rgba, w, (x, y), side, look.background, shown);
+    }
     let at = Transform::from_translate(-part.x, -part.y).post_scale(scale, scale);
-    let rgba = render(&svg(look, width, shown), w, h, at).unwrap_or_else(plain);
+    let size = IntSize::from_wh(w, h);
+    let under = size.and_then(|size| Pixmap::from_vec(rgba.clone(), size));
+    let rgba =
+        (under.and_then(|under| render(&svg(look, width, shown), under, at))).unwrap_or(rgba);
     Picture {
         width: w,
         height: h,
@@ -149,19 +181,18 @@ fn draw(look: &Look, width: f32, part: Seen, scale: f32, shown: fn(Color) -> Col
 
 static FONTS: LazyLock<Fonts> = LazyLock::new(Fonts::of_windows);
 
-/// None: an SVG that isn't one.
-fn render(svg: &str, width: u32, height: u32, at: Transform) -> Option<Vec<u8>> {
+/// Over these pixels. None: an SVG that isn't one.
+fn render(svg: &str, mut pixels: Pixmap, at: Transform) -> Option<Vec<u8>> {
     let resolvers = Resolvers {
         font: &*FONTS,
         ..Default::default()
     };
     let tree = Tree::from_str(svg, &Options::default(), &resolvers).ok()?;
-    let mut pixels = Pixmap::new(width, height)?;
     resvg::render(&tree, at, &mut pixels.as_mut());
     Some(pixels.take())
 }
 
-/// The drawing, in the screen's own pixels.
+/// The drawing over its light, in the screen's own pixels.
 fn svg(look: &Look, width: f32, shown: fn(Color) -> Color) -> String {
     let mut sheet = Sheet {
         look,
@@ -169,9 +200,8 @@ fn svg(look: &Look, width: f32, shown: fn(Color) -> Color) -> String {
         seen: seen(width),
         out: String::with_capacity(2048),
     };
-    let back = sheet.ink(look.background);
     sheet.add(format_args!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{HEIGHT}"><path fill="{back}" d="M0 0H{width}V{HEIGHT}H0Z"/>"#
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{HEIGHT}">"#
     ));
     // A look is drawn in what's seen.
     let (x, y) = (sheet.seen.x, sheet.seen.y);
