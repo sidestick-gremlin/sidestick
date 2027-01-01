@@ -977,7 +977,8 @@ two toe brakes couldn't be trimmed; and the curve and its deadzone came after th
    A mode's own stack has its own.
 6. **A knob trims one axis**, in every mode, an axis and a merge it's in counting as one ([T17](EDGE_CASES.md#merged-split-and-trim-axes)). It can move saturations too.
 7. **Its window**: Saturation's without the preset's line, "Inverted" beside the maximum. The graph: the line moved, the curve alone dashed under it, the live point, "Now: + 12 %". On the knob's card: "Trim of" and the axis, a click goes there.
-8. **On a screen, the knob shows the trim, not itself**: a [Screen](#the-screen-action) on the knob says "Trim 12 %" (the knob at 40 % of ± 30 %), as a plane does. Its choice is as on any axis: "What the game gets" is the trim, signed as the game gets it, "Where it is" the knob (until [the built-in screen](#a-built-in-screen) is built: a new Screen there then shows the knob only). A knob with an output of its own shows that output, as today.
+8. **On a screen, the knob shows the trim, not itself**: a [Screen](#the-screen-action) on the knob says "Trim 12 %" (the knob at 40 % of ± 30 %), as a plane does. Its choice is as on any axis: "What the game gets" is the trim, signed as the game gets it, "Where it is" the knob. A knob with an output of its own shows that output, as today.
+   **To change with [the built-in screen](#a-built-in-screen)**: a new Screen on a trim's knob shows the knob only, always.
    **The number is the trim the output has in it now**: 0 % when there's none (its condition off, no curve driving the output, another input driving it, its stack not running in this mode). An axis a mode change left where it was
    ([M20](EDGE_CASES.md#modes)) still has its trim in it: the number stays too. It's sized for the maximum. By a knob's clicks it has the decimals they need ([Encoder to axis](#encoder-to-axis), point 9).
 9. **"Both added" leaves the merges**, in the window and in the file ([T18](EDGE_CASES.md#merged-split-and-trim-axes)). The two other ways stay.
@@ -1015,7 +1016,7 @@ invert = true                     # left out: not inverted
 6. **It's a Screen for every rule of the keys**: one per key in each mode, a taken key refused with what shows there and a link, the top mode's wins, shown as long as its stack runs (a shared one: as long as one of its axes' does).
    **The axes of one preset count as one** there, an axis and a merge it's in too (a new merge copies the stack, its screen with it): no [G27](EDGE_CASES.md#led-control) between them.
 7. **The stack's line says the key**: "saturation "Strength" · Strength knob · ± 30 % · on Button 12". The key's own stack lists it with a link, as another input's Screen.
-8. **A Screen on the knob or on the axis stays**, for its own value. **A new one on a trim's knob shows where the knob is, no choice shown**: the trim's amount is the built-in screen's, one way to get it and not two. A knob with an output of its own still has the choice, for that output.
+8. **A Screen on the knob or on the axis stays**, for its own value. **A new one on a trim's knob shows where the knob is, no choice shown**: the trim's amount is the built-in screen's, one way to get it and not two. The same on every trim knob, whatever else it moves.
    The profiles that show a trim with "What the game gets" keep it: the Screen goes on as it is, its window still has the choice. The guide's Loupedeck page and the trim's recipe move to the built-in screen.
 
 An older SideStick can't read a profile that has one: the change log says so.
