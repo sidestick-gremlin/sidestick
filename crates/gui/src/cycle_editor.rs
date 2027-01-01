@@ -139,12 +139,13 @@ pub fn whole(
     }
     ui.label(RichText::new(w.get("cycle_editor.title", &[("input", &v.input)])).strong());
     // "Follows ⌄" (step 5; DESIGN.md "Its editor, synced to the game"): the input picked once for the cycle, its values
-    // dealt to the rows in order. Shown only with an add-on giving inputs with values, or one already followed.
+    // dealt to the rows in order. Shown only with an add-on of the profile's giving inputs with values, or one already followed.
     let all = sync::followables(v.games);
     let follows = sync::following(rows, &all, v.games).cloned();
-    if sync::shown(&all, follows.as_ref()) {
+    let offered = sync::offered(&all, |d| v.view.in_profile().any(|t| t.id == d));
+    if sync::shown(&offered, follows.as_ref()) {
         ui.add_space(8.0);
-        if let Some(to) = follows_line(ui, w, v, &all, follows.as_ref(), st.open.is_none()) {
+        if let Some(to) = follows_line(ui, w, v, &offered, follows.as_ref(), st.open.is_none()) {
             sync::deal(rows, to.as_ref());
             st.close();
         }
@@ -453,14 +454,14 @@ fn level(ui: &mut egui::Ui, line: &sync::Line) {
     });
 }
 
-/// "Follows ▾" (the style guide's value with a picker): "Nothing" (counting the presses), then each add-on › its inputs with
+/// "Follows ▾" (the style guide's value with a picker): "Nothing" (counting the presses), then each add-on `offered` › its inputs with
 /// values, its own first, the user's names under their heading, each with its values faint ("Up, Down", "5 values").
 /// Some(choice) when one is picked. The input followed, its add-on not on this PC: its name orange.
 fn follows_line(
     ui: &mut egui::Ui,
     w: &Words,
     v: &CycleView,
-    all: &[sync::Followable],
+    offered: &[sync::Followable],
     follows: Option<&sync::Followable>,
     enabled: bool,
 ) -> Option<Option<sync::Followable>> {
@@ -505,32 +506,30 @@ fn follows_line(
                         ui.close();
                     }
                     let mut devices: Vec<sidestick_core::input::DeviceId> = Vec::new();
-                    for f in all.iter().filter(|f| f.here && !f.values.is_empty()) {
+                    for f in offered {
                         if !devices.contains(&f.device) {
                             devices.push(f.device);
                         }
                     }
                     for d in devices {
                         ui.menu_button(addon_name(v, d), |ui| {
-                            let offered = |yours: bool| {
-                                (all.iter()).filter(move |f| {
-                                    f.device == d && f.yours == yours && !f.values.is_empty()
-                                })
+                            let its = |yours: bool| {
+                                (offered.iter()).filter(move |f| f.device == d && f.yours == yours)
                             };
-                            for f in offered(false) {
+                            for f in its(false) {
                                 if entry(ui, w, f) {
                                     picked = Some(Some(f.clone()));
                                     ui.close();
                                 }
                             }
-                            if offered(true).next().is_some() {
+                            if its(true).next().is_some() {
                                 ui.separator();
                                 ui.label(
                                     RichText::new(w.get("cycle_editor.follows_yours", &[]))
                                         .color(DARK.faint)
                                         .small(),
                                 );
-                                for f in offered(true) {
+                                for f in its(true) {
                                     if entry(ui, w, f) {
                                         picked = Some(Some(f.clone()));
                                         ui.close();

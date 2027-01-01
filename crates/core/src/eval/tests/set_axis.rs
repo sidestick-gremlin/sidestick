@@ -249,3 +249,33 @@ fn another_axis_deleted_while_on_keeps_the_cycles_place() {
     assert_eq!(r.at(), 21.0);
     assert_eq!(r.press(&[3], 50), -15.0);
 }
+
+/// The profile's game isn't in front: nothing goes out to another app, so a cycle's row that sets one still plays, as the action
+/// does (O19); one that presses a button waits for the game, the cycle staying on it.
+#[test]
+fn a_cycle_sets_it_while_the_game_is_away() {
+    let mut r = Rig::new(profile(PRESETS, &set(50.0, "")));
+    r.e.set_away(true);
+    assert_eq!(r.press(&[3], 50), 21.0);
+    assert_eq!(r.press(&[1], 20), 22.0, "the knob goes on from there");
+    assert_eq!(r.press(&[3], 50), -15.0);
+    assert_eq!(r.press(&[4], 20), 50.0, "the action");
+    // A hold: row 1 again.
+    assert_eq!(r.press(&[3], 700), 50.0);
+    assert_eq!(r.press(&[3], 50), 21.0);
+
+    let rows = "[[stack.action]]\nrows = [\n\
+         { steps = [{ set_axis = { stepped_axis = \"sa2\", to = 50 } }] },\n{ steps = [{ vjoy = 1, button = 7 }] },\n]\n";
+    let mut r = Rig::new(profile(rows, ""));
+    r.e.set_away(true);
+    assert_eq!(r.press(&[3], 50), 50.0);
+    for _ in 0..2 {
+        r.hold(&[3], 10);
+        let out = r.hold(&[], 10);
+        assert!(!out.buttons[&vbutton(1, 7)], "waits for the game");
+    }
+    r.e.set_away(false);
+    r.hold(&[3], 10);
+    let out = r.hold(&[], 10);
+    assert!(out.buttons[&vbutton(1, 7)], "still its turn");
+}

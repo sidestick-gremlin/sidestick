@@ -39,7 +39,7 @@ A cycle doesn't see your game. Press F3 on your keyboard and the cycle doesn't k
 So **give each row its own key in your game**: one for the cockpit, one for the outside, one for the map. Then a press always
 gives you the view of its row, wherever you were.
 
-**With an [add-on](addons.md), a cycle can follow the game.** When the add-on knows the control's positions, the gear up or
+**With an [add-on](addons.md) in your profile, a cycle can follow the game.** When the add-on knows the control's positions, the gear up or
 down for example, pick it in **"Follows"** at the top of the window. Move the gear with the mouse in the game: the cycle
 follows, your next press sends the other position.
 

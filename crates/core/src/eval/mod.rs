@@ -997,9 +997,8 @@ impl Evaluator {
                                 crate::button::Press::Short(Some(setup.limit)),
                                 now,
                             );
-                            // Real releases only (not one held at a start, X8); never while the game is away: the
-                            // position never moves without its click going out (as a macro, Q11).
-                            if live && !self.away {
+                            // Real releases only (not one held at a start, X8).
+                            if live {
                                 self.step_cycle(profile, slot, rows, &setup, e, now);
                             }
                             self.cycles[slot] = Some(setup);
