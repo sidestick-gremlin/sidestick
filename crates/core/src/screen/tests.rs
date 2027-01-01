@@ -94,6 +94,7 @@ fn a_change_is_what_the_user_sees() {
             name: "Zoom".into(),
             unit: "%".into(),
             number: Some(number),
+            plus: false,
             decimals: 0,
             widest: (0, high),
         },

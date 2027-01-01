@@ -74,14 +74,19 @@ pub fn layout(face: &Face, width: f32, mut measure: impl FnMut(&str, f32) -> f32
             name,
             unit,
             number,
+            plus,
             decimals,
             widest: (low, high),
         } => {
             // Sized once for the widest it can be, the minus's place kept when it can be under zero.
             let signed = *low < 0;
             let widest = [*low, *high].map(|n| {
-                let minus = if signed { "−" } else { "" };
-                format!("{minus}{}", digits(n, *decimals))
+                let sign = match (*plus && n > 0, signed) {
+                    (true, _) => "+",
+                    (false, true) => "−",
+                    (false, false) => "",
+                };
+                format!("{sign}{}", digits(n, *decimals))
             });
             let mut size = if name.is_empty() { 46.0 } else { 40.0 };
             while size > 13.0 && widest.iter().any(|w| measure(w, size) > room) {
@@ -95,6 +100,11 @@ pub fn layout(face: &Face, width: f32, mut measure: impl FnMut(&str, f32) -> f32
             let (text, x) = match number {
                 None => ("—".to_string(), middle),
                 Some(n) if *n < 0 => (format!("−{}", digits(*n, *decimals)), middle),
+                // Its digits where a minus would leave them.
+                Some(n) if *n > 0 && *plus => {
+                    let shift = (measure("−", size) - measure("+", size)) / 2.0;
+                    (format!("+{}", digits(*n, *decimals)), middle + shift)
+                }
                 // Beside the place of a minus: where it is when there's one.
                 Some(n) if signed => {
                     let shift = measure("−", size) / 2.0;
@@ -250,10 +260,33 @@ mod tests {
             name: "Trim".into(),
             unit: "%".into(),
             number,
+            plus: false,
             decimals: 0,
             widest,
         };
         layout(&face, 90.0, half)
+    }
+
+    /// An amount says its "+" too, its digits at the same spot as under zero. 0 has none.
+    #[test]
+    fn an_amount_says_its_plus() {
+        let said = |n| {
+            let face = Face::Value {
+                name: "Trim".into(),
+                unit: "%".into(),
+                number: Some(n),
+                plus: true,
+                decimals: 0,
+                widest: (-30, 30),
+            };
+            // A "+" wider than a "−", as in most fonts.
+            let measure = |t: &str, size| half(t, size) + t.matches('+').count() as f32;
+            let w = layout(&face, 90.0, measure).remove(0);
+            (w.text.clone(), w.x + measure(&w.text, w.size) / 2.0)
+        };
+        let all = [12, -12, 0].map(said);
+        assert_eq!(all.each_ref().map(|w| w.0.as_str()), ["+12", "−12", "0"]);
+        assert!((all[0].1 - all[1].1).abs() < 1e-3, "{all:?}");
     }
 
     /// The number never changes size, the minus always keeps its place.
@@ -278,6 +311,7 @@ mod tests {
             name: "".into(),
             unit: "".into(),
             number: Some(5),
+            plus: false,
             decimals: 0,
             widest: (0, 100),
         };

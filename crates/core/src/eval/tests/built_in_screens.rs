@@ -87,7 +87,11 @@ fn on(key: u16) -> DeviceScreen {
 fn said(out: &Outputs, key: u16) -> Option<i64> {
     let show = out.screens[&on(key)].as_ref()?;
     let Face::Value {
-        name, unit, number, ..
+        name,
+        unit,
+        number,
+        plus: true,
+        ..
     } = &show.face
     else {
         panic!("{show:?}");

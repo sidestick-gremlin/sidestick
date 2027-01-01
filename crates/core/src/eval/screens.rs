@@ -389,6 +389,7 @@ impl Evaluator {
                         false => shows.unit.clone(),
                     },
                     number: state.drawn,
+                    plus: matches!(shows.reads, Reads::Amount { built_in: true, .. }),
                     decimals: shows.decimals,
                     widest: state.widest.unwrap_or_default(),
                 },

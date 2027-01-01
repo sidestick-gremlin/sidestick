@@ -276,6 +276,7 @@ impl ScreenShow {
                     name,
                     unit,
                     number,
+                    plus: _,
                     decimals,
                     widest: _,
                 },
@@ -283,6 +284,7 @@ impl ScreenShow {
                     name: old_name,
                     unit: old_unit,
                     number: old_number,
+                    plus: _,
                     decimals: old_decimals,
                     widest: _,
                 },
@@ -301,6 +303,8 @@ pub enum Face {
         unit: Arc<str>,
         /// In last digits (12.5 with 1 decimal: 125). None: its device or its game is away.
         number: Option<i64>,
+        /// Above zero it says its "+": a saturation's or a trim's amount.
+        plus: bool,
         decimals: u8,
         /// The lowest and the highest it can read, or has read since On when that isn't known, in last digits: what the number's
         /// size is made for, once. The lowest under zero: the minus always has its place.

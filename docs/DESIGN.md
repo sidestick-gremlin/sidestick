@@ -1030,7 +1030,7 @@ invert = true                     # left out: not inverted
 - **0 %, never a dash**, while nothing is in the output: its conditions off, its knob's or its axis's device gone. Turned off, or its stack not running, the key has its number again.
 - **One on a key** (`Profile::one_screen`): the axes of one preset, an axis and a merge it's in. Two saturations of their own on one key are two (G27).
 - **A Screen already on a knob when it's picked to trim an axis** goes on showing where the knob is (or its own output): it never turns into the trim's amount.
-- By a knob's clicks it has the decimals they need.
+- By a knob's clicks it has the decimals they need. Above zero it says its "+", the digits staying where a minus leaves them; a Screen on the knob has none.
 
 In the file, `screen` beside `saturation` or `trim`: the key, its name, its light as [a Screen's](#the-screen-action), no `value`:
 

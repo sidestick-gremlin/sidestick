@@ -571,6 +571,7 @@ pub fn preview(
                 name: name.trim().into(),
                 unit: unit.into(),
                 number,
+                plus: false,
                 decimals,
                 widest: limits.map_or((now.min(0), now.max(100 * ten)), |(l, h)| {
                     (l * ten, h * ten)
