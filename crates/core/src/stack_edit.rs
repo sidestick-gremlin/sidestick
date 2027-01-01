@@ -64,6 +64,9 @@ pub enum NewAction {
     Cycle,
     /// A real button (not a zone): the cockpit's brightness, up to start with (DESIGN.md "Brightness").
     Brightness,
+    /// A real button (not a zone), in a profile with an axis moved by steps: that axis put at a place, none picked yet, 0 %
+    /// (DESIGN.md "Set an axis").
+    SetAxis,
     /// On the `n`-th action's axis output: how strong it is, moved by nothing yet (the output's "+"; DESIGN.md "Saturation").
     /// One per output (T16).
     Saturation(usize),
@@ -537,6 +540,7 @@ fn output_key(games: &[crate::game::GameInputs], kind: &ActionKind) -> Option<Ou
         }
         ActionKind::Cycle { rows } => OutputKey::Other(format!("cycle {rows:?}")),
         ActionKind::Brightness { turn } => OutputKey::Other(format!("brightness {}", turn.word())),
+        ActionKind::SetAxis(s) => OutputKey::Other(format!("set {s:?}")),
         ActionKind::Switch(_) => OutputKey::Switch,
         // One group whatever they show.
         ActionKind::Screen(_) => OutputKey::Other("screen".into()),
@@ -1146,6 +1150,16 @@ impl Profile {
                     turn: crate::brightness::Turn::Up,
                 })
             }
+            NewAction::SetAxis => {
+                // A real button only: a zone on the same axis could set it back and forth without end.
+                if !matches!(control, Control::Button(_))
+                    || zone_of(at.input).is_some()
+                    || self.stepped.is_empty()
+                {
+                    return Err(StackEditError::DoesNotFit);
+                }
+                Action::new(ActionKind::SetAxis(Default::default()))
+            }
             NewAction::Screen(on) => {
                 let has = |a: &Action| matches!(a.kind, ActionKind::Screen(_));
                 if self.stacks[index].actions.iter().any(has) {
@@ -1626,8 +1640,10 @@ fn fits(input: InputRef, kind: &ActionKind) -> bool {
     let control = input.control;
     match kind {
         // A real button only: resting in a zone would read as a hold.
-        ActionKind::Cycle { .. } | ActionKind::Brightness { .. } => {
-            matches!(control, Control::Button(_)) && zone_of(input).is_none()
+        ActionKind::Cycle { .. } | ActionKind::Brightness { .. } | ActionKind::SetAxis(_) => {
+            matches!(control, Control::Button(_))
+                && zone_of(input).is_none()
+                && kind.axes_set().all(|s| s.is_valid())
         }
         ActionKind::Axis { .. } => matches!(control, Control::Axis(_)),
         // Moved by another axis than its own.

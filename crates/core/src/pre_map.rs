@@ -568,6 +568,7 @@ fn visit(p: &mut Profile, mut f: impl FnMut(Option<DeviceId>, Output) -> Output)
                 | ActionKind::Key { .. }
                 | ActionKind::Mouse { .. }
                 | ActionKind::Brightness { .. }
+                | ActionKind::SetAxis(_)
                 | ActionKind::Screen(_)
                 | ActionKind::Led { .. } => {}
                 ActionKind::Macro { steps, .. } => steps.edit_targets(|target| {
@@ -579,8 +580,8 @@ fn visit(p: &mut Profile, mut f: impl FnMut(Option<DeviceId>, Output) -> Output)
                 }),
                 // A cycle's rows as a macro's steps.
                 ActionKind::Cycle { rows } => {
-                    for row in rows {
-                        row.steps.edit_targets(|target| {
+                    for steps in rows.iter_mut().filter_map(|r| r.steps_mut()) {
+                        steps.edit_targets(|target| {
                             if let Target::VJoy(b) = target
                                 && let Output::VJoyButton(t) = f(None, Output::VJoyButton(*b))
                             {

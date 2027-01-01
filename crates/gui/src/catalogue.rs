@@ -830,8 +830,8 @@ pub fn follow_rename(
     match &mut action.kind {
         ActionKind::Macro { steps, .. } => steps.edit_targets(&mut step),
         ActionKind::Cycle { rows } => {
-            for row in rows {
-                row.steps.edit_targets(&mut step);
+            for steps in rows.iter_mut().filter_map(|r| r.steps_mut()) {
+                steps.edit_targets(&mut step);
             }
         }
         ActionKind::Game { command, .. } => follow(command),

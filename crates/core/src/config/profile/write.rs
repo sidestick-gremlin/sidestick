@@ -453,6 +453,7 @@ fn write_action(out: &mut String, action: &Action, profile: &Profile) {
         }
         ActionKind::Cycle { rows } => write_cycle_rows(out, rows, profile),
         ActionKind::Brightness { turn } => *out += &format!("brightness = \"{}\"\n", turn.word()),
+        ActionKind::SetAxis(s) => *out += &format!("{}\n", set_axis_text(s, profile)),
         ActionKind::Screen(s) => write_screen(out, s, false),
         ActionKind::Hat { target } => {
             *out += &format!(
@@ -1021,13 +1022,29 @@ fn write_macro_steps(out: &mut String, m: &crate::macros::Macro) {
     *out += "]\n";
 }
 
+/// `set_axis = { stepped_axis = "sa5", to = 21 }` (DESIGN.md "Set an axis"); no axis: its place alone.
+fn set_axis_text(s: &crate::set_axis::SetAxis, profile: &Profile) -> String {
+    let there =
+        |a: &InputRef| crate::stepped::stepped_of(*a).is_some_and(|i| i < profile.stepped.len());
+    let axis = (s.axis.filter(there))
+        .map(|a| input_fields(a, profile) + ", ")
+        .unwrap_or_default();
+    let to = percent(crate::travel::Travel(s.to));
+    format!("set_axis = {{ {axis}to = {to} }}")
+}
+
 /// `rows = [ … ]`, a cycle's rows, one a line: `{ steps = [{ vjoy = 1, button = 21 }] }` (DESIGN.md "The cycle").
 fn write_cycle_rows(out: &mut String, rows: &[crate::cycle::CycleRow], profile: &Profile) {
     *out += "rows = [\n";
     for row in rows {
-        let steps: Vec<String> = (row.steps.flat().iter())
-            .map(|s| format!("{{ {} }}", flat_text(s)))
-            .collect();
+        let steps: Vec<String> = match &row.plays {
+            crate::cycle::Plays::Steps(m) => (m.flat().iter())
+                .map(|s| format!("{{ {} }}", flat_text(s)))
+                .collect(),
+            crate::cycle::Plays::SetAxis(s) => {
+                vec![format!("{{ {} }}", set_axis_text(s, profile))]
+            }
+        };
         // The game state it sets (step 5), by name as any game input.
         let sets = (row.sets)
             .map(|t| format!(", sets = {{ {} }}", input_fields(t, profile)))

@@ -411,6 +411,8 @@ pub struct Evaluator {
     stepped: Vec<Stepped>,
     /// Per stepped axis: whether it's on in the active modes, worked out with `effective`.
     stepped_on: Vec<bool>,
+    /// A press of the last step set one of them somewhere else: what reads it follows on the next step, asked for at once.
+    stepped_set: bool,
     /// The buttons whose press at this step a stepped axis counted: not played on their own stacks. Nearly always empty.
     spent: Vec<InputRef>,
     /// The stepped axes' inputs, and the zones on them: SideStick's own, never frozen by a dropout (T6).
@@ -740,6 +742,7 @@ impl Evaluator {
         extra.clear();
         // The stepped axes first: a merge can read one. With none left (the last deleted, another profile), no press is spent.
         self.spent.clear();
+        self.stepped_set = false;
         if !profile.stepped.is_empty() {
             self.add_stepped(profile, inputs, now, &mut extra);
         }
@@ -997,7 +1000,7 @@ impl Evaluator {
                             // Real releases only (not one held at a start, X8); never while the game is away: the
                             // position never moves without its click going out (as a macro, Q11).
                             if live && !self.away {
-                                self.step_cycle(slot, rows, &setup, e, now);
+                                self.step_cycle(profile, slot, rows, &setup, e, now);
                             }
                             self.cycles[slot] = Some(setup);
                         }
@@ -1023,6 +1026,18 @@ impl Evaluator {
                             *next = Some(now + self.times.get(TimeOf::BrightnessEvery));
                         }
                         self.game_seen[slot] = true;
+                        (e.on, e.rose)
+                    }
+                    // Once per press (never one held at a start, X8).
+                    ActionKind::SetAxis(set) => {
+                        let e = self.trackers[slot].get_or_insert_default().step(
+                            button,
+                            action.press.timed(&self.times),
+                            now,
+                        );
+                        if live && (e.rose_real || e.short) {
+                            self.set_stepped(profile, set);
+                        }
                         (e.on, e.rose)
                     }
                     ActionKind::Switch(_) => {
@@ -1619,6 +1634,8 @@ impl Evaluator {
             // pick the stacks follow in the same step but its zones were read before; a switch action comes at the step's
             // end, its stacks left for the next.
             .chain((self.zones_stale || self.effective.is_none()).then_some(now))
+            // An axis a button just set.
+            .chain(self.stepped_set.then_some(now))
             .min()
     }
 

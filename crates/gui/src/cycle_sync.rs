@@ -3,7 +3,7 @@
 //! rows moved, deleted and added with the values staying by place, and what the editor says under the list. No egui:
 //! tested anywhere. Drawn by [`crate::cycle_editor`].
 
-use sidestick_core::cycle::CycleRow;
+use sidestick_core::cycle::{CycleRow, Plays};
 use sidestick_core::input::{DeviceId, InputRef};
 
 use sidestick_core::level::Level;
@@ -99,7 +99,7 @@ pub fn move_row(rows: &mut [CycleRow], from: usize, to: usize) {
     list.insert(to, row);
     for ((r, new), tag) in rows.iter_mut().zip(list).zip(tags) {
         *r = CycleRow {
-            steps: new.steps,
+            plays: new.plays,
             sets: tag,
         };
     }
@@ -304,7 +304,7 @@ pub fn lines(
 pub fn tagged(tags: &[Option<InputRef>]) -> Vec<CycleRow> {
     (tags.iter())
         .map(|&sets| CycleRow {
-            steps: sidestick_core::macros::Macro::new(Vec::new()),
+            plays: Plays::Steps(sidestick_core::macros::Macro::new(Vec::new())),
             sets,
         })
         .collect()

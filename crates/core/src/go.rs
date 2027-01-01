@@ -136,7 +136,7 @@ pub fn addons_away(profile: &Profile) -> Vec<AddonAway> {
                 } => uses.push(DeviceId::game(&g.game)),
                 ActionKind::Cycle { rows } => {
                     uses.extend(rows.iter().filter_map(|r| r.sets).map(|i| i.device));
-                    uses.extend(game_targets(rows.iter().map(|r| &r.steps)));
+                    uses.extend(game_targets(rows.iter().filter_map(|r| r.steps())));
                 }
                 _ => {}
             }
@@ -789,10 +789,12 @@ fn drives_something(profile: &Profile) -> bool {
             | ActionKind::Led { .. }
             | ActionKind::Game { .. }
             | ActionKind::Macro { .. }
-            | ActionKind::Cycle { .. }
             | ActionKind::Brightness { .. }
             | ActionKind::Screen(_) => true,
+            // Not one that only sets axes.
+            ActionKind::Cycle { rows } => rows.iter().any(|r| r.steps().is_some()),
             ActionKind::Switch(_)
+            | ActionKind::SetAxis(_)
             | ActionKind::Zone(_)
             | ActionKind::Saturation(_)
             | ActionKind::Trim(_) => false,

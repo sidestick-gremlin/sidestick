@@ -532,6 +532,8 @@ pub enum ActionKind {
     /// Button → the cockpit's brightness, a step up or down per press, repeated while held (DESIGN.md "Brightness"). It asks
     /// for a step, the app keeps the level: two buttons and the slider never fight.
     Brightness { turn: crate::brightness::Turn },
+    /// Button → an axis moved by steps put at a place ([`crate::set_axis`]), once per press. It drives nothing itself.
+    SetAxis(crate::set_axis::SetAxis),
     /// Any input → what a device's screen shows ([`crate::screen`]): its value or a text.
     Screen(crate::screen::Screen),
     /// Button → a small macro for LEDs (DESIGN.md "The LED canvas", point 16): `lines` play while on, top to bottom,
@@ -585,7 +587,7 @@ impl LedLine {
 }
 
 impl ActionKind {
-    /// The step lists it plays: a macro's steps, a cycle's rows; none for any other action.
+    /// The step lists it plays: a macro's steps, a cycle's rows' (not one that sets an axis); none for any other action.
     pub fn step_lists(&self) -> impl Iterator<Item = &Macro> {
         let steps = match self {
             ActionKind::Macro { steps, .. } => Some(steps),
@@ -595,7 +597,7 @@ impl ActionKind {
             ActionKind::Cycle { rows } => rows,
             _ => &[],
         };
-        steps.into_iter().chain(rows.iter().map(|r| &r.steps))
+        (steps.into_iter()).chain(rows.iter().filter_map(|r| r.steps()))
     }
 
     /// An LED action's two lists, or a Screen's light's (its second text's, then its first's); none for any other action.
@@ -1153,8 +1155,8 @@ impl Profile {
                 match &mut a.kind {
                     ActionKind::Macro { steps, .. } => steps.edit_targets(&mut follow),
                     ActionKind::Cycle { rows } => {
-                        for row in rows {
-                            row.steps.edit_targets(&mut follow);
+                        for steps in rows.iter_mut().filter_map(|r| r.steps_mut()) {
+                            steps.edit_targets(&mut follow);
                         }
                     }
                     _ => {}
@@ -1903,6 +1905,7 @@ impl Profile {
                 | ActionKind::Key { .. }
                 | ActionKind::Mouse { .. }
                 | ActionKind::Brightness { .. }
+                | ActionKind::SetAxis(_)
                 | ActionKind::Screen(_)
                 | ActionKind::Led { .. } => false,
                 // A macro's vJoy buttons too, or they stay behind. A preset is the PC's: a linked macro whose buttons
@@ -1921,8 +1924,8 @@ impl Profile {
                     false
                 }
                 ActionKind::Cycle { rows } => {
-                    for row in rows {
-                        row.steps.edit_targets(|t| {
+                    for steps in rows.iter_mut().filter_map(|r| r.steps_mut()) {
+                        steps.edit_targets(|t| {
                             if let crate::macros::Target::VJoy(b) = t {
                                 changed += usize::from(swap(&mut b.device));
                             }
@@ -2065,7 +2068,12 @@ impl Profile {
                     ) => (matches!(c, Control::Axis(_)), target.vjoy_device()),
                     (ActionKind::Macro { .. }, c) => (matches!(c, Control::Button(_)), None),
                     // A real button only: resting in a zone would read as a hold.
-                    (ActionKind::Cycle { .. } | ActionKind::Brightness { .. }, c) => (
+                    (
+                        ActionKind::Cycle { .. }
+                        | ActionKind::Brightness { .. }
+                        | ActionKind::SetAxis(_),
+                        c,
+                    ) => (
                         matches!(c, Control::Button(_)) && zone_of(stack.input).is_none(),
                         None,
                     ),
