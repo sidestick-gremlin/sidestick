@@ -242,6 +242,39 @@ pub fn screens_shared(profile: &Profile) -> Vec<ScreenShared> {
         .collect()
 }
 
+/// A picture of the user's own that isn't on this PC (a shared profile, a file removed by hand): those keys show their words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PictureGone {
+    pub picture: crate::screen::OwnPicture,
+    pub places: Vec<(ModeId, InputRef)>,
+}
+
+/// The pictures `have` doesn't know, in the profile's order. A Screen turned off shows none.
+pub fn pictures_gone(
+    profile: &Profile,
+    have: impl Fn(&crate::screen::OwnPicture) -> bool,
+) -> Vec<PictureGone> {
+    let mut found: Vec<PictureGone> = Vec::new();
+    for (s, a, x) in profile.screens() {
+        let stack = &profile.stacks[s];
+        if !stack.actions[a].enabled {
+            continue;
+        }
+        for picture in x.shows.pictures().filter(|p| !have(p)) {
+            let place = (stack.mode, shown_on(profile, stack.input));
+            match (found.iter_mut()).find(|f| f.picture.mark() == picture.mark()) {
+                Some(f) if f.places.contains(&place) => {}
+                Some(f) => f.places.push(place),
+                None => found.push(PictureGone {
+                    picture: picture.clone(),
+                    places: vec![place],
+                }),
+            }
+        }
+    }
+    found
+}
+
 /// The device input a stack shows on: itself, a zone's axis, a merge's first axis, a stepped axis's "up".
 fn shown_on(profile: &Profile, input: InputRef) -> InputRef {
     let Some(z) = zone_of(input) else {
@@ -815,6 +848,45 @@ mod tests {
             crate::park::read_elsewhere(&p, DeviceId(deck.parse().unwrap())),
             1
         );
+    }
+
+    /// Each picture this PC lacks once, with every key's input that shows it; not one turned off.
+    #[test]
+    fn pictures_gone_are_found() {
+        let stack = |n: u32, shows: &str, more: &str| {
+            format!(
+                "[[stack]]\nfrom = {{ device = \"0b1c2d3e-0000-4000-8000-000000000001\", button = {n} }}\n\
+                 [[stack.action]]\nscreen = {{ {shows} }}\n{more}"
+            )
+        };
+        let two = "picture = \"up-00000001\", text = \"\", again = { picture = \"down-00000002\", text = \"\" }";
+        let text = [
+            stack(1, two, ""),
+            stack(2, "picture = \"gear down-00000002\", text = \"Gear\"", ""),
+            stack(
+                3,
+                "picture = \"off-00000003\", text = \"\"",
+                "enabled = false\n",
+            ),
+            stack(4, "icon = \"gear\", text = \"\"", ""),
+        ];
+        let text = format!("format = 1\n[profile]\nname = \"t\"\n{}", text.concat());
+        let p = crate::config::parse_profile(&text).unwrap();
+        let gone = |have: &[&str]| -> Vec<(String, Vec<Control>)> {
+            (pictures_gone(&p, |x| have.contains(&x.mark())).into_iter())
+                .map(|g| {
+                    let at = g.places.iter().map(|(_, i)| i.control).collect();
+                    (g.picture.words().to_string(), at)
+                })
+                .collect()
+        };
+        let [one, two] = [1, 2].map(Control::Button);
+        assert_eq!(
+            gone(&[]),
+            [("up".into(), vec![one]), ("down".into(), vec![one, two])]
+        );
+        assert_eq!(gone(&["00000002"]), [("up".into(), vec![one])]);
+        assert!(gone(&["00000001", "00000002"]).is_empty());
     }
 
     /// "Nothing on vJoy yet": a profile with no output at all, whatever its list holds; any output, vJoy or not, and it isn't said.

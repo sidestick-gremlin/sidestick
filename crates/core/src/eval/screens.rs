@@ -15,7 +15,8 @@ use crate::modifier::{Modifier, ModifierKind};
 use crate::profile::{ActionKind, ModeId, Profile, zone_of};
 use crate::saturation::Saturation;
 use crate::screen::{
-    DeviceScreen, Ends, Face, Icon, Scale, ScreenId, ScreenShow, Shows, ValueLook, steady,
+    DeviceScreen, Ends, Face, Icon, OwnPicture, Scale, ScreenId, ScreenShow, Shows, ValueLook,
+    steady,
 };
 use crate::stepped::{output_decimals, place_decimals, stepped_of, trim_decimals};
 use crate::times::TimeOf;
@@ -35,8 +36,8 @@ pub(super) struct ScreenPlan {
     /// After exactly 1 ("notch").
     unit_one: Arc<str>,
     decimals: u8,
-    /// A text's: on an icon, its name.
-    icon: Option<Icon>,
+    /// A text's: the words are its name.
+    drawing: Drawing,
     look: ValueLook,
     /// A game's number's own, typed by the user.
     scale: Option<Scale>,
@@ -45,6 +46,15 @@ pub(super) struct ScreenPlan {
     stays: Option<Duration>,
     /// What it reads is moved by steps: it never trembles, so its number follows each click, with no margin.
     steps: bool,
+}
+
+/// What a text is the name of.
+#[derive(Debug)]
+enum Drawing {
+    None,
+    Icon(Icon),
+    /// The user's own, the first text's and the second's.
+    Pictures([OwnPicture; 2]),
 }
 
 /// When a Screen's second text shows.
@@ -151,19 +161,28 @@ impl Evaluator {
                     .find_map(|(i, _)| self.axis_key[first[s] + i])
             };
             let own = Modifier::of(&stack.actions[a]);
-            let (look, ends, icon) = match &screen.shows {
-                Shows::Text(_) => (ValueLook::Number, Ends::default(), None),
-                Shows::Icon { icon, .. } => {
-                    (ValueLook::Number, Ends::default(), Some(icon.clone()))
+            let (look, ends) = match &screen.shows {
+                Shows::Value { look, ends, .. } => (*look, *ends),
+                _ => (ValueLook::Number, Ends::default()),
+            };
+            let drawing = match &screen.shows {
+                Shows::Text(_) | Shows::Value { .. } => Drawing::None,
+                Shows::Icon { icon, .. } => Drawing::Icon(icon.clone()),
+                Shows::Picture {
+                    picture, second, ..
+                } => {
+                    let second = second.as_ref().unwrap_or(picture);
+                    Drawing::Pictures([picture, second].map(OwnPicture::clone))
                 }
-                Shows::Value { look, ends, .. } => (*look, *ends, None),
             };
             let (reads, name, decimals) = match &screen.shows {
                 Shows::Value { name, .. } if own.is_some() => {
                     (self.reads_own(profile, (s, a)), name.as_str(), 0)
                 }
                 Shows::Text(t) => (Reads::Text(text(t, on.screen)), "", 0),
-                Shows::Icon { name, .. } => (Reads::Text(name.trim().into()), "", 0),
+                Shows::Icon { name, .. } | Shows::Picture { name, .. } => {
+                    (Reads::Text(name.trim().into()), "", 0)
+                }
                 Shows::Value {
                     name,
                     raw,
@@ -219,7 +238,7 @@ impl Evaluator {
                 unit,
                 unit_one,
                 decimals,
-                icon,
+                drawing,
                 look,
                 scale: ends.scale(decimals),
                 marks,
@@ -401,16 +420,19 @@ impl Evaluator {
             let face = match &shows.reads {
                 Reads::Text(first) => {
                     let text = if state.second { &shows.again } else { first };
-                    // Nothing to say on a strip: its bar.
-                    if text.is_empty() && shows.icon.is_none() {
-                        continue;
-                    }
-                    match &shows.icon {
-                        Some(icon) => Face::Icon {
+                    let name = text.clone();
+                    match &shows.drawing {
+                        // Nothing to say on a strip: its bar.
+                        Drawing::None if name.is_empty() => continue,
+                        Drawing::None => Face::Text(name),
+                        Drawing::Icon(icon) => Face::Icon {
                             icon: icon.clone(),
-                            name: text.clone(),
+                            name,
                         },
-                        None => Face::Text(text.clone()),
+                        Drawing::Pictures(both) => Face::Picture {
+                            picture: both[usize::from(state.second)].clone(),
+                            name,
+                        },
                     }
                 }
                 _ => Face::Value {

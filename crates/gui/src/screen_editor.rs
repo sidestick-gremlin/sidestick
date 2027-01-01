@@ -326,8 +326,8 @@ fn pictures(
         one_picture(ui, v, outputs, this, s, true, state, lists);
         if let Some(text) = &mut s.again {
             let same = w.get("screen.the_same", &[]);
-            let icon = matches!(s.shows, Shows::Icon { .. });
-            ui.push_id("again", |ui| match icon {
+            let drawn = matches!(s.shows, Shows::Icon { .. } | Shows::Picture { .. });
+            ui.push_id("again", |ui| match drawn {
                 true => one_line(ui, text, same),
                 false => words(ui, text, same),
             });
@@ -640,7 +640,7 @@ fn first_words(ui: &mut egui::Ui, w: &Words, s: &mut Screen) {
         Shows::Text(text) => {
             words(ui, text, w.get(empty, &[])).hint(w.get(hint, &[]));
         }
-        Shows::Icon { name, .. } | Shows::Value { name, .. } => {
+        Shows::Icon { name, .. } | Shows::Picture { name, .. } | Shows::Value { name, .. } => {
             one_line(ui, name, w.get("screen.no_name", &[])).hint(w.get("screen.above", &[]));
         }
     }

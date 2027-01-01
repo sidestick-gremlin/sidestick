@@ -96,7 +96,7 @@ fn settings(
 ) -> bool {
     let number = matches!(v.control, Control::Number(_)) && v.amount.is_none();
     let (raw, decimals, look, ends) = match &mut s.shows {
-        Shows::Text(_) => return false,
+        Shows::Text(_) | Shows::Picture { .. } => return false,
         Shows::Icon { icon, .. } => {
             icon_button(ui, w, icon, &mut state.icon_find);
             return true;

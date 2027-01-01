@@ -76,6 +76,7 @@ fn said(out: &Outputs, n: u16) -> Option<String> {
     Some(match &show.face {
         Face::Text(t) => t.to_string(),
         Face::Icon { icon, name } => format!("({icon}) {name}"),
+        Face::Picture { picture, name } => format!("[{}] {name}", picture.words()),
         Face::Value {
             name,
             unit,
@@ -961,4 +962,23 @@ fn an_icon_shows_with_its_name() {
     assert_eq!(shows(two, &[]), "(landing-gear) Gear");
     assert_eq!(shows(two, &[Control::Button(1)]), "(landing-gear) Gear up");
     assert_eq!(shows("text = \"\"", &[]), "(landing-gear) ");
+}
+
+/// The user's own picture, another for the second text or the same one, each there with no name.
+#[test]
+fn a_picture_for_each_text() {
+    let shows = |rest: &str, down: &[Control]| {
+        let screen = on(10, &format!("picture = \"Gear up-1f3a9c2e\", {rest}"));
+        let p = profile(&stack(&stick("button = 1"), "", &[&screen]));
+        let mut e = Evaluator::default();
+        e.step(&p, &there(0.0, &[]), ms(0));
+        said(&e.step(&p, &there(0.0, down), ms(10)), 10).unwrap()
+    };
+    let (up, pressed) = (&[][..], &[Control::Button(1)][..]);
+    let two = "text = \"\", again = { picture = \"Gear down-00000000\", text = \"\" }";
+    assert_eq!(shows(two, up), "[Gear up] ");
+    assert_eq!(shows(two, pressed), "[Gear down] ");
+    let same = "text = \"Up\", again = { text = \"Down\" }";
+    assert_eq!(shows(same, up), "[Gear up] Up");
+    assert_eq!(shows(same, pressed), "[Gear up] Down");
 }

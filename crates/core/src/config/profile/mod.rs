@@ -761,7 +761,8 @@ struct FileAction {
 /// `screen = { on = { device = "…", button = 12 }, value = "output", name = "Trim" }`, or `text = "Lights\noff", again = { text =
 /// "Lights\non", leds = [{ targets = [{ this_key = true }], color = "green" }] }`, `leds` beside `text` for the first one's light (or
 /// `led_preset` for both). No `on`: not picked yet. On a strip: `on = { device = "…", strip = "left", part = "top" }, background =
-/// "medium blue", stays_ms = 5000`. Its look: `icon = "airplane-landing"` beside a `text`; `look = "dial", turned = "left"` beside a `value`, `from = 0, to = 320`
+/// "medium blue", stays_ms = 5000`. Its look: `icon = "airplane-landing"` beside a `text`, or `picture = "Master
+/// arm-1f3a9c2e"`, the user's own, in `again` too; `look = "dial", turned = "left"` beside a `value`, `from = 0, to = 320`
 /// too on a game's number.
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -771,6 +772,8 @@ struct FileScreen {
     value: Option<FileScreenValue>,
     /// Beside a `text`, its name small on top.
     icon: Option<String>,
+    /// The same, a picture of the user's own.
+    picture: Option<String>,
     name: Option<String>,
     decimals: Option<u8>,
     /// Beside a `value`, with the side a dial is `turned` to and the two ends of a game's number.
@@ -815,6 +818,8 @@ enum FileTurned {
 struct FileScreenAgain {
     #[serde(default)]
     text: String,
+    /// Another than the first text's.
+    picture: Option<String>,
     leds: Option<Vec<FileLedLine>>,
 }
 

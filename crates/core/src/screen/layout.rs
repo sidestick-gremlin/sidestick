@@ -76,6 +76,14 @@ pub fn layout(face: &Face, width: f32, mut measure: impl FnMut(&str, f32) -> f32
             let text = if name.is_empty() { icon.name() } else { name };
             layout(&Face::Text(text.into()), width, measure)
         }
+        Face::Picture { picture, name } => {
+            let text = if name.is_empty() {
+                picture.words()
+            } else {
+                name
+            };
+            layout(&Face::Text(text.into()), width, measure)
+        }
         Face::Text(text) => {
             let (size, lines) = fit(text, room, seen.height - 6.0, &mut measure);
             let first = (lines.len() as f32 - 1.0) / 2.0;

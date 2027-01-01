@@ -214,4 +214,34 @@ fn a_look_follows_its_place() {
         name: "Gear".into(),
     };
     assert_eq!(tidied(icon), Shows::Text("Gear".into()));
+    let picture = Shows::Picture {
+        picture: OwnPicture::of("gear.png", b""),
+        second: None,
+        name: "Gear".into(),
+    };
+    assert_eq!(tidied(picture), Shows::Text("Gear".into()));
+}
+
+/// The second picture goes with the second text. Nothing to light inside one.
+#[test]
+fn a_second_picture_is_the_second_texts() {
+    let at = InputRef {
+        device: DeviceId::ZONES,
+        control: Control::Button(1),
+    };
+    let [up, down] = ["up.png", "down.png"].map(|f| OwnPicture::of(f, f.as_bytes()));
+    let mut s = Screen::new(at, None);
+    s.shows = Shows::Picture {
+        picture: up.clone(),
+        second: Some(down.clone()),
+        name: String::new(),
+    };
+    s.again = Some(String::new());
+    s.tidy();
+    assert_eq!(s.shows.pictures().collect::<Vec<_>>(), [&up, &down]);
+    assert!(s.fits(at) && !s.shows.has_data());
+    s.again = None;
+    s.tidy();
+    assert_eq!(s.shows.pictures().collect::<Vec<_>>(), [&up]);
+    assert_eq!(Shows::Text("Gear".into()).pictures().count(), 0);
 }

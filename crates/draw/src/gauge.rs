@@ -71,7 +71,7 @@ pub fn draw(sheet: &mut Sheet) -> bool {
             }
             true
         }
-        Face::Text(_) => false,
+        Face::Text(_) | Face::Picture { .. } => false,
     }
 }
 
@@ -139,7 +139,7 @@ pub fn part_at(shows: &Shows, x: f32, y: f32) -> Option<KeyPart> {
             }
             ValueLook::Number | ValueLook::Bar | ValueLook::Graph => return None,
         },
-        Shows::Text(_) => return None,
+        Shows::Text(_) | Shows::Picture { .. } => return None,
     })
 }
 

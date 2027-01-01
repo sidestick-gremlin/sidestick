@@ -56,7 +56,7 @@ impl Look {
     pub fn lit(face: Face, color: Color, background: Color, light: KeyLight) -> Self {
         let on = |c: Option<Color>| c.filter(|c| *c != Color::OFF);
         Self {
-            data: on(light.data).filter(|_| !matches!(face, Face::Text(_))),
+            data: on(light.data).filter(|_| !matches!(face, Face::Text(_) | Face::Picture { .. })),
             ring: on(light.ring),
             face,
             color,
