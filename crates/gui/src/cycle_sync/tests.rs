@@ -71,7 +71,13 @@ fn the_inputs_with_values_in_their_order() {
     assert_eq!((all[0].state.as_str(), all[0].yours), ("GEAR", false));
     let words: Vec<&str> = all[1].values.iter().map(|(w, _)| w.as_str()).collect();
     assert_eq!(words, ["Up", "Off", "Down"]);
+    assert_eq!(offered(&all, |_| true), all);
     assert!(shown(&all, None));
+    // Installed but not in the profile (P22): nothing to pick either.
+    let other = offered(&all, |d| d == DeviceId::game("xplane"));
+    assert!(other.is_empty());
+    assert!(!shown(&other, None));
+    assert!(shown(&other, Some(&all[0])), "followed already");
     // An add-on not on this PC gives nothing to pick: no "Follows" line, unless the cycle follows it already.
     let away: Vec<GameLine> = (msfs().into_iter())
         .map(|mut g| {
@@ -80,8 +86,7 @@ fn the_inputs_with_values_in_their_order() {
         })
         .collect();
     let all = followables(&away);
-    assert!(!shown(&all, None));
-    assert!(shown(&all, Some(&all[0])));
+    assert!(offered(&all, |_| true).is_empty());
 }
 
 /// Dealt 1 for 1 in order; a drag moves the buttons, the values stay; a delete drops the last place's value.

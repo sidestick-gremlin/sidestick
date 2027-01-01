@@ -58,9 +58,18 @@ pub fn followables(games: &[GameLine]) -> Vec<Followable> {
     out
 }
 
-/// Whether "Follows ⌄" shows: an add-on on this PC gives an input with values, or the cycle already follows one.
-pub fn shown(all: &[Followable], following: Option<&Followable>) -> bool {
-    following.is_some() || all.iter().any(|f| f.here && !f.values.is_empty())
+/// What "Follows ⌄" offers: the inputs with values of the profile's add-ons on this PC (EDGE_CASES P22: one that isn't in the
+/// profile is never read).
+pub fn offered(all: &[Followable], in_profile: impl Fn(DeviceId) -> bool) -> Vec<Followable> {
+    (all.iter())
+        .filter(|f| f.here && !f.values.is_empty() && in_profile(f.device))
+        .cloned()
+        .collect()
+}
+
+/// Whether "Follows ⌄" shows: there's something to follow, or the cycle already follows an input.
+pub fn shown(offered: &[Followable], following: Option<&Followable>) -> bool {
+    following.is_some() || !offered.is_empty()
 }
 
 /// The input the cycle follows: the one its first tag with a game line names (a tag with none, not reachable from the GUI,

@@ -438,7 +438,8 @@ next (synced to the game, a row as a whole macro).
   mode. Offline, conditions, a live edit: as a toggle (O11): a brief dropout keeps it, a device gone re-arms row 1;
   its conditions are checked at the step (the release), a hold resets only while it's live; a live edit of its rows
   re-arms row 1, another edit keeps it. While the profile's game isn't in front, a press does nothing (as a macro,
-  Q11): the position never moves without its click going out.
+  Q11): the position never moves without its click going out. **A row that sets an axis plays all the same**: it moves SideStick's own
+  value and sends nothing to another app.
 - **Performance**: a counter per action, moved on a release; its peers worked out once per profile; its clicks wake
   the engine as pulses do. A synced cycle's tags are looked at each step (a lookup per row, its group once); no
   thread, no budget change (the benchmark profiles carry 2 and 20 cycles, every other one synced).
@@ -456,8 +457,8 @@ next (synced to the game, a row as a whole macro).
 - **Its editor, synced to the game** ([cycle-sync.html](gui/cycle-sync.html)):
   **"Follows ⌄"** under the editor's title, the input picked once for the cycle (a Dropdown: "Nothing", counting the
   presses, or an add-on › its inputs with values, the user's own names under their heading; a number's zones later).
-  **Shown only when an add-on with such inputs is installed** (not only while its game runs); none: no line, the editor
-  as before. **The values given 1 for 1 in order**, the input's own order (its add-on's table; for a name of the user's,
+  **Shown only when an add-on with such inputs is installed and in the profile** ([P22](EDGE_CASES.md#profiles-and-executables); not only while its
+  game runs); none: no line, the editor as before. **The values given 1 for 1 in order**, the input's own order (its add-on's table; for a name of the user's,
   its rows in the "+ Add…" form): row 1 the first value, and so on; each row shows "→ Up" after its chip. **A dragged
   row takes its new place's value** (the values stay, the rows move); a row deleted, those under it move up. **More
   rows than values**: "⚠ no value" in orange on each row past the last, a line saying what to do, Done grayed with its
@@ -920,7 +921,8 @@ saturation of a few axes, its click goes through two presets, combat and landing
    something.
 6. **The button is free for it only if the axis doesn't use it**: picked as the axis's reset, it has the axis's stack, not its own ([Encoder to axis](#encoder-to-axis), 6).
 7. **It goes there at once**, as on a reset. The next click of the knob goes to its next place from there ([Encoder to axis](#encoder-to-axis), 3): from 21 %, 22 or 20 with 2 % a click.
-   A cycle's row that sets one has no click to send, so it never waits behind another row's ([O15](EDGE_CASES.md#mapping-evaluation)).
+   A cycle's row that sets one has no click to send, so it never waits behind another row's ([O15](EDGE_CASES.md#mapping-evaluation)) nor for the
+   profile's game to be in front, as the action doesn't.
 8. **On a real button only**, as a cycle: never a zone's (one on the same axis could set it back and forth without end) nor a game's input.
 9. **Not in a macro**: a macro preset is the PC's and an axis moved by steps exists in its profile only. Parked until a use case asks for it.
 10. **The cards**: "Saturation knob to 0 %" for the action; a cycle whose rows all set one axis says its name once, "Saturation knob: 21 % → -15 % → 0 %".

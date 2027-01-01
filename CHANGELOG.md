@@ -32,6 +32,7 @@ need to report a known bug again, unless you have something new on it.
 - **"Add without them"**, on a device you bring back into a profile, left the axes made from its knobs. They go too now, the question tells
   you which ones and Ctrl+Z undoes it.
 - **A light that comes from your game** has its name in the "Screen" window. It was a long code.
+- **"Follows", in a cycle's window**, offered every add-on on your PC. It lists only your profile's now.
 
 ### Known bugs
 

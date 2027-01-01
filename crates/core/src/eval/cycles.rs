@@ -89,7 +89,9 @@ impl Evaluator {
     /// longer one re-arms row 1 (when the hold is the cycle's). Its peers follow; one that moved this step already (a
     /// peer in the same stack) doesn't move again. The click queues on the group's leader, so a double press across a
     /// mode switch never holds two rows at once (O15).
-    /// A row that sets an axis has no click to queue: it's set at once.
+    /// A row that sets an axis has no click to queue: it's set at once, the profile's game in front or not, as the action does
+    /// (O19). Any other waits for the game, the cycle staying on it: the position never moves without its click going out (as a
+    /// macro, Q11).
     pub(super) fn step_cycle(
         &mut self,
         profile: &Profile,
@@ -102,8 +104,12 @@ impl Evaluator {
         if rows.is_empty() || self.cycle_at[slot].moved == Some(now) {
             return;
         }
+        let armed = self.cycle_at[slot].row.min(rows.len() - 1);
+        if self.away && rows[armed].set_axis().is_none() {
+            return;
+        }
         let row = if e.short {
-            let row = self.cycle_at[slot].row.min(rows.len() - 1);
+            let row = armed;
             if let Some(set) = rows[row].set_axis() {
                 self.set_stepped(profile, set);
             } else if let Some((_, hold)) = rows[row].click() {
