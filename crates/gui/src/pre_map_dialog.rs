@@ -8,7 +8,7 @@ use sidestick_core::level::Level;
 use crate::i18n::Words;
 use crate::look::TextSize;
 use crate::model::{Command, PreMapCommand, PreMapLine, PreMapView, VJoyControl};
-use crate::pre_map_form::{self, Tone};
+use crate::pre_map_form::{self, Ink, Tone};
 use crate::theme::SizedText;
 use crate::theme::{self, DARK, OUTLINE, RADIUS};
 
@@ -305,14 +305,18 @@ fn rooms(ui: &mut egui::Ui, w: &Words, view: &PreMapView, out: &mut Vec<Command>
                                 egui::Label::new(RichText::new(who).color(DARK.faint)).truncate(),
                             );
                         });
-                        let (text, over) = pre_map_form::room(w, r);
-                        let color = if over {
-                            theme::level(Level::Red)
-                        } else {
-                            DARK.muted
-                        };
                         let font = egui::TextStyle::Body.resolve(ui.style());
-                        ui.add(egui::Label::new(theme::marked_on(&text, font, color)).truncate());
+                        let mut line = egui::text::LayoutJob::default();
+                        for (text, ink) in pre_map_form::room(w, r) {
+                            let color = match ink {
+                                Ink::Word => DARK.muted,
+                                Ink::Count => theme::HINT,
+                                Ink::Over => theme::level(Level::Red),
+                            };
+                            let format = egui::TextFormat::simple(font.clone(), color);
+                            line.append(&text, 0.0, format);
+                        }
+                        ui.add(egui::Label::new(line).truncate());
                         // "Leave alone": never grown, no device proposed on it, on this PC. Not on
                         // a vJoy device that's gone: there's nothing to leave alone.
                         if r.missing {

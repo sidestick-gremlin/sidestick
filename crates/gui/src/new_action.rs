@@ -2,6 +2,7 @@
 //! are in the stack too ([`crate::model::Group::modifiers`]): left out, the editor opens on one of them.
 
 use sidestick_core::modifier::{Modifier, ModifierKind};
+use sidestick_core::profile::Action;
 use sidestick_core::stack_edit::StackAt;
 
 use crate::model::{DeviceView, StackBlock};
@@ -31,6 +32,44 @@ pub fn next_of(block: Option<&StackBlock>) -> Next {
         action: b.switch.as_ref().map_or(len, |s| s.action),
         switch: len,
     }
+}
+
+/// The `index`-th action of the stack `at` (a zone's too), as the view shows it.
+pub fn shown_action(view: &DeviceView, at: StackAt, index: usize) -> Option<Action> {
+    view.stack.iter().flat_map(|s| &s.blocks).find_map(|b| {
+        let full = |b: &StackBlock| {
+            b.groups
+                .iter()
+                .flat_map(|g| g.actions.iter().chain(&g.modifiers))
+                .find(|a| a.index == index)
+                .map(|a| a.full.clone())
+                .or_else(|| {
+                    (b.leds.iter())
+                        .find(|a| a.index == index)
+                        .map(|a| a.full.clone())
+                })
+                .or_else(|| {
+                    b.switch
+                        .as_ref()
+                        .filter(|s| s.action == index)
+                        .map(|s| s.full.clone())
+                })
+        };
+        if b.at == Some(at) {
+            return full(b);
+        }
+        b.zones
+            .iter()
+            .flat_map(|z| &z.blocks)
+            .find(|zb| zb.at == Some(at))
+            .and_then(full)
+    })
+}
+
+/// The action just added at `index`, once the view shows it: something else than what was there when it was added (`was`). A mode
+/// switch has that place until then, or the action under a Screen.
+pub fn added(view: &DeviceView, at: StackAt, index: usize, was: Option<&Action>) -> Option<Action> {
+    shown_action(view, at, index).filter(|a| Some(a) != was)
 }
 
 /// The saturation or the trim just added to the output of the `curve`-th action, once the view shows it. Found by its kind, one

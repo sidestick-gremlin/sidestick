@@ -2626,6 +2626,68 @@ to = {{ vjoy = 1, axis = "x" }}
         }
     }
 
+    /// The click's own frame still shows the stack from before: what's at the new action's place then, a mode switch or the action
+    /// under a Screen, isn't the one just added, and its editor must not open.
+    #[test]
+    fn a_new_action_is_not_what_was_at_its_place() {
+        use sidestick_core::profile::ActionKind;
+        use sidestick_gui::new_action::{added, next_of, shown_action};
+        let text = format!(
+            r#"
+format = 1
+[profile]
+name = "t"
+next_id = 9
+[[mode]]
+id = "m1"
+name = "Fight"
+[[stack]]
+from = {{ device = "{STICK}", button = 1 }}
+[[stack.action]]
+to = {{ vjoy = 1, button = 1 }}
+[[stack.action]]
+switch = {{ temporary = "m1" }}
+"#
+        );
+        let mut p = parse_profile(&text).unwrap();
+        let at = StackAt {
+            mode: ModeId(0),
+            input: InputRef {
+                device: DeviceId(STICK.parse().unwrap()),
+                control: Control::Button(1),
+            },
+            block: 0,
+        };
+        let view = |p: &Profile| {
+            let look = look(0, STICK, Control::Button(1));
+            build(Some(p), &bindings(), look, &[])
+        };
+        // "+ Add": in the mode switch's place. Then the Screen group's "+": in the place of what comes after.
+        for new in [NewAction::Key, NewAction::Screen(None)] {
+            let before = view(&p);
+            let index = next_of(Some(&before.stack.as_ref().unwrap().blocks[0])).action;
+            let was = shown_action(&before, at, index);
+            let kind = was.as_ref().map(|a| &a.kind);
+            assert!(matches!(kind, Some(ActionKind::Switch(_))));
+            assert_eq!(added(&before, at, index, was.as_ref()), None, "{new:?}");
+            p.edit_stack(at, StackEdit::Add(new)).unwrap();
+            let found = added(&view(&p), at, index, was.as_ref()).unwrap();
+            assert_eq!(found, p.stacks[0].actions[index], "{new:?}");
+            assert!(!matches!(found.kind, ActionKind::Switch(_)));
+        }
+        let before = view(&p);
+        let screen = (p.stacks[0].actions.iter())
+            .position(|a| matches!(a.kind, ActionKind::Screen(_)))
+            .unwrap();
+        let was = shown_action(&before, at, screen + 1);
+        assert!(was.is_some());
+        assert_eq!(added(&before, at, screen + 1, was.as_ref()), None);
+        p.edit_stack(at, StackEdit::Add(NewAction::Another(screen)))
+            .unwrap();
+        let found = added(&view(&p), at, screen + 1, was.as_ref()).unwrap();
+        assert!(matches!(found.kind, ActionKind::Screen(_)));
+    }
+
     /// A saturation under its output's curves, wherever it sits, and "Saturation of" on what moves it (DESIGN.md "Saturation").
     #[test]
     fn a_saturation_shows_under_its_output_and_on_its_knob() {

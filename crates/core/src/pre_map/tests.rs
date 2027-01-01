@@ -307,6 +307,96 @@ fn one_output_in_two_modes_lands_in_one_place_and_what_doesnt_fit_stays() {
     assert_eq!(done.room[&VJoyId(2)].axes, (2, 2));
 }
 
+/// "axes 9/8": what doesn't fit counts once per output on the vJoy device it's for, not on the one it leaves.
+#[test]
+fn a_vjoy_device_too_full_counts_each_output_once() {
+    let (stick, throttle, rudder, copilot) = (dev(1), dev(2), dev(3), dev(4));
+    let mut p = Profile::default();
+    for a in Axis::ALL {
+        p.stacks.push(stack(throttle, Control::Axis(a), axis(2, a)));
+    }
+    // One axis, five mentions: two curves, a saturation, a trim and its own stack in another mode.
+    let mut x = stack(stick, Control::Axis(Axis::X), axis(1, Axis::X));
+    let to: AxisTarget = VJoyAxis {
+        device: VJoyId(1),
+        axis: Axis::X,
+    }
+    .into();
+    x.actions.push(x.actions[0].clone());
+    x.actions
+        .push(Action::new(ActionKind::Saturation(Saturation::new(
+            to.clone(),
+        ))));
+    x.actions.push(Action::new(ActionKind::Trim(Trim::new(to))));
+    p.stacks.push(x);
+    p.stacks.push(stack_in(
+        ModeId(1),
+        stick,
+        Control::Axis(Axis::X),
+        axis(1, Axis::X),
+    ));
+    let devices = [
+        (stick, layout(1, 0, 0)),
+        (throttle, layout(8, 0, 0)),
+        (rudder, layout(8, 0, 0)),
+    ];
+    let l = lines(&p, &devices);
+    let v = |n| Some(VJoyId(n));
+    let axes = |done: &PreMapped, n: u8| done.room[&VJoyId(n)].axes;
+
+    let done = apply(&p, &l, &[v(2), v(2), None], &vjoys(2));
+    assert_eq!(done.short.len(), 1);
+    assert_eq!((done.short[0].device, done.short[0].axes), (Some(stick), 1));
+    assert_eq!((axes(&done, 1), axes(&done, 2)), ((0, 8), (9, 8)));
+    // A new device too: what it lacks. And the place left on vJoy 1 is free for it.
+    let done = apply(&p, &l, &[v(2), v(2), v(2)], &vjoys(2));
+    assert_eq!((axes(&done, 1), axes(&done, 2)), ((0, 8), (17, 8)));
+    let done = apply(&p, &l, &[v(2), v(2), v(1)], &vjoys(2));
+    assert_eq!((axes(&done, 1), axes(&done, 2)), ((8, 8), (9, 8)));
+    assert!(done.short.iter().all(|s| s.device == Some(stick)));
+
+    // Two devices on that one axis, both leaving: both lines are red, the card still says one too many.
+    p.stacks
+        .push(stack(copilot, Control::Axis(Axis::X), axis(1, Axis::X)));
+    let devices = [
+        (stick, layout(1, 0, 0)),
+        (throttle, layout(8, 0, 0)),
+        (copilot, layout(1, 0, 0)),
+    ];
+    let l = lines(&p, &devices);
+    let done = apply(&p, &l, &[v(2), v(2), v(2)], &vjoys(2));
+    assert_eq!(done.short.len(), 2);
+    assert_eq!((axes(&done, 1), axes(&done, 2)), ((0, 8), (9, 8)));
+    // Only one of them leaves: the axis is still used where the other stays.
+    let done = apply(&p, &l, &[v(2), v(2), v(1)], &vjoys(2));
+    assert_eq!(done.short.len(), 1);
+    assert_eq!((axes(&done, 1), axes(&done, 2)), ((1, 8), (9, 8)));
+}
+
+/// What leaves a vJoy device made smaller isn't over there any more, even when it doesn't fit where it goes.
+#[test]
+fn what_leaves_a_smaller_vjoy_device_is_not_over_there() {
+    let (stick, throttle) = (dev(1), dev(2));
+    let mut p = Profile::default();
+    p.stacks
+        .push(stack(stick, Control::Axis(Axis::X), axis(1, Axis::Rx)));
+    for a in Axis::ALL {
+        p.stacks.push(stack(throttle, Control::Axis(a), axis(2, a)));
+    }
+    let mut vjoy = vjoys(2);
+    vjoy.insert(VJoyId(1), layout(3, 0, 0));
+    let l = lines(&p, &[(stick, layout(1, 0, 0)), (throttle, layout(8, 0, 0))]);
+    let v = |n| Some(VJoyId(n));
+    // Staying: Rx on a vJoy device with X, Y and Z only. Over, its count isn't.
+    let done = apply(&p, &l, &[v(1), v(2)], &vjoy);
+    assert_eq!(done.over, [VJoyId(1)]);
+    assert_eq!(done.room[&VJoyId(1)].axes, (1, 3));
+    let done = apply(&p, &l, &[v(2), v(2)], &vjoy);
+    assert!(done.over.is_empty());
+    assert_eq!(done.room[&VJoyId(1)].axes, (0, 3));
+    assert_eq!(done.room[&VJoyId(2)].axes, (9, 8));
+}
+
 #[test]
 fn whats_missing_is_counted_in_full_size_vjoy_devices() {
     use crate::vjoy_setup::{HatKind, VJoySetup, parse_report};
