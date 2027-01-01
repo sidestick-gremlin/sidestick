@@ -1125,12 +1125,14 @@ The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
     is to tell the finger that the press counted. Pattern 123, no list. Off until ticked. **Ticked, it buzzes only while On**; not ticked, never: the switch
     has the last word.
 11. **The look is picked from pictures** (after the lights, step 7): "Look", a row of small live pictures of the user's own key, a click picks one. It takes the place of "A text / Its value". Only those its input can feed:
-    **Text** and **Icon** on a button, a zone or a game's state; **Number**, **Ring** (a full circle; a centered axis fills both ways from the top), **Dial** (a needle), **Bar** and **Graph** (its last seconds) too on an axis or a number.
+    **Text** and **Icon** on a button, a zone or a game's state; **Number**, **Ring** (a full circle; a centered axis fills both ways from the top), **Dial** (a needle), **Bar** and **Graph** (its last 30 seconds) too on an axis or a number.
     A strip's part keeps the text, the number and the bar.
     - **To set besides**: the words, the icon, the side a dial is turned to, a game's number's decimals, "What the game gets / Where it is" on an axis, "From" and "To" only when the range can't be known (an airspeed).
       The rest sets itself: a zone on that input shows as a mark. If people ask for more: one more look, never one more setting.
     - **Which end is where, by the side a dial is turned to**: to the right, the low end is at the top, as flaps go down; to the left, it's at the bottom (a pitch trim); up or down, it goes from left to right (a rudder trim).
     - **A range nobody knows** (a game's number), "From" and "To" left empty: a scale that grows, 0 to 100, then 200, 500, 1000… as the number passes each, below zero the same way. It works at once; "From" and "To" fix it.
+    - **The Graph shows the last 30 seconds**, a bit under half a second a pixel. An axis, a trim or a saturation keeps its whole range. On a game's number with no "From" and "To" **its height fits what's on the graph**, or a climb of
+      350 ft on a scale of 5,000 would be 2 pixels high; never under a least height, so a steady number stays flat and its trembling isn't a mountain.
     - **The screen built into a saturation or a trim** picks among the five that show its amount, in "Name and lights…": Number, Ring, Dial, Bar and Graph, from minus its maximum to plus its maximum, zero in the middle. No Text and no Icon:
       the key would no longer say the amount. Its look is the preset's, as its name and its lights are.
     - **The ready-made icons first**, a user's own pictures as a step of their own after the other looks.
