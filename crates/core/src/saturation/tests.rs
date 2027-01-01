@@ -589,3 +589,214 @@ to = {{ vjoy = 1, button = 5 }}
         assert!(!out.members().contains(&theirs), "{what}");
     }
 }
+
+fn key(n: u16) -> crate::screen::DeviceScreen {
+    crate::screen::DeviceScreen {
+        device: axis(2, Axis::Z).device,
+        screen: crate::screen::ScreenId::Button(n),
+    }
+}
+
+/// The key each axis's saturation shows on, X's, Y's then Z's.
+fn keys(p: &Profile) -> Vec<Option<u16>> {
+    (p.saturations())
+        .map(|s| s.screen.as_ref()?.on?.screen.number())
+        .collect()
+}
+
+fn change(p: &mut Profile, input: InputRef, edit: &dyn Fn(&mut Saturation)) {
+    let s = p.stack_index(stack(input)).unwrap();
+    let n = (p.stacks[s].actions.iter()).position(|a| Saturation::of(a).is_some());
+    let mut action = p.stacks[s].actions[n.unwrap()].clone();
+    edit(Saturation::of_mut(&mut action).unwrap());
+    let edit = StackEdit::Replace(n.unwrap(), Box::new(action));
+    p.edit_stack(stack(input), edit).unwrap();
+}
+
+fn show(n: u16) -> impl Fn(&mut Saturation) {
+    move |s| s.screen = Some(Box::new(Screen::built_in(key(n), "Strength")))
+}
+
+/// X on its own, Y and Z on "Strong".
+fn two_linked() -> (Profile, SaturationPreset) {
+    let mut p = profile();
+    let preset = strong();
+    mount(&mut p, &presets(vec![preset.clone()]));
+    let z = axis(1, Axis::Z);
+    p.edit_stack(stack(z), StackEdit::Add(NewAction::Saturation(0)))
+        .unwrap();
+    change(&mut p, z, &|s| s.load(&preset));
+    (p, preset)
+}
+
+/// The key is the preset's in the profile: picked, moved, lit or taken off on one axis, it is on all. An axis of its own is left alone.
+#[test]
+fn a_presets_key_is_the_same_on_all_its_axes() {
+    let (mut p, strong) = two_linked();
+    let (y, z) = (axis(1, Axis::Y), axis(1, Axis::Z));
+    assert_eq!(keys(&p), [None; 3], "a new one has none");
+    change(&mut p, z, &show(12));
+    assert_eq!(keys(&p), [None, Some(12), Some(12)]);
+    change(&mut p, y, &|s| {
+        let screen = s.screen.as_mut().unwrap();
+        screen.background = Some(crate::led::Color::OFF);
+        screen.light.off = vec![crate::profile::LedLine::Show {
+            targets: vec![crate::profile::LedTarget::THIS_KEY],
+            show: crate::led::LedState::Solid(crate::led::Color::rgb(1, 2, 3)),
+        }];
+    });
+    let all: Vec<_> = p.saturations().map(|s| s.screen.clone()).collect();
+    assert_eq!(all[1], all[2]);
+    let screen = all[1].as_ref().unwrap();
+    assert_eq!(screen.light.off.len(), 1);
+    assert_eq!(screen.background, None, "a key has its light");
+    // In the file on each, and back.
+    let text = write_profile(&p);
+    assert_eq!(
+        text.matches("name = \"Strength\", leds").count(),
+        2,
+        "{text}"
+    );
+    let mut again = parse_profile(&text).unwrap();
+    mount(&mut again, &presets(vec![strong]));
+    assert_eq!(again, p);
+    change(&mut p, y, &|s| s.screen = None);
+    assert_eq!(keys(&p), [None; 3]);
+}
+
+/// Another preset loaded: the key it had stays with the preset it leaves (or goes), that preset's comes (G36). Cancel: as it was.
+#[test]
+fn another_preset_brings_its_own_key() {
+    let (mut p, strong) = two_linked();
+    let (x, y, z) = (axis(1, Axis::X), axis(1, Axis::Y), axis(1, Axis::Z));
+    change(&mut p, x, &show(14));
+    let gunner = SaturationPreset {
+        id: preset_store::new_id(),
+        name: "Gunner".into(),
+        max: 20,
+    };
+    // Nobody else on it here: no key.
+    let original = p.stacks[0].actions[1].clone();
+    change(&mut p, x, &|s| s.load(&gunner));
+    assert_eq!(keys(&p), [None; 3]);
+    assert_eq!(on(&p, x)[0].2, Some(stepped_input(1)), "its own knob");
+    p.edit_stack(stack(x), StackEdit::Restore(1, Box::new(original)))
+        .unwrap();
+    assert_eq!(keys(&p), [Some(14), None, None]);
+    // One with a key, then back to one without.
+    change(&mut p, y, &show(12));
+    change(&mut p, x, &|s| s.load(&strong));
+    assert_eq!(keys(&p), [Some(12); 3]);
+    change(&mut p, z, &|s| s.load(&gunner));
+    assert_eq!(keys(&p), [Some(12), Some(12), None]);
+    change(&mut p, z, &|s| s.load(&strong));
+    assert_eq!(keys(&p), [Some(12); 3]);
+}
+
+/// Deleted, the key goes for all of them, one alone included; each keeps the maximum and the knob (G35). Detached or found in the
+/// archive, the same.
+#[test]
+fn a_deleted_presets_key_goes_for_all() {
+    let (mut p, strong) = two_linked();
+    change(&mut p, axis(1, Axis::Y), &show(12));
+    change(&mut p, axis(1, Axis::X), &show(14));
+    let linked = p.clone();
+    let knob = Some(axis(2, Axis::Z));
+    let kept = |p: &Profile| {
+        assert_eq!(keys(p), [Some(14), None, None]);
+        for a in [Axis::Y, Axis::Z] {
+            assert_eq!(on(p, axis(1, a)), [(vjoy(a), 60, knob)]);
+        }
+    };
+    assert_eq!(preset_store::delete(&mut p, &strong), 2);
+    kept(&p);
+    let mut p = linked.clone();
+    assert_eq!(preset_store::detach_all(&mut p, &strong), 2);
+    kept(&p);
+    let mut p = linked;
+    let archive = Presets {
+        saturations: Store::with_deleted(Vec::new(), vec![("strong".into(), strong)]),
+        ..Presets::default()
+    };
+    assert!(mount(&mut p, &archive).is_empty());
+    kept(&p);
+}
+
+/// "Save as preset": the axis's own key becomes the preset's.
+#[test]
+fn a_saved_presets_key_is_the_axiss() {
+    let mut p = profile();
+    change(&mut p, axis(1, Axis::X), &show(14));
+    let id = preset_store::new_id();
+    let store = Store::<SaturationPreset>::default();
+    let mine = preset_store::save_as(&mut p, 0, 1, id, "Mine", &store).unwrap();
+    assert_eq!(keys(&p), [Some(14), None]);
+    change(&mut p, axis(1, Axis::Y), &|s| s.load(&mine));
+    assert_eq!(keys(&p), [Some(14); 2]);
+}
+
+/// A device removed and brought back brings the key back to its preset; by hand, the first one says it.
+#[test]
+fn a_parked_stack_and_a_file_bring_the_key_back() {
+    let (mut p, strong) = two_linked();
+    let store = presets(vec![strong]);
+    change(&mut p, axis(1, Axis::Y), &show(12));
+    let (rest, parked) = crate::park::park(&p, axis(1, Axis::X).device, "2027-01-01");
+    let mut back = crate::park::bring_back(&rest, &parked, &[]).unwrap();
+    mount(&mut back, &store);
+    assert_eq!(keys(&back), keys(&p));
+    // Said once, for both.
+    let text = write_profile(&p);
+    let line = text.lines().find(|l| l.starts_with("screen = ")).unwrap();
+    let once = text.replacen(&format!("{line}\n"), "", 1);
+    let mut p = parse_profile(&once).unwrap();
+    assert_eq!(keys(&p), [None, None, Some(12)]);
+    mount(&mut p, &store);
+    assert_eq!(keys(&p), [None, Some(12), Some(12)]);
+}
+
+/// One key in one mode: a preset's axes are one, an axis and a merge it's in too; anything else there is a second (G27).
+#[test]
+fn a_presets_axes_and_a_merge_are_one_on_a_key() {
+    use crate::merge_edit::MergeSpec;
+    let (mut p, _) = two_linked();
+    let (x, y) = (axis(1, Axis::X), axis(1, Axis::Y));
+    change(&mut p, y, &show(12));
+    assert!(p.screen_clashes().is_empty());
+    change(&mut p, x, &show(14));
+    let both = MergeSpec {
+        name: "Both".into(),
+        from: [x, axis(3, Axis::X)],
+        how: crate::profile::MergeHow::Max,
+    };
+    p.create_merge(both, Some(x)).unwrap();
+    assert_eq!(keys(&p).iter().filter(|k| **k == Some(14)).count(), 2);
+    assert!(p.screen_clashes().is_empty(), "its copy on the merge");
+    change(&mut p, x, &show(12));
+    let clashes = p.screen_clashes();
+    assert_eq!(clashes.len(), 1);
+    assert_eq!(clashes[0].inputs, [x, y], "the preset's once");
+}
+
+#[test]
+fn a_files_built_in_screen_is_checked() {
+    let (mut p, _) = two_linked();
+    change(&mut p, axis(1, Axis::X), &show(14));
+    let text = write_profile(&p);
+    let refused = |from: &str, to: &str| {
+        assert!(text.contains(from), "{from} in {text}");
+        let e = parse_profile(&text.replace(from, to)).unwrap_err();
+        e.to_string()
+    };
+    assert!(!text.contains("value ="), "{text}");
+    let name = "name = \"Strength\" }";
+    assert!(refused(name, "value = \"input\" }").contains("shows the amount"));
+    assert!(refused(name, "text = \"Fire\" }").contains("shows the amount"));
+    let on = format!("on = {{ device = \"{DEVICE}2\", button = 14 }}, ");
+    assert!(refused(&on, "").contains("says the key"));
+    let strip = format!("on = {{ device = \"{DEVICE}2\", strip = \"left\", part = \"top\" }}, ");
+    let p =
+        parse_profile(&text.replace(&on, &(strip + "background = \"blue\", stays_ms = 5000, ")));
+    let p = p.unwrap();
+    assert_eq!(parse_profile(&write_profile(&p)).unwrap(), p);
+}

@@ -218,6 +218,9 @@ type Moved = (usize, InputRef);
 /// A driver's saturation, then its trim.
 type Modified = [Option<Moved>; 2];
 
+/// What its saturation, then its trim, make of it, a share of 1: the strength, then what's added in the output's own %.
+type Much = [f64; 2];
+
 /// What drives an axis output at a step.
 #[derive(Debug, Clone, Copy)]
 struct Drive {
@@ -225,8 +228,8 @@ struct Drive {
     key: (usize, usize),
     value: f64,
     modified: Modified,
-    /// What its trim adds, a share of the output's own %, in `value` already.
-    trim: f64,
+    /// In `value` already.
+    much: Much,
 }
 
 /// A saturation's or a trim's action worked out at prepare.
@@ -245,8 +248,8 @@ struct AxisOut {
     driver: Option<(usize, usize)>,
     /// The saturation and the trim at work on it: another one, or none, eases as another driver does (C2).
     modified: Modified,
-    /// What the trim has added to it, a share of its own %: a Screen on the knob says it. Kept with it (M20).
-    trim: f64,
+    /// What they have made of it: a screen says it. Kept with it (M20).
+    much: Much,
     /// The stack that drove it when its mode was left: it keeps its value (M20) until it's driven again, that stack is back
     /// in charge, its input is gone or the profile is another. Its `driver` is None meanwhile.
     kept: Option<usize>,
@@ -1101,7 +1104,7 @@ impl Evaluator {
                                     key,
                                     value: out,
                                     modified: [None; 2],
-                                    trim: 0.0,
+                                    much: [0.0; 2],
                                 };
                                 drivers.insert(k, drive);
                                 live_axis = Some(k);
@@ -1116,6 +1119,19 @@ impl Evaluator {
                         | ActionKind::Trim(Trim { by, .. })),
                         _,
                     ) => {
+                        // The key it shows on, as long as its stack runs: 0 % while its conditions don't hold.
+                        if stack_ok && action.enabled && self.shows_on_a_screen(slot) {
+                            let turn = Turn {
+                                second: false,
+                                pressed: false,
+                                game: false,
+                            };
+                            showing.push(Claim {
+                                slot,
+                                reads: ClaimReads::Now(value, None, turn),
+                                light: led_before,
+                            });
+                        }
                         // Its knob read raw, as a merge reads its sources; briefly away, as it was.
                         let knob = by.and_then(|by| match inputs.get(&by) {
                             Some(InputValue::Axis(v)) => Some(*v),
@@ -1372,7 +1388,7 @@ impl Evaluator {
                         key: (s, a),
                         value,
                         modified: [saturated.map(|x| x.0), trimmed.map(|x| x.0)],
-                        trim: trimmed.map_or(0.0, |x| x.1),
+                        much: [saturated, trimmed].map(|x| x.map_or(0.0, |x| x.1)),
                     };
                     drivers.insert(k, drive);
                 }

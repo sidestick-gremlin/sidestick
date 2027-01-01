@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use crate::input::{Control, DeviceId, InputRef};
 use crate::led::{Color, DeviceLed, LedId, LoupedeckLed};
+use crate::merge_edit::same_axis;
 use crate::preset_store::PresetLink;
 use crate::profile::{Action, ActionKind, LedLine, ModeId, Profile};
 
@@ -198,12 +199,25 @@ impl Screen {
         }
     }
 
-    /// An action's, if it is one.
-    pub fn of(action: &Action) -> Option<&Self> {
-        match &action.kind {
-            ActionKind::Screen(s) => Some(s),
-            _ => None,
+    /// A saturation's or a trim's own (DESIGN.md "A built-in screen"): its real amount on that key, this name above it.
+    pub fn built_in(on: DeviceScreen, name: impl Into<String>) -> Self {
+        Self {
+            on: Some(on),
+            shows: Shows::Value {
+                name: name.into(),
+                raw: false,
+                decimals: 0,
+            },
+            again: None,
+            light: ScreenLight::default(),
+            background: None,
+            stays: None,
         }
+    }
+
+    /// An action's: a Screen action, or the one built into a saturation or a trim.
+    pub fn of(action: &Action) -> Option<&Self> {
+        action.kind.screen()
     }
 
     /// Whether it can sit on an input: a value on one that has a value, a second text on one that's pressed.
@@ -342,8 +356,30 @@ pub struct ScreenClash {
     pub inputs: Vec<InputRef>,
 }
 
+impl ActionKind {
+    /// What it shows on a device's screen: a Screen action's, or the one built into a saturation or a trim.
+    pub fn screen(&self) -> Option<&Screen> {
+        match self {
+            Self::Screen(s) => Some(s),
+            Self::Saturation(s) => s.screen.as_deref(),
+            Self::Trim(t) => t.screen.as_deref(),
+            _ => None,
+        }
+    }
+
+    /// [`Self::screen`], to change.
+    pub fn screen_mut(&mut self) -> Option<&mut Screen> {
+        match self {
+            Self::Screen(s) => Some(s),
+            Self::Saturation(s) => s.screen.as_deref_mut(),
+            Self::Trim(t) => t.screen.as_deref_mut(),
+            _ => None,
+        }
+    }
+}
+
 impl Profile {
-    /// Every Screen action, with its stack's place and its own, in the profile's order.
+    /// Every screen an action shows on, a saturation's and a trim's own too, with its stack's place and its own, in the profile's order.
     pub fn screens(&self) -> impl Iterator<Item = (usize, usize, &Screen)> {
         (self.stacks.iter().enumerate()).flat_map(|(s, stack)| {
             (stack.actions.iter().enumerate())
@@ -351,25 +387,49 @@ impl Profile {
         })
     }
 
-    /// The screens with several Screens in one mode (EDGE_CASES G27), one turned off left out.
+    /// Whether two actions' built-in screens, (stack, action), are one to the user: a saturation preset's, whichever axis says it, or
+    /// an axis's and its copy on a merge it's in.
+    pub fn one_screen(&self, a: (usize, usize), b: (usize, usize)) -> bool {
+        let input = |(s, _): (usize, usize)| self.stacks[s].input;
+        let kind = |(s, a): (usize, usize)| &self.stacks[s].actions[a].kind;
+        let one_axis = || input(a) != input(b) && same_axis(&self.merges, input(a), input(b));
+        match (kind(a), kind(b)) {
+            (ActionKind::Saturation(x), ActionKind::Saturation(y)) => {
+                (x.preset.is_some() && x.preset == y.preset) || one_axis()
+            }
+            (ActionKind::Trim(_), ActionKind::Trim(_)) => one_axis(),
+            _ => false,
+        }
+    }
+
+    /// The screens with several Screens in one mode (EDGE_CASES G27), one turned off left out, those that are one counted once.
     pub fn screen_clashes(&self) -> Vec<ScreenClash> {
-        let mut found: Vec<ScreenClash> = Vec::new();
+        let mut found: Vec<(ScreenClash, Vec<(usize, usize)>)> = Vec::new();
         for (s, a, x) in self.screens() {
             let stack = &self.stacks[s];
             let Some(screen) = x.on.filter(|_| stack.actions[a].enabled) else {
                 continue;
             };
-            match (found.iter_mut()).find(|c| c.screen == screen && c.mode == stack.mode) {
-                Some(c) => c.inputs.push(stack.input),
-                None => found.push(ScreenClash {
-                    screen,
-                    mode: stack.mode,
-                    inputs: vec![stack.input],
-                }),
+            match (found.iter_mut()).find(|(c, _)| c.screen == screen && c.mode == stack.mode) {
+                Some((c, those)) => {
+                    if !those.iter().any(|&o| self.one_screen(o, (s, a))) {
+                        c.inputs.push(stack.input);
+                        those.push((s, a));
+                    }
+                }
+                None => {
+                    let clash = ScreenClash {
+                        screen,
+                        mode: stack.mode,
+                        inputs: vec![stack.input],
+                    };
+                    found.push((clash, vec![(s, a)]));
+                }
             }
         }
-        found.retain(|c| c.inputs.len() > 1);
-        found
+        (found.into_iter().map(|(c, _)| c))
+            .filter(|c| c.inputs.len() > 1)
+            .collect()
     }
 }
 

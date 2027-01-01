@@ -31,16 +31,23 @@ pub struct Modifier<'a> {
     pub kind: ModifierKind,
     pub target: &'a AxisTarget,
     pub by: Option<InputRef>,
+    /// What the knob's end makes, in %.
+    pub max: u8,
 }
 
 impl<'a> Modifier<'a> {
     pub fn of(action: &'a Action) -> Option<Self> {
-        let (kind, target, by) = match &action.kind {
-            ActionKind::Saturation(s) => (ModifierKind::Saturation, &s.target, s.by),
-            ActionKind::Trim(t) => (ModifierKind::Trim, &t.target, t.by),
+        let (kind, target, by, max) = match &action.kind {
+            ActionKind::Saturation(s) => (ModifierKind::Saturation, &s.target, s.by, s.max),
+            ActionKind::Trim(t) => (ModifierKind::Trim, &t.target, t.by, t.max),
             _ => return None,
         };
-        Some(Self { kind, target, by })
+        Some(Self {
+            kind,
+            target,
+            by,
+            max,
+        })
     }
 }
 

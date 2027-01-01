@@ -1003,7 +1003,7 @@ invert = true                     # left out: not inverted
 
 ### A built-in screen
 
-**A saturation and a trim can show their real amount on a key, with nothing to wire** (to build; sketch: [built-in-screen.html](gui/built-in-screen.html), validated). Their window has a "Screen" part: pick a key, it says "Strength +12 %".
+**A saturation and a trim can show their real amount on a key, with nothing to wire** (the engine and the file built, the window to build; sketch: [built-in-screen.html](gui/built-in-screen.html), validated). Their window has a "Screen" part: pick a key, it says "Strength +12 %".
 
 1. **In the window, under the settings**: a live picture of the key and "Show on", an Input field as a [Screen](#the-screen-action)'s (Ctrl + press the key or the device's grid; a strip's part too). Its delete button takes the screen off. None by default.
    Shown when a device of the profile has a screen, as "Screen" in "+ Add".
@@ -1022,9 +1022,28 @@ invert = true                     # left out: not inverted
 8. **A Screen on the knob or on the axis stays**, for its own value. **A new one on a trim's knob shows where the knob is, no choice shown**: the trim's amount is the built-in screen's, one way to get it and not two. The same on every trim knob, whatever else it moves.
    The profiles that show a trim with "What the game gets" keep it: the Screen goes on as it is, its window still has the choice. The guide's Loupedeck page and the trim's recipe move to the built-in screen.
 
+**As built, the engine** (`crates/core/src/eval/screens.rs`, `saturation.rs`, `screen.rs`):
+- **It's the Screen of the keys** ([The Screen action](#the-screen-action)), held by the saturation or the trim, so every rule written for one reads it (`ActionKind::screen`): its light, its light's preset, the device's LED groups, the key's device
+  removed (go / no-go says it) and brought back. Always with a key: taken off, there's none.
+- **A preset's is written on each of its axes**, kept the same by the edits, as [what moves it](#saturation) is: its light with it. Differing in a file edited by hand, the first one there says it for all. So a removed device's stacks
+  bring it back.
+- **0 %, never a dash**, while nothing is in the output: its conditions off, its knob's or its axis's device gone. Turned off, or its stack not running, the key has its number again.
+- **One on a key** (`Profile::one_screen`): the axes of one preset, an axis and a merge it's in. Two saturations of their own on one key are two (G27).
+- By a knob's clicks it has the decimals they need.
+
+In the file, `screen` beside `saturation` or `trim`: the key, its name, its light as [a Screen's](#the-screen-action), no `value`:
+
+```toml
+[[stack.action]]
+saturation = { vjoy = 1, axis = "x" }
+saturation_preset = { id = "…", name = "Strength" }
+by = { stepped_axis = "sa5" }
+screen = { on = { device = "…", button = 12 }, name = "Strength" }
+```
+
 An older SideStick can't read a profile that has one: the change log says so.
 
-**The performance questions**: (1) the amount is worked out already on every update, the screen only reads it; (2) no thread, wait or I/O on the hot path, the key is drawn where the others are; (3) no budget change.
+**The performance questions**: (1) the amount is worked out already on every update, the screen only reads it: in the benchmark profiles; (2) no thread, wait or I/O on the hot path, the key is drawn where the others are; (3) no budget change.
 
 ### The Screen action
 

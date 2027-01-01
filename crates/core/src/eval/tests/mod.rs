@@ -254,6 +254,7 @@ fn another_profile_without_new_profile_starts_fresh_instead_of_crashing() {
 
 mod axes;
 mod brightness;
+mod built_in_screens;
 mod buttons;
 mod conditions;
 mod cycles;

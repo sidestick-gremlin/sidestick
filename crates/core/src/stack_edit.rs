@@ -775,7 +775,7 @@ impl Profile {
                 }
                 let old = self.stacks[index].actions[n].clone();
                 let mut action = action;
-                if let ActionKind::Screen(s) = &mut action.kind {
+                if let Some(s) = action.kind.screen_mut() {
                     s.tidy();
                 }
                 self.replace_keeping_link(index, n, *action);

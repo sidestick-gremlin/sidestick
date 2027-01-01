@@ -6,8 +6,8 @@
 //! (what every kind shares is in [`crate::preset_store`]) and its edits. What it shares with a trim: [`crate::modifier`]. When it
 //! applies: [`crate::eval`].
 //!
-//! **What moves it, once per preset in a profile**: each linked action holds it (`by`), kept the
-//! same on all of them by the edits here. No list of its own in the profile, so a parked stack brings its knob back.
+//! **What moves it and the key it shows on, once per preset in a profile**: each linked action holds them (`by`, `screen`), kept the
+//! same on all of them by the edits here. No list of its own in the profile, so a parked stack brings its knob and its key back.
 
 use std::ops::RangeInclusive;
 
@@ -16,6 +16,7 @@ use crate::input::{Control, InputRef};
 use crate::preset::Presets;
 use crate::preset_store::{self, PresetError, PresetId, PresetKind, PresetLink};
 use crate::profile::{Action, ActionKind, AxisTarget, Profile, part_travel};
+use crate::screen::Screen;
 use crate::stepped::stepped_of;
 use crate::travel::Travel;
 
@@ -40,6 +41,8 @@ pub struct Saturation {
     pub preset: Option<PresetLink>,
     /// Its own copy of a deleted preset, by that preset's name.
     pub was_preset: Option<String>,
+    /// The key its real amount shows on (DESIGN.md "A built-in screen"): always with one picked. Its preset's, as `by`.
+    pub screen: Option<Box<Screen>>,
 }
 
 impl Saturation {
@@ -50,7 +53,17 @@ impl Saturation {
             by: None,
             preset: None,
             was_preset: None,
+            screen: None,
         }
+    }
+
+    /// "Load preset": linked to it, its own screen dropped (EDGE_CASES G36). The preset's knob and its key come with its other axes
+    /// here ([`Profile::follow_linked`]); the first one here keeps its own knob.
+    pub fn load(&mut self, preset: &SaturationPreset) {
+        self.max = preset.max;
+        self.preset = Some(PresetLink::of(preset));
+        self.was_preset = None;
+        self.screen = None;
     }
 
     /// How strong with what moves it at `knob` (-1 … 1): 0 as the curve is, above stronger, below softer.
@@ -229,6 +242,12 @@ impl PresetKind for SaturationPreset {
             max: own.max,
         })
     }
+    /// Its screen was the preset's: several copies would want the one key (EDGE_CASES G35).
+    fn unlinked(action: &mut Action) {
+        if let Some(s) = Saturation::of_mut(action) {
+            s.screen = None;
+        }
+    }
     /// Missing: the axis is as its curve makes it.
     fn when_missing(action: &mut Action) {
         if let Some(s) = Saturation::of_mut(action) {
@@ -241,17 +260,24 @@ impl PresetKind for SaturationPreset {
 /// as their curves are).
 pub fn mount(profile: &mut Profile, presets: &Presets) -> Vec<String> {
     let problems = preset_store::mount(profile, &presets.saturations);
-    // A file edited by hand, a parked stack brought back: the first in the profile's order says it for its preset.
-    let mut said: Vec<(PresetLink, InputRef)> = Vec::new();
+    // A file edited by hand, a parked stack brought back: the first in the profile's order says each for its preset.
+    let mut said: Vec<(PresetLink, Option<InputRef>, Option<Box<Screen>>)> = Vec::new();
     for s in profile.saturations() {
-        if let (Some(link), Some(by)) = (&s.preset, s.by)
-            && !said.iter().any(|(l, _)| l == link)
-        {
-            said.push((link.clone(), by));
+        let Some(link) = &s.preset else {
+            continue;
+        };
+        match said.iter_mut().find(|(l, ..)| l == link) {
+            Some((_, by, screen)) => {
+                *by = by.or(s.by);
+                if screen.is_none() {
+                    screen.clone_from(&s.screen);
+                }
+            }
+            None => said.push((link.clone(), s.by, s.screen.clone())),
         }
     }
-    for (link, by) in said {
-        profile.move_linked(&link, Some(by));
+    for (link, by, screen) in said {
+        profile.share_linked(&link, by, &screen);
     }
     problems
 }
@@ -285,39 +311,45 @@ impl Profile {
         }
     }
 
-    /// Every saturation linked to that preset is moved by `by`.
-    fn move_linked(&mut self, link: &PresetLink, by: Option<InputRef>) {
+    /// Every saturation linked to that preset is moved by `by` and shows on `screen`.
+    fn share_linked(
+        &mut self,
+        link: &PresetLink,
+        by: Option<InputRef>,
+        screen: &Option<Box<Screen>>,
+    ) {
         for s in
             (self.stacks.iter_mut().flat_map(|s| &mut s.actions)).filter_map(Saturation::of_mut)
         {
             if s.preset.as_ref() == Some(link) {
                 s.by = by;
+                s.screen.clone_from(screen);
             }
         }
     }
 
-    /// The `a`-th action of the `s`-th stack just changed from `old`. What moves a linked one is its preset's here: changed
-    /// on one, changed on all; just linked, it takes the others'.
+    /// The `a`-th action of the `s`-th stack just changed from `old`. What moves a linked one and the key it shows on are its preset's
+    /// here: changed on one, changed on all; just linked, it takes the others'.
     pub(crate) fn follow_linked(&mut self, s: usize, a: usize, old: &Action) {
         let Some(new) = Saturation::of(&self.stacks[s].actions[a]) else {
             return;
         };
-        let (by, link) = (new.by, new.preset.clone());
+        let (by, screen, link) = (new.by, new.screen.clone(), new.preset.clone());
         let old = Saturation::of(old);
         if let Some(link) = link {
             let was_linked = old.is_some_and(|o| o.preset.as_ref() == Some(&link));
             if was_linked {
-                self.move_linked(&link, by);
+                self.share_linked(&link, by, &screen);
             } else {
                 let others = (self.stacks.iter().enumerate())
                     .flat_map(|(i, x)| x.actions.iter().enumerate().map(move |(j, y)| ((i, j), y)))
                     .filter(|&(place, _)| place != (s, a))
                     .filter_map(|(_, y)| Saturation::of(y));
                 let theirs = (others.filter(|o| o.preset.as_ref() == Some(&link)))
-                    .map(|o| o.by)
+                    .map(|o| (o.by, o.screen.clone()))
                     .next();
                 if let (Some(theirs), Some(x)) = (theirs, at(self, s, a)) {
-                    x.by = theirs;
+                    (x.by, x.screen) = theirs;
                 }
             }
         }

@@ -154,6 +154,8 @@ pub trait PresetKind: Clone {
     ) -> Result<Self, PresetError>;
     /// A link to a preset this PC hasn't got, at mount: what the action does meanwhile (a macro: nothing).
     fn when_missing(_action: &mut Action) {}
+    /// No longer linked, its preset deleted or detached: what was the preset's in the profile, not its own, goes.
+    fn unlinked(_action: &mut Action) {}
     /// A condition's light's link to a preset of this kind (DESIGN.md "A condition's light": LED presets only).
     fn light_link(_when: &Conditions) -> Option<&PresetLink> {
         None
@@ -384,10 +386,11 @@ fn any_link(action: &Action) -> Option<&PresetLink> {
         led_preset::LedPreset, macro_preset::MacroPreset, preset::Preset,
         saturation::SaturationPreset,
     };
+    // A saturation's own before its screen's light's.
     Preset::link(action)
+        .or_else(|| SaturationPreset::link(action))
         .or_else(|| LedPreset::link(action))
         .or_else(|| MacroPreset::link(action))
-        .or_else(|| SaturationPreset::link(action))
 }
 
 /// Whether `action`, put in `actions` at `a` (None: added), would be **the same action twice in one stack**: another
@@ -450,6 +453,7 @@ pub fn mount<K: PresetKind>(profile: &mut Profile, store: &Store<K>) -> Vec<Stri
                     *l = None;
                     *was = Some(preset.name().to_string());
                 }
+                K::unlinked(&mut profile.stacks[s].actions[a]);
             } else {
                 K::when_missing(&mut profile.stacks[s].actions[a]);
                 problems.push(format!(
@@ -702,6 +706,7 @@ pub fn link<K: PresetKind>(profile: &mut Profile, s: usize, a: usize, preset: &K
 pub fn detach<K: PresetKind>(profile: &mut Profile, s: usize, a: usize) {
     if let Some((l, _)) = slots::<K>(profile, s, a) {
         *l = None;
+        K::unlinked(&mut profile.stacks[s].actions[a]);
     }
 }
 
@@ -750,6 +755,7 @@ pub fn delete<K: PresetKind>(profile: &mut Profile, preset: &K) -> usize {
         if let Some((l, was)) = slots::<K>(profile, s, a) {
             *l = None;
             *was = Some(preset.name().to_string());
+            K::unlinked(&mut profile.stacks[s].actions[a]);
         }
     }
     let lights = linked_lights(profile, preset);

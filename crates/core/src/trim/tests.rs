@@ -160,6 +160,7 @@ fn a_file_says_it_and_takes_it_back() {
         max: 40,
         by: Some(stepped_input(1)),
         invert: true,
+        screen: None,
     };
     assert_eq!(p.trims().next().unwrap().2, &wanted);
     assert!(p.devices().contains(&axis(2, Axis::Z).device));

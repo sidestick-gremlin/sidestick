@@ -88,7 +88,10 @@ impl Evaluator {
                 ActionKind::Mouse { button, .. } if !button.is_wheel() => {
                     neutral.mouse.insert(*button, false);
                 }
-                ActionKind::Led { .. } | ActionKind::Screen(_) => {
+                ActionKind::Led { .. }
+                | ActionKind::Screen(_)
+                | ActionKind::Saturation(_)
+                | ActionKind::Trim(_) => {
                     let own = profile.this_key(input, &action.kind);
                     let targets = action.kind.led_targets().map(|t| t.on_key(own));
                     for led in profile.list_leds(targets) {
@@ -101,8 +104,6 @@ impl Evaluator {
                 | ActionKind::Game { .. }
                 | ActionKind::Macro { .. }
                 | ActionKind::Brightness { .. }
-                | ActionKind::Saturation(_)
-                | ActionKind::Trim(_)
                 | ActionKind::Cycle { .. } => {}
             }
         }
@@ -300,11 +301,10 @@ impl Evaluator {
                 };
                 match &a.kind {
                     ActionKind::Led { lines, off, .. } => Some(plan(lines, off)),
-                    ActionKind::Screen(s) if s.on.is_some() => {
-                        (s.light.lines.len() + s.light.off.len() > 0)
-                            .then(|| plan(&s.light.lines, &s.light.off))
-                    }
-                    _ => None,
+                    kind => (kind.screen())
+                        .filter(|s| s.on.is_some())
+                        .filter(|s| s.light.lines.len() + s.light.off.len() > 0)
+                        .map(|s| plan(&s.light.lines, &s.light.off)),
                 }
             })
             .collect();
