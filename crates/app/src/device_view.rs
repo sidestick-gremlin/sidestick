@@ -477,9 +477,11 @@ fn led_uses(
                         setup,
                         ..
                     } => (off, *on_press || setup.toggle),
-                    // A Screen's light is there pressed or not.
-                    ActionKind::Screen(s) => (&s.light.off, true),
-                    _ => continue,
+                    // A screen's light is there pressed or not.
+                    kind => match kind.screen() {
+                        Some(s) => (&s.light.off, true),
+                        None => continue,
+                    },
                 };
                 let own = p.this_key(input, &a.kind);
                 // An LED its `off` lines name shows something released too.
@@ -902,7 +904,7 @@ impl<'a> Lens<'a> {
     /// The screens of the profile's devices (`members`), and the Screen actions in charge in this mode, those turned off left
     /// out: they show nothing.
     fn screens(&self, members: &BTreeSet<DeviceId>) -> sidestick_gui::model::Screens {
-        use sidestick_gui::model::{ScreenDevice, ScreenLine, Screens};
+        use sidestick_gui::model::{LitBy, ScreenDevice, ScreenLine, ScreenValue, Screens};
         let devices: Vec<_> = (self.bindings.devices.iter())
             .filter(|b| members.contains(&b.id))
             .map(|b| ScreenDevice {
@@ -920,10 +922,17 @@ impl<'a> Lens<'a> {
                 && overridden.as_ref().is_none_or(|o| !o.contains(&s))
         };
         let mut lines = Vec::new();
-        for (s, index, screen) in self.p.screens() {
+        let shown: Vec<_> = (self.p.screens())
+            .filter(|&(s, a, _)| self.p.stacks[s].actions[a].enabled && in_charge(s))
+            .collect();
+        let one_with = |this: (usize, usize)| -> Vec<(usize, usize)> {
+            (shown.iter().map(|&(s, a, _)| (s, a)))
+                .filter(|o| *o != this && self.p.one_screen(this, *o))
+                .collect()
+        };
+        for &(s, index, screen) in &shown {
             let stack = &self.p.stacks[s];
-            let here = stack.actions[index].enabled && in_charge(s);
-            let (Some(at), true) = (self.p.stack_at(s), here) else {
+            let Some(at) = self.p.stack_at(s) else {
                 continue;
             };
             lines.push(ScreenLine {
@@ -932,7 +941,13 @@ impl<'a> Lens<'a> {
                 from: self.driver(stack.input),
                 at,
                 index,
-                of: screen_value(self.p, stack),
+                one_with: (one_with((s, index)).into_iter())
+                    .filter_map(|(s, a)| Some((self.p.stack_at(s)?, a)))
+                    .collect(),
+                of: match Modifier::of(&stack.actions[index]) {
+                    Some(m) => ScreenValue::Amount(m.kind),
+                    None => screen_value(self.p, stack),
+                },
                 place: self.shown_on(stack.input),
                 mode: self.p.mode_id(stack.mode),
             });
@@ -950,6 +965,12 @@ impl<'a> Lens<'a> {
         for s in (0..self.p.stacks.len()).filter(|&s| !keys.is_empty() && in_charge(s)) {
             self.lit_by(s, &keys, &mut lit);
         }
+        // Axes that are one on a key light it once.
+        lit.retain(|l: &sidestick_gui::model::KeyLit| {
+            let place = l.index.map(|i| (l.at, i));
+            let mut before = lines.iter().take_while(|o| Some((o.at, o.index)) != place);
+            l.by != LitBy::Screen || !before.any(|o| place.is_some_and(|p| o.one_with.contains(&p)))
+        });
         let (stacks, zones, steps) = match keys.is_empty() {
             true => Default::default(),
             false => (self.led_stacks(), self.zones_here(&in_charge), self.steps()),
@@ -1041,8 +1062,10 @@ impl<'a> Lens<'a> {
                 let own = self.p.this_key(stack.input, &a.kind);
                 let (by, preset) = match &a.kind {
                     ActionKind::Led { preset, .. } => (LitBy::Leds, preset.is_some()),
-                    ActionKind::Screen(s) => (LitBy::Screen, s.light.preset.is_some()),
-                    _ => (LitBy::Leds, false),
+                    kind => match kind.screen() {
+                        Some(s) => (LitBy::Screen, s.light.preset.is_some()),
+                        None => (LitBy::Leds, false),
+                    },
                 };
                 let light = &a.when;
                 let linked = light.light_preset.is_some();
@@ -2686,6 +2709,73 @@ switch = {{ temporary = "m1" }}
             .unwrap();
         let found = added(&view(&p), at, screen + 1, was.as_ref()).unwrap();
         assert!(matches!(found.kind, ActionKind::Screen(_)));
+    }
+
+    /// A preset's key, seen from each of its axes (DESIGN.md "A built-in screen"): one screen, its light listed once, its stack's line
+    /// naming it; the key's own stack lists it with a link.
+    #[test]
+    fn a_presets_key_is_one_screen_for_its_axes() {
+        use sidestick_core::modifier::ModifierKind;
+        use sidestick_gui::model::{LitBy, ScreenValue};
+        let stack = |axis: &str, more: &str| {
+            format!(
+                r#"
+[[stack]]
+from = {{ device = "{STICK}", axis = "{axis}" }}
+[[stack.action]]
+to = {{ vjoy = 1, axis = "{axis}" }}
+[[stack.action]]
+{more}
+by = {{ device = "{THROTTLE}", axis = "z" }}
+screen = {{ on = {{ device = "{THROTTLE}", button = 12 }}, name = "Strength", leds = [{{ targets = [{{ this_key = true }}], color = "green" }}] }}
+"#
+            )
+        };
+        let linked = |axis: &str| {
+            let it = format!(
+                "saturation = {{ vjoy = 1, axis = \"{axis}\" }}\nsaturation_preset = \"Strength\""
+            );
+            stack(axis, &it)
+        };
+        let text = format!(
+            "format = 1\n[profile]\nname = \"t\"\nnext_id = 9\n[[device]]\nid = \"{THROTTLE}\"\n{}{}{}",
+            linked("x"),
+            linked("y"),
+            stack("z", "trim = { vjoy = 1, axis = \"z\" }")
+        );
+        let p = parse_profile(&text).unwrap();
+        let mut b = bindings();
+        // The throttle stands for a Loupedeck: its screens.
+        let deck = &mut b.devices[1].fingerprint;
+        deck.vid = sidestick_core::brand::LOUPEDECK_VID;
+        deck.pid = sidestick_core::brand::LOUPEDECK_LIVE_PID;
+        let view = |control| build(Some(&p), &b, look(0, STICK, control), &[]);
+        let v = view(Control::Axis(Axis::X));
+        let lines = &v.screens.lines;
+        assert_eq!(lines.len(), 3);
+        let place = |i: usize| (lines[i].at, lines[i].index);
+        assert_eq!(lines[0].one_with, [place(1)]);
+        assert_eq!(lines[1].one_with, [place(0)]);
+        assert_eq!(lines[2].one_with, [], "the trim is a second one there");
+        let ofs: Vec<_> = lines.iter().map(|l| l.of).collect();
+        let amount = ScreenValue::Amount;
+        assert_eq!(
+            ofs,
+            [
+                amount(ModifierKind::Saturation),
+                amount(ModifierKind::Saturation),
+                amount(ModifierKind::Trim)
+            ]
+        );
+        let lit: Vec<_> = (v.screens.lit.iter())
+            .filter(|l| l.by == LitBy::Screen)
+            .map(|l| (l.at, l.index.unwrap()))
+            .collect();
+        assert_eq!(lit, [place(0), place(2)]);
+        let w = sidestick_gui::i18n::Words::english();
+        let line = &v.stack.as_ref().unwrap().blocks[0].groups[0].modifiers[0];
+        let said = sidestick_gui::describe::how(&w, line);
+        assert!(said.ends_with("± 30 %, on Button 12"), "{said}");
     }
 
     /// A saturation under its output's curves, wherever it sits, and "Saturation of" on what moves it (DESIGN.md "Saturation").

@@ -22,6 +22,7 @@ use crate::input_field::{self, Asked};
 use crate::key_lights::{self as lights, Answer, LightAt, LightsState, Note, Refused as Refusal};
 use crate::led_action_editor::{LedEditState, LedView};
 use crate::model::{Command, DeviceView, KeyLit, LiveInputs, SCREENS_PER_ROW, ScreenValue};
+use crate::saturation_form::Amount;
 use crate::screen_form::{self as form, Refused, ScreenState};
 use crate::theme::{self, DARK, Hint, OUTLINE, RADIUS};
 
@@ -40,6 +41,7 @@ const SWATCH: f32 = 14.0;
 const LISTS_HIGH: f32 = 460.0;
 
 /// What the window reads from the device view.
+#[derive(Clone)]
 pub struct ScreenView<'a> {
     pub view: &'a DeviceView,
     pub live: &'a LiveInputs,
@@ -50,6 +52,111 @@ pub struct ScreenView<'a> {
     pub of: ScreenValue,
     /// The axis now, in device space.
     pub axis: Option<f64>,
+    /// A saturation's or a trim's own: what it says now, its input's value aside.
+    pub amount: Option<Amount>,
+}
+
+/// The picture beside "Show on" in a saturation's or a trim's window.
+const OWN: f32 = 90.0;
+
+/// The "Screen" part of a saturation's or a trim's window (DESIGN.md "A built-in screen"): the key that shows the real amount, a live
+/// picture of it and "Name and lights…". `same`: that its preset's other axes show there too.
+pub fn built_in(
+    ui: &mut egui::Ui,
+    w: &Words,
+    v: &ScreenView,
+    this: (StackAt, usize),
+    action: &mut Action,
+    state: &mut ScreenState,
+    same: Option<String>,
+) {
+    if v.view.screens.devices.is_empty() && Screen::of(action).is_none() {
+        return;
+    }
+    ui.add_space(10.0);
+    ui.separator();
+    ui.add_space(6.0);
+    ui.label(RichText::new(w.get("screen.name", &[])).strong());
+    ui.add_space(4.0);
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        let (place, _) = ui.allocate_exact_size(Vec2::splat(OWN), Sense::hover());
+        match Screen::of(action) {
+            Some(s) => {
+                let stacks = KeyPart::ALL.map(|p| lights::stacked(v.view, s, this, false, None, p));
+                picture(ui, place, v, &[], this, s, false, &stacks);
+            }
+            None => {
+                let corners = [
+                    place.left_top(),
+                    place.right_top(),
+                    place.right_bottom(),
+                    place.left_bottom(),
+                    place.left_top(),
+                ];
+                let edge = Stroke::new(OUTLINE * 0.5, DARK.line);
+                (ui.painter()).extend(egui::Shape::dashed_line(&corners, edge, 4.0, 4.0));
+            }
+        }
+        ui.add_space(GAP);
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            let rest = match Screen::of(action) {
+                Some(_) => same.unwrap_or_else(|| " ".into()),
+                None => match &action.kind {
+                    ActionKind::Trim(_) => w.get("trim.screen_none", &[]),
+                    _ => w.get("saturation.screen_none", &[]),
+                },
+            };
+            show_on(ui, w, v, this, action, state, WIDTH - OWN - GAP, Some(rest));
+            ui.add_space(4.0);
+            if Screen::of(action).is_some() && ui.button(w.get("screen.name_lights", &[])).clicked()
+            {
+                (state.window, state.fresh, state.recording) = (true, true, false);
+            }
+        });
+    });
+}
+
+/// "Name and lights…" of a saturation's or a trim's own screen, over its window: the Screen's own, with nothing to pick of what it
+/// shows. Changes apply at once.
+#[allow(clippy::too_many_arguments)]
+pub fn name_window(
+    ctx: &egui::Context,
+    w: &Words,
+    v: &ScreenView,
+    title: &str,
+    same: Option<String>,
+    this: (StackAt, usize),
+    action: &mut Action,
+    state: &mut ScreenState,
+    out: &mut Vec<Command>,
+) {
+    if Screen::of(action).is_none() {
+        // Its key taken off by an undo.
+        state.window = false;
+        return;
+    }
+    let fresh = std::mem::take(&mut state.fresh);
+    let busy = state.light.is_some() || state.lights.busy();
+    let done = framed(ctx, "screen-name", WIDTH, busy, fresh, |ui| {
+        ui.label(RichText::new(title).strong());
+        if let Some(same) = same {
+            ui.label(RichText::new(same).color(DARK.muted));
+        }
+        ui.add_space(12.0);
+        pictures_and_lights(ui, w, v, &[], this, action, state, out);
+        ui.add_space(10.0);
+        ui.separator();
+        let right = egui::Layout::right_to_left(egui::Align::Center);
+        (ui.with_layout(right, |ui| {
+            ui.button(w.get("device.editor.done", &[])).clicked()
+        }))
+        .inner
+    });
+    if done || state.go.is_some() {
+        state.window = false;
+    }
 }
 
 /// The whole body. `this`: where the view has the Screen.
@@ -70,18 +177,33 @@ pub fn whole(
     if Screen::of(action).is_none() {
         return;
     }
-    show_on(ui, w, v, this, action, state);
+    show_on(ui, w, v, this, action, state, WIDTH, None);
     ui.add_space(GAP);
     if let ActionKind::Screen(s) = &mut action.kind {
-        kinds(ui, w, v, s);
+        kinds(ui, w, v, this.0, state.trim_choice, s);
     }
+    pictures_and_lights(ui, w, v, outputs, this, action, state, out);
+}
+
+/// Its pictures and their words, beside them what lights each part of the key, or a strip's color.
+#[allow(clippy::too_many_arguments)]
+fn pictures_and_lights(
+    ui: &mut egui::Ui,
+    w: &Words,
+    v: &ScreenView,
+    outputs: &[Action],
+    this: (StackAt, usize),
+    action: &mut Action,
+    state: &mut ScreenState,
+    out: &mut Vec<Command>,
+) {
     let mut lists = Lists::default();
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
             ui.set_width(PICTURE);
-            if let ActionKind::Screen(s) = &mut action.kind {
+            if let Some(s) = action.kind.screen_mut() {
                 pictures(ui, w, v, outputs, this, s, state, &mut lists);
             }
         });
@@ -89,9 +211,9 @@ pub fn whole(
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
             ui.set_width(LISTS);
-            match &mut action.kind {
-                ActionKind::Screen(s) if form::on_strip(s) => strip(ui, w, s),
-                ActionKind::Screen(s) if s.key_light().is_none() => {
+            match action.kind.screen_mut() {
+                Some(s) if form::on_strip(s) => strip(ui, w, s),
+                Some(s) if s.key_light().is_none() => {
                     faint(ui, w, "screen.led_no_key");
                 }
                 _ => {
@@ -190,10 +312,24 @@ fn picture(
     second: bool,
     stacks: &[Vec<LedState>; 3],
 ) {
-    let raw = matches!(s.shows, Shows::Value { raw: true, .. });
-    let (number, unit, limits) = form::value_now(v.view, v.live, this.0, v.axis, raw, outputs);
-    let clicks = form::click_decimals(v.view, this.0.input, raw, outputs);
-    let show = form::preview(s, second, number, &unit, limits, clicks);
+    let show = match v.amount {
+        Some(a) => {
+            let max = i64::from(a.max);
+            let limits = Some((-max, max));
+            let mut show = form::preview(s, second, Some(a.now), "%", limits, a.decimals);
+            if let Face::Value { plus, .. } = &mut show.face {
+                *plus = true;
+            }
+            show
+        }
+        None => {
+            let raw = matches!(s.shows, Shows::Value { raw: true, .. });
+            let (number, unit, limits) =
+                form::value_now(v.view, v.live, this.0, v.axis, raw, outputs);
+            let clicks = form::click_decimals(v.view, this.0.input, raw, outputs);
+            form::preview(s, second, number, &unit, limits, clicks)
+        }
+    };
     // A strip's part: as high, two thirds as wide.
     let rect = match form::on_strip(s) {
         true => {
@@ -254,7 +390,9 @@ fn paint(ui: &egui::Ui, rect: Rect, show: &ScreenShow, [light, data, ring]: [Opt
     );
 }
 
-/// "Show on": the field, its device's grid, and under it how to fill it, who has the key picked or what else shows there.
+/// "Show on": the field, `width` wide, its device's grid, and under it how to fill it, who has the key picked or what else shows there.
+/// `rest`: on a saturation's or a trim's, which may have none, what it says with nothing of that.
+#[allow(clippy::too_many_arguments)]
 fn show_on(
     ui: &mut egui::Ui,
     w: &Words,
@@ -262,22 +400,25 @@ fn show_on(
     this: (StackAt, usize),
     action: &mut Action,
     state: &mut ScreenState,
+    width: f32,
+    rest: Option<String>,
 ) {
     let screens = &v.view.screens;
     faint(ui, w, "screen.show_on");
-    let Some(on) = Screen::of(action).map(|s| s.on) else {
-        return;
-    };
+    let on = Screen::of(action).and_then(|s| s.on);
     let place = |on: DeviceScreen| {
         let device = v.view.devices.iter().find(|d| d.id == on.device);
         let device = device.map_or_else(|| w.get("screen.device_away", &[]), |d| d.label.clone());
         form::place(w, &device, on.screen)
     };
     let input = on.map(place);
-    let empty = w.get("screen.no_screen", &[]);
+    let empty = match rest {
+        Some(_) => w.get("input_field.empty", &[]),
+        None => w.get("screen.no_screen", &[]),
+    };
     let recording = state.recording;
     let (asked, field) =
-        input_field::show_list(ui, w, WIDTH, input.as_deref(), &empty, recording, true);
+        input_field::show_list(ui, w, width, input.as_deref(), &empty, recording, true);
     let mut picked = None;
     egui::Popup::menu(&field)
         .width(field.rect.width())
@@ -286,12 +427,7 @@ fn show_on(
         });
     match asked {
         Some(Asked::Record) => state.record(),
-        Some(Asked::Clear) => {
-            if let ActionKind::Screen(s) = &mut action.kind {
-                s.on = None;
-            }
-            state.refused = None;
-        }
+        Some(Asked::Clear) => state.clear(action),
         None => {}
     }
     if let Some(to) = picked {
@@ -326,7 +462,7 @@ fn show_on(
         }
     }
     let mut orange = None;
-    let mut says = " ".to_string();
+    let mut says = rest.unwrap_or_else(|| " ".to_string());
     if state.recording {
         says = w.get("screen.record", &[]);
         orange = (state.refused == Some(Refused::NoScreen)).then(|| w.get("screen.refused", &[]));
@@ -414,12 +550,21 @@ fn cell(ui: &egui::Ui, rect: Rect, screen: ScreenId, edge: Stroke, used: bool, t
     }
 }
 
-/// "Its value" or "A text", on what has a value, and what else there is to say about it.
-fn kinds(ui: &mut egui::Ui, w: &Words, v: &ScreenView, s: &mut Screen) {
+/// "Its value" or "A text", on what has a value, and what else there is to say about it. On a trim's knob its value is where the knob
+/// is, unless it had the choice (`trim_choice`).
+fn kinds(
+    ui: &mut egui::Ui,
+    w: &Words,
+    v: &ScreenView,
+    at: StackAt,
+    trim_choice: bool,
+    s: &mut Screen,
+) {
     let said = |key: &str| w.get(key, &[]);
     if !v.control.reads_as_axis() {
         return;
     }
+    let knob = !trim_choice && form::trims(v.view, at.input);
     ui.horizontal(|ui| {
         let kinds = [said("screen.value"), said("screen.text")];
         let at = usize::from(!s.shows.is_value());
@@ -427,7 +572,7 @@ fn kinds(ui: &mut egui::Ui, w: &Words, v: &ScreenView, s: &mut Screen) {
             Some(0) => {
                 s.shows = Shows::Value {
                     name: String::new(),
-                    raw: false,
+                    raw: knob,
                     decimals: 0,
                 }
             }
@@ -437,7 +582,7 @@ fn kinds(ui: &mut egui::Ui, w: &Words, v: &ScreenView, s: &mut Screen) {
         let Shows::Value { raw, decimals, .. } = &mut s.shows else {
             return;
         };
-        if v.of == ScreenValue::Output {
+        if v.of == ScreenValue::Output && !knob {
             ui.add_space(8.0);
             let which = [said("screen.game"), said("screen.where_it_is")];
             ui.push_id("which", |ui| {
@@ -559,7 +704,7 @@ fn lights(
         state.lights.pointed = pointed;
         ui.request_repaint();
     }
-    let ActionKind::Screen(s) = &mut action.kind else {
+    let Some(s) = action.kind.screen_mut() else {
         return;
     };
     let find = |at: LightAt, part| {
@@ -891,12 +1036,49 @@ fn over(
     fresh: bool,
     body: impl FnOnce(&mut egui::Ui),
 ) -> (bool, bool) {
-    let id = egui::Id::unique(id);
-    let own = egui::LayerId::new(egui::Order::Foreground, id);
-    let mut cancel = !typing && theme::escape_closes_layer(ctx, Some(own));
+    let layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique(id));
+    let mut cancel = !typing && theme::escape_closes_layer(ctx, Some(layer));
     let mut done = false;
     crate::action_editor::shade(ctx, None, "screen-light-shade");
-    let area = egui::Area::new(id)
+    area(ctx, id, crate::led_action_editor::WIDTH, fresh, |ui| {
+        body(ui);
+        ui.add_space(10.0);
+        ui.separator();
+        ui.horizontal(|ui| {
+            let (go, no) = crate::dialog::buttons(ui, w.get("device.editor.cancel", &[]), |ui| {
+                ui.button(w.get("device.editor.done", &[])).clicked()
+            });
+            done |= go;
+            cancel |= no;
+        });
+    });
+    (done, cancel)
+}
+
+/// A window over the editor's, closed by what `body` says or Escape. `busy`: another one is open over it, which has the clicks and Escape.
+fn framed(
+    ctx: &egui::Context,
+    id: &'static str,
+    width: f32,
+    busy: bool,
+    fresh: bool,
+    body: impl FnOnce(&mut egui::Ui) -> bool,
+) -> bool {
+    let layer = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique(id));
+    let escape = !busy && theme::escape_closes_layer(ctx, Some(layer));
+    let mut done = false;
+    area(ctx, id, width, fresh, |ui| done = body(ui));
+    done || escape
+}
+
+fn area(
+    ctx: &egui::Context,
+    id: &'static str,
+    width: f32,
+    fresh: bool,
+    body: impl FnOnce(&mut egui::Ui),
+) {
+    let area = egui::Area::new(egui::Id::unique(id))
         .order(egui::Order::Foreground)
         .pivot(Align2::CENTER_CENTER)
         .fixed_pos(ctx.content_rect().center())
@@ -907,18 +1089,8 @@ fn over(
                 .corner_radius(CornerRadius::same(RADIUS))
                 .inner_margin(egui::Margin::symmetric(18, 16))
                 .show(ui, |ui| {
-                    ui.set_width(crate::led_action_editor::WIDTH);
+                    ui.set_width(width);
                     body(ui);
-                    ui.add_space(10.0);
-                    ui.separator();
-                    ui.horizontal(|ui| {
-                        let (go, no) =
-                            crate::dialog::buttons(ui, w.get("device.editor.cancel", &[]), |ui| {
-                                ui.button(w.get("device.editor.done", &[])).clicked()
-                            });
-                        done |= go;
-                        cancel |= no;
-                    });
                 });
         });
     if fresh {
@@ -926,7 +1098,6 @@ fn over(
     }
     // The window under it takes no click while it's open.
     theme::block_under(ctx, area.response.layer_id);
-    (done, cancel)
 }
 
 /// The keys that show a number, this one's as its Screen is now.
@@ -1020,7 +1191,7 @@ pub fn light_editor(
         out.extend(st.cancel_preset());
     }
     let linked = Screen::of(action).and_then(|s| s.light.preset.clone());
-    if let ActionKind::Screen(s) = &mut action.kind {
+    if let Some(s) = action.kind.screen_mut() {
         state.close_light(s, cancel);
     }
     // Still that preset: its lists come back through its file, not as this Screen's edit.

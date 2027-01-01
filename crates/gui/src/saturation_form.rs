@@ -42,6 +42,8 @@ pub struct SaturationState {
     trial: Stepped,
     /// Which axis that is.
     trial_of: Option<InputRef>,
+    /// What its key says, for its picture.
+    pub amount: Amount,
 }
 
 /// Why an input didn't fill the blue field.
@@ -278,14 +280,21 @@ pub fn line(output: impl Fn(f64) -> f64, n: usize) -> Vec<(f64, f64)> {
         .collect()
 }
 
-/// The decimals of what a trim adds, so each click of its knob shows.
-pub fn trim_decimals(view: &DeviceView, trim: &trim::Trim) -> u8 {
-    let knob = trim
-        .by
-        .and_then(stepped_of)
-        .and_then(|i| view.stepped.get(i));
+/// What a saturation or a trim makes of its output now, as its key says it.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Amount {
+    /// In %.
+    pub now: f64,
+    pub max: u8,
+    /// So each click of its knob shows.
+    pub decimals: u8,
+}
+
+/// The decimals of what a knob makes, up to `max` %, so each of its clicks shows.
+pub fn amount_decimals(view: &DeviceView, by: Option<InputRef>, max: u8) -> u8 {
+    let knob = by.and_then(stepped_of).and_then(|i| view.stepped.get(i));
     knob.map_or(0, |k| {
-        sidestick_core::stepped::trim_decimals(trim.max, k.spec.clicks)
+        sidestick_core::stepped::trim_decimals(max, k.spec.clicks)
     })
 }
 
@@ -327,25 +336,22 @@ pub fn now(w: &Words, curve: &Shaped, moved: bool, strength: f64) -> String {
     }
 }
 
-/// "Load preset": linked to it, with its maximum and what moves it in this profile; the first axis here to use it keeps its
-/// own. As the profile's edit does ([`sidestick_core::saturation`]).
+/// "Load preset": linked to it, with its maximum, what moves it and the key it shows on in this profile; the first axis here to use
+/// it keeps its own knob. As the profile's edit does ([`sidestick_core::saturation`]).
 pub fn load(action: &mut Action, line: &SaturationPresetLine) {
     if let ActionKind::Saturation(s) = &mut action.kind {
-        s.max = line.preset.max;
+        s.load(&line.preset);
         if let Some(by) = line.moved_by {
             s.by = by;
         }
-        s.preset = Some(PresetLink::of(&line.preset));
-        s.was_preset = None;
+        s.screen = line.screen.clone().map(Box::new);
     }
 }
 
-/// "Detach": the maximum and what moves it are its own.
-pub fn detach(action: &mut Action) {
+/// Its preset was deleted: the maximum and what moves it are its own, the key it showed on goes (EDGE_CASES G35).
+pub fn deleted(action: &mut Action) {
     if let ActionKind::Saturation(s) = &mut action.kind {
-        s.preset = None;
-        // From a preset missing on this PC.
-        s.max = s.max.max(*MAX.start());
+        (s.preset, s.screen) = (None, None);
     }
 }
 
@@ -409,6 +415,7 @@ mod tests {
     use sidestick_core::profile::{MergeHow, merge_input};
     use sidestick_core::saturation::Saturation;
     use sidestick_core::saturation::SaturationPreset;
+    use sidestick_core::screen::{DeviceScreen, Screen, ScreenId};
     use sidestick_core::stepped::SteppedSpec;
     use sidestick_core::trim::Trim;
 
@@ -467,6 +474,13 @@ mod tests {
 
     fn by(a: &Action) -> Option<InputRef> {
         Saturation::of(a).unwrap().by
+    }
+
+    fn key(n: u16) -> DeviceScreen {
+        DeviceScreen {
+            device: knob(1).device,
+            screen: ScreenId::Button(n),
+        }
     }
 
     #[test]
@@ -623,7 +637,7 @@ mod tests {
     }
 
     #[test]
-    fn a_preset_is_saved_loaded_detached_and_edited_for_all() {
+    fn a_preset_is_saved_loaded_deleted_and_edited_for_all() {
         let at = StackAt {
             mode: Default::default(),
             input: axis(Axis::X),
@@ -636,6 +650,8 @@ mod tests {
                 max: 60,
             },
             moved_by: Some(Some(axis(Axis::Z))),
+            screen: Some(Screen::built_in(key(12), "Strong")),
+            shown_elsewhere: false,
             used_by: 2,
             profiles: 1,
             uses: Vec::new(),
@@ -645,23 +661,32 @@ mod tests {
         load(&mut a, &line);
         let s = Saturation::of(&a).unwrap();
         assert_eq!((s.max, s.by), (60, Some(axis(Axis::Z))));
-        // Not used here yet: its own knob stays.
+        assert_eq!(Screen::of(&a).unwrap().on, Some(key(12)), "its key too");
+        // Not used here yet: its own knob stays, its own key doesn't.
         let mut first = action();
         if let ActionKind::Saturation(s) = &mut first.kind {
             s.by = Some(stepped_input(0));
         }
+        (first.kind).set_built_in(Some(Screen::built_in(key(13), "Mine")));
         let new_here = SaturationPresetLine {
             moved_by: None,
+            screen: None,
             ..line.clone()
         };
         load(&mut first, &new_here);
         assert_eq!(by(&first), Some(stepped_input(0)));
+        assert_eq!(Screen::of(&first), None);
         let lines = [line.clone()];
         assert!(line_of(&lines, s.preset.as_ref().unwrap()).is_some());
-        detach(&mut a);
-        assert_eq!(Saturation::of(&a).unwrap().preset, None);
-        // Not sent yet: its edit goes first, then the preset, linked here at once.
+        // Deleted: its key goes, the rest stays.
+        deleted(&mut a);
+        let s = Saturation::of(&a).unwrap();
+        assert_eq!((&s.preset, &s.screen), (&None, &None));
+        assert_eq!((s.max, s.by), (60, Some(axis(Axis::Z))));
+        // Not sent yet: its edit goes first, then the preset, linked here at once, its key the preset's.
+        (a.kind).set_built_in(Some(Screen::built_in(key(13), "Mine")));
         let out = save_as(&mut a, &mut sent, at, 1, " Mine ");
+        assert_eq!(Screen::of(&a).unwrap().on, Some(key(13)));
         assert!(matches!(out[0], Command::StackEdit { .. }));
         assert!(
             matches!(&out[1], Command::SaveSaturationPreset { name, index: 1, .. } if name == "Mine")

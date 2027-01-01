@@ -27,7 +27,7 @@ deadzone stay under your hand.
 **A slider with no click in its middle** is hard to put back exactly there, so the stick you let go is a little off. Give it a
 rest zone in the middle, in its [calibration](devices.md#tweaking-the-results).
 
-**On a Loupedeck**, a key can [show how much trim there is](loupedeck.md#trim).
+**On a Loupedeck**, a key can [show how much trim there is](#screen).
 
 ## Saturation { #saturation }
 
@@ -48,6 +48,21 @@ comes with it.
 
 **Saturation or a precision curve?** A [condition](conditions.md) switches to another curve at once, by pressing something.
 With saturation you choose how much. Take the one that suits you or both.
+
+## See it on a key { #screen }
+
+With a [Loupedeck](loupedeck.md) in your profile, both windows have a **"Screen"** part, under the settings:
+
+1. **"Show on"**: click its red dot, then hold **Ctrl** and press the key you want.
+2. Turn the knob: the key says what your axis really gets, "+12 %" or "−12 %".
+
+It's called "Trim", "Saturation" or like your preset. **"Name and lights…"** changes that and [lights the key](loupedeck.md#light).
+
+**Several axes on one preset** share one key: pick it on one of them, it's there for all.
+
+**0 %** means that nothing is added right now: the knob is in its middle or a [condition](conditions.md) holds it back.
+
+To take it off, click the bin beside the key's name.
 
 ## Good to know
 

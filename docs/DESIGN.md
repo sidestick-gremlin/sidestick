@@ -911,7 +911,7 @@ came as a merge ("Both added" moves the stick's rest) and isn't one: an axis is 
 3. **Its settings**: the preset, the axis that moves it, the maximum. **The maximum is one number both ways, ± 30 % for a new one**:
    all the way up, full at 70 % of the stroke; all the way down, the full stroke gives 70 %. From ± 5 to ± 75 %.
 4. **Presets like a curve's**: Load, Save as, "Edit for all N axes", through the common preset
-   store. No Detach (to build with [the built-in screen](#a-built-in-screen), it's in the window until then). **The preset holds the maximum; what moves it is kept in the profile**, the same for every axis using it there (as [a preset's
+   store. No Detach ([the built-in screen](#a-built-in-screen), 3). **The preset holds the maximum; what moves it is kept in the profile**, the same for every axis using it there (as [a preset's
    shared condition](#axis-presets): a preset is the PC's and names no device, an axis made from a knob exists in its profile only). Loaded
    on a second axis, the knob comes with it. In another profile nothing moves it yet: the axis is as its curve is and an orange line on its card
    says so, a click opening the window. The preset deleted, each action keeps both as its own.
@@ -981,7 +981,7 @@ two toe brakes couldn't be trimmed; and the curve and its deadzone came after th
 6. **A knob trims one axis**, in every mode, an axis and a merge it's in counting as one ([T17](EDGE_CASES.md#merged-split-and-trim-axes)). It can move saturations too.
 7. **Its window**: Saturation's without the preset's line, "Inverted" beside the maximum. The graph: the line moved, the curve alone dashed under it, the live point, "Now: + 12 %". On the knob's card: "Trim of" and the axis, a click goes there.
 8. **On a screen, the knob shows the trim, not itself**: a [Screen](#the-screen-action) on the knob says "Trim 12 %" (the knob at 40 % of ± 30 %), as a plane does. Its choice is as on any axis: "What the game gets" is the trim, signed as the game gets it, "Where it is" the knob. A knob with an output of its own shows that output, as today.
-   **To change with [the built-in screen](#a-built-in-screen)**: a new Screen on a trim's knob shows the knob only, always.
+   **A profile's from before [the built-in screen](#a-built-in-screen) only**: a new Screen on a trim's knob shows the knob, always.
    **The number is the trim the output has in it now**: 0 % when there's none (its condition off, no curve driving the output, another input driving it, its stack not running in this mode). An axis a mode change left where it was
    ([M20](EDGE_CASES.md#modes)) still has its trim in it: the number stays too. It's sized for the maximum. By a knob's clicks it has the decimals they need ([Encoder to axis](#encoder-to-axis), point 9).
 9. **"Both added" leaves the merges**, in the window and in the file ([T18](EDGE_CASES.md#merged-split-and-trim-axes)). The two other ways stay.
@@ -1003,7 +1003,7 @@ invert = true                     # left out: not inverted
 
 ### A built-in screen
 
-**A saturation and a trim can show their real amount on a key, with nothing to wire** (the engine and the file built, the window to build; sketch: [built-in-screen.html](gui/built-in-screen.html), validated). Their window has a "Screen" part: pick a key, it says "Strength +12 %".
+**A saturation and a trim can show their real amount on a key, with nothing to wire** (built; sketch: [built-in-screen.html](gui/built-in-screen.html), validated). Their window has a "Screen" part: pick a key, it says "Strength +12 %".
 
 1. **In the window, under the settings**: a live picture of the key and "Show on", an Input field as a [Screen](#the-screen-action)'s (Ctrl + press the key or the device's grid; a strip's part too). Its delete button takes the screen off. None by default.
    Shown when a device of the profile has a screen, as "Screen" in "+ Add".
@@ -1020,7 +1020,7 @@ invert = true                     # left out: not inverted
    **The axes of one preset count as one** there, an axis and a merge it's in too (a new merge copies the stack, its screen with it): no [G27](EDGE_CASES.md#led-control) between them.
 7. **The stack's line says the key**: "saturation "Strength" · Strength knob · ± 30 % · on Button 12". The key's own stack lists it with a link, as another input's Screen.
 8. **A Screen on the knob or on the axis stays**, for its own value. **A new one on a trim's knob shows where the knob is, no choice shown**: the trim's amount is the built-in screen's, one way to get it and not two. The same on every trim knob, whatever else it moves.
-   The profiles that show a trim with "What the game gets" keep it: the Screen goes on as it is, its window still has the choice. The guide's Loupedeck page and the trim's recipe move to the built-in screen.
+   The profiles that show a trim with "What the game gets" keep it: the Screen goes on as it is, its window still has the choice.
 
 **As built, the engine** (`crates/core/src/eval/screens.rs`, `saturation.rs`, `screen.rs`):
 - **It's the Screen of the keys** ([The Screen action](#the-screen-action)), held by the saturation or the trim, so every rule written for one reads it (`ActionKind::screen`): its light, its light's preset, the device's LED groups, the key's device
@@ -1031,6 +1031,10 @@ invert = true                     # left out: not inverted
 - **One on a key** (`Profile::one_screen`): the axes of one preset, an axis and a merge it's in. Two saturations of their own on one key are two (G27).
 - **A Screen already on a knob when it's picked to trim an axis** goes on showing where the knob is (or its own output): it never turns into the trim's amount.
 - By a knob's clicks it has the decimals they need. Above zero it says its "+", the digits staying where a minus leaves them; a Screen on the knob has none.
+
+**As built, the window** (`screen_editor.rs`, `built_in`): the "Screen" part is in both windows, under a line. Two fields, one blue at a time. "Name and lights…" is the Screen's own pictures and lists over the
+window, with "Done" only: the window's Cancel puts all of it back. In those lists its own light is named "Trim" or "Saturation". While it's open the view stays on its modes (G34).
+In "Load preset", "shows on Button 12" or "no screen", with a screen in the profile. Another profile's key of a deleted preset goes too: the question says so.
 
 In the file, `screen` beside `saturation` or `trim`: the key, its name, its light as [a Screen's](#the-screen-action), no `value`:
 
@@ -1062,7 +1066,7 @@ The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
    something. On a key with a screen it starts on that key; elsewhere the user picks it.
 2. **"Screen" in "+ Add"** (next to "LED" until the menu went alphabetical, 2026-12-26), **offered when a device of the profile has a screen**.
 3. **It shows its own input, nothing else to pick**:
-   - **an axis**: what the game gets from it, the output after the curves, the saturation, the trim and the merges (on a knob that moves a [trim](#trim): that trim, until [the built-in screen](#a-built-in-screen) takes its place on new ones); or where it is, before all that. **The window
+   - **an axis**: what the game gets from it, the output after the curves, the saturation, the trim and the merges (on a knob that moves a [trim](#trim): where the knob is, but in a profile that had the trim there: [the built-in screen](#a-built-in-screen), 8); or where it is, before all that. **The window
      never asks which output** (the Screen sits in the mode that does the trim): it's its own stack's. Several live there at once (an axis
      split in two): the last one; none live (its condition off): the last one still, at its rest. An axis with no output: where it is, no choice shown;
    - **a game's value or number**, with its unit;

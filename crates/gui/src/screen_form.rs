@@ -4,6 +4,7 @@
 use sidestick_core::input::{Control, InputRef};
 use sidestick_core::led::{Color, DeviceLed, KeyPart, LedState};
 use sidestick_core::led_preset::LedPreset;
+use sidestick_core::modifier::{Modifier, ModifierKind};
 use sidestick_core::preset_store::PresetLink;
 use sidestick_core::profile::{Action, ActionKind, ItemId, LedLine, LedTarget, part_travel};
 use sidestick_core::screen::{
@@ -15,7 +16,8 @@ use sidestick_core::travel::{Reading, Travel};
 
 use crate::i18n::Words;
 use crate::model::{
-    DeviceView, Driver, KeyLit, LedPaint, LiveInputs, PaintFrom, ScreenLine, ScreenValue, Screens,
+    DeviceView, Driver, KeyLit, LedPaint, LitBy, LiveInputs, PaintFrom, ScreenLine, ScreenValue,
+    Screens,
 };
 
 /// What the window remembers between frames.
@@ -33,6 +35,14 @@ pub struct ScreenState {
     pub lights: crate::key_lights::LightsState,
     /// A link clicked: the window closes and the view goes there.
     pub go: Option<(ItemId, InputRef)>,
+    /// "What the game gets" is offered on a trim's knob: a profile's that had it (DESIGN.md "A built-in screen", point 8).
+    pub trim_choice: bool,
+    /// A saturation's or a trim's: its "Name and lights…" open over the window.
+    pub window: bool,
+    /// Just opened: put on top.
+    pub fresh: bool,
+    /// What a new one of those is called, until the user says.
+    pub called: String,
 }
 
 /// A second text put aside, and its light's list when the Screen had a light then.
@@ -67,8 +77,19 @@ impl ScreenState {
     pub fn open(action: &Action) -> Self {
         Self {
             recording: Screen::of(action).is_some_and(|s| s.on.is_none()),
+            trim_choice: Screen::of(action)
+                .is_some_and(|s| matches!(s.shows, Shows::Value { raw: false, .. })),
             ..Self::default()
         }
+    }
+
+    /// The field's delete button: a Screen with no key yet, a saturation or a trim with none of its own.
+    pub fn clear(&mut self, action: &mut Action) {
+        match &mut action.kind {
+            ActionKind::Screen(s) => s.on = None,
+            kind => kind.set_built_in(None),
+        }
+        (self.refused, self.window) = (None, false);
     }
 
     pub fn record(&mut self) {
@@ -84,14 +105,15 @@ impl ScreenState {
         on: DeviceScreen,
         action: &mut Action,
     ) {
-        let ActionKind::Screen(s) = &mut action.kind else {
-            return;
-        };
-        if s.on != Some(on) && taken(screens, on, this).is_some() {
+        let now = Screen::of(action).and_then(|s| s.on);
+        if now != Some(on) && taken(screens, on, this).is_some() {
             self.refused = Some(Refused::Taken(on));
             return;
         }
-        s.on = Some(on);
+        match action.kind.screen_mut() {
+            Some(s) => s.on = Some(on),
+            None => (action.kind).set_built_in(Some(Screen::built_in(on, self.called.as_str()))),
+        }
         (self.recording, self.refused) = (false, None);
     }
 
@@ -210,7 +232,7 @@ impl ScreenState {
         input: InputRef,
         action: &mut Action,
     ) {
-        if !self.recording || Screen::of(action).is_none() {
+        if !self.recording || (Screen::of(action).is_none() && Modifier::of(action).is_none()) {
             return;
         }
         match screen_at(screens, input) {
@@ -232,7 +254,7 @@ impl ScreenState {
         out: &mut Vec<crate::model::Command>,
     ) {
         use crate::key_lights::Picked;
-        let ActionKind::Screen(s) = &mut action.kind else {
+        let Some(s) = action.kind.screen_mut() else {
             return;
         };
         let (Some(part), Some(key)) = (self.lights.adding, s.key_light()) else {
@@ -338,14 +360,40 @@ pub fn screen_at(screens: &Screens, input: InputRef) -> Option<DeviceScreen> {
 
 /// "Loupedeck Live · Button 12", "Loupedeck Live · Left strip, top".
 pub fn place(w: &Words, device: &str, screen: ScreenId) -> String {
-    let input = match screen {
+    let input = screen_name(w, screen);
+    w.get("merge.axis", &[("device", device), ("input", &input)])
+}
+
+/// A screen in words, its device left out: "Button 12", "Left strip, top".
+pub fn screen_name(w: &Words, screen: ScreenId) -> String {
+    match screen {
         ScreenId::Button(n) => crate::describe::input(w, Control::Button(n)),
         ScreenId::Strip(side, third) => w.get(
             &format!("screen.strip.{}.{}", side.word(), third.word()),
             &[],
         ),
-    };
-    w.get("merge.axis", &[("device", device), ("input", &input)])
+    }
+}
+
+/// "on Button 12": where a saturation or a trim shows its amount.
+pub fn shown_on(w: &Words, action: &Action) -> Option<String> {
+    let on = Screen::of(action)?.on?;
+    let key = screen_name(w, on.screen);
+    Some(w.get("screen.on_key", &[("key", &key)]))
+}
+
+/// What deleting a saturation's preset takes off its key, in this profile and in others (EDGE_CASES G35).
+pub fn goes_with_preset(w: &Words, here: Option<&Screen>, elsewhere: bool) -> Vec<String> {
+    let here = here.and_then(|s| s.on).map(|on| {
+        let key = screen_name(w, on.screen);
+        let says = match on.screen.is_strip() {
+            true => "saturation.delete_strip",
+            false => "saturation.delete_key",
+        };
+        w.get(says, &[("key", &key)])
+    });
+    let others = elsewhere.then(|| w.get("saturation.delete_elsewhere", &[]));
+    here.into_iter().chain(others).collect()
 }
 
 /// A text of its, quoted on one line; empty, what shows instead.
@@ -378,6 +426,8 @@ pub fn what(w: &Words, s: &Screen, of: ScreenValue) -> String {
             let value = match of {
                 ScreenValue::Output if !raw => "screen.what_game",
                 ScreenValue::Output | ScreenValue::Axis | ScreenValue::State => "screen.where",
+                ScreenValue::Amount(ModifierKind::Saturation) => "screen.what_saturation",
+                ScreenValue::Amount(ModifierKind::Trim) => "screen.what_trim",
                 ScreenValue::Game => "screen.its_value",
             };
             let value = w.get(value, &[]);
@@ -400,7 +450,7 @@ pub fn from(w: &Words, view: &DeviceView, from: &Driver, input: InputRef) -> Str
     }
 }
 
-/// On a key's own stack: the other inputs showing on its screen.
+/// On a key's own stack: the other inputs showing on its screen, those that are one there once.
 pub fn on_key(view: &DeviceView) -> Vec<&ScreenLine> {
     let (Some(device), Some(control)) = (view.device, view.input) else {
         return Vec::new();
@@ -409,9 +459,22 @@ pub fn on_key(view: &DeviceView) -> Vec<&ScreenLine> {
     let Some(on) = screen_at(&view.screens, input) else {
         return Vec::new();
     };
-    (view.screens.lines.iter())
-        .filter(|l| l.screen.on == Some(on) && l.input != input)
-        .collect()
+    let mut found: Vec<&ScreenLine> = Vec::new();
+    for l in &view.screens.lines {
+        if l.screen.on == Some(on)
+            && l.input != input
+            && !(found.iter()).any(|o| o.one_with.contains(&(l.at, l.index)))
+        {
+            found.push(l);
+        }
+    }
+    found
+}
+
+/// Whether two actions are the same one on a key, or one there ([`ScreenLine::one_with`]).
+fn one(screens: &Screens, a: (StackAt, usize), b: (StackAt, usize)) -> bool {
+    let line = screens.lines.iter().find(|l| (l.at, l.index) == a);
+    a == b || line.is_some_and(|l| l.one_with.contains(&b))
 }
 
 /// Its line in the stack, in parts: where (not on its own key), what, how long.
@@ -441,10 +504,10 @@ pub fn line(
 pub fn others(
     screens: &Screens,
     on: DeviceScreen,
-    (at, index): (StackAt, usize),
+    this: (StackAt, usize),
 ) -> impl Iterator<Item = &ScreenLine> {
     (screens.lines.iter())
-        .filter(move |l| l.screen.on == Some(on) && (l.at, l.index) != (at, index))
+        .filter(move |l| l.screen.on == Some(on) && !one(screens, this, (l.at, l.index)))
 }
 
 /// The keys that show a number in this mode: a data light has something to light there (EDGE_CASES G32).
@@ -465,9 +528,15 @@ pub fn taken(screens: &Screens, on: DeviceScreen, this: (StackAt, usize)) -> Opt
 pub fn lit(
     screens: &Screens,
     on: DeviceScreen,
-    (at, index): (StackAt, usize),
+    this: (StackAt, usize),
 ) -> impl Iterator<Item = &KeyLit> {
-    (screens.lit.iter()).filter(move |l| l.on == on && (l.at, l.index) != (at, Some(index)))
+    let own = move |l: &KeyLit| match l.by {
+        LitBy::Screen => l.index.is_some_and(|i| one(screens, this, (l.at, i))),
+        // A saturation has conditions, whose light is another.
+        LitBy::Condition => false,
+        LitBy::Leds => (l.at, l.index) == (this.0, Some(this.1)),
+    };
+    (screens.lit.iter()).filter(move |l| l.on == on && !own(l))
 }
 
 /// Whether a target is a part of the screen's key: "This key" on a Screen.
@@ -512,7 +581,10 @@ pub fn again_word(at: StackAt) -> &'static str {
 /// Whether two of those showing on a screen are in one mode.
 pub fn two_in_one_mode(screens: &Screens, on: DeviceScreen) -> bool {
     let all = || screens.lines.iter().filter(|l| l.screen.on == Some(on));
-    all().any(|l| all().any(|o| o.at.mode == l.at.mode && (o.at, o.index) != (l.at, l.index)))
+    let two = |l: &ScreenLine, o: &ScreenLine| {
+        o.at.mode == l.at.mode && !one(screens, (l.at, l.index), (o.at, o.index))
+    };
+    all().any(|l| all().any(|o| two(l, o)))
 }
 
 /// What a part of its key ends on while its `second` text shows, or its first. None: no light of its own there, what's under shows.
@@ -650,6 +722,11 @@ pub fn click_decimals(
     output.or(trims).unwrap_or(place)
 }
 
+/// Whether an input trims an axis.
+pub fn trims(view: &DeviceView, input: InputRef) -> bool {
+    view.trims.iter().any(|t| t.trim.by == Some(input))
+}
+
 /// On a knob that trims an axis, with no output of its own: what it adds with the knob at `raw`, and what it can (DESIGN.md "Trim",
 /// point 8).
 fn trimmed(
@@ -744,6 +821,7 @@ mod tests {
             from: crate::model::Driver::Zone("Test".into()),
             at: at(input),
             index: 0,
+            one_with: Vec::new(),
             of: ScreenValue::Axis,
             place: input,
             mode: ItemId(0),
@@ -819,6 +897,132 @@ mod tests {
         let mut empty = text(Some(part()), "");
         empty.stays = Some(std::time::Duration::from_secs(4));
         assert!(said(&empty, true).ends_with("the strip's bar, as it changes, 4 s"));
+    }
+
+    fn own(kind: ModifierKind) -> Action {
+        use sidestick_core::{saturation::Saturation, trim::Trim};
+        let to = VJoyAxis {
+            device: VJoyId(1),
+            axis: Axis::X,
+        };
+        Action::new(match kind {
+            ModifierKind::Saturation => ActionKind::Saturation(Saturation::new(to.into())),
+            ModifierKind::Trim => ActionKind::Trim(Trim::new(to.into())),
+        })
+    }
+
+    /// A saturation's or a trim's own: none until a key is picked, by its name then; a taken key is refused; taken off, none again.
+    #[test]
+    fn a_saturation_or_a_trim_gets_a_key_of_its_own() {
+        let other = ScreenLine {
+            index: 4,
+            ..line_of(input(2, Control::Button(14)), text(Some(key(14)), "Gear"))
+        };
+        let screens = deck(vec![other]);
+        for kind in ModifierKind::ALL {
+            let mut a = own(kind);
+            let mut state = ScreenState::open(&a);
+            assert!(!state.recording, "it can do without");
+            state.called = "Strength".into();
+            let press = |n| input(2, Control::Button(n));
+            state.touched(&screens, this(), press(12), &mut a);
+            assert_eq!(Screen::of(&a), None, "its field isn't blue");
+            state.record();
+            state.touched(&screens, this(), press(14), &mut a);
+            assert_eq!(state.refused, Some(Refused::Taken(key(14))));
+            assert_eq!(Screen::of(&a), None);
+            state.touched(&screens, this(), press(12), &mut a);
+            assert_eq!(Screen::of(&a), Some(&Screen::built_in(key(12), "Strength")));
+            assert!(!state.recording);
+            // Renamed, then moved: its name stays.
+            a.kind.screen_mut().unwrap().shows = Shows::Value {
+                name: "Mine".into(),
+                raw: false,
+                decimals: 0,
+            };
+            state.pick(&screens, this(), key(13), &mut a);
+            assert_eq!(Screen::of(&a), Some(&Screen::built_in(key(13), "Mine")));
+            let w = Words::english();
+            assert_eq!(shown_on(&w, &a).as_deref(), Some("on Button 13"));
+            state.window = true;
+            state.clear(&mut a);
+            assert_eq!((Screen::of(&a), state.window), (None, false));
+            assert_eq!(shown_on(&w, &a), None);
+        }
+    }
+
+    /// A preset's axes on one key: neither refuses the other, nor lists its light as another's; a third there is one.
+    #[test]
+    fn axes_that_are_one_on_a_key_dont_stand_in_each_others_way() {
+        let amount = |axis, index| ScreenLine {
+            index,
+            of: ScreenValue::Amount(ModifierKind::Saturation),
+            ..line_of(
+                input(1, Control::Axis(axis)),
+                Screen::built_in(key(12), "Strength"),
+            )
+        };
+        let (mut x, mut y) = (amount(Axis::X, 1), amount(Axis::Y, 1));
+        let place = |l: &ScreenLine| (l.at, l.index);
+        (x.one_with, y.one_with) = (vec![place(&y)], vec![place(&x)]);
+        let w = Words::english();
+        assert_eq!(what(&w, &x.screen, x.of), "\"Strength\", the saturation");
+        let lit = |l: &ScreenLine, by| KeyLit {
+            on: key(12),
+            part: KeyPart::Background,
+            by,
+            looks: [None, None],
+            group: None,
+            preset: false,
+            rank: 0,
+            from: l.from.clone(),
+            at: l.at,
+            index: Some(l.index),
+            place: l.place,
+            mode: l.mode,
+        };
+        let mut screens = deck(vec![x.clone(), y.clone()]);
+        // X's condition's light is none of its screen's.
+        screens.lit = vec![lit(&x, LitBy::Screen), lit(&x, LitBy::Condition)];
+        for l in [&x, &y] {
+            assert!(taken(&screens, key(12), place(l)).is_none());
+            let others: Vec<_> = super::lit(&screens, key(12), place(l)).collect();
+            assert_eq!(others.len(), 1);
+            assert_eq!(others[0].by, LitBy::Condition);
+        }
+        assert!(!two_in_one_mode(&screens, key(12)));
+        // The key's own stack says them once.
+        let mut view = DeviceView {
+            device: Some(id(2)),
+            input: Some(Control::Button(12)),
+            screens: screens.clone(),
+            ..DeviceView::default()
+        };
+        assert_eq!(on_key(&view).len(), 1);
+        let gear = ScreenLine {
+            index: 7,
+            ..line_of(input(1, Control::Button(3)), text(Some(key(12)), "Gear"))
+        };
+        view.screens.lines.push(gear);
+        assert_eq!(on_key(&view).len(), 2);
+        assert!(taken(&view.screens, key(12), place(&x)).is_some());
+        assert!(two_in_one_mode(&view.screens, key(12)));
+    }
+
+    #[test]
+    fn a_deleted_presets_question_names_its_key() {
+        let w = Words::english();
+        let says = |on, elsewhere| {
+            let screen = Screen::built_in(on, "Strength");
+            goes_with_preset(&w, Some(&screen), elsewhere)
+        };
+        assert_eq!(
+            says(key(12), false),
+            ["Its screen goes: Button 12 shows its number again."]
+        );
+        assert!(says(part(), false)[0].contains("Left strip, top shows the strip's bar"));
+        assert_eq!(says(key(12), true).len(), 2);
+        assert_eq!(goes_with_preset(&w, None, false), Vec::<String>::new());
     }
 
     /// Where the finger lands fills the field, only while it's blue; the strip's axis moving under it doesn't.

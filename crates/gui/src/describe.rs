@@ -270,6 +270,7 @@ pub fn how(w: &Words, a: &ActionLine) -> String {
                 parts.push(driver(w, by));
                 parts.push(w.get("saturation.percent", &[("n", &max.to_string())]));
             }
+            parts.extend(crate::screen_form::shown_on(w, &a.full));
         }
         How::Trim { max, by, invert } => {
             parts.push(w.get("trim.how", &[]));
@@ -280,6 +281,7 @@ pub fn how(w: &Words, a: &ActionLine) -> String {
             if *invert {
                 parts.push(w.get("device.how.inverted", &[]));
             }
+            parts.extend(crate::screen_form::shown_on(w, &a.full));
         }
         How::Hat => parts.push(w.get("device.how.hat", &[])),
         How::Macro { repeat } => parts.push(w.get(

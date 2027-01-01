@@ -278,6 +278,16 @@ fn a_screen_is_known_among_its_stacks_screens() {
         }],
     });
     assert_eq!(screens_of(&v, this()), [(this(), 1), (this(), 3)]);
+    // A saturation or a trim is told among those, whether it shows on a key or not.
+    let to = sidestick_core::output::VJoyAxis {
+        device: sidestick_core::output::VJoyId(1),
+        axis: Axis::X,
+    };
+    let trim = sidestick_core::trim::Trim::new(to.into());
+    let group = &mut v.stack.as_mut().unwrap().blocks[0].groups[0];
+    (group.modifiers).push(line(2, Action::new(ActionKind::Trim(trim))));
+    assert_eq!(modifiers_of(&v, this()), [(this(), 2)]);
+    assert_eq!(screens_of(&v, this()).len(), 2);
     assert!(screens_of(&v, stack_at(1, button(DECK, 9))).is_empty());
 }
 

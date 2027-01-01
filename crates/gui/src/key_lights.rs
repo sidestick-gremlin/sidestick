@@ -13,7 +13,7 @@ use sidestick_core::stack_edit::{NewAction, StackAt, StackEdit};
 
 use crate::i18n::Words;
 use crate::led_steps::{ends_on, leds_of, own_light, part_led};
-use crate::model::{Command, DeviceView, InputStack, KeyLit, LitBy, StackBlock};
+use crate::model::{ActionLine, Command, DeviceView, Group, InputStack, KeyLit, LitBy, StackBlock};
 use crate::screen_form as form;
 
 /// How long the view may take to show an edit.
@@ -810,14 +810,27 @@ pub struct Gone {
 
 /// The Screens of `at`'s input in its mode, as the view shows them, in order.
 pub fn screens_of(view: &DeviceView, at: StackAt) -> Vec<(StackAt, usize)> {
+    places(view, at, |g| {
+        (g.actions.iter())
+            .filter(|a| Screen::of(&a.full).is_some())
+            .collect()
+    })
+}
+
+/// Its saturations and its trims, whether they show on a key or not.
+pub fn modifiers_of(view: &DeviceView, at: StackAt) -> Vec<(StackAt, usize)> {
+    places(view, at, |g| g.modifiers.iter().collect())
+}
+
+fn places(
+    view: &DeviceView,
+    at: StackAt,
+    of: impl Fn(&Group) -> Vec<&ActionLine>,
+) -> Vec<(StackAt, usize)> {
     let blocks = view.stack.iter().flat_map(|s| &s.blocks);
     let all = blocks.flat_map(|b| std::iter::once(b).chain(b.zones.iter().flat_map(|z| &z.blocks)));
-    let screens = |b: &StackBlock| -> Vec<usize> {
-        (b.groups.iter().flat_map(|g| &g.actions))
-            .filter(|a| Screen::of(&a.full).is_some())
-            .map(|a| a.index)
-            .collect()
-    };
+    let screens =
+        |b: &StackBlock| -> Vec<usize> { b.groups.iter().flat_map(&of).map(|a| a.index).collect() };
     let mut found: Vec<_> = all
         .filter_map(|b| Some((b.at?, b)))
         .filter(|(b, _)| (b.input, b.mode) == (at.input, at.mode))

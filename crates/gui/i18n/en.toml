@@ -1430,8 +1430,17 @@ now_curve = "Now: as its curve is."
 now_up = "Now: full at {n} % of the stroke."
 now_down = "Now: the full stroke gives {n} %."
 no_presets = "No presets yet: \"Save as preset\" makes one from this maximum."
-detach_hint = "This axis keeps this maximum and what moves it as its own: the preset stays as it is."
-linked_hint = "Changing a preset changes every axis using it. \"Detach\" gives this axis its own maximum to change."
+linked_hint = "It's the preset's: \"Edit\" above changes it for every axis using it. For a maximum of its own, take this saturation off and add a new one."
+# The key it shows its real amount on (DESIGN.md "A built-in screen").
+screen_none = "The strength this saturation gives, live on a key."
+screen_title = "Screen of the saturation → {target}"
+shows_on = "shows on {key}"
+no_key = "no screen"
+# What its preset deleted does (EDGE_CASES G35).
+delete_effect = "It's used by {axes} in {profiles}: each keeps its own copy of the maximum and what moves it."
+delete_key = "Its screen goes: {key} shows its number again."
+delete_strip = "Its screen goes: {key} shows the strip's bar again."
+delete_elsewhere = "Its screen goes in your other profiles too."
 
 # What another axis, a knob say, adds to an axis (DESIGN.md "Trim").
 [trim]
@@ -1452,6 +1461,8 @@ invert_hint = "For a knob that turns the wrong way"
 now_unmoved = "As its curve is until something moves it."
 now_curve = "Now: as its curve is."
 now = "Now: {amount}"
+screen_none = "The amount this trim adds, live on a key."
+screen_title = "Screen of the trim → {target}"
 
 [screen]
 # The Screen action (DESIGN.md "The Screen action"): what a device's screens show.
@@ -1470,6 +1481,10 @@ as_it_changes = "as it changes, {secs} s"
 its_value = "its value"
 what_game = "what the game gets"
 where = "where it is"
+what_saturation = "the saturation"
+what_trim = "the trim"
+on_key = "on {key}"
+name_lights = "Name and lights…"
 named = "\"{name}\", {value}"
 no_screen = "no screen picked yet"
 preview_strip = "It shows as it changes, then the strip's own bar comes back. A finger on the strip brings it back at once."

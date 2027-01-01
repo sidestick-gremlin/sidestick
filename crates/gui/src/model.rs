@@ -1410,6 +1410,10 @@ pub struct SaturationPresetLine {
     pub preset: sidestick_core::saturation::SaturationPreset,
     /// What moves it in the profile shown, for an axis loading it: None when no axis there uses it yet.
     pub moved_by: Option<Option<sidestick_core::input::InputRef>>,
+    /// The key it shows on in that profile.
+    pub screen: Option<sidestick_core::screen::Screen>,
+    /// It shows on one in another profile.
+    pub shown_elsewhere: bool,
     pub used_by: usize,
     pub profiles: usize,
     pub uses: Vec<UseLine>,
@@ -1520,6 +1524,8 @@ pub enum ScreenValue {
     Game,
     /// None: a zone or a game's state, on or not rather than held.
     State,
+    /// A saturation's or a trim's own: its real amount.
+    Amount(sidestick_core::modifier::ModifierKind),
 }
 
 /// One Screen action, seen from its screen.
@@ -1532,6 +1538,8 @@ pub struct ScreenLine {
     /// Where it is in its stack.
     pub at: StackAt,
     pub index: usize,
+    /// The other actions it is one screen with: a saturation preset's other axes ([`sidestick_core::profile::Profile::one_screen`]).
+    pub one_with: Vec<(StackAt, usize)>,
     pub of: ScreenValue,
     /// Where a click on it goes: the device input its stack shows on, in this mode.
     pub place: sidestick_core::input::InputRef,

@@ -463,7 +463,7 @@ pub fn screen_body(
     st: &mut LedEditState,
     pending: &mut Vec<Command>,
 ) {
-    let ActionKind::Screen(s) = &mut action.kind else {
+    let Some(s) = action.kind.screen_mut() else {
         return;
     };
     let linked = s.light.preset.clone();
@@ -550,7 +550,7 @@ pub fn screen_body(
         // The preset's changes go out as preset edits, never as this Screen's: the profile only links it.
         *sent = action.clone();
     }
-    let ActionKind::Screen(s) = &mut action.kind else {
+    let Some(s) = action.kind.screen_mut() else {
         return;
     };
     match todo {
@@ -576,7 +576,7 @@ pub fn screen_body(
                 id,
                 name: name.clone(),
             });
-            if let ActionKind::Screen(s) = &mut action.kind {
+            if let Some(s) = action.kind.screen_mut() {
                 s.light.preset = Some(PresetLink { id: Some(id), name });
             }
             *sent = action.clone();

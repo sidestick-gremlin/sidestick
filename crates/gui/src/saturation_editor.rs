@@ -24,8 +24,9 @@ pub const WIDTH: f32 = 620.0;
 pub const GRAPH: f32 = 230.0;
 /// The right side: the field, the slider and its number line up.
 pub const FIELD: f32 = 350.0;
-/// The "Load preset" list's width.
+/// The "Load preset" list's width, and with the key each one shows on.
 const LOAD_LIST: f32 = 260.0;
+const LOAD_KEYS: f32 = 400.0;
 
 /// What the window reads from the device view, a trim's too.
 pub struct SaturationView<'a> {
@@ -75,6 +76,11 @@ pub fn whole(
         ui.ctx().request_repaint_after(next.saturating_sub(now));
     }
     let strength = s.strength(knob.unwrap_or(0.0));
+    state.amount = form::Amount {
+        now: strength * 100.0,
+        max: s.max,
+        decimals: form::amount_decimals(v.view, s.by, s.max),
+    };
     ui.horizontal_top(|ui| {
         ui.vertical(|ui| {
             ui.set_width(GRAPH);
@@ -124,8 +130,10 @@ fn head(
             }
             ui.add_enabled_ui(!presets.is_empty(), |ui| {
                 ui.menu_button(w.get("device.axis_editor.load_preset", &[]), |ui| {
+                    // Which key each shows on, in a profile with screens.
+                    let keys = !v.view.screens.devices.is_empty();
                     for p in presets {
-                        load_line(ui, w, p, others, action, state);
+                        load_line(ui, w, p, keys, others, action, state);
                     }
                 })
                 .response
@@ -140,6 +148,7 @@ fn load_line(
     ui: &mut egui::Ui,
     w: &Words,
     p: &SaturationPresetLine,
+    keys: bool,
     others: &[Action],
     action: &mut Action,
     state: &mut SaturationState,
@@ -147,10 +156,23 @@ fn load_line(
     let link = sidestick_core::preset_store::PresetLink::of(&p.preset);
     // Already on this output in this stack: the same action twice.
     let taken = sidestick_core::preset_store::taken_in(others, action, &link);
-    let line = theme::list_row(ui, p.preset.id, LOAD_LIST, false, !taken, |ui| {
+    let width = if keys { LOAD_KEYS } else { LOAD_LIST };
+    let line = theme::list_row(ui, p.preset.id, width, false, !taken, |ui| {
         let max = w.get("saturation.percent", &[("n", &p.preset.max.to_string())]);
         let used = w.count("device.axis_editor.used_by", p.used_by, &[]);
-        let name = RichText::new(format!("{} · {max} · {used}", p.preset.name));
+        let shows = keys.then(|| {
+            let on = p.screen.as_ref().and_then(|s| s.on);
+            on.map_or_else(
+                || w.get("saturation.no_key", &[]),
+                |on| {
+                    let key = crate::screen_form::screen_name(w, on.screen);
+                    w.get("saturation.shows_on", &[("key", &key)])
+                },
+            )
+        });
+        let parts = [Some(p.preset.name.clone()), Some(max), Some(used), shows];
+        let parts: Vec<String> = parts.into_iter().flatten().collect();
+        let name = RichText::new(parts.join(" · "));
         let name = match taken {
             true => name.color(DARK.faint),
             false => name,
@@ -238,7 +260,8 @@ fn naming(
     }
 }
 
-/// `Preset "Strong" · used by 3 axes`, "Detach", "Edit for all 3 axes", "Rename".
+/// `Preset "Strong" · used by 3 axes`, "Edit for all 3 axes", "Rename". No "Detach": an axis that wants its own takes the saturation off
+/// and adds a new one.
 fn linked(
     ui: &mut egui::Ui,
     w: &Words,
@@ -271,14 +294,6 @@ fn linked(
                 let text = w.get("device.axis_editor.missing", &[]);
                 ui.add(theme::Signed::new(Level::Orange, text));
             }
-        }
-        if ui
-            .button(w.get("device.axis_editor.make_own", &[]))
-            .hint(w.get("saturation.detach_hint", &[]))
-            .clicked()
-        {
-            form::detach(action);
-            state.editing = None;
         }
         let Some(p) = found else { return };
         if state.editing.is_none()
@@ -354,17 +369,22 @@ fn confirm_delete(
                     let axes = w.count("device.axis_editor.axes", n, &[]);
                     let profiles = w.count("device.axis_editor.profiles", p.profiles, &[]);
                     let args = [("axes", axes.as_str()), ("profiles", profiles.as_str())];
-                    w.get("device.axis_editor.delete_effect", &args)
+                    w.get("saturation.delete_effect", &args)
                 }
             };
             ui.label(RichText::new(effect).color(DARK.faint));
+            for goes in
+                crate::screen_form::goes_with_preset(w, p.screen.as_ref(), p.shown_elsewhere)
+            {
+                ui.label(goes);
+            }
             ui.horizontal(|ui| {
                 let delete = RichText::new(w.get("device.axis_editor.delete", &[])).color(level);
                 if ui.button(delete).clicked() {
                     pending.push(Command::DeleteSaturationPreset(id));
                     let link = Saturation::of(action).and_then(|s| s.preset.as_ref());
                     if link.is_some_and(|l| l.is(&p.preset)) {
-                        form::detach(action);
+                        form::deleted(action);
                         *sent = action.clone();
                         state.editing = None;
                     }

@@ -1534,14 +1534,14 @@ The level is this PC's, not the profile's: it stays through a change of profile,
 
 *I want to see how much trim I have, as in a plane. Better: the key switches it on and off.*
 
-[Trim the stick with a knob](#a-trim-on-a-knob-or-two-buttons) first. Then on the knob: **+ Add** › **Screen**, **Ctrl + press** the key to fill "Show on"
-and name it "Trim". The key says the trim, "Trim 12 %", not where the knob is.
+[Trim the stick with a knob](#a-trim-on-a-knob-or-two-buttons) first. In the trim's window, under **Screen**, click the red dot beside "Show on" and
+**Ctrl + press** the key. It says what the stick really gets, "Trim +12 %". A saturation's window has the same.
 
 For the key to switch it, make a mode for it, "Trim" say, then:
 
 - on the key, in Default: **+ Add** › **Mode switch** (toggle, to Trim) and **+ Add** › **Screen** with the text "Trim off";
-- on the stick, in Trim: a copy of its stack, with the trim there only;
-- on the knob, in Trim: the Screen. Its blue light: **+** in its **Background** list.
+- on the stick, in Trim: a copy of its stack, with the trim there only and its **Screen** on the key. Its blue light: **Name and lights…**, then **+** in
+  the **Background** list.
 
 ```toml
 [[mode]]
@@ -1581,13 +1581,7 @@ to = { vjoy = 1, axis = "y" }
 trim = { vjoy = 1, axis = "y" }
 max = 30
 by = { stepped_axis = "sa2" }
-
-[[stack]]
-from = { stepped_axis = "sa2" }
-mode = "m1"
-
-[[stack.action]]
-screen = { on = { device = "0b1c2d3e-0000-4000-8000-000000000003", button = 12 }, value = "output", name = "Trim", leds = [{ targets = [{ this_key = true }], color = "medium blue" }] }
+screen = { on = { device = "0b1c2d3e-0000-4000-8000-000000000003", button = 12 }, name = "Trim", leds = [{ targets = [{ this_key = true }], color = "medium blue" }] }
 ```
 
 Switched off, the stick is back to its curve, eased. The knob stays where it was: switched on again, the trim is back. While SideStick is off every key

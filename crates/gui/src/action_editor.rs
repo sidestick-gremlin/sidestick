@@ -91,7 +91,7 @@ impl Editor {
         if let ActionKind::Saturation(s) = &mut action.kind {
             s.was_preset = None;
         }
-        if let ActionKind::Screen(s) = &mut action.kind {
+        if let Some(s) = action.kind.screen_mut() {
             s.light.was_preset = None;
         }
         let original = action.clone();
@@ -173,8 +173,7 @@ impl Editor {
         {
             was.clone_from(now);
         }
-        if let (ActionKind::Screen(now), ActionKind::Screen(was)) =
-            (&self.action.kind, &mut self.original.kind)
+        if let (Some(now), Some(was)) = (self.action.kind.screen(), self.original.kind.screen_mut())
         {
             crate::screen_form::keep_name(&now.light, &mut was.light);
         }
@@ -279,13 +278,17 @@ impl Editor {
         (self.scr).opened_on_taken(&view.screens, (self.at, self.index), &self.action);
     }
 
-    /// Each frame, a Screen's window: its place in its stack followed, as is another input's LED action open over it.
+    /// Each frame, a Screen's window, a saturation's or a trim's: its place in its stack followed, as is another input's LED action
+    /// open over it.
     pub fn stay(&mut self, view: &crate::model::DeviceView, held: bool) {
-        if !self.is_screen() {
-            return;
-        }
         let mut this = (self.at, self.index);
-        let screens = crate::key_lights::screens_of(view, self.at);
+        let screens = if self.is_screen() {
+            crate::key_lights::screens_of(view, self.at)
+        } else if self.is_modifier() {
+            crate::key_lights::modifiers_of(view, self.at)
+        } else {
+            return;
+        };
         self.in_view = self.place.follow(&mut this, &screens);
         (self.at, self.index) = this;
         (self.scr.lights).follow(view, held, self.led.editing_preset());
@@ -311,7 +314,12 @@ impl Editor {
         matches!(self.action.kind, ActionKind::Screen(_))
     }
 
-    /// Ctrl + a finger on a strip's part, for a Screen's window.
+    /// The view stays on its modes: a Screen's window, or the one of a saturation's or a trim's own.
+    pub fn holds_modes(&self) -> bool {
+        self.is_screen() || self.scr.window
+    }
+
+    /// Ctrl + a finger on a strip's part, for a Screen's window, a saturation's or a trim's.
     pub fn landed(
         &mut self,
         view: &crate::model::DeviceView,
@@ -488,6 +496,7 @@ pub fn show(
     // Read from the rows themselves, never last frame's reason: Cancel's restore goes out the frame it's clicked.
     let cycle_waits = |editor: &Editor| matches!(&editor.action.kind, ActionKind::Cycle { rows } if crate::cycle_sync::waits(rows));
     let mut open = editor.scr.light.is_some()
+        || editor.scr.window
         || editor.scr.lights.busy()
         || editor.axis.renaming()
         || editor.led.typing()
@@ -497,6 +506,28 @@ pub fn show(
         || cycle_waits(editor)
         || !crate::theme::escape_closes(ctx);
     shade(ctx, line, "editor-shade");
+    // A saturation's or a trim's own screen: its amount, as its window had it last.
+    let own = (scr.zip(sat).filter(|_| editor.is_modifier())).map(|(v, sat)| {
+        let [what, title] = match editor.action.kind {
+            ActionKind::Trim(_) => ["trim.add", "trim.screen_title"],
+            _ => ["saturation.add", "saturation.screen_title"],
+        };
+        let what = w.get(what, &[]);
+        let preset = sidestick_core::saturation::Saturation::of(&editor.action)
+            .and_then(|s| s.preset.as_ref());
+        editor.scr.called = preset.map_or_else(|| what.clone(), |l| l.name.clone());
+        let view = crate::screen_editor::ScreenView {
+            input: what,
+            amount: Some(editor.sat.amount),
+            ..v.clone()
+        };
+        let title = w.get(title, &[("target", &sat.target)]);
+        let same = (preset.is_some() && sat.linked > 1)
+            .then(|| w.count("saturation.same_on", sat.linked, &[]));
+        (view, title, same)
+    });
+    let scr = own.as_ref().map(|o| &o.0).or(scr);
+    let were = (editor.sat.recording, editor.scr.recording);
     let screen = ctx.content_rect();
     egui::Area::new(egui::Id::unique("editor"))
         .order(egui::Order::Foreground)
@@ -594,6 +625,24 @@ pub fn show(
                         ),
                         _ => body(ui, w, modes, presets, editor, live),
                     }
+                    if let Some((v, _, same)) = &own {
+                        crate::screen_editor::built_in(
+                            ui,
+                            w,
+                            v,
+                            editor.in_view,
+                            &mut editor.action,
+                            &mut editor.scr,
+                            same.clone(),
+                        );
+                        // Two fields, one blue at a time.
+                        if editor.scr.recording && !were.1 {
+                            (editor.sat.recording, editor.sat.refused) = (false, None);
+                        } else if editor.sat.recording && !were.0 {
+                            (editor.scr.recording, editor.scr.refused) = (false, None);
+                        }
+                        open &= editor.scr.go.is_none();
+                    }
                     // A footnote: its preset's shared condition, "when … · same on 6 axes" (here rather than on the stack's
                     // card).
                     if let Some(note) = note {
@@ -663,6 +712,23 @@ pub fn show(
                     });
                 });
         });
+    if let Some((v, title, same)) = &own
+        && editor.scr.window
+    {
+        crate::screen_editor::name_window(
+            ctx,
+            w,
+            v,
+            title,
+            same.clone(),
+            editor.in_view,
+            &mut editor.action,
+            &mut editor.scr,
+            &mut editor.pending,
+        );
+        // A link of it closes both.
+        open = editor.scr.go.is_none();
+    }
     // A Screen's LED editor, over its window, or another input's: it closes first.
     let held = ctx.input(|i| i.pointer.any_down());
     if let Some(v) = scr
