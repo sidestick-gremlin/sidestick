@@ -2,7 +2,9 @@
 
 use super::*;
 use crate::led::{Color, DeviceLed, KeyPart, LedState};
-use crate::screen::{DeviceScreen, Face, ScreenId, ScreenShow, Side, Third};
+use crate::screen::{
+    DeviceScreen, Face, Scale, ScreenId, ScreenShow, Side, Third, Turned, ValueLook,
+};
 
 const STICK: &str = "00000000-0000-0000-0000-000000000001";
 const DECK: &str = "00000000-0000-0000-0000-000000000002";
@@ -73,6 +75,7 @@ fn said(out: &Outputs, n: u16) -> Option<String> {
     let show = out.screens[&key(n)].as_ref()?;
     Some(match &show.face {
         Face::Text(t) => t.to_string(),
+        Face::Icon { icon, name } => format!("({icon}) {name}"),
         Face::Value {
             name,
             unit,
@@ -836,4 +839,126 @@ fn a_part_the_light_does_not_have_lights_nothing() {
         ("key:9:ring", "green"),
     ];
     assert_eq!(shown, lit.map(|(l, c)| (l.to_string(), solid(c))));
+}
+
+/// What a key's gauge goes over, and its marks.
+fn gauge(out: &Outputs, n: u16) -> (ValueLook, Scale, Vec<(i64, i64)>) {
+    let Face::Value {
+        look, scale, marks, ..
+    } = &shown(out, n).face
+    else {
+        panic!("a value")
+    };
+    (*look, *scale, marks.to_vec())
+}
+
+/// An axis's gauge goes over all it can read, its zones a mark each where it is; on what the game gets, moved by a curve, none.
+#[test]
+fn an_axis_has_its_scale_and_its_zones() {
+    let zone = "zone = { id = \"z1\", name = \"Low\", in = [0, 25] }";
+    let shows = |screen: &str, more: &str| {
+        let actions = [&on(9, screen), zone, more];
+        let some = if more.is_empty() {
+            &actions[..2]
+        } else {
+            &actions
+        };
+        let p = profile(&stack(&stick("axis = \"rz\""), "", some));
+        gauge(&evaluate(&p, &there(0.4, &[])), 9)
+    };
+    let ring = "value = \"input\", look = \"ring\"";
+    let centered = Scale::of((-100, 100));
+    assert_eq!(
+        shows(ring, ""),
+        (ValueLook::Ring, centered, vec![(-100, -50)])
+    );
+    let left = ValueLook::Dial(Turned::Left);
+    let dial = "value = \"input\", look = \"dial\", turned = \"left\"";
+    assert_eq!(shows(dial, "").0, left);
+    // No scale to read a mark on.
+    assert_eq!(shows("value = \"input\"", "").2, []);
+    assert_eq!(shows("value = \"input\", look = \"graph\"", "").2, []);
+    let to = "to = { vjoy = 1, axis = \"x\" }\nrange = \"one-sided\"";
+    let (_, scale, marks) = shows("value = \"output\", look = \"ring\"", to);
+    assert_eq!((scale, marks), (Scale::of((0, 100)), vec![]));
+    let off = zone.to_string() + "\nenabled = false";
+    let p = profile(&stack(&stick("axis = \"rz\""), "", &[&on(9, ring), &off]));
+    assert_eq!(gauge(&evaluate(&p, &there(0.4, &[])), 9).2, []);
+}
+
+/// A game's number: a scale that grows with what's read, the user's two ends once typed. Its zones in its unit, one open to its end.
+#[test]
+fn a_games_number_has_a_scale_that_grows() {
+    let of = |rest: &str| {
+        let screen = on(10, &format!("value = \"output\", look = \"dial\"{rest}"));
+        let mut p = profile(
+            &("\n[[game]]\nname = \"fake\"\n".to_string()
+                + &stack(
+                    "game = \"fake\", number = \"airspeed\"",
+                    "",
+                    &[
+                        &screen,
+                        "zone = { id = \"z1\", name = \"Fast\", at_least = 250, unit = \"knots\" }",
+                        "zone = { id = \"z2\", name = \"Band\", at_least = 80, at_most = 120, unit = \"knots\" }",
+                        "zone = { id = \"z3\", name = \"Metric\", at_least = 1, unit = \"km-h\" }",
+                    ],
+                )),
+        );
+        let speed = p.games[0].number("airspeed");
+        p.games[0].numbers[0].unit = Some("knots".into());
+        (p, speed)
+    };
+    let run = |(p, speed): &(Profile, InputRef), all: &[f64]| {
+        let mut e = Evaluator::default();
+        let mut scales = Vec::new();
+        let mut marks = Vec::new();
+        for (t, v) in (0..).zip(all) {
+            let mut state = there(0.0, &[]);
+            let alive = InputRef {
+                control: crate::game::ALIVE,
+                ..*speed
+            };
+            state.insert(alive, InputValue::Axis(0.0));
+            state.insert(*speed, InputValue::Number(*v));
+            let out = e.step(p, &state, ms(t * 10));
+            let (_, scale, m) = gauge(&out, 10);
+            scales.push((scale.low, scale.high, scale.known));
+            marks = m;
+        }
+        (scales, marks)
+    };
+    let (scales, marks) = run(&of(""), &[60.0, 101.0, 320.0, 90.0, -5.0]);
+    assert_eq!(
+        scales,
+        [
+            (0, 100, false),
+            (0, 200, false),
+            (0, 500, false),
+            (0, 500, false),
+            (-500, 500, false)
+        ]
+    );
+    assert_eq!(marks, [(250, i64::MAX), (80, 120)], "none in another unit");
+    let typed = of(", decimals = 1, from = 40, to = 320");
+    let (scales, marks) = run(&typed, &[60.0, 400.0]);
+    assert_eq!(scales, [(400, 3200, true); 2], "past its end too");
+    assert_eq!(marks[1], (800, 1200));
+    // One end alone: nobody knows the range.
+    assert_eq!(run(&of(", to = 320"), &[60.0]).0, [(0, 100, false)]);
+}
+
+/// An icon with its name, the second one while it's turned; with no name it's there all the same.
+#[test]
+fn an_icon_shows_with_its_name() {
+    let shows = |rest: &str, down: &[Control]| {
+        let screen = on(10, &format!("icon = \"landing-gear\", {rest}"));
+        let p = profile(&stack(&stick("button = 1"), "", &[&screen]));
+        let mut e = Evaluator::default();
+        e.step(&p, &there(0.0, &[]), ms(0));
+        said(&e.step(&p, &there(0.0, down), ms(10)), 10).unwrap()
+    };
+    let two = "text = \"Gear\", again = { text = \"Gear up\" }";
+    assert_eq!(shows(two, &[]), "(landing-gear) Gear");
+    assert_eq!(shows(two, &[Control::Button(1)]), "(landing-gear) Gear up");
+    assert_eq!(shows("text = \"\"", &[]), "(landing-gear) ");
 }

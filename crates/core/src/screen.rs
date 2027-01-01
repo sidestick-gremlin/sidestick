@@ -15,6 +15,9 @@ use crate::preset_store::PresetLink;
 use crate::profile::{Action, ActionKind, LedLine, ModeId, Profile};
 
 pub mod layout;
+pub mod look;
+
+pub use look::{Ends, Icon, Scale, Turned, ValueLook};
 
 /// The most lines a text has on a screen.
 pub const LINES: usize = 3;
@@ -23,6 +26,9 @@ pub const TEXT_MOST: usize = 120;
 pub const NAME_MOST: usize = 40;
 /// The most decimals a game's number shows.
 pub const DECIMALS_MOST: u8 = 3;
+
+/// How far back a graph goes.
+pub const GRAPH: Duration = Duration::from_secs(30);
 
 /// The number drawn stays until the value is this far from it, in its last digit (DESIGN.md "The Screen action", the display's
 /// margin): 12 stays from 11.1 to 12.9. Under 1, so every number still shows, both ends too.
@@ -132,6 +138,8 @@ impl fmt::Display for ScreenId {
 pub enum Shows {
     /// Up to [`LINES`] lines, as big as they fit. Empty: the key's number; on a strip, nothing (its bar).
     Text(String),
+    /// An icon, this name small on top of it (empty: none).
+    Icon { icon: Icon, name: String },
     /// Its value: an axis's, a game's value or number.
     Value {
         /// Small on top.
@@ -140,10 +148,24 @@ pub enum Shows {
         raw: bool,
         /// A game's number only.
         decimals: u8,
+        look: ValueLook,
+        /// A game's number only, whose range nobody knows.
+        ends: Ends,
     },
 }
 
 impl Shows {
+    /// Its value as a plain number, this name above it.
+    pub fn value(name: impl Into<String>, raw: bool) -> Self {
+        Self::Value {
+            name: name.into(),
+            raw,
+            decimals: 0,
+            look: ValueLook::Number,
+            ends: Ends::default(),
+        }
+    }
+
     pub fn is_value(&self) -> bool {
         matches!(self, Self::Value { .. })
     }
@@ -185,11 +207,7 @@ impl Screen {
         Self {
             on,
             shows: match input.control.reads_as_axis() {
-                true => Shows::Value {
-                    name: String::new(),
-                    raw: false,
-                    decimals: 0,
-                },
+                true => Shows::value("", false),
                 false => Shows::Text(String::new()),
             },
             again: None,
@@ -203,11 +221,7 @@ impl Screen {
     pub fn built_in(on: DeviceScreen, name: impl Into<String>) -> Self {
         Self {
             on: Some(on),
-            shows: Shows::Value {
-                name: name.into(),
-                raw: false,
-                decimals: 0,
-            },
+            shows: Shows::value(name, false),
             again: None,
             light: ScreenLight::default(),
             background: None,
@@ -220,12 +234,15 @@ impl Screen {
         action.kind.screen()
     }
 
-    /// Whether it can sit on an input: a value on one that has a value, a second text on one that's pressed.
+    /// Whether it can sit on an input: a value on one that has a value, a second text on one that's pressed, two ends on a game's number.
     pub fn fits(&self, input: InputRef) -> bool {
         let value = input.control.reads_as_axis();
-        match self.shows.is_value() {
-            true => value && self.again.is_none(),
-            false => !(value && self.again.is_some()),
+        match &self.shows {
+            Shows::Value { ends, .. } => {
+                let number = matches!(input.control, Control::Number(_));
+                value && self.again.is_none() && (number || ends.is_empty())
+            }
+            Shows::Text(_) | Shows::Icon { .. } => !(value && self.again.is_some()),
         }
     }
 
@@ -234,13 +251,21 @@ impl Screen {
         self.on.and_then(DeviceScreen::light)
     }
 
-    /// Takes off what its place or its words have no use for: a strip has no light, a key no plain background, one text no second list.
+    /// Takes off what its place or its words have no use for: a strip has no light and not every look, a key no plain background, one
+    /// text no second list.
     pub fn tidy(&mut self) {
         if self.shows.is_value() {
             self.again = None;
         }
         match self.on.map(|on| on.screen.is_strip()) {
-            Some(true) => self.light = ScreenLight::default(),
+            Some(true) => {
+                self.light = ScreenLight::default();
+                match &mut self.shows {
+                    Shows::Icon { name, .. } => self.shows = Shows::Text(std::mem::take(name)),
+                    Shows::Value { look, .. } if !look.on_strip() => *look = ValueLook::Number,
+                    Shows::Text(_) | Shows::Value { .. } => {}
+                }
+            }
             Some(false) => self.background = None,
             None => {}
         }
@@ -279,6 +304,9 @@ impl ScreenShow {
                     plus: _,
                     decimals,
                     widest: _,
+                    look: _,
+                    scale: _,
+                    marks: _,
                 },
                 Face::Value {
                     name: old_name,
@@ -287,6 +315,9 @@ impl ScreenShow {
                     plus: _,
                     decimals: old_decimals,
                     widest: _,
+                    look: _,
+                    scale: _,
+                    marks: _,
                 },
             ) => (name, unit, number, decimals) == (old_name, old_unit, old_number, old_decimals),
             (new, old) => new == old,
@@ -298,6 +329,10 @@ impl ScreenShow {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Face {
     Text(Arc<str>),
+    Icon {
+        icon: Icon,
+        name: Arc<str>,
+    },
     Value {
         name: Arc<str>,
         unit: Arc<str>,
@@ -309,6 +344,11 @@ pub enum Face {
         /// The lowest and the highest it can read, or has read since On when that isn't known, in last digits: what the number's
         /// size is made for, once. The lowest under zero: the minus always has its place.
         widest: (i64, i64),
+        look: ValueLook,
+        /// What its needle, its bar or its ring goes over. They follow the number drawn, so they don't tremble either.
+        scale: Scale,
+        /// Its zones, low and high ends on that scale and past it: a mark each.
+        marks: Arc<[(i64, i64)]>,
     },
 }
 

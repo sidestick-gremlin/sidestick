@@ -761,15 +761,23 @@ struct FileAction {
 /// `screen = { on = { device = "…", button = 12 }, value = "output", name = "Trim" }`, or `text = "Lights\noff", again = { text =
 /// "Lights\non", leds = [{ targets = [{ this_key = true }], color = "green" }] }`, `leds` beside `text` for the first one's light (or
 /// `led_preset` for both). No `on`: not picked yet. On a strip: `on = { device = "…", strip = "left", part = "top" }, background =
-/// "medium blue", stays_ms = 5000`.
+/// "medium blue", stays_ms = 5000`. Its look: `icon = "landing-gear"` beside a `text`; `look = "dial", turned = "left"` beside a `value`, `from = 0, to = 320`
+/// too on a game's number.
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct FileScreen {
     on: Option<FileScreenOn>,
     text: Option<String>,
     value: Option<FileScreenValue>,
+    /// Beside a `text`, its name small on top.
+    icon: Option<String>,
     name: Option<String>,
     decimals: Option<u8>,
+    /// Beside a `value`, with the side a dial is `turned` to and the two ends of a game's number.
+    look: Option<FileLook>,
+    turned: Option<FileTurned>,
+    from: Option<f64>,
+    to: Option<f64>,
     leds: Option<Vec<FileLedLine>>,
     again: Option<FileScreenAgain>,
     led_preset: Option<FileLink>,
@@ -780,6 +788,25 @@ struct FileScreen {
     color: Option<toml::Value>,
     blink: Option<toml::Value>,
     held: Option<toml::Value>,
+}
+
+#[derive(Deserialize, Clone, Copy, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum FileLook {
+    Number,
+    Ring,
+    Dial,
+    Bar,
+    Graph,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+enum FileTurned {
+    Up,
+    Right,
+    Down,
+    Left,
 }
 
 /// A Screen's second text and its light.

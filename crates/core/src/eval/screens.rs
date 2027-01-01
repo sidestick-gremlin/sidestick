@@ -14,10 +14,12 @@ use crate::led::Color;
 use crate::modifier::{Modifier, ModifierKind};
 use crate::profile::{ActionKind, ModeId, Profile, zone_of};
 use crate::saturation::Saturation;
-use crate::screen::{DeviceScreen, Face, ScreenId, ScreenShow, Shows, steady};
+use crate::screen::{
+    DeviceScreen, Ends, Face, Icon, Scale, ScreenId, ScreenShow, Shows, ValueLook, steady,
+};
 use crate::stepped::{output_decimals, place_decimals, stepped_of, trim_decimals};
 use crate::times::TimeOf;
-use crate::travel::{Reading, Travel};
+use crate::travel::{Reading, Travel, shown_range};
 
 /// A Screen action worked out at prepare: nothing of the profile is read, no text made, on a step.
 #[derive(Debug)]
@@ -33,6 +35,12 @@ pub(super) struct ScreenPlan {
     /// After exactly 1 ("notch").
     unit_one: Arc<str>,
     decimals: u8,
+    /// A text's: on an icon, its name.
+    icon: Option<Icon>,
+    look: ValueLook,
+    /// A game's number's own, typed by the user.
+    scale: Option<Scale>,
+    marks: Arc<[(i64, i64)]>,
     background: Option<Color>,
     stays: Option<Duration>,
     /// What it reads is moved by steps: it never trembles, so its number follows each click, with no margin.
@@ -143,15 +151,24 @@ impl Evaluator {
                     .find_map(|(i, _)| self.axis_key[first[s] + i])
             };
             let own = Modifier::of(&stack.actions[a]);
+            let (look, ends, icon) = match &screen.shows {
+                Shows::Text(_) => (ValueLook::Number, Ends::default(), None),
+                Shows::Icon { icon, .. } => {
+                    (ValueLook::Number, Ends::default(), Some(icon.clone()))
+                }
+                Shows::Value { look, ends, .. } => (*look, *ends, None),
+            };
             let (reads, name, decimals) = match &screen.shows {
                 Shows::Value { name, .. } if own.is_some() => {
                     (self.reads_own(profile, (s, a)), name.as_str(), 0)
                 }
                 Shows::Text(t) => (Reads::Text(text(t, on.screen)), "", 0),
+                Shows::Icon { name, .. } => (Reads::Text(name.trim().into()), "", 0),
                 Shows::Value {
                     name,
                     raw,
                     decimals,
+                    ..
                 } => {
                     let where_it_is = || Reads::Input(profile.reading(stack.input));
                     let trimmed = || self.reads_trim(profile, stack.input);
@@ -176,6 +193,10 @@ impl Evaluator {
                 None => decimals,
             };
             self.screen_slots.push(first[s] + a);
+            let marks = match look.has_marks() {
+                true => marks(profile, s, &reads, decimals),
+                false => Arc::default(),
+            };
             let (unit, unit_one) = unit_of(profile, stack.input);
             self.screen_plans[first[s] + a] = Some(ScreenPlan {
                 on,
@@ -198,6 +219,10 @@ impl Evaluator {
                 unit,
                 unit_one,
                 decimals,
+                icon,
+                look,
+                scale: ends.scale(decimals),
+                marks,
                 background: screen.background,
                 stays: (on.screen.is_strip()).then(|| self.times.or(screen.stays, TimeOf::Strip)),
                 steps: moved.is_some(),
@@ -377,10 +402,16 @@ impl Evaluator {
                 Reads::Text(first) => {
                     let text = if state.second { &shows.again } else { first };
                     // Nothing to say on a strip: its bar.
-                    if text.is_empty() {
+                    if text.is_empty() && shows.icon.is_none() {
                         continue;
                     }
-                    Face::Text(text.clone())
+                    match &shows.icon {
+                        Some(icon) => Face::Icon {
+                            icon: icon.clone(),
+                            name: text.clone(),
+                        },
+                        None => Face::Text(text.clone()),
+                    }
                 }
                 _ => Face::Value {
                     name: shows.name.clone(),
@@ -392,6 +423,14 @@ impl Evaluator {
                     plus: matches!(shows.reads, Reads::Amount { built_in: true, .. }),
                     decimals: shows.decimals,
                     widest: state.widest.unwrap_or_default(),
+                    look: shows.look,
+                    scale: match (&shows.reads, state.widest.unwrap_or_default()) {
+                        (Reads::Number, read) => {
+                            (shows.scale).unwrap_or_else(|| Scale::grown(read, shows.decimals))
+                        }
+                        (_, ends) => Scale::of(ends),
+                    },
+                    marks: shows.marks.clone(),
                 },
             };
             out.screens.insert(
@@ -481,12 +520,44 @@ impl Evaluator {
         let drawn = state.drawn.filter(|_| !plan.steps);
         state.drawn = number.map(|v| steady(drawn, v));
         if matches!(plan.reads, Reads::Number) {
-            // Not known: the widest read since On, from 0 to 100 at least.
-            let (low, high) = state.widest.unwrap_or((0, 100 * ten));
+            // What the user says it reads, else from 0 to 100 at least; then the widest read since On.
+            let first = plan.scale.map_or((0, 100 * ten), |s| (s.low, s.high));
+            let (low, high) = state.widest.unwrap_or(first);
             let n = state.drawn.unwrap_or(0);
             state.widest = Some((low.min(n), high.max(n)));
         }
     }
+}
+
+/// The zones of the `s`-th stack's input, in last digits of what its screen shows. None on what the game gets: a curve, a trim or a merge
+/// moves it away from where the zones are.
+fn marks(profile: &Profile, s: usize, reads: &Reads, decimals: u8) -> Arc<[(i64, i64)]> {
+    let stack = &profile.stacks[s];
+    let ten = 10f64.powi(i32::from(decimals));
+    let digits = |v: f64| (v * ten).round() as i64;
+    (stack.actions.iter())
+        .filter(|a| a.enabled)
+        .filter_map(|a| match &a.kind {
+            ActionKind::Zone(z) => Some(z),
+            _ => None,
+        })
+        .filter_map(|z| match reads {
+            Reads::Input(reading) => {
+                let (low, high) = shown_range((z.low, z.high), *reading);
+                Some((digits(low), digits(high)))
+            }
+            Reads::Number => {
+                // Never on, a zone says nothing: no range yet, another unit.
+                profile.number_margin(stack.input, z)?;
+                let range = z.number?;
+                Some((
+                    range.low.map_or(i64::MIN, digits),
+                    range.high.map_or(i64::MAX, digits),
+                ))
+            }
+            Reads::Text(_) | Reads::Output(_) | Reads::Amount { .. } => None,
+        })
+        .collect()
 }
 
 /// A text as drawn: empty, the key's number; on a strip, nothing.

@@ -28,6 +28,9 @@ fn value(name: &str, unit: &str, number: i64, widest: (i64, i64)) -> Face {
         plus: false,
         decimals: 0,
         widest,
+        look: sidestick_core::screen::ValueLook::Number,
+        scale: sidestick_core::screen::Scale::of(widest),
+        marks: Default::default(),
     }
 }
 

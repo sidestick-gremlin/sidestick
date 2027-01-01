@@ -58,6 +58,11 @@ pub fn layout(face: &Face, width: f32, mut measure: impl FnMut(&str, f32) -> f32
     let (middle, room) = (seen.x + seen.width / 2.0, seen.width - 2.0 * SIDE);
     let center = seen.y + seen.height / 2.0;
     match face {
+        // Drawn as its words until its icon is: never blank.
+        Face::Icon { icon, name } => {
+            let text = if name.is_empty() { icon.name() } else { name };
+            layout(&Face::Text(text.into()), width, measure)
+        }
         Face::Text(text) => {
             let (size, lines) = fit(text, room, seen.height - 6.0, &mut measure);
             let first = (lines.len() as f32 - 1.0) / 2.0;
@@ -77,6 +82,7 @@ pub fn layout(face: &Face, width: f32, mut measure: impl FnMut(&str, f32) -> f32
             plus,
             decimals,
             widest: (low, high),
+            ..
         } => {
             // Sized once for the widest it can be, the minus's place kept when it can be under zero.
             let signed = *low < 0;
@@ -263,6 +269,9 @@ mod tests {
             plus: false,
             decimals: 0,
             widest,
+            look: crate::screen::ValueLook::Number,
+            scale: crate::screen::Scale::of(widest),
+            marks: Default::default(),
         };
         layout(&face, 90.0, half)
     }
@@ -278,6 +287,9 @@ mod tests {
                 plus: true,
                 decimals: 0,
                 widest: (-30, 30),
+                look: crate::screen::ValueLook::Number,
+                scale: crate::screen::Scale::of((-30, 30)),
+                marks: Default::default(),
             };
             // A "+" wider than a "−", as in most fonts.
             let measure = |t: &str, size| half(t, size) + t.matches('+').count() as f32;
@@ -314,6 +326,9 @@ mod tests {
             plus: false,
             decimals: 0,
             widest: (0, 100),
+            look: crate::screen::ValueLook::Number,
+            scale: crate::screen::Scale::of((0, 100)),
+            marks: Default::default(),
         };
         assert_eq!(texts(&layout(&face, 60.0, half)), ["5"]);
     }

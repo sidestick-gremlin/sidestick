@@ -4,7 +4,9 @@ use super::*;
 use crate::input::DeviceId;
 use crate::led::{Color, KeyPart, LedState};
 use crate::profile::{LedLine, LedTarget};
-use crate::screen::{DeviceScreen, Screen, ScreenId, ScreenLight, Shows, Side, Third};
+use crate::screen::{
+    DeviceScreen, Screen, ScreenId, ScreenLight, Shows, Side, Third, Turned, ValueLook,
+};
 
 const DECK: &str = "0b1c2d3e-0000-4000-8000-0000000000dd";
 
@@ -37,11 +39,7 @@ fn a_screen_action_reads_and_writes_back() {
     };
     let full = Screen {
         on: Some(key),
-        shows: Shows::Value {
-            name: "Trim".into(),
-            raw: true,
-            decimals: 0,
-        },
+        shows: Shows::value("Trim", true),
         again: None,
         light: ScreenLight {
             off: vec![LedLine::Show {
@@ -213,6 +211,113 @@ fn a_screen_action_is_checked() {
             "screen = {{ on = {{ device = \"{DECK}\", {to} }}, text = \"a\" }}"
         ));
         assert!(e.contains("numbered from 1, or a `part`"), "{to}: {e}");
+    }
+}
+
+/// Each look with what goes beside it, written only when it isn't a new one's.
+#[test]
+fn a_look_reads_and_writes_back() {
+    let deck = format!("on = {{ device = \"{DECK}\", button = 12 }}");
+    let number = "[[game]]\nname = \"fake\"\n\n[[stack]]\nfrom = { game = \"fake\", number = \"airspeed\" }\n[[stack.action]]\n";
+    let dial = |turned| ValueLook::Dial(turned);
+    for (rest, look) in [
+        ("", ValueLook::Number),
+        (", look = \"ring\"", ValueLook::Ring),
+        (", look = \"dial\"", dial(Turned::Up)),
+        (", look = \"dial\", turned = \"right\"", dial(Turned::Right)),
+        (", look = \"dial\", turned = \"down\"", dial(Turned::Down)),
+        (", look = \"dial\", turned = \"left\"", dial(Turned::Left)),
+        (", look = \"bar\"", ValueLook::Bar),
+        (", look = \"graph\"", ValueLook::Graph),
+        (", look = \"dial\", from = -2, to = 8.5", dial(Turned::Up)),
+        (", look = \"bar\", to = 320", ValueLook::Bar),
+    ] {
+        let screen = format!("screen = {{ {deck}, value = \"output\"{rest} }}");
+        let p = parse_profile(&header(&format!("{number}{screen}\n"))).unwrap();
+        assert!(p.validate().is_empty(), "{:?}", p.validate());
+        let Shows::Value { look: read, .. } = p.screens().next().unwrap().2.shows else {
+            panic!("a value");
+        };
+        assert_eq!(read, look, "{rest}");
+        let written = write_profile(&p);
+        assert!(written.contains(&screen), "{written}");
+        assert_eq!(parse_profile(&written).unwrap(), p);
+    }
+    for icon in [
+        "icon = \"landing-gear\", text = \"Gear\", again = { text = \"Gear up\" }",
+        "icon = \"landing-gear\", text = \"\"",
+    ] {
+        let screen = format!("screen = {{ {deck}, {icon} }}");
+        let p = parse_profile(&on("button = 1", &screen)).unwrap();
+        assert!(p.validate().is_empty(), "{:?}", p.validate());
+        let written = write_profile(&p);
+        assert!(written.contains(&screen), "{written}");
+        assert_eq!(parse_profile(&written).unwrap(), p);
+    }
+}
+
+/// A look where it can't be, or beside what it has no use for.
+#[test]
+fn a_look_is_checked() {
+    let (key, part) = ("button = 12", "strip = \"left\", part = \"top\"");
+    for (to, rest, says) in [
+        (key, "text = \"a\", look = \"ring\"", "go with a `value`"),
+        (key, "text = \"a\", from = 1", "go with a `value`"),
+        (
+            key,
+            "value = \"output\", icon = \"gear\"",
+            "goes with a `text`",
+        ),
+        (key, "icon = \"gear\"", "shows a `text`"),
+        (key, "icon = \"../gear\", text = \"\"", "icon's name"),
+        (
+            key,
+            "value = \"output\", look = \"ring\", turned = \"left\"",
+            "a dial's",
+        ),
+        (key, "value = \"output\", look = \"clock\"", "clock"),
+        (key, "value = \"output\", from = 5, to = 5", "under `to`"),
+        (key, "value = \"output\", from = nan", "under `to`"),
+        (part, "value = \"output\", look = \"dial\"", "narrow"),
+        (part, "icon = \"gear\", text = \"\"", "narrow"),
+    ] {
+        let screen = format!("screen = {{ on = {{ device = \"{DECK}\", {to} }}, {rest} }}");
+        let e = parse_profile(&on("axis = \"rz\"", &screen)).unwrap_err();
+        assert!(e.to_string().contains(says), "{rest}: {e}");
+    }
+    // The two ends are a game's number's: an axis's range is known.
+    let ends = on("axis = \"rz\"", "screen = { value = \"output\", to = 5 }");
+    assert_eq!(parse_profile(&ends).map_or(1, |p| p.validate().len()), 1);
+    let bar = format!(
+        "screen = {{ on = {{ device = \"{DECK}\", {part} }}, value = \"output\", look = \"bar\" }}"
+    );
+    assert!(parse_profile(&on("axis = \"rz\"", &bar)).is_ok());
+}
+
+/// A saturation's and a trim's own screen: the looks with an amount, nothing that would hide it.
+#[test]
+fn a_built_in_screen_has_a_look() {
+    let of = |rest: &str| {
+        parse_profile(&on(
+            "axis = \"x\"",
+            &format!(
+                "to = {{ vjoy = 1, axis = \"x\" }}\n[[stack.action]]\ntrim = {{ vjoy = 1, axis = \"x\" }}\n\
+                 screen = {{ on = {{ device = \"{DECK}\", button = 12 }}, name = \"Trim\"{rest} }}"
+            ),
+        ))
+    };
+    for rest in [", look = \"ring\"", ", look = \"dial\", turned = \"left\""] {
+        let p = of(rest).unwrap();
+        let written = write_profile(&p);
+        assert!(
+            written.contains(&format!("name = \"Trim\"{rest}")),
+            "{written}"
+        );
+        assert_eq!(parse_profile(&written).unwrap(), p);
+    }
+    for rest in [", icon = \"gear\"", ", from = 1", ", to = 1"] {
+        let e = of(rest).unwrap_err().to_string();
+        assert!(e.contains("shows the amount"), "{rest}: {e}");
     }
 }
 

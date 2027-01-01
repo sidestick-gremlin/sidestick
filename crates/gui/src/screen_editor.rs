@@ -538,13 +538,7 @@ fn kinds(
         let kinds = [said("screen.value"), said("screen.text")];
         let at = usize::from(!s.shows.is_value());
         match theme::segmented(ui, &kinds, at) {
-            Some(0) => {
-                s.shows = Shows::Value {
-                    name: String::new(),
-                    raw: knob,
-                    decimals: 0,
-                }
-            }
+            Some(0) => s.shows = Shows::value("", knob),
             Some(_) => s.shows = Shows::Text(String::new()),
             None => {}
         }
@@ -595,7 +589,7 @@ fn first_words(ui: &mut egui::Ui, w: &Words, s: &mut Screen) {
         false => ["screen.its_number", "screen.words_hint"],
     };
     match &mut s.shows {
-        Shows::Text(text) => {
+        Shows::Text(text) | Shows::Icon { name: text, .. } => {
             words(ui, text, w.get(empty, &[])).hint(w.get(hint, &[]));
         }
         Shows::Value { name, .. } => {

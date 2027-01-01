@@ -117,7 +117,7 @@ fn said(out: &Outputs) -> Option<i64> {
             assert_eq!(*widest, (-40, 40), "sized for the maximum");
             *number
         }
-        Face::Text(t) => panic!("{t}"),
+        face => panic!("{face:?}"),
     }
 }
 
@@ -287,7 +287,7 @@ fn a_screen_on_where_it_is_or_on_an_output_is_as_before() {
         match out.screens.values().next() {
             Some(Some(s)) => match &s.face {
                 Face::Value { number, widest, .. } => (*number, *widest),
-                Face::Text(t) => panic!("{t}"),
+                face => panic!("{face:?}"),
             },
             _ => panic!("nothing shows"),
         }

@@ -1211,6 +1211,12 @@ What's surest first, each step tested on the device before the next: the window 
    - **One drawing for the key and the window** (built, `crates/draw`), Number and Text with it: an SVG of what the screen says and its lights, drawn by resvg, in the screen's own pixels for the device, as big as it's shown in the window.
      Before, the window drew its own, in another weight of the font. The device's correction of its colors (`panel.rs`) is given to the drawing, which passes every color through it; the window's keeps the plain ones.
    - **The fonts are Windows' own**: Segoe UI Semibold, and for a letter it lacks the first of a short list that has it, looked for once. Small words get a hair of outline, or they'd fade on the device.
+   - **The engine** (built, `crates/core/src/screen/look.rs`; until each is drawn, its number or its words show): in the file, beside a `value`, `look = "ring"`, `"dial"` (with `turned = "left"`), `"bar"` or `"graph"`, none for the number; `from = 0, to = 320`
+     on a game's number. Beside a `text`, its name, `icon = "landing-gear"`. A strip's part takes a number or a bar. Beside a saturation or a trim, `look` and `turned`. An older SideStick can't read a profile that has one.
+     - **A gauge follows the number drawn**, not the value under it: it doesn't tremble either and asks for no picture of its own. So it moves by the number's last digit: a game's number that goes from 0 to 4 wants a decimal or two.
+     - **Its scale**: an axis's 0 to 100 % or ± 100 %, an amount's ± its maximum, the user's two ends, or the one that grows. That one starts again from 100 at each On. Once under zero it's as far on both sides, zero in the middle.
+     - **A zone's mark** is on a game's number and on an axis "where it is". On "What the game gets" there's none: the curve, the trim or the merge moves the number away from where the zone is.
+     - **An icon this version doesn't have** is no error: its words show, or its name.
    - The key's picture is made on the device's own thread, as before, the window's on the window's, only when it changes.
 
 *The three performance questions*: (1) yes, a Screen's LED per update as an LED action's: a benchmark profile gets some, lights on Data and Ring too with step 5; (2) no new thread, wait or I/O; (3) no budget change.

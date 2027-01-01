@@ -108,7 +108,7 @@ fn action_key(p: &Profile, a: &Action) -> String {
         ActionKind::Brightness { turn } => format!("brightness {}", turn.word()),
         // Its number is kept by its last digit; its name and colors say nothing of it.
         ActionKind::Screen(s) => match &s.shows {
-            Shows::Text(_) => format!("screen {:?} text", s.on),
+            Shows::Text(_) | Shows::Icon { .. } => format!("screen {:?} text", s.on),
             Shows::Value { raw, decimals, .. } => format!("screen {:?} {raw} {decimals}", s.on),
         },
     };
