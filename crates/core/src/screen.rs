@@ -11,6 +11,7 @@ use std::time::Duration;
 use crate::input::{Control, DeviceId, InputRef};
 use crate::led::{Color, DeviceLed, LedId, LoupedeckLed};
 use crate::merge_edit::same_axis;
+use crate::modifier::ModifierKind;
 use crate::preset_store::PresetLink;
 use crate::profile::{Action, ActionKind, LedLine, ModeId, Profile};
 
@@ -334,6 +335,7 @@ impl ScreenShow {
         let face = match (&self.face, &old.face) {
             (
                 Face::Value {
+                    source: _,
                     name,
                     unit,
                     number,
@@ -345,6 +347,7 @@ impl ScreenShow {
                     marks: _,
                 },
                 Face::Value {
+                    source: _,
                     name: old_name,
                     unit: old_unit,
                     number: old_number,
@@ -362,6 +365,15 @@ impl ScreenShow {
     }
 }
 
+/// What a number is of, whatever the words beside it: a graph's past is this one's only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Source {
+    /// An axis where it is or a game's value: the same one in every mode.
+    Input(InputRef),
+    /// What a mode makes of an input: what the game gets from it, or the amount of its saturation or its trim.
+    Made(ModeId, InputRef, Option<ModifierKind>),
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Face {
     Text(Arc<str>),
@@ -375,6 +387,7 @@ pub enum Face {
         name: Arc<str>,
     },
     Value {
+        source: Source,
         name: Arc<str>,
         unit: Arc<str>,
         /// In last digits (12.5 with 1 decimal: 125). None: its device or its game is away.

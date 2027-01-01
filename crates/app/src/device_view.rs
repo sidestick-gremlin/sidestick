@@ -571,6 +571,8 @@ pub fn own_axes(
     }
     let lens = Lens::new(p, bindings, ModeId::DEFAULT);
     let mut merges: Vec<usize> = own.iter().filter_map(|i| p.merged_into(*i)).collect();
+    // Two of them may be in one merge, with another's between.
+    merges.sort_unstable();
     merges.dedup();
     // What's on another of them, or on a merge that goes, goes with it.
     let goes =
@@ -2950,6 +2952,39 @@ by = {{ stepped_axis = "sa2" }}
         assert_eq!(kinds, [ModifierKind::Trim, ModifierKind::Saturation]);
         assert!(own.breaks.is_empty());
         assert_eq!(own_axes(&p, &bindings(), id(STICK)), None);
+    }
+
+    /// Two of its axes in one merge, another's between them: each merge is named once.
+    #[test]
+    fn a_merge_of_two_own_axes_is_named_once() {
+        let knob = |n: u16| {
+            format!(
+                "[[stepped_axis]]\nid = \"sa{n}\"\nname = \"Axis {n}\"\nup = {{ device = \"{THROTTLE}\", button = {} }}\ndown = {{ device = \"{THROTTLE}\", button = {} }}\nclicks = 20\n",
+                25 + 2 * n,
+                26 + 2 * n
+            )
+        };
+        let merge = |id: &str, a: &str, b: &str| {
+            format!(
+                "[[merge]]\nid = \"{id}\"\nname = \"{id}\"\nfrom = [{{ {a} }}, {{ {b} }}]\nhow = \"max\"\n"
+            )
+        };
+        let own = |n: u16| format!("stepped_axis = \"sa{n}\"");
+        let p = parse_profile(&format!(
+            "format = 1\n[profile]\nname = \"t\"\nnext_id = 30\n{}{}{}{}{}",
+            knob(1),
+            knob(2),
+            knob(3),
+            merge("mg8", &own(1), &own(3)),
+            merge(
+                "mg9",
+                &format!("device = \"{STICK}\", axis = \"y\""),
+                &own(2)
+            ),
+        ))
+        .unwrap();
+        let own = own_axes(&p, &bindings(), id(THROTTLE)).unwrap();
+        assert_eq!(own.merges, ["mg8", "mg9"]);
     }
 
     /// A merged source shows its merge's stack (DESIGN.md "Merges in the GUI and in modes"); not merged in a mode

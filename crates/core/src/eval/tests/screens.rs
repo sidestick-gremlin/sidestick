@@ -853,6 +853,36 @@ fn gauge(out: &Outputs, n: u16) -> (ValueLook, Scale, Vec<(i64, i64)>) {
     (*look, *scale, marks.to_vec())
 }
 
+/// What a graph is of: where an axis is, the same in every mode; what the game gets, each mode's own. Not its words.
+#[test]
+fn a_value_says_what_it_is_of() {
+    use crate::profile::ModeId;
+    use crate::screen::Source;
+    let of = |screen: &str, mode: &str| {
+        let to = "to = { vjoy = 1, axis = \"rz\" }";
+        let here = stack(&stick("axis = \"rz\""), mode, &[to, &on(9, screen)]);
+        let switch = stack(&deck(12), "", &["switch = { toggle = \"m1\" }"]);
+        let p = profile(&(TRIM.to_string() + &switch + &here));
+        let mut e = Evaluator::default();
+        e.step(&p, &there(0.4, &[]), ms(0));
+        let pressed = [Control::Button(12)];
+        let down = if mode.is_empty() { &[][..] } else { &pressed };
+        e.step(&p, &there(0.4, down), ms(10));
+        match &shown(&e.step(&p, &there(0.4, down), ms(20)), 9).face {
+            Face::Value { source, .. } => *source,
+            _ => panic!("a value"),
+        }
+    };
+    let (rz, trim) = (input(STICK, RZ), "mode = \"m1\"");
+    for (name, mode) in [("A", ""), ("B", ""), ("B", trim)] {
+        let screen = format!("value = \"input\", name = \"{name}\"");
+        assert_eq!(of(&screen, mode), Source::Input(rz));
+    }
+    let game = "value = \"output\"";
+    assert_eq!(of(game, ""), Source::Made(ModeId::DEFAULT, rz, None));
+    assert_eq!(of(game, trim), Source::Made(ModeId(1), rz, None));
+}
+
 /// An axis's gauge goes over all it can read, its zones a mark each where it is; on what the game gets, moved by a curve, none.
 #[test]
 fn an_axis_has_its_scale_and_its_zones() {

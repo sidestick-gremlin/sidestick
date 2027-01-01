@@ -312,6 +312,10 @@ mod tests {
 
     fn value(number: Option<i64>, widest: (i64, i64)) -> Vec<Words> {
         let face = Face::Value {
+            source: crate::screen::Source::Input(crate::input::InputRef {
+                device: crate::input::DeviceId::ZONES,
+                control: crate::input::Control::Number(0),
+            }),
             name: "Trim".into(),
             unit: "%".into(),
             number,
@@ -330,6 +334,10 @@ mod tests {
     fn an_amount_says_its_plus() {
         let said = |n| {
             let face = Face::Value {
+                source: crate::screen::Source::Input(crate::input::InputRef {
+                    device: crate::input::DeviceId::ZONES,
+                    control: crate::input::Control::Number(0),
+                }),
                 name: "Trim".into(),
                 unit: "%".into(),
                 number: Some(n),
@@ -369,6 +377,10 @@ mod tests {
     #[test]
     fn no_name_no_empty_words() {
         let face = Face::Value {
+            source: crate::screen::Source::Input(crate::input::InputRef {
+                device: crate::input::DeviceId::ZONES,
+                control: crate::input::Control::Number(0),
+            }),
             name: "".into(),
             unit: "".into(),
             number: Some(5),

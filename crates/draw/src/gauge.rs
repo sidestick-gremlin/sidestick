@@ -40,6 +40,7 @@ pub fn draw(sheet: &mut Sheet) -> bool {
             None => false,
         },
         Face::Value {
+            source: _,
             name,
             unit,
             number,

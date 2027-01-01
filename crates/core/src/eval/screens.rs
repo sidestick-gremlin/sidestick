@@ -15,8 +15,8 @@ use crate::modifier::{Modifier, ModifierKind};
 use crate::profile::{ActionKind, ModeId, Profile, zone_of};
 use crate::saturation::Saturation;
 use crate::screen::{
-    DeviceScreen, Ends, Face, Icon, OwnPicture, Scale, ScreenId, ScreenShow, Shows, ValueLook,
-    steady,
+    DeviceScreen, Ends, Face, Icon, OwnPicture, Scale, ScreenId, ScreenShow, Shows, Source,
+    ValueLook, steady,
 };
 use crate::stepped::{output_decimals, place_decimals, stepped_of, trim_decimals};
 use crate::times::TimeOf;
@@ -29,6 +29,7 @@ pub(super) struct ScreenPlan {
     stack: usize,
     pub second: Second,
     reads: Reads,
+    source: Source,
     /// The second text.
     again: Arc<str>,
     name: Arc<str>,
@@ -233,6 +234,11 @@ impl Evaluator {
                     (Some(t), _) => t.trim().into(),
                     (None, _) => "".into(),
                 },
+                source: match &reads {
+                    Reads::Output(_) => Source::Made(stack.mode, stack.input, None),
+                    Reads::Amount { of, .. } => Source::Made(stack.mode, stack.input, Some(*of)),
+                    Reads::Text(_) | Reads::Input(_) | Reads::Number => Source::Input(stack.input),
+                },
                 reads,
                 name: name.trim().into(),
                 unit,
@@ -436,6 +442,7 @@ impl Evaluator {
                     }
                 }
                 _ => Face::Value {
+                    source: shows.source,
                     name: shows.name.clone(),
                     unit: match state.drawn == Some(10i64.pow(u32::from(shows.decimals))) {
                         true => shows.unit_one.clone(),

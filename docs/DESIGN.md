@@ -1267,7 +1267,8 @@ What's surest first, each step tested on the device before the next: the window 
      - **A Ring, a Dial and an Icon have a smaller title, higher up** (12 pixels for 15), so what's round sits near the middle of the key. With no title it's in the middle.
      - **A Ring light is the look's own ring** on Ring, Dial (its arc) and Icon (its circle), a frame around the key on the others, its inside corners a bit round. **Data** is the number with the needle, the bar or the graph's line, or the icon.
      - Its value away: a dash, no needle and no fill. Zero in the middle has a line across.
-     - **The Graph's past is kept by whoever draws it** (`trace.rs`), 66 columns: the device's thread for the key. It starts as the key starts to show it and is gone with it (Off, another mode). It moves on twice a second until it's a flat line, then asks
+     - **The Graph's past is kept by whoever draws it** (`trace.rs`), 66 columns: the device's thread for the key. It starts as the key starts to show it and is gone with it (Off, another mode).
+       **It's its value's, never its words'** (`Source`): a unit that loses its "s" at 1 doesn't start it again, two trims of one name are two graphs. Where an axis is and a game's value are the same in every mode; what the game gets and an amount are each mode's own. It moves on twice a second until it's a flat line, then asks
        for nothing. Its least height: 10 of the number's last digits, or a fiftieth of its value.
      - **48 ready-made icons** (`icons.rs`), from the [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache 2.0, in the release's licences page), under their own names in the file. No landing gear among them: a plane landing says it.
    - **A user's own pictures** (built, `crates/draw/src/pictures.rs`):
@@ -1283,7 +1284,7 @@ What's surest first, each step tested on the device before the next: the window 
        before the window closes. Pointed at a strip's part, a look with no room there becomes the number, an icon its text.
      - **"From" and "To"** are on a game's number, on all its looks but the number. One alone changes nothing: a gray line says so. A wrong one is orange and the last good ones stay.
      - **The icons' list** is found by its words, in the user's language or in the file's. An icon with no name says its words on the stack's line.
-     - **The window keeps its own past for a graph**, from when it opens, whatever the look: picked, it's there already.
+     - **The window keeps its own past for a graph**, from when it opens, whatever the look: picked, it's there already. "What the game gets" and "Where it is" are two values, each its own graph.
      - **The parts of a round look are where they're drawn**: its ring is the ring, not the key's edge.
    - **The engine** (built, `crates/core/src/screen/look.rs`): in the file, beside a `value`, `look = "ring"`, `"dial"` (with `turned = "left"`), `"bar"` or `"graph"`, none for the number; `from = 0, to = 320`
      on a game's number. Beside a `text`, its name, `icon = "airplane-landing"`. A strip's part takes a number or a bar. Beside a saturation or a trim, `look` and `turned`. An older SideStick can't read a profile that has one.

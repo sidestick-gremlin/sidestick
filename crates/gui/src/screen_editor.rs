@@ -10,7 +10,7 @@ use sidestick_core::led::{Color, DeviceLed, KeyPart, LedState};
 use sidestick_core::level::Level;
 use sidestick_core::profile::{Action, ActionKind};
 use sidestick_core::screen::{
-    DeviceScreen, Face, LINES, NAME_MOST, Screen, ScreenId, ScreenShow, Shows, TEXT_MOST,
+    DeviceScreen, Face, LINES, NAME_MOST, Screen, ScreenId, ScreenShow, Shows, Source, TEXT_MOST,
 };
 use sidestick_core::stack_edit::StackAt;
 use sidestick_core::times::TimeOf;
@@ -232,10 +232,6 @@ fn hear(
             graph.shows = state
                 .aside
                 .with(s, Pick::Graph, state.raw(v.view, this.0.input));
-            // Its name typed meanwhile starts no other graph.
-            if let Shows::Value { name, .. } = &mut graph.shows {
-                name.clear();
-            }
             show_now(v, outputs, this, &graph, false)
         });
     state.trace.hear(show.as_ref(), now);
@@ -414,22 +410,30 @@ fn show_now(
     s: &Screen,
     second: bool,
 ) -> ScreenShow {
+    // What it's of, as the engine's.
+    let StackAt { mode, input, .. } = this.0;
+    let raw = matches!(s.shows, Shows::Value { raw: true, .. });
+    let source = match v.of {
+        _ if v.amount.is_some() => Source::Made(mode, input, None),
+        ScreenValue::Output if !raw => Source::Made(mode, input, None),
+        ScreenValue::Amount(of) => Source::Made(mode, input, Some(of)),
+        _ => Source::Input(input),
+    };
     match v.amount {
         Some(a) => {
             let max = i64::from(a.max);
             let limits = Some((-max, max));
-            let mut show = form::preview(s, second, Some(a.now), "%", limits, a.decimals);
+            let mut show = form::preview(s, second, source, Some(a.now), "%", limits, a.decimals);
             if let Face::Value { plus, .. } = &mut show.face {
                 *plus = true;
             }
             show
         }
         None => {
-            let raw = matches!(s.shows, Shows::Value { raw: true, .. });
             let (number, unit, limits) =
                 form::value_now(v.view, v.live, this.0, v.axis, raw, outputs);
             let clicks = form::click_decimals(v.view, this.0.input, raw, outputs);
-            let mut show = form::preview(s, second, number, &unit, limits, clicks);
+            let mut show = form::preview(s, second, source, number, &unit, limits, clicks);
             if let Face::Value {
                 look,
                 marks,

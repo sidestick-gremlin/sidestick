@@ -7,7 +7,7 @@ use crate::profile::{Action, ActionKind, AxisTarget, Profile, ProfileDevice};
 use crate::saturation::Saturation;
 use crate::trim::Trim;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ModifierKind {
     Saturation,
     Trim,

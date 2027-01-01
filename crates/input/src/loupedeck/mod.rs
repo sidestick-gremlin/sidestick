@@ -6,6 +6,8 @@
 //! [`port`] talks to Windows.
 
 pub mod bar;
+// For the hub, its tests anywhere.
+#[cfg(any(windows, test))]
 mod draw;
 #[cfg(windows)]
 pub mod hub;

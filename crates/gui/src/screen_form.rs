@@ -8,7 +8,7 @@ use sidestick_core::modifier::{Modifier, ModifierKind};
 use sidestick_core::preset_store::PresetLink;
 use sidestick_core::profile::{Action, ActionKind, ItemId, LedLine, LedTarget, part_travel};
 use sidestick_core::screen::{
-    DeviceScreen, Face, OwnPicture, Scale, Screen, ScreenId, ScreenLight, ScreenShow, Shows,
+    DeviceScreen, Face, OwnPicture, Scale, Screen, ScreenId, ScreenLight, ScreenShow, Shows, Source,
 };
 use sidestick_core::stack_edit::StackAt;
 use sidestick_core::times::TimeOf;
@@ -128,7 +128,11 @@ impl ScreenState {
             return;
         }
         match action.kind.screen_mut() {
-            Some(s) => s.on = Some(on),
+            Some(s) => {
+                s.on = Some(on);
+                // As the engine does: a look with no room there, a light on a strip.
+                s.tidy();
+            }
             None => (action.kind).set_built_in(Some(Screen::built_in(on, self.called.as_str()))),
         }
         (self.recording, self.refused) = (false, None);
@@ -675,6 +679,7 @@ pub fn own_step(
 pub fn preview(
     screen: &Screen,
     second: bool,
+    source: Source,
     number: Option<f64>,
     unit: &str,
     limits: Option<(i64, i64)>,
@@ -731,6 +736,7 @@ pub fn preview(
                 (None, None) => Scale::grown((low, high), decimals),
             };
             Face::Value {
+                source,
                 name: name.trim().into(),
                 unit: unit.into(),
                 number,
@@ -919,6 +925,11 @@ mod tests {
             mode: ItemId(0),
         }
     }
+
+    const NOWHERE: Source = Source::Input(InputRef {
+        device: DeviceId::ZONES,
+        control: Control::Button(1),
+    });
 
     fn part() -> DeviceScreen {
         DeviceScreen {
@@ -1133,6 +1144,37 @@ mod tests {
     }
 
     /// Where the finger lands fills the field, only while it's blue; the strip's axis moving under it doesn't.
+    /// A look with no room on a strip's part is the plain one as soon as the part is picked, not once the engine has said so.
+    #[test]
+    fn a_look_has_room_where_it_is_pointed() {
+        let screens = deck(Vec::new());
+        let own = OwnPicture::of("gear.png", b"");
+        let mut dial = Shows::value("Trim", false);
+        if let Shows::Value { look, .. } = &mut dial {
+            *look = sidestick_core::screen::ValueLook::Ring;
+        }
+        for (shows, there) in [
+            (dial.clone(), Shows::value("Trim", false)),
+            (
+                Shows::Picture {
+                    picture: own,
+                    second: None,
+                    name: "Gear".into(),
+                },
+                Shows::Text("Gear".into()),
+            ),
+        ] {
+            let mut s = Screen::new(this().0.input, Some(key(12)));
+            s.shows = shows.clone();
+            let mut a = Action::new(ActionKind::Screen(s));
+            let mut state = ScreenState::open(&a);
+            state.pick(&screens, this(), key(13), &mut a);
+            assert_eq!(Screen::of(&a).unwrap().shows, shows, "another key");
+            state.pick(&screens, this(), part(), &mut a);
+            assert_eq!(Screen::of(&a).unwrap().shows, there);
+        }
+    }
+
     #[test]
     fn a_finger_on_a_strip_fills_the_field_with_its_part() {
         let screens = deck(Vec::new());
@@ -1261,13 +1303,13 @@ mod tests {
         let part = KeyPart::Background;
         assert_eq!(light(&view, &s, true, part), light(&view, &s, false, part));
         assert_eq!(
-            preview(&s, true, None, "", None, 0).face,
+            preview(&s, true, NOWHERE, None, "", None, 0).face,
             Face::Text("Lights".into())
         );
         s.again = Some("On".into());
         s.light.lines = vec![show("red")];
         assert_eq!(
-            preview(&s, true, None, "", None, 0).face,
+            preview(&s, true, NOWHERE, None, "", None, 0).face,
             Face::Text("On".into())
         );
         let was = s.clone();
@@ -1413,7 +1455,15 @@ mod tests {
         let on = Some(LedState::Solid(blue));
         assert_eq!(light(&view, &value, false, part), on);
         assert_eq!(light(&view, &value, false, KeyPart::Ring), None);
-        let shown = preview(&value, false, Some(-12.4), "%", Some((-100, 100)), 0);
+        let shown = preview(
+            &value,
+            false,
+            NOWHERE,
+            Some(-12.4),
+            "%",
+            Some((-100, 100)),
+            0,
+        );
         let Face::Value { number, widest, .. } = shown.face else {
             panic!("a value")
         };

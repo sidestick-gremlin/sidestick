@@ -91,6 +91,10 @@ fn the_words_read_on_what_is_behind_them() {
 fn a_change_is_what_the_user_sees() {
     let show = |number, high, color| ScreenShow {
         face: Face::Value {
+            source: Source::Input(crate::input::InputRef {
+                device: crate::input::DeviceId::ZONES,
+                control: crate::input::Control::Number(0),
+            }),
             name: "Zoom".into(),
             unit: "%".into(),
             number: Some(number),
