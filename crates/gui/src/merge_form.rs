@@ -323,6 +323,7 @@ mod tests {
             breaks: Vec::new(),
             merge: None,
             moves: Vec::new(),
+            set_by: 0,
         }];
         v.axes.push(AxisChoice {
             input: stepped_input(0),

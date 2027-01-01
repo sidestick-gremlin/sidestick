@@ -73,6 +73,15 @@ fn a_cycle_is_its_rows_only_each_a_single_tap() {
     assert!(e.contains("no device button"), "{e}");
 }
 
+/// A new one, its editor not done when the app closed: the profile still loads.
+#[test]
+fn a_cycle_with_no_row_reads_and_writes_back() {
+    let p = parse_profile(&gear("", "")).unwrap();
+    let none = ActionKind::Cycle { rows: Vec::new() };
+    assert_eq!(p.stacks[0].actions[0].kind, none);
+    assert_eq!(parse_profile(&write_profile(&p)).unwrap(), p);
+}
+
 #[test]
 fn a_cycle_goes_on_a_real_button_only() {
     let two = "rows = [\n  { steps = [{ vjoy = 1, button = 21 }] },\n  { steps = [{ vjoy = 1, button = 22 }] },\n]\n";

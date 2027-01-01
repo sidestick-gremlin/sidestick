@@ -607,3 +607,19 @@ fn a_synced_cycle_follows_the_game_away_and_with_its_conditions_off() {
         "after Down"
     );
 }
+
+/// A new one, its editor not done: a press does nothing.
+#[test]
+fn a_cycle_with_no_row_does_nothing() {
+    let mut p = gear();
+    for a in p.stacks.iter_mut().flat_map(|s| &mut s.actions) {
+        if let ActionKind::Cycle { rows } = &mut a.kind {
+            rows.clear();
+        }
+    }
+    let mut e = Evaluator::default();
+    at(&mut e, &p, &[], 0);
+    for t in [100, 400] {
+        assert_eq!(tap(&mut e, &p, 1, t, 50), [0u16; 0]);
+    }
+}

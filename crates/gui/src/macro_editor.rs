@@ -1333,7 +1333,9 @@ fn add_entry(ui: &mut egui::Ui, w: &Words, v: &MacroView) -> Option<Target> {
     const KINDS: [Kind; 4] = [Kind::Key, Kind::Mouse, Kind::VJoy, Kind::Device];
     let word = w.get("macro_editor.add_entry", &[]);
     let picked = ui
-        .menu_button(word, |ui| list(ui, w, &KINDS, v.addons, For::MacroStep))
+        .menu_button(word, |ui| {
+            list(ui, w, &KINDS, |_| (), v.addons, For::MacroStep)
+        })
         .inner??;
     Some(match picked {
         Picked::Kind(Kind::Key) => form::new_key(),

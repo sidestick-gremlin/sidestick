@@ -112,6 +112,7 @@ pub fn target(w: &Words, t: &Target) -> String {
         Target::Screen => w.get("screen.name", &[]),
         Target::Brightness(Turn::Up) => w.get("device.brightness_up", &[]),
         Target::Brightness(Turn::Down) => w.get("device.brightness_down", &[]),
+        Target::SetAxis(set) => set.card(w),
     }
 }
 
@@ -119,9 +120,10 @@ pub fn target(w: &Words, t: &Target) -> String {
 /// number, a key by its name, a mouse button as a click.
 pub fn cycle_rows(w: &Words, rows: &[crate::cycle_rows::RowWord]) -> String {
     use crate::cycle_rows::RowWord;
-    // The rows all on one value: its name once, then each row's ("FLAPS_SET: 0 % → 33 %").
+    // The rows all on one value, or setting one axis: its name once, then each row's ("FLAPS_SET: 0 % → 33 %").
     let of = |r: &RowWord| match r {
-        RowWord::Value { name, .. } => Some(name.clone()),
+        RowWord::Value { name, .. } => Some((false, name.clone())),
+        RowWord::Axis(set) => Some((true, set.axis.clone()?)),
         _ => None,
     };
     let shared = (rows.first().and_then(of))
@@ -135,6 +137,8 @@ pub fn cycle_rows(w: &Words, rows: &[crate::cycle_rows::RowWord]) -> String {
                     false => format!("{name} {what}"),
                 }
             }
+            RowWord::Axis(set) if shared.is_some() => set.place(w),
+            RowWord::Axis(set) => set.row(w),
             RowWord::VJoy(n) => n.to_string(),
             RowWord::Key(k) | RowWord::Command(k) => k.clone(),
             RowWord::Mouse(b) => w.get(&format!("device.cycle_click.{}", mouse_key(*b)), &[]),
@@ -142,7 +146,7 @@ pub fn cycle_rows(w: &Words, rows: &[crate::cycle_rows::RowWord]) -> String {
         .collect();
     let said = each.join(&w.get("device.cycle_then", &[]));
     match shared {
-        Some(name) => w.labeled(&name, &said),
+        Some((_, name)) => w.labeled(&name, &said),
         None => said,
     }
 }
@@ -298,6 +302,8 @@ pub fn how(w: &Words, a: &ActionLine) -> String {
                 parts = crate::screen_form::line(w, s, device.as_deref(), *own, *of);
             }
         }
+        How::SetAxis { press } => parts
+            .push(press_words(w, *press).unwrap_or_else(|| w.get("device.editor.press_any", &[]))),
         How::Brightness { press } => {
             parts.push(w.get("device.how.brightness", &[]));
             parts.extend(press_words(w, *press));
@@ -350,6 +356,7 @@ pub fn summary(w: &Words, line: &InputLine) -> String {
             Piece::Macros => "device.piece.macros",
             Piece::Cycles => "device.piece.cycles",
             Piece::Brightness => "device.piece.brightness",
+            Piece::AxesSet => "device.piece.axes_set",
             Piece::Commands => "device.piece.commands",
             Piece::GameAxes => "device.piece.game_axes",
             Piece::Zones => "device.piece.zones",

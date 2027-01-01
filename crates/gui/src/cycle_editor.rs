@@ -33,9 +33,12 @@ pub struct CycleEditState {
     before: Vec<CycleRow>,
     /// The open row's card.
     card: crate::target_ui::CardState,
+    /// The same on a row that sets an axis, and which row that is.
+    axis: crate::set_axis_form::SetAxisState,
+    axis_row: Option<usize>,
     /// The rows as this editor left them last frame: changed under it (an undo), its picker closes.
     last: Option<Vec<CycleRow>>,
-    /// Why Done waits (a row past the input's last value): the editor's changes wait in it, Esc does nothing, Cancel
+    /// Why Done waits (fewer than two rows, a row past the input's last value): the editor's changes wait in it, Esc does nothing, Cancel
     /// puts back the last good version. None: Done closes.
     pub done_reason: Option<String>,
 }
@@ -65,7 +68,32 @@ impl CycleEditState {
     /// The open card closes.
     pub fn close(&mut self) {
         self.open = None;
+        self.reset_card();
+    }
+
+    fn reset_card(&mut self) {
         self.card.reset();
+        self.axis = Default::default();
+        self.axis_row = None;
+    }
+
+    /// Ctrl + turn on `input`, for the axis the open row sets, if it does. Its card stays: this change is its own.
+    pub fn touched(
+        &mut self,
+        view: &crate::model::DeviceView,
+        input: sidestick_core::input::InputRef,
+        rows: &mut [CycleRow],
+    ) {
+        let row = self.open.and_then(|i| rows.get_mut(i));
+        if let Some(set) = row.and_then(|r| r.set_axis_mut()) {
+            self.axis.touched(view, input, set);
+            self.last = Some(rows.to_vec());
+        }
+    }
+
+    /// Whether the open row sets an axis.
+    pub fn is_on_an_axis(&self, rows: &[CycleRow]) -> bool {
+        (self.open.and_then(|i| rows.get(i))).is_some_and(|r| r.set_axis().is_some())
     }
 }
 
@@ -85,6 +113,8 @@ pub struct CycleView<'a> {
     pub addons: &'a [(sidestick_core::input::DeviceId, String)],
     /// The profile's add-ons that take commands (P22): a row can send one of their one-shots (held commands, call 4).
     pub commands: &'a [crate::model::AddonCommands],
+    /// The axes moved by steps a row can set, and their devices.
+    pub view: &'a crate::model::DeviceView,
 }
 
 /// The whole body: the title, the rows, "Add row ›", the two notes. `others`: the stack's other actions (a long press
@@ -132,6 +162,7 @@ pub fn whole(
         w,
         egui::Id::unique("cycle-rows"),
         n,
+        // Any row goes, the last too: Done waits for two.
         ("cycle_editor.empty", "cycle_editor.keep"),
         !busy,
         // Numbered, row 1 (the one armed at load) in the hints' blue (the sketch); synced, the game says which is armed.
@@ -144,15 +175,17 @@ pub fn whole(
                 })
                 .monospace()
         },
-        |_| logic::deletable(n),
+        |_| true,
         |ui, i| {
             let list = list.borrow();
-            let Some((target, _)) = list[i].click() else {
-                return;
+            let target = list[i].click().map(|(target, _)| target);
+            let (sign, words) = match (list[i].set_axis(), target) {
+                (Some(set), _) => ("⇅", said(v, set).row(w)),
+                (None, Some(target)) => (icon(target), target_words(w, v.commands, target)),
+                (None, None) => return,
             };
-            ui.label(RichText::new(icon(target)).color(DARK.faint));
-            let chip = egui::Button::new(RichText::new(target_words(w, v.commands, target)))
-                .frame_when_inactive(false);
+            ui.label(RichText::new(sign).color(DARK.faint));
+            let chip = egui::Button::new(RichText::new(words)).frame_when_inactive(false);
             if ui
                 .add_enabled(!busy, chip)
                 .hint(w.get("cycle_editor.chip_hint", &[]))
@@ -160,7 +193,13 @@ pub fn whole(
             {
                 open.set(Some(i));
             }
-            if let Target::Game(c, act) = target {
+            // No axis, or deleted since: that row does nothing (EDGE_CASES T21).
+            if list[i].set_axis().is_some_and(|s| s.axis.is_none()) {
+                let orange = crate::theme::level(Level::Orange);
+                ui.label(RichText::new("⚠").color(orange))
+                    .hint(w.get("set_axis.nothing", &[]));
+            }
+            if let Some(Target::Game(c, act)) = target {
                 crate::value_ui::step_words(ui, w, v.commands, c, *act);
             }
             // The value it leaves the game in: "→ Up"; orange past the last value or for a word gone.
@@ -194,7 +233,7 @@ pub fn whole(
             sync::move_row(rows, from, to);
             st.close();
         }
-        Some(ListEdit::Delete(i)) if logic::deletable(rows.len()) && i < rows.len() => {
+        Some(ListEdit::Delete(i)) if i < rows.len() => {
             sync::delete_row(rows, i);
             st.close();
         }
@@ -206,7 +245,7 @@ pub fn whole(
         Some(ListEdit::Delete(_)) | None => {}
     }
     if st.open.is_none() {
-        st.card.reset();
+        st.reset_card();
     }
     // A value with no row says so right under the last row, where its row would be; the
     // orange lines stay under "Add row ›".
@@ -225,12 +264,21 @@ pub fn whole(
     ui.add_enabled_ui(!busy, |ui| {
         ui.menu_button(w.get("cycle_editor.add_row", &[]), |ui| {
             let what = crate::catalogue_ui::For::CycleRow;
-            let Some(picked) = target_ui::list(ui, w, &logic::KINDS, v.commands, what) else {
-                return;
+            // With an axis moved by steps in the profile only: no other can be set (DESIGN.md "Set an axis").
+            let mut axis = false;
+            let axes = |ui: &mut egui::Ui| {
+                axis =
+                    !v.view.stepped.is_empty() && ui.button(w.get("set_axis.row", &[])).clicked();
+                if axis {
+                    ui.close();
+                }
             };
+            let picked = target_ui::list(ui, w, &logic::KINDS, axes, v.commands, what);
             let mut row = match &picked {
-                Picked::Kind(kind) => logic::new_row(*kind, rows, v.used, v.vjoy),
-                Picked::Command(c) => {
+                _ if axis => crate::set_axis_form::new_row(rows),
+                None => return,
+                Some(Picked::Kind(kind)) => logic::new_row(*kind, rows, v.used, v.vjoy),
+                Some(Picked::Command(c)) => {
                     let addon = v.commands.iter().find(|a| a.signature == c.game);
                     let act = addon.map_or_else(Default::default, |a| logic::next_act(rows, a, c));
                     CycleRow::tap(Target::Game(c.clone(), act))
@@ -241,7 +289,7 @@ pub fn whole(
             st.before = rows.clone();
             rows.push(row);
             // A vJoy button is a free one already: nothing to change.
-            if !matches!(picked, Picked::Kind(Kind::VJoy)) {
+            if !matches!(picked, Some(Picked::Kind(Kind::VJoy))) {
                 st.open = Some(rows.len() - 1);
             }
         });
@@ -255,6 +303,9 @@ pub fn whole(
             level(ui, line);
         }
         st.done_reason = done;
+    }
+    if sync::too_few(rows) {
+        st.done_reason = Some(w.get("cycle_editor.keep", &[]));
     }
     // A half-tagged cycle the file can't hold never leaves the editor (DESIGN.md: Done grayed, Esc does nothing).
     if st.done_reason.is_none() && sync::waits(rows) {
@@ -291,6 +342,14 @@ pub fn whole(
 
 fn note(ui: &mut egui::Ui, text: &str) {
     ui.label(RichText::new(text).color(DARK.muted).small());
+}
+
+/// An axis a row sets, in words.
+fn said(v: &CycleView, set: &sidestick_core::set_axis::SetAxis) -> crate::set_axis_form::Said {
+    crate::set_axis_form::Said::of(set, |axis| {
+        let i = sidestick_core::stepped::stepped_of(axis)?;
+        Some(v.view.stepped.get(i)?.spec.name.clone())
+    })
 }
 
 /// A row's kind, as the macro editor's icons.
@@ -330,11 +389,23 @@ fn row_card(
     row: &mut CycleRow,
     st: &mut CycleEditState,
 ) -> target_ui::Answer {
+    let n = (i + 1).to_string();
+    if let Some(set) = row.set_axis_mut() {
+        if st.axis_row != Some(i) {
+            st.axis = crate::set_axis_form::SetAxisState::open(set);
+            st.axis_row = Some(i);
+        }
+        let kind = w.get("set_axis.row", &[]);
+        let title = w.get("cycle_editor.row_title", &[("n", &n), ("kind", &kind)]);
+        let (id, width) = ("cycle-axis-card", target_ui::WIDTH);
+        return target_ui::framed(ctx, id, w, title, width, |ui| {
+            crate::set_axis_ui::settings(ui, w, v.view, set, &mut st.axis);
+        });
+    }
     let Some((target, _)) = row.click() else {
         return target_ui::Answer::Done;
     };
     let mut target = target.clone();
-    let n = (i + 1).to_string();
     let kind = target_ui::title(w, v.commands, &target);
     let title = w.get("cycle_editor.row_title", &[("n", &n), ("kind", &kind)]);
     let around = target_ui::Around {

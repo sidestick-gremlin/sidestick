@@ -665,6 +665,7 @@ piece.leds = { one = "1 LED", other = "{n} LEDs" }
 piece.macros = { one = "1 macro", other = "{n} macros" }
 piece.cycles = { one = "1 cycle", other = "{n} cycles" }
 piece.brightness = { one = "brightness", other = "{n} brightness steps" }
+piece.axes_set = { one = "1 axis set", other = "{n} axes set" }
 piece.commands = { one = "1 game command", other = "{n} game commands" }
 piece.game_axes = { one = "1 game axis", other = "{n} game axes" }
 piece.zones = { one = "1 zone", other = "{n} zones" }
@@ -1389,6 +1390,7 @@ delete_question = "Its stacks go, in every mode. Its buttons run their own stack
 delete_merge = "The merge {merge} reads it: it goes too, the other axis back on its own stack."
 delete_saturates = "It moves the saturation of {places}: it stays there, moved by nothing."
 delete_trims = "It trims {places}: the trim stays there, moved by nothing."
+delete_sets = { one = "{n} button sets it: its action stays and does nothing.", other = "{n} buttons set it: their actions stay and do nothing." }
 delete_breaks = "Conditions read its zones: they'll read them as off. You can change them first."
 add = "Make it an axis with another button…"
 status_on = "⇅ {name}"
@@ -1409,6 +1411,23 @@ is_down = "down {button}"
 is_reset = "reset {button}"
 shared = "The same stack shows on all of them."
 kept = "Its own stack is kept: it runs where the axis is off or deleted."
+
+# A button puts an axis moved by steps at a place, as an action or a cycle's row (DESIGN.md "Set an axis").
+[set_axis]
+add = "Set an axis to…"
+add_hint = "Puts an axis made from a knob or buttons at a place"
+title = "Set an axis to… · {input}"
+row = "Axis"
+card = "{axis} to {place}"
+none = "No axis"
+nothing = "No axis to set: it does nothing"
+row_nothing = "A row has no axis to set: that row does nothing"
+axis = "Axis"
+record = "**Ctrl + turn** the knob to fill it."
+which = "One made from a knob or buttons."
+held = "That axis is where your hand puts it: only one made from a knob or buttons can be set."
+to = "Set to"
+where = "Where the knob is, from -100 to 100 %."
 
 # An axis made stronger or softer by another one, a knob say (DESIGN.md "Saturation").
 [saturation]
@@ -2151,7 +2170,8 @@ vjoy = "vJoy {device} · {n}"
 row_title = "Row {n} · {kind}"
 add_row = "Add row ›"
 held_tap = "A held command plays as a tap in a cycle: started and stopped at once"
-empty = "No rows"
+empty = "No rows yet"
+nothing = "No rows yet: it does nothing"
 keep = "A cycle needs two rows at least."
 chip_hint = "Change it (a double click on the row too)"
 note_release = "Each press sends the next row, when you let go; after the last, row 1 again."
