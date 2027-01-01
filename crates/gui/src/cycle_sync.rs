@@ -200,9 +200,17 @@ pub fn levels(rows: &[CycleRow], following: Option<&Followable>, games: &[GameLi
     }
 }
 
-/// The file holds no half-tagged cycle: while a row has no value beside tagged ones, the editor's changes wait in it
-/// (Done grayed, Esc does nothing, Cancel puts back the cycle as the editor opened it).
+/// The file holds no cycle of fewer than two rows nor a half-tagged one: while it has too few, or a row has no value beside tagged
+/// ones, the editor's changes wait in it (Done grayed, Esc does nothing, Cancel puts back the cycle as the editor opened it).
 pub fn waits(rows: &[CycleRow]) -> bool {
+    too_few(rows) || half_tagged(rows)
+}
+
+pub fn too_few(rows: &[CycleRow]) -> bool {
+    rows.len() < sidestick_core::cycle::MIN_ROWS
+}
+
+fn half_tagged(rows: &[CycleRow]) -> bool {
     let tagged = rows.iter().filter(|r| r.sets.is_some()).count();
     tagged != 0 && tagged != rows.len()
 }

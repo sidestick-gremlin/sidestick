@@ -59,8 +59,8 @@ pub enum NewAction {
     /// A button (or a zone): a macro of its own (DESIGN.md "The stack editor", point 9), one tap of F13 to start with
     /// (no game binds it): its editor opens at once.
     Macro,
-    /// A real button (not a zone): a cycle of its own (DESIGN.md "The cycle"), two rows of the first free vJoy
-    /// buttons to start with: its editor opens at once.
+    /// A real button (not a zone): a cycle of its own (DESIGN.md "The cycle"), with no row yet: its editor opens at once and
+    /// waits for two.
     Cycle,
     /// A real button (not a zone): the cockpit's brightness, up to start with (DESIGN.md "Brightness").
     Brightness,
@@ -1126,20 +1126,7 @@ impl Profile {
                 if !matches!(control, Control::Button(_)) || zone_of(at.input).is_some() {
                     return Err(StackEditError::DoesNotFit);
                 }
-                let device = self.pick_vjoy(at.input, here);
-                let taken = self.driven_buttons(device);
-                let rows = (1..=VJOY_MAX_BUTTONS)
-                    .filter(|b| !taken.contains(b))
-                    .chain([1, 2])
-                    .take(crate::cycle::MIN_ROWS)
-                    .map(|button| {
-                        crate::cycle::CycleRow::tap(crate::macros::Target::VJoy(VJoyButton {
-                            device,
-                            button,
-                        }))
-                    })
-                    .collect();
-                Action::new(ActionKind::Cycle { rows })
+                Action::new(ActionKind::Cycle { rows: Vec::new() })
             }
             NewAction::Brightness => {
                 // A real button only: a lever resting in a zone would step on to the end.

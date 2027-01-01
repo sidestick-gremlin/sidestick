@@ -67,6 +67,8 @@ pub struct Editor {
     mac: crate::macro_editor::MacroEditState,
     /// The cycle's editor (DESIGN.md "The cycle").
     cyc: crate::cycle_editor::CycleEditState,
+    /// "Set an axis to…" (DESIGN.md "Set an axis").
+    set: crate::set_axis_form::SetAxisState,
     /// The saturation's window, the trim's too (DESIGN.md "Saturation", "Trim").
     sat: crate::saturation_form::SaturationState,
     /// The Screen's window (DESIGN.md "The Screen action").
@@ -95,7 +97,12 @@ impl Editor {
             s.light.was_preset = None;
         }
         let original = action.clone();
+        let set = match &action.kind {
+            ActionKind::SetAxis(s) => crate::set_axis_form::SetAxisState::open(s),
+            _ => Default::default(),
+        };
         Self {
+            set,
             sat: crate::saturation_form::SaturationState::open(&action),
             scr: crate::screen_form::ScreenState::open(&action),
             place: Default::default(),
@@ -235,20 +242,20 @@ impl Editor {
         }
     }
 
-    /// A cycle it can't save yet (a row with no value): its changes wait in the editor.
+    /// A cycle it can't save yet (fewer than two rows, a row with no value): its changes wait in the editor.
     pub fn holds_cycle(&self) -> bool {
         matches!(&self.action.kind, ActionKind::Cycle { rows } if crate::cycle_sync::waits(rows))
     }
 
-    /// Ctrl+Z on a cycle held in the editor (a row with no value, not saved): it goes back to its last saved version, the
-    /// one before the hold; true when it did (the Ctrl+Z is used). The next Ctrl+Z undoes as usual.
+    /// Ctrl+Z on a cycle held in the editor ([`Self::holds_cycle`], not saved): it goes back to its last saved version, the
+    /// one before the hold; true when it did (the Ctrl+Z is used). The next Ctrl+Z undoes as usual, a new cycle with no row too.
     pub fn undo_held(&mut self) -> bool {
-        let held = self.holds_cycle();
-        if held && self.action != self.sent {
+        let back = self.holds_cycle() && self.action != self.sent;
+        if back {
             self.action = self.sent.clone();
             self.cyc.close();
         }
-        held
+        back
     }
 
     /// A macro's editor: it takes Ctrl + press (as the conditions editor).
@@ -259,6 +266,15 @@ impl Editor {
     /// A saturation's or a trim's window: Ctrl + move or turn fills its field, the view stays.
     pub fn is_modifier(&self) -> bool {
         Modifier::of(&self.action).is_some()
+    }
+
+    /// "Set an axis to…", or a cycle's row that does, open: Ctrl + turn fills its field, the view stays.
+    pub fn sets_an_axis(&self) -> bool {
+        match &self.action.kind {
+            ActionKind::SetAxis(_) => true,
+            ActionKind::Cycle { rows } => self.cyc.is_on_an_axis(rows),
+            _ => false,
+        }
     }
 
     /// A Screen just added on a game's value or number has its name above it to start with ("Airspeed").
@@ -334,6 +350,11 @@ impl Editor {
         view: &crate::model::DeviceView,
         input: sidestick_core::input::InputRef,
     ) {
+        match &mut self.action.kind {
+            ActionKind::SetAxis(s) => return self.set.touched(view, input, s),
+            ActionKind::Cycle { rows } => return self.cyc.touched(view, input, rows),
+            _ => {}
+        }
         if self.scr.lights.adding.is_some() {
             let out = &mut self.pending;
             (self.scr).add_light(view, self.in_view, input, &mut self.action, out);
@@ -383,6 +404,7 @@ impl Editor {
                 | ActionKind::Macro { .. }
                 | ActionKind::Cycle { .. }
                 | ActionKind::Brightness { .. }
+                | ActionKind::SetAxis(_)
                 | ActionKind::Saturation(_)
                 | ActionKind::Trim(_)
                 | ActionKind::Screen(_)
@@ -601,6 +623,9 @@ pub fn show(
                                 &mut editor.action,
                                 &mut editor.cyc,
                             );
+                        }
+                        (ActionKind::SetAxis(_), _, _) if let Some(v) = cyc => {
+                            set_axis(ui, w, v, &mut editor.action, &mut editor.set);
                         }
                         (ActionKind::Led { .. }, Some(v), _) => crate::led_action_editor::whole(
                             ui,
@@ -1117,6 +1142,25 @@ enum SwitchKind {
     Temporary,
     Toggle,
     Parent,
+}
+
+/// "Set an axis to… · Button 21": its two settings, then which presses.
+fn set_axis(
+    ui: &mut egui::Ui,
+    w: &Words,
+    v: &crate::cycle_editor::CycleView,
+    action: &mut Action,
+    st: &mut crate::set_axis_form::SetAxisState,
+) {
+    let ActionKind::SetAxis(set) = &mut action.kind else {
+        return;
+    };
+    let title = w.get("set_axis.title", &[("input", &v.input)]);
+    ui.label(RichText::new(title).strong());
+    ui.add_space(8.0);
+    crate::set_axis_ui::settings(ui, w, v.view, set, st);
+    ui.add_space(4.0);
+    press_choice(ui, w, &mut action.press);
 }
 
 /// Which mode, and how: for good, while held, from one press to the next, back to the one under.

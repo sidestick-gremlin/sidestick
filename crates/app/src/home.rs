@@ -4102,7 +4102,9 @@ fn mark(
         // A game value it can't send, unless something else is said already.
         for a in b.groups.iter_mut().flat_map(|g| &mut g.actions) {
             if a.warning.is_none() {
-                a.warning = sidestick_gui::value_form::warning(addons, &a.full.kind);
+                a.warning = sidestick_gui::value_form::warning(addons, &a.full.kind)
+                    .or_else(|| sidestick_gui::set_axis_form::warning(&a.full.kind))
+                    .or_else(|| sidestick_gui::cycle_rows::warning(&a.full.kind));
             }
         }
         for z in &mut b.zones {

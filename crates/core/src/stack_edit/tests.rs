@@ -297,25 +297,18 @@ fn new_device(control: Control) -> StackAt {
 
 /// The vJoy device a new device's first button, cycle and axis go to (the profile drives vJoy 1 and 2).
 fn first_goes(p: &Profile, here: &ThisPc) -> u8 {
-    let device = |new| {
-        let (mut p, at) = (p.clone(), new_device(Control::Button(5)));
-        p.edit_stack_here(at, StackEdit::Add(new), here).unwrap();
-        let s = p.stack_index(at).unwrap();
-        match &p.stacks[s].actions[0].kind {
-            ActionKind::Button { target, .. } => target.device,
-            kind => match kind
-                .step_lists()
-                .flat_map(crate::macros::Macro::targets)
-                .next()
-            {
-                Some(crate::macros::Target::VJoy(b)) => b.device,
-                other => panic!("{other:?}"),
-            },
-        }
-    };
+    let at = new_device(Control::Button(5));
     let axis = new_axis_goes(p, new_device(Control::Axis(Axis::X)), here).device;
-    assert_eq!(device(NewAction::VJoyButton), axis, "a button as an axis");
-    assert_eq!(device(NewAction::Cycle), axis, "a cycle as an axis");
+    // A cycle's first row, added in its editor.
+    assert_eq!(p.pick_vjoy(at.input, here), axis, "a cycle as an axis");
+    let mut p = p.clone();
+    p.edit_stack_here(at, StackEdit::Add(NewAction::VJoyButton), here)
+        .unwrap();
+    let s = p.stack_index(at).unwrap();
+    let ActionKind::Button { target, .. } = &p.stacks[s].actions[0].kind else {
+        panic!("not a button");
+    };
+    assert_eq!(target.device, axis, "a button as an axis");
     axis.0
 }
 
@@ -1285,29 +1278,13 @@ fn a_macro_starts_as_one_tap_of_f13_on_a_button_never_an_axis() {
 }
 
 #[test]
-fn a_cycle_starts_as_two_rows_of_free_vjoy_buttons_on_a_real_button_only() {
+fn a_cycle_starts_with_no_row_on_a_real_button_only() {
     let mut p = profile();
     let b3 = at(&p, 0, Control::Button(3));
     p.edit_stack(b3, StackEdit::Add(NewAction::Cycle)).unwrap();
     let s = p.stacks.len() - 1;
-    let ActionKind::Cycle { rows } = &kinds(&p, s)[0] else {
-        panic!("not a cycle");
-    };
-    let buttons: Vec<u16> = (rows.iter())
-        .map(|r| match r.click() {
-            Some((crate::macros::Target::VJoy(b), _)) => b.button,
-            other => panic!("not a vJoy tap: {other:?}"),
-        })
-        .collect();
-    assert_eq!(buttons.len(), 2);
-    assert_ne!(buttons[0], buttons[1]);
+    assert_eq!(kinds(&p, s), [ActionKind::Cycle { rows: Vec::new() }]);
     assert!(p.validate().is_empty(), "{:?}", p.validate());
-    // A second one takes other buttons: its rows' are taken.
-    p.edit_stack(b3, StackEdit::Add(NewAction::Cycle)).unwrap();
-    let ActionKind::Cycle { rows: second } = &kinds(&p, s)[1] else {
-        panic!("not a cycle");
-    };
-    assert!(second.iter().all(|r| !rows.contains(r)), "{second:?}");
     let x = at(&p, 0, Control::Axis(Axis::X));
     assert_eq!(
         p.edit_stack(x, StackEdit::Add(NewAction::Cycle)),

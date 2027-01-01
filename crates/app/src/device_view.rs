@@ -553,6 +553,15 @@ fn stepped_line(lens: &Lens, i: usize) -> SteppedLine {
         breaks,
         moves: lens.moved(&p.moved_by(stepped_input(i))),
         merge: (p.merged_into(stepped_input(i))).map(|m| p.merges[m].name.clone()),
+        set_by: {
+            let sets = |s: &&Stack| {
+                (s.actions.iter().flat_map(|a| a.kind.axes_set()))
+                    .any(|set| set.axis == Some(stepped_input(i)))
+            };
+            let from: std::collections::BTreeSet<InputRef> =
+                p.stacks.iter().filter(sets).map(|s| s.input).collect();
+            from.len()
+        },
     }
 }
 
@@ -1306,6 +1315,11 @@ impl<'a> Lens<'a> {
             ActionKind::Cycle { .. } => Target::Cycle,
             ActionKind::Screen(_) => Target::Screen,
             ActionKind::Brightness { turn } => Target::Brightness(*turn),
+            ActionKind::SetAxis(s) => {
+                Target::SetAxis(sidestick_gui::set_axis_form::Said::of(s, |a| {
+                    stepped_name(self.p, a)
+                }))
+            }
             // Its add-on's name and its command's label; not on this PC, its signature and key (never blank).
             ActionKind::Game { command, .. } => {
                 let addon = self.commands.iter().find(|a| a.signature == command.game);
@@ -1813,12 +1827,18 @@ fn how(
             repeat: repeat.is_some(),
         },
         ActionKind::Brightness { .. } => How::Brightness { press: a.press },
+        ActionKind::SetAxis(_) => How::SetAxis { press: a.press },
         ActionKind::Cycle { rows } => How::Cycle {
-            rows: sidestick_gui::cycle_rows::words(rows, |c| p.value_of(c)),
+            rows: sidestick_gui::cycle_rows::words(rows, |c| p.value_of(c), |a| stepped_name(p, a)),
             sets: rows.iter().map(|r| r.sets).collect(),
         },
         _ => How::Hat,
     }
+}
+
+/// An axis moved by steps, by its name.
+fn stepped_name(p: &Profile, axis: InputRef) -> Option<String> {
+    Some(p.stepped.get(stepped_of(axis)?)?.name.clone())
 }
 
 /// What a Screen's value is in a stack.
@@ -1887,6 +1907,7 @@ fn summary(lens: &Lens, stacks: &[&Stack]) -> Summary {
                         Target::Cycle => Piece::Cycles,
                         Target::Screen => Piece::Screens,
                         Target::Brightness(_) => Piece::Brightness,
+                        Target::SetAxis(_) => Piece::AxesSet,
                         Target::Game { .. } => Piece::Commands,
                         Target::GameAxis { .. } => Piece::GameAxes,
                     });
@@ -2914,6 +2935,71 @@ by = {{ stepped_axis = "sa2" }}
         }
         assert!(on(3).unwrap().moves.is_empty());
         assert_eq!(v.stepped[0].moves.len(), 2, "said before deleting it");
+    }
+
+    /// "Set an axis to…" and a cycle's rows that do (DESIGN.md "Set an axis"): their cards say the axis by its name, an axis gone its
+    /// warning (EDGE_CASES T21), and deleting the axis how many buttons set it.
+    #[test]
+    fn a_button_that_sets_an_axis_says_which_and_where() {
+        let text = format!(
+            r#"
+format = 2
+[profile]
+name = "t"
+next_id = 9
+[[stepped_axis]]
+id = "sa2"
+name = "Strength"
+up = {{ device = "{THROTTLE}", button = 1 }}
+down = {{ device = "{THROTTLE}", button = 2 }}
+clicks = 100
+[[stack]]
+from = {{ device = "{THROTTLE}", button = 3 }}
+[[stack.action]]
+rows = [
+  {{ steps = [{{ set_axis = {{ stepped_axis = "sa2", to = 21 }} }}] }},
+  {{ steps = [{{ set_axis = {{ stepped_axis = "sa2", to = -15 }} }}] }},
+]
+[[stack.action]]
+set_axis = {{ stepped_axis = "sa2", to = 0 }}
+press = "long"
+[[stack]]
+from = {{ device = "{THROTTLE}", button = 4 }}
+[[stack.action]]
+set_axis = {{ stepped_axis = "sa2", to = 50 }}
+"#
+        );
+        let mut p = parse_profile(&text).unwrap();
+        let w = sidestick_gui::i18n::Words::english();
+        let cards = |p: &Profile| -> Vec<(String, String)> {
+            let button = look(0, THROTTLE, Control::Button(3));
+            let v = build(Some(p), &bindings(), button, &[]);
+            let groups = &v.stack.as_ref().unwrap().blocks[0].groups;
+            (groups.iter())
+                .map(|g| {
+                    let how = sidestick_gui::describe::how(&w, &g.actions[0]);
+                    (sidestick_gui::describe::target(&w, &g.target), how)
+                })
+                .collect()
+        };
+        let said = |a: &str, b: &str| (a.to_string(), b.to_string());
+        assert_eq!(
+            cards(&p),
+            [
+                said("Cycle", "Strength: 21 % → -15 %"),
+                said("Strength to 0 %", "long press")
+            ]
+        );
+        let v = build(Some(&p), &bindings(), Look::default(), &[]);
+        assert_eq!(v.stepped[0].set_by, 2, "two buttons, one of them twice");
+        p.delete_stepped(0).unwrap();
+        assert_eq!(
+            cards(&p),
+            [
+                said("Cycle", "No axis 21 % → No axis -15 %"),
+                said("Set an axis to…", "long press")
+            ]
+        );
     }
 
     /// A removed device's own axes, for the question on adding it back (EDGE_CASES P25): what they move elsewhere, the merge that reads

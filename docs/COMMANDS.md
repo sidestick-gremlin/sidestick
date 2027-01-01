@@ -631,9 +631,14 @@ Opens **home**, as in `docs/gui/home-review-fixes.html`:
   preset and Detach, as for curves.
   **The cycle's editor** (+ Add → Cycle on a button, not a zone): its rows numbered, each sent by one press when you
   let go, row 1 again after the last; a click on a row's chip (or a double click on the row) picks its vJoy button,
-  key or mouse button; **Add row ›** adds one (a vJoy button on a free number); drag to reorder; two rows at least.
+  key or mouse button; **Add row ›** adds one (a vJoy button on a free number); drag to reorder. A new one
+  starts empty: Done is gray until it has two rows, its hover says why, Cancel takes the cycle away.
   Its card reads "Cycle" then "21 → 22 → 23". The notes under the list say what a hold does: 0.6 s back to row 1, or
   "the long press takes it" when the button has a long-press action.
+  **Set an axis to…** (+ Add on a button, with an axis moved by steps in the profile; DESIGN.md "Set an axis"): Ctrl + turn the knob fills "Axis", "Set to" says
+  the place, -100 to 100 %, then which presses. A stick or a plain button is refused in orange, with why. The same under **Add row ›** › **Axis** in a
+  cycle, a new row starting from the last one's axis and place. Expect, On: the knob's axis goes there at the press (a cycle's row: as you let go), its next click goes on
+  from there. Delete the axis: the card stays, "No axis to set: it does nothing" in orange.
   **+ Add → Key / Mouse / Mode switch** adds one (F13, the middle button, a temporary switch to the first mode
   under this one) and opens its editor. Macro and LED: below. **The key editor** shows a keyboard (its labels in
   the layout Windows had when the app started, "Numpad and more ▸" for the rest): click up to three keys (a key
@@ -1273,7 +1278,8 @@ stack 1, action 1: 50 to 100 % of travel, shown 50 to 100 % (one-sided); …`. E
 axis twice, a `from = { merge = … }` that doesn't exist, a part with low above high, a part next to a preset.
 
 An axis moved by steps (`[[stepped_axis]]`, DESIGN.md "Encoder to axis") is refused without two different buttons of
-devices, with a button that moves another one or with `clicks` outside 10 to 400.
+devices, with a button that moves another one or with `clicks` outside 10 to 400. `set_axis = { stepped_axis = "sa5", to = 21 }` on a `[[stack.action]]` or as a cycle
+row's only step is refused with a `to` outside -100 to 100, in a macro and on anything but a real button; an axis that isn't there is no error, it does nothing.
 
 A saturation (`saturation = { vjoy = 1, axis = "x" }` on a `[[stack.action]]`, DESIGN.md "Saturation") is refused with a `max` outside 5 to
 75, moved (`by`) by anything but a device's axis or a stepped one, or by its own axis.

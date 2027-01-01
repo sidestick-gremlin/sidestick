@@ -15,7 +15,7 @@ use crate::target_form::Kind;
 use crate::theme::{DARK, OUTLINE, RADIUS};
 
 /// A card's width (a key's: its keyboard's).
-const WIDTH: f32 = 360.0;
+pub const WIDTH: f32 = 360.0;
 
 /// What's picked in an "Add" list.
 pub enum Picked {
@@ -23,12 +23,13 @@ pub enum Picked {
     Command(GameCommand),
 }
 
-/// An "Add" list's entries: the kinds, then each add-on that takes commands, under its name with its catalogue, as "+ Add" on
-/// a button.
+/// An "Add" list's entries: the kinds, its editor's `own`, then each add-on that takes commands, under its name with its
+/// catalogue, as "+ Add" on a button.
 pub fn list(
     ui: &mut egui::Ui,
     w: &Words,
     kinds: &[Kind],
+    own: impl FnOnce(&mut egui::Ui),
     addons: &[AddonCommands],
     what: For,
 ) -> Option<Picked> {
@@ -39,6 +40,7 @@ pub fn list(
             ui.close();
         }
     }
+    own(ui);
     for addon in (addons.iter()).filter(|a| !a.commands.is_empty() || a.manages) {
         ui.menu_button(&addon.name, |ui| {
             if let Some(c) = catalogue_ui::command_menu(ui, w, addon, None, what) {
@@ -108,16 +110,30 @@ pub fn card(
     target: &mut Target,
     st: &mut CardState,
 ) -> Answer {
+    let width = match target {
+        Target::Key(_) => crate::key_editor::width(&st.key),
+        _ => WIDTH,
+    };
+    framed(ctx, id, w, title, width, |ui| {
+        setting(ui, w, around, target, st)
+    })
+}
+
+/// [`card`] around any setting.
+pub fn framed(
+    ctx: &egui::Context,
+    id: &'static str,
+    w: &Words,
+    title: String,
+    width: f32,
+    setting: impl FnOnce(&mut egui::Ui),
+) -> Answer {
     let id = egui::Id::unique(id);
     // Not an open list's nor a field's Escape, nor that of a window over it (the catalogue's).
     let own = egui::LayerId::new(egui::Order::Foreground, id);
     let mut answer = match crate::theme::escape_closes_layer(ctx, Some(own)) {
         true => Answer::Cancel,
         false => Answer::Open,
-    };
-    let width = match target {
-        Target::Key(_) => crate::key_editor::width(&st.key),
-        _ => WIDTH,
     };
     let area = egui::Area::new(id)
         .order(egui::Order::Foreground)
@@ -133,7 +149,7 @@ pub fn card(
                     ui.set_width(width);
                     ui.label(RichText::new(title).strong());
                     ui.add_space(8.0);
-                    setting(ui, w, around, target, st);
+                    setting(ui);
                     ui.add_space(10.0);
                     ui.separator();
                     ui.horizontal(|ui| {

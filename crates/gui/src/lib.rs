@@ -144,6 +144,9 @@ pub mod screen_looks;
 mod screen_looks_ui;
 #[cfg(windows)]
 mod screen_picture;
+pub mod set_axis_form;
+#[cfg(windows)]
+mod set_axis_ui;
 #[cfg(windows)]
 mod settings_ui;
 pub mod setup_flow;
