@@ -1654,9 +1654,19 @@ impl Home {
                     let mut all = x.saturations();
                     all.find(|s| s.preset.as_ref().is_some_and(|l| l.is(p)))
                 });
+                let shown = |x: &Profile| {
+                    let mut all = x.saturations();
+                    all.any(|s| s.screen.is_some() && s.preset.as_ref().is_some_and(|l| l.is(p)))
+                };
                 sidestick_gui::model::SaturationPresetLine {
                     preset: p.clone(),
                     moved_by: here.map(|s| s.by),
+                    screen: here.and_then(|s| s.screen.as_deref().cloned()),
+                    shown_elsewhere: self
+                        .profiles
+                        .iter()
+                        .enumerate()
+                        .any(|(i, l)| Some(i) != selected && shown(&l.profile)),
                     used_by: places.len(),
                     profiles: profiles.len(),
                     uses: uses_of(places),
@@ -3962,6 +3972,17 @@ fn mark(
     out: &dyn Fn(DeviceId) -> Option<Option<String>>,
 ) {
     use sidestick_gui::model::LineWarning;
+    // A screen's light, as an LED action.
+    let light = |s: &sidestick_core::screen::Screen| match (&s.light.preset, &s.light.was_preset) {
+        (Some(l), _) if !presets.leds.knows(l) => {
+            Some(LineWarning::LedPresetMissing(l.name.clone()))
+        }
+        (None, Some(name)) => Some(LineWarning::CopiedFromDeletedPreset(name.clone())),
+        _ => (s.light.lines.iter().chain(&s.light.off))
+            .flat_map(sidestick_core::profile::LedLine::targets)
+            .find_map(|t| t.device().and_then(out))
+            .map(LineWarning::LedNotInProfile),
+    };
     for b in blocks {
         for a in &mut b.leds {
             a.warning = match &a.full.kind {
@@ -3995,18 +4016,8 @@ fn mark(
                 };
                 continue;
             }
-            // A Screen's light, as an LED action.
             if let Some(s) = sidestick_core::screen::Screen::of(&a.full) {
-                a.warning = match (&s.light.preset, &s.light.was_preset) {
-                    (Some(l), _) if !presets.leds.knows(l) => {
-                        Some(LineWarning::LedPresetMissing(l.name.clone()))
-                    }
-                    (None, Some(name)) => Some(LineWarning::CopiedFromDeletedPreset(name.clone())),
-                    _ => (s.light.lines.iter().chain(&s.light.off))
-                        .flat_map(sidestick_core::profile::LedLine::targets)
-                        .find_map(|t| t.device().and_then(out))
-                        .map(LineWarning::LedNotInProfile),
-                };
+                a.warning = light(s);
                 continue;
             }
             a.warning = match (&a.full.preset, &a.full.was_preset) {
@@ -4018,15 +4029,15 @@ fn mark(
             };
         }
         for a in b.groups.iter_mut().flat_map(|g| &mut g.modifiers) {
-            let Some(s) = sidestick_core::saturation::Saturation::of(&a.full) else {
-                continue;
-            };
-            a.warning = match (&s.preset, &s.was_preset) {
-                (Some(l), _) if !presets.saturations.knows(l) => {
+            let own = sidestick_core::saturation::Saturation::of(&a.full);
+            a.warning = match own.map(|s| (&s.preset, &s.was_preset)) {
+                Some((Some(l), _)) if !presets.saturations.knows(l) => {
                     Some(LineWarning::SaturationPresetMissing(l.name.clone()))
                 }
-                (None, Some(name)) => Some(LineWarning::CopiedFromDeletedPreset(name.clone())),
-                _ => None,
+                Some((None, Some(name))) => {
+                    Some(LineWarning::CopiedFromDeletedPreset(name.clone()))
+                }
+                _ => sidestick_core::screen::Screen::of(&a.full).and_then(light),
             };
         }
         // A game value it can't send, unless something else is said already.

@@ -35,8 +35,13 @@ pub fn whole(
     if let Some(next) = next {
         ui.ctx().request_repaint_after(next.saturating_sub(now));
     }
-    let decimals = form::trim_decimals(v.view, &trim);
+    let decimals = form::amount_decimals(v.view, trim.by, trim.max);
     let offset = trim.offset(knob.unwrap_or(0.0));
+    state.amount = form::Amount {
+        now: offset * 100.0,
+        max: trim.max,
+        decimals,
+    };
     ui.horizontal_top(|ui| {
         ui.vertical(|ui| {
             ui.set_width(GRAPH);

@@ -2257,7 +2257,7 @@ fn follow(view: &DeviceView, state: EngineState, dui: &mut DeviceUi, out: &mut V
         .chain(view.game_states.iter().map(|l| &l.mode))
         .find(|m| m.id == view.mode)
         .map(|m| m.key);
-    let hold = dui.editor.as_ref().is_some_and(Editor::is_screen);
+    let hold = dui.editor.as_ref().is_some_and(Editor::holds_modes);
     if let Some(look) = dui.modes.next(active, hold, dui.look, shown) {
         dui.look = look;
         out.push(Command::Look(look));
@@ -3158,12 +3158,11 @@ fn screen_view<'a>(
         control: at.input.control,
         of: match at.input.control {
             Control::Value(_) | Control::Number(_) => ScreenValue::Game,
-            _ if drives || view.trims.iter().any(|t| t.trim.by == Some(at.input)) => {
-                ScreenValue::Output
-            }
+            _ if drives || crate::screen_form::trims(view, at.input) => ScreenValue::Output,
             _ => ScreenValue::Axis,
         },
         axis,
+        amount: None,
     }
 }
 
@@ -3803,6 +3802,13 @@ fn modifier_row(
         }
         Some(crate::model::LineWarning::CopiedFromDeletedPreset(name)) => {
             w.get("device.copied_from_deleted_preset", &[("name", name)])
+        }
+        // Its key's light.
+        Some(crate::model::LineWarning::LedPresetMissing(name)) => {
+            w.get("device.led_preset_missing", &[("name", name)])
+        }
+        Some(crate::model::LineWarning::LedNotInProfile(device)) => {
+            led_not_in_profile(w, device.as_deref())
         }
         _ => return,
     };

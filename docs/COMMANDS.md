@@ -619,8 +619,9 @@ Opens **home**, as in `docs/gui/home-review-fixes.html`:
   ends trim), each part a curve of its own in the stack: the high one on the vJoy axis the whole axis drove (the low one when it
   was inverted), the other on a free one; the old output goes, with its curves. **Delete merge…** says what it breaks, Ctrl+Z puts it back.
   **Trim** (the **+** on an axis's output, beside Curve and Saturation): Ctrl + turn a knob to fill "Moved by"; the whole line moves with it and the
-  live output shows the offset, a limit still holding. A knob that trims another axis already is refused, saying which. A Screen on the knob says
-  "Trim 12 %". A profile with a "Both added" merge loads without it, both axes on their own stacks.
+  live output shows the offset, a limit still holding. A knob that trims another axis already is refused, saying which. Its **Screen**
+  part (a saturation's too, with a Loupedeck in the profile): "Show on" a key, which says "Trim +12 %", 0 % while a condition holds it back; a saturation preset's axes
+  share one key. A Screen on the knob shows where the knob is. A profile with a "Both added" merge loads without it, both axes on their own stacks.
   **The macro editor** (+ Add → Macro on a button or a zone): **Add entry ›** (a list: a key, a mouse button, a vJoy button or
   a device button, whose stack runs as if pressed) and **Add wait**; drag a step onto another to hold that one while
   it runs; a faint time is the app's default (type one to make it the step's own). **On Button 5:** runs once or
