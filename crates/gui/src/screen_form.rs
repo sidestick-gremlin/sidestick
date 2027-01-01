@@ -878,7 +878,7 @@ mod tests {
     use sidestick_core::input::{Axis, DeviceId};
     use sidestick_core::output::{VJoyAxis, VJoyId};
     use sidestick_core::profile::{ItemId, ModeId};
-    use sidestick_core::screen::{Side, Third};
+    use sidestick_core::screen::{OwnPicture, Side, Third};
 
     fn id(n: u128) -> DeviceId {
         DeviceId(uuid::Uuid::from_u128(n))

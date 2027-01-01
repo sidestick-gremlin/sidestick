@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick set an axis sketch</title>
+<!-- Validated, to build. Where it and DESIGN.md differ, DESIGN.md wins. An axis moved by steps (DESIGN.md "Encoder to axis") put at a place by a button: a cycle's row, or an action of its own, "Set an axis to…".
+     The number is where the knob is, -100 to 100 %, never what it makes of a saturation or a trim. The cycle's rules don't change: a hold goes back to row 1, nothing sent,
+     or a long-press action takes it (here: back to 0). The cycle doesn't follow the axis: 0 is its last row, so the first press does something.
+     Pieces (style.html): the cycle's Steps list and its row's card (cycle-editor.html), the Input field, the Segmented choice, the Menu. Nothing new.
+     The panel on the right is only for trying, not part of the app. Words are drafts. Wireframe; the real GUI is egui. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --line: #444441; --selected: #504f4b; --hint: #85b7eb; --green: #6cc070; --orange: #f0a35e; --radius: 6px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.55 system-ui, sans-serif; }
+  .page { max-width: 1040px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0 0 2px; font-weight: 600; }
+  p { margin: 0 0 12px; color: var(--muted); }
+  button, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+  :focus-visible { outline: 1px solid var(--hint); outline-offset: 1px; }
+  b { font-weight: 500; }
+  .cases { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .cases button { border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 10px 3px; color: var(--muted); }
+  .cases button.on { background: var(--selected); color: var(--text); }
+  .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 18px; align-items: start; }
+  .gui { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; min-height: 480px; }
+  .crumb { color: var(--muted); margin-bottom: 12px; }
+  .says { color: var(--faint); font-size: 12px; }
+  .out { display: flex; align-items: flex-start; gap: 8px; width: 100%; max-width: 430px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px 9px; margin-top: 8px; }
+  .out > button:first-child { flex: 1; min-width: 0; }
+  .out small { display: block; color: var(--muted); font-size: 12px; }
+  .out small.bad, .bad { color: var(--orange); }
+  .x { color: var(--faint); padding: 0 6px; border-radius: 4px; }
+  .x:hover { background: var(--selected); color: var(--text); }
+  .add { color: var(--muted); margin-top: 10px; }
+  .menu { position: absolute; z-index: 8; background: var(--pop); border: 1px solid var(--faint); border-radius: var(--radius); padding: 4px 0; min-width: 160px; }
+  .menu button { display: block; width: 100%; padding: 3px 12px; }
+  .menu button:hover { background: var(--selected); }
+  .menu .rest { color: var(--faint); }
+  .shade { position: absolute; inset: 0; background: rgba(0, 0, 0, .5); border-radius: 8px; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 12px; }
+  .shade.over { z-index: 9; }
+  .dlg { min-width: 0; width: 430px; max-width: 100%; background: var(--panel); border: 1px solid var(--muted); border-radius: 8px; padding: 14px 16px; }
+  .dlg h2 { font-size: 15px; margin: 0; font-weight: 600; }
+  .list { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 3px 0; margin: 10px 0 8px; }
+  .r { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 4px; }
+  .r:hover { background: var(--card); }
+  .r .n { width: 14px; text-align: right; color: var(--faint); }
+  .r .del { margin-left: auto; }
+  .chip { border: 1px solid var(--line); border-radius: var(--radius); padding: 1px 9px 2px; background: var(--card); }
+  .chip:hover { border-color: var(--muted); }
+  .note { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+  .grid { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; align-items: center; margin-top: 14px; }
+  .grid > span { color: var(--faint); }
+  .grid .wide { grid-column: 2; margin-top: -6px; min-height: 18px; }
+  .field { display: flex; align-items: center; gap: 6px; }
+  .field .box { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 10px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .field.rec .box, .field.rec .rb { border-color: var(--hint); }
+  .field .empty { color: var(--faint); }
+  .rb { border: 1px solid var(--line); border-radius: 3px; padding: 5px; }
+  .rb i { display: block; width: 10px; height: 10px; border-radius: 50%; background: #ff2d2d; }
+  .num { width: 74px; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; text-align: right; }
+  .seg { display: inline-flex; justify-self: start; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .seg button { padding: 2px 10px 3px; color: var(--muted); }
+  .seg button.on { background: var(--selected); color: var(--text); }
+  .foot { display: flex; gap: 8px; margin-top: 16px; }
+  .foot .sp { flex: 1; }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 12px 4px; background: var(--card); }
+  .btn.sug { border-color: var(--muted); background: var(--selected); }
+  .hand { border: 1px dashed var(--line); border-radius: var(--radius); padding: 12px 14px; }
+  .hand .big { font-size: 30px; font-variant-numeric: tabular-nums; margin: 4px 0 2px; }
+  .bar { position: relative; height: 6px; border-radius: 3px; background: var(--line); margin: 6px 0 14px; }
+  .bar .fill { position: absolute; top: 0; bottom: 0; background: var(--green); border-radius: 3px; }
+  .bar .mid { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: var(--faint); }
+  .hand .rowb { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .hand .btn { user-select: none; touch-action: none; }
+  .hand .btn:active { background: var(--selected); }
+  @media (max-width: 800px) { .wrap { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body><div class="page">
+<h1>Set an axis from a button</h1>
+<p>The saturation knob: a click goes through combat and landing, a long press puts it back at 0. Try it on the right, with a window open or not.</p>
+<div class="cases" id="cases"></div>
+<div class="wrap"><div class="gui" id="gui"></div><div class="hand" id="hand"></div></div>
+</div>
+<script>
+  const $ = (s) => document.querySelector(s), gui = $('#gui');
+  const LONG = 300, RESET = 600, CLICK = 2; // % a click: 100 clicks end to end
+  const AXES = { sa1: 'Saturation knob', sa2: 'Pitch trim' };
+  const PRESS = [['any', 'every press'], ['short', 'short press'], ['long', 'long press']];
+  const row = (to, axis = 'sa1') => ({ k: 'axis', axis, to });
+  const fresh = () => ({ menu: null, at: 0, pos: 0, pos2: 0, gone: false, cycle: [row(21), row(-15), row(0)], set: { axis: 'sa1', to: 0, press: 'long' } });
+  // D: what's open. { what: 'cycle', row } or { what: 'set' }; rec: the field waits for Ctrl + turn; no: why it refused one.
+  const CASES = {
+    'On the button': () => {},
+    'The cycle': () => open('cycle'),
+    'Add a row': () => { open('cycle'); S.menu = 'row'; },
+    'A row': () => { open('cycle'); card(1); },
+    'Set an axis to…': () => open('set'),
+    '+ Add': () => { S.set = null; S.menu = 'add'; },
+    'Not a stick': () => { S.set = { axis: null, to: 0, press: 'any' }; open('set'); D.rec = true; refuse(); },
+    'No long press': () => { S.set = null; open('cycle'); },
+    'Its axis deleted': () => { S.gone = true; },
+  };
+  let S, D = null, which = 'On the button';
+  const copy = (x) => JSON.parse(JSON.stringify(x));
+  const open = (what) => { D = { what, row: null, rec: false, no: '', was: copy({ cycle: S.cycle, set: S.set }) }; S.menu = null; };
+  const card = (i) => { D.row = i; D.rowWas = copy(S.cycle[i]); D.rec = false; D.no = ''; };
+  const refuse = () => { D.no = 'The X axis of a stick is where your hand puts it: only an axis made from a knob or buttons can be set.'; };
+  const pct = (v) => `${Math.round(v * 10) / 10} %`.replace('-0 %', '0 %');
+  const named = (a) => (a && !(S.gone && a === 'sa1') ? AXES[a] : null);
+  const says = (r) => (r.k === 'axis' ? `${named(r.axis) ?? 'No axis'} ${pct(r.to)}` : r.t);
+  // All the rows on one axis: its name once, then the places.
+  function shut() {
+    const one = S.cycle.every((r) => r.k === 'axis' && r.axis === S.cycle[0].axis) && named(S.cycle[0].axis);
+    return one ? `${one}: ${S.cycle.map((r) => pct(r.to)).join(' → ')}` : S.cycle.map(says).join(' → ');
+  }
+  const lost = (list) => list.some((r) => r && r.k !== 'other' && !named(r.axis));
+  function stack() {
+    const c = S.cycle, s = S.set;
+    return `<b>Button 21</b> <span class="says">the knob's click</span>
+      ${c ? `<div class="out"><button data-do="cycle">Cycle<small>${shut()}</small>${lost(c) ? '<small class="bad">An axis a row sets is gone: that row does nothing</small>' : ''}</button><button class="x" data-do="nocycle" aria-label="Delete">×</button></div>` : ''}
+      ${s ? `<div class="out"><button data-do="set">${named(s.axis) ? `${named(s.axis)} to ${pct(s.to)}` : 'Set an axis to…'}<small>${PRESS.find((p) => p[0] === s.press)[1]}</small>${named(s.axis) ? '' : `<small class="bad">${s.axis ? 'Its axis is gone' : 'No axis yet'}: it does nothing</small>`}</button><button class="x" data-do="noset" aria-label="Delete">×</button></div>` : ''}
+      <button class="add" data-do="add">+ Add</button>`;
+  }
+  // The two settings, the same in a row's card and in the action's editor.
+  const settings = (r) => `<span>Axis</span><div class="field ${D.rec ? 'rec' : ''}"><span class="box ${named(r.axis) ? '' : 'empty'}">${named(r.axis) ?? 'Not set'}</span><button class="rb" data-do="rec" aria-label="Record"><i></i></button></div>
+      <div class="wide says">${D.no ? `<span class="bad">${D.no}</span>` : D.rec ? '<b style="color:var(--hint)">Ctrl + turn</b> the knob to fill it.' : 'One made from a knob or buttons.'}</div>
+      <span>Set to</span><div><input class="num" id="to" type="number" min="-100" max="100" step="1" value="${r.to}" aria-label="Set to"> %</div>
+      <div class="wide says">Where the knob is, from -100 to 100 %.</div>`;
+  function cycle() {
+    const given = S.set?.press === 'long';
+    return `<div class="shade"><div class="dlg" role="dialog" aria-label="Cycle"><h2>Cycle · Button 21</h2>
+      <div class="list">${S.cycle.map((r, i) => `<div class="r"><span class="n">${i + 1}</span><button class="chip" data-do="card" data-i="${i}">${says(r)}</button><button class="x del" data-do="del" data-i="${i}" aria-label="Delete row ${i + 1}" ${S.cycle.length < 3 ? 'disabled title="A cycle needs two rows at least."' : ''}>⌫</button></div>`).join('')}</div>
+      <button class="btn" data-do="row">Add row ›</button>
+      <div class="note">Each press sends the next row, when you let go; after the last, row 1 again.</div>
+      <div class="note">${given ? 'Held 0.3 s or more: the long press takes it, the cycle stays where it is.' : 'Held 0.6 s or more: back to row 1, nothing sent.'}</div>
+      <div class="foot"><button class="btn">Conditions…</button><span class="sp"></span><button class="btn sug" data-do="done">Done</button><button class="btn" data-do="cancel">Cancel</button></div></div></div>
+      ${D.row === null ? '' : `<div class="shade over"><div class="dlg" style="width:380px" role="dialog" aria-label="Row"><h2>Row ${D.row + 1} · Axis</h2><div class="grid">${settings(S.cycle[D.row])}</div>
+      <div class="foot"><span class="sp"></span><button class="btn sug" data-do="rowdone">Done</button><button class="btn" data-do="rowcancel">Cancel</button></div></div></div>`}`;
+  }
+  const action = () => `<div class="shade"><div class="dlg" role="dialog" aria-label="Set an axis to…"><h2>Set an axis to… · Button 21</h2><div class="grid">${settings(S.set)}
+      <span>Which presses</span><div class="seg">${PRESS.map(([k, t]) => `<button class="${S.set.press === k ? 'on' : ''}" data-do="press" data-p="${k}">${t}</button>`).join('')}</div></div>
+      <div class="foot"><button class="btn">Conditions…</button><span class="sp"></span><button class="btn sug" data-do="done">Done</button><button class="btn" data-do="cancel">Cancel</button></div></div></div>`;
+  function menu() {
+    if (S.menu === 'row') return `<div class="menu" id="menu" data-at="row">${['vJoy button', 'Key', 'Mouse button'].map((t) => `<button class="rest" data-do="other" data-t="${t}">${t}</button>`).join('')}<button data-do="newrow">Axis</button></div>`;
+    if (S.menu === 'add') return `<div class="menu" id="menu" data-at="add">${['Brightness', 'Cycle', 'Key', 'LED', 'Macro', 'Mode switch', 'Mouse', 'Screen', 'Set an axis to…', 'vJoy button'].map((t) => `<button ${t === 'Set an axis to…' ? 'data-do="newset"' : 'class="rest"'}>${t}</button>`).join('')}</div>`;
+    return '';
+  }
+  function hand() {
+    const v = S.pos, r = S.cycle?.[S.at];
+    $('#hand').innerHTML = `<div class="says">Your hand, only for trying.</div><div style="margin-top:8px">Saturation knob</div><div class="big">${pct(v)}</div>
+      <div class="bar"><span class="fill" style="left:${Math.min(50, 50 + v / 2)}%;width:${Math.abs(v) / 2}%"></span><span class="mid"></span></div>
+      <div class="rowb"><button class="btn" data-h="-1">◀ Turn</button><button class="btn" data-h="1">Turn ▶</button></div>
+      <div class="rowb"><button class="btn" id="click">Click, or hold</button></div>
+      <div class="rowb"><button class="btn" data-h="trim">Turn another knob</button><button class="btn" data-h="stick">Move the stick</button></div>
+      <div class="says">${D?.rec ? 'The field is blue: here a turn stands for Ctrl + turn.' : r ? `Next click: row ${S.at + 1}, ${says(r)}` : 'No cycle on the click.'}${S.pos2 ? `<br>Pitch trim: ${pct(S.pos2)}` : ''}</div>`;
+    const c = $('#click'); let down = 0, timer = null, fired = false;
+    c.onpointerdown = (e) => { c.setPointerCapture(e.pointerId); down = performance.now(); fired = false; if (S.set?.press === 'any') put(S.set);
+      if (S.set?.press === 'long') timer = setTimeout(() => { fired = true; put(S.set); $('.big').textContent = pct(S.pos); }, LONG); };
+    c.onpointerup = () => { clearTimeout(timer); press(performance.now() - down, fired); };
+    c.onkeydown = (e) => { if (e.key === 'Enter') { if (S.set?.press === 'any') put(S.set); press(0, false); } };
+  }
+  const put = (r) => { if (r.k === 'other' || !named(r.axis)) return; if (r.axis === 'sa1') S.pos = r.to; else S.pos2 = r.to; };
+  // A release: as the engine plays it. The long press has the hold if there is one (O13), else 0.6 s re-arms row 1, nothing sent.
+  function press(ms, fired) {
+    const given = S.set?.press === 'long', limit = given ? LONG : RESET;
+    if (fired) { draw(); return; }
+    if (S.set?.press === 'short' && ms < LONG) put(S.set);
+    if (S.cycle) { if (ms < limit) { put(S.cycle[S.at]); S.at = (S.at + 1) % S.cycle.length; } else if (!given) S.at = 0; }
+    draw();
+  }
+  // A click of the knob lands on the same places from anywhere (DESIGN.md "Encoder to axis", 3): from 21 % the next one up is 22.
+  const turn = (v, d) => Math.max(-100, Math.min(100, d > 0 ? Math.floor(v / CLICK + 1e-9) * CLICK + CLICK : Math.ceil(v / CLICK - 1e-9) * CLICK - CLICK));
+  const target = () => (D?.what === 'set' ? S.set : D?.row != null ? S.cycle[D.row] : null);
+  function draw() {
+    gui.innerHTML = `<div class="crumb">Default › Loupedeck Live › Button 21</div>${stack()}${D ? (D.what === 'cycle' ? cycle() : action()) : ''}${menu()}`;
+    const m = $('#menu');
+    if (m) { const g = gui.getBoundingClientRect(), r = gui.querySelector(`[data-do="${m.dataset.at}"]`).getBoundingClientRect(); Object.assign(m.style, { top: `${r.bottom - g.top + 3}px`, left: `${r.left - g.left}px` }); }
+    const to = $('#to');
+    if (to) { to.oninput = () => { const v = parseFloat(to.value); if (Number.isFinite(v)) { target().to = Math.round(Math.max(-100, Math.min(100, v)) * 10) / 10; hand(); } }; to.onblur = () => { to.value = target().to; }; }
+    hand();
+  }
+  const DO = {
+    cycle: () => open('cycle'), set: () => open('set'),
+    nocycle: () => { S.cycle = null; }, noset: () => { S.set = null; },
+    add: () => { S.menu = S.menu ? null : 'add'; }, row: () => { S.menu = S.menu ? null : 'row'; },
+    newset: () => { const was = S.set; S.set = { axis: null, to: 0, press: 'any' }; open('set'); D.was.set = was; D.rec = true; },
+    // A new row starts from the last one's axis, as a game's control does: only the number is left to type.
+    newrow: () => { const last = S.cycle.findLast((r) => r.k === 'axis'); S.cycle.push(row(last?.to ?? 0, last?.axis ?? null)); S.menu = null; card(S.cycle.length - 1); D.rowWas = null; D.rec = !last; },
+    other: (t) => { S.cycle.push({ k: 'other', t: { Key: 'G', 'Mouse button': 'Left click' }[t.dataset.t] ?? 'vJoy 1 · 22' }); S.menu = null; },
+    card: (t) => { if (S.cycle[+t.dataset.i].k === 'axis') card(+t.dataset.i); },
+    del: (t) => { S.cycle.splice(+t.dataset.i, 1); S.at = 0; },
+    rec: () => { D.rec = !D.rec; D.no = ''; }, press: (t) => { S.set.press = t.dataset.p; },
+    rowdone: () => { D.row = null; D.rec = false; D.no = ''; S.at = 0; },
+    rowcancel: () => { if (D.rowWas) S.cycle[D.row] = D.rowWas; else S.cycle.pop(); D.row = null; D.rec = false; D.no = ''; },
+    done: () => { D = null; }, cancel: () => { Object.assign(S, D.was); S.at = 0; D = null; },
+  };
+  gui.addEventListener('click', (e) => {
+    const t = e.target.closest('button');
+    if (!t && !S.menu) return;
+    if (t && DO[t.dataset.do]) DO[t.dataset.do](t); else if (S.menu) S.menu = null; else return;
+    draw();
+  });
+  $('#hand').addEventListener('click', (e) => {
+    const h = e.target.closest('button')?.dataset.h; if (!h) return;
+    if (D?.rec) { if (h === 'stick') refuse(); else { target().axis = h === 'trim' ? 'sa2' : 'sa1'; D.rec = false; D.no = ''; } }
+    else if (h === 'trim') S.pos2 = turn(S.pos2, 1); else if (h !== 'stick') S.pos = turn(S.pos, +h);
+    draw();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (S.menu) S.menu = null; else if (D?.row != null) DO.rowcancel(); else if (D) DO.cancel(); draw(); });
+  function show(name) {
+    which = name; S = fresh(); D = null; CASES[name]();
+    $('#cases').innerHTML = Object.keys(CASES).map((c) => `<button class="${c === which ? 'on' : ''}">${c}</button>`).join('');
+    document.querySelectorAll('#cases button').forEach((b) => { b.onclick = () => show(b.textContent); });
+    draw();
+  }
+  show(which);
+</script>
+</body>
+</html>
