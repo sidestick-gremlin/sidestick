@@ -1015,7 +1015,7 @@ invert = true                     # left out: not inverted
    - **"Save as preset"**: the axis's own screen becomes the preset's.
    - **No Detach on a modifier**: an axis that wants its own takes the saturation off and adds a new one, which starts with no screen.
 4. **A trim has a screen of its own**: it has no preset.
-5. **"Name and lights…" opens the Screen's own window**, the same one: the name on top of the key, its three lights, later its look. No "What the game gets / Where it is" there. The name starts as the preset's, else "Saturation" or "Trim".
+5. **"Name and lights…" opens the Screen's own window**, the same one: the name on top of the key, its three lights, later its look (the five that show an amount: [The Screen action](#the-screen-action), point 11). No "What the game gets / Where it is" there. The name starts as the preset's, else "Saturation" or "Trim".
 6. **It's a Screen for every rule of the keys**: one per key in each mode, a taken key refused with what shows there and a link, the top mode's wins, shown as long as its stack runs (a shared one: as long as one of its axes' does).
    **The axes of one preset count as one** there, an axis and a merge it's in too (a new merge copies the stack, its screen with it): no [G27](EDGE_CASES.md#led-control) between them.
 7. **The stack's line says the key**: "saturation "Strength" · Strength knob · ± 30 % · on Button 12". The key's own stack lists it with a link, as another input's Screen.
@@ -1125,11 +1125,17 @@ The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
     is to tell the finger that the press counted. Pattern 123, no list. Off until ticked. **Ticked, it buzzes only while On**; not ticked, never: the switch
     has the last word.
 11. **The look is picked from pictures** (after the lights, step 7): "Look", a row of small live pictures of the user's own key, a click picks one. It takes the place of "A text / Its value". Only those its input can feed:
-    **Text** and **Icon** on a button, a zone or a game's state; **Number**, **Ring** (a full circle; a centered axis fills both ways from the top), **Dial** (a needle), **Bar** and **Graph** (its last seconds) too on an axis or a number.
+    **Text** and **Icon** on a button, a zone or a game's state; **Number**, **Ring** (a full circle; a centered axis fills both ways from the top), **Dial** (a needle), **Bar** and **Graph** (its last 30 seconds) too on an axis or a number.
     A strip's part keeps the text, the number and the bar.
     - **To set besides**: the words, the icon, the side a dial is turned to, a game's number's decimals, "What the game gets / Where it is" on an axis, "From" and "To" only when the range can't be known (an airspeed).
       The rest sets itself: a zone on that input shows as a mark. If people ask for more: one more look, never one more setting.
     - **Which end is where, by the side a dial is turned to**: to the right, the low end is at the top, as flaps go down; to the left, it's at the bottom (a pitch trim); up or down, it goes from left to right (a rudder trim).
+    - **A range nobody knows** (a game's number), "From" and "To" left empty: a scale that grows, 0 to 100, then 200, 500, 1000… as the number passes each, below zero the same way. It works at once; "From" and "To" fix it.
+    - **The Graph shows the last 30 seconds**, a bit under half a second a pixel. An axis, a trim or a saturation keeps its whole range. On a game's number with no "From" and "To" **its height fits what's on the graph**, or a climb of
+      350 ft on a scale of 5,000 would be 2 pixels high; never under a least height, so a steady number stays flat and its trembling isn't a mountain.
+    - **The screen built into a saturation or a trim** picks among the five that show its amount, in "Name and lights…": Number, Ring, Dial, Bar and Graph, from minus its maximum to plus its maximum, zero in the middle. No Text and no Icon:
+      the key would no longer say the amount. Its look is the preset's, as its name and its lights are.
+    - **The ready-made icons first**, a user's own pictures as a step of their own after the other looks.
     - **The icon is picked once**, for both texts: the states only change the words and the lights. A picture of the user's own can have another for the second text (gear up, gear down). It has no Data: nothing inside it is recolored.
     - How a look is drawn, its colors with no light and a game's own design: [IDEAS.md](IDEAS.md#a-keys-look-and-a-games-design).
 
@@ -1201,7 +1207,11 @@ What's surest first, each step tested on the device before the next: the window 
      (a touch key's on "This key") taken away whole by "×", a Cancel or Ctrl+Z moves it up one, and a stack of its input before its own that had only that action goes with it. The window follows: it knows its Screen by its rank among
      its input's Screens (`key_lights::Place`), which no light changes, and sends its next edits to the new place at once, before the view shows it.
    - Another input's action is edited from the view, which has the LED action of every stack in charge in this mode (`Screens::stacks`). Gone from the profile (Ctrl+Z on a new one), its editor closes.
-7. **The looks** (point 11), **once resvg is measured on Windows** with the sending to the device ([IDEAS.md](IDEAS.md#a-keys-look-and-a-games-design), point 7). Number and Text first, the same as today's, then Icon, Ring and Dial, then Bar and Graph.
+7. **The looks** (point 11). resvg is measured on Windows, with the sending to the device: faster than what drew the keys before ([IDEAS.md](IDEAS.md#a-keys-look-and-a-games-design), point 7). Number and Text first, the same as today's, then Icon, Ring and Dial, then Bar and Graph, then a user's own pictures.
+   - **One drawing for the key and the window** (built, `crates/draw`), Number and Text with it: an SVG of what the screen says and its lights, drawn by resvg, in the screen's own pixels for the device, as big as it's shown in the window.
+     Before, the window drew its own, in another weight of the font. The device's correction of its colors (`panel.rs`) is given to the drawing, which passes every color through it; the window's keeps the plain ones.
+   - **The fonts are Windows' own**: Segoe UI Semibold, and for a letter it lacks the first of a short list that has it, looked for once. Small words get a hair of outline, or they'd fade on the device.
+   - The key's picture is made on the device's own thread, as before, the window's on the window's, only when it changes.
 
 *The three performance questions*: (1) yes, a Screen's LED per update as an LED action's: a benchmark profile gets some, lights on Data and Ring too with step 5; (2) no new thread, wait or I/O; (3) no budget change.
 

@@ -140,6 +140,8 @@ pub mod saturation_form;
 mod screen_editor;
 pub mod screen_form;
 #[cfg(windows)]
+mod screen_picture;
+#[cfg(windows)]
 mod settings_ui;
 pub mod setup_flow;
 pub mod shared_words;

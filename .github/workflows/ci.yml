@@ -37,7 +37,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
 
-  # core, doctor, game-detect's, input's and output's pure parts and the GUI's view-model must stay platform-independent: tested off
+  # core, doctor, draw, game-detect's, input's and output's pure parts and the GUI's view-model must stay platform-independent: tested off
   # Windows. Then every dependency: a GPL-3.0-compatible licence, no known security advisory, crates.io only (deny.toml).
   portable:
     name: core, game-detect, doctor, GUI model and licences (Linux)
@@ -47,7 +47,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test -p sidestick-core -p sidestick-game-detect -p sidestick-doctor -p sidestick-gui -p sidestick-input -p sidestick-output
+      - run: cargo test -p sidestick-core -p sidestick-game-detect -p sidestick-doctor -p sidestick-draw -p sidestick-gui -p sidestick-input -p sidestick-output
       # The evaluation benchmark, in release: fails only on a blow-up, one test at a time.
       - run: cargo test --release -p sidestick-core --test benchmark -- --ignored --nocapture --test-threads=1
       - uses: EmbarkStudios/cargo-deny-action@v2

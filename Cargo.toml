@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/game-detect", "crates/input", "crates/output", "crates/gui", "crates/doctor", "crates/app", "crates/probe", "crates/sign"]
+members = ["crates/core", "crates/game-detect", "crates/input", "crates/output", "crates/gui", "crates/doctor", "crates/draw", "crates/app", "crates/probe", "crates/sign"]
 
 [workspace.package]
 version = "0.9.3"
@@ -17,9 +17,19 @@ sidestick-input = { path = "crates/input" }
 sidestick-output = { path = "crates/output" }
 sidestick-gui = { path = "crates/gui" }
 sidestick-doctor = { path = "crates/doctor" }
+sidestick-draw = { path = "crates/draw" }
 
 [workspace.lints.rust]
 missing_debug_implementations = "warn"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# What draws the keys' pictures: slow enough without, in a dev build, to hold the window back.
+[profile.dev.package]
+resvg.opt-level = 3
+usvg.opt-level = 3
+tiny-skia.opt-level = 3
+tiny-skia-path.opt-level = 3
+skrifa.opt-level = 3
+harfrust.opt-level = 3

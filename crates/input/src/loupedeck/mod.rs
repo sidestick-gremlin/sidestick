@@ -2,10 +2,10 @@
 //! buttons and 2 touch strips, read over its USB serial port. Games never see it, so HidHide has nothing to hide.
 //!
 //! [`wire`] says what goes over the port, [`pad`] what it makes of the inputs, [`bar`] a strip's bar, [`keys`] and [`strips`] what
-//! the screens show and when (all pure, tested anywhere); on Windows [`hub`] holds the port, one thread per device, and [`port`] and [`draw`] talk to Windows.
+//! the screens show and when, [`draw`] their pictures (all pure, tested anywhere); on Windows [`hub`] holds the port, one thread per device, and
+//! [`port`] talks to Windows.
 
 pub mod bar;
-#[cfg(windows)]
 mod draw;
 #[cfg(windows)]
 pub mod hub;

@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 arc-swap = "1.9.3"
 sidestick-core.workspace = true
+sidestick-draw.workspace = true
 sidestick-doctor.workspace = true
 toml = "1.1.8"
 # Device IDs: the tests', and the toast burst's made-up ones (dev builds; already in the tree through core).
