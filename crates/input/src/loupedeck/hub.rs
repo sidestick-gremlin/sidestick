@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use sidestick_core::brightness::Level;
 use sidestick_core::led::{Color, LoupedeckLed};
+use sidestick_draw::KeyLight;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
 use windows::Win32::System::Threading::{
     CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, CreateWaitableTimerExW, INFINITE, SetWaitableTimer,
@@ -19,7 +20,7 @@ use windows::Win32::System::Threading::{
 };
 use windows::core::PCWSTR;
 
-use super::keys::{KeyLight, KeyLights, Keys, Panel};
+use super::keys::{KeyLights, Keys, Panel};
 use super::pad::{HEIGHT, KEY_SIDE, Pad, STRIP_LEFT, WIDTH, key_corner, key_number};
 use super::port::{Lost, OpenError, Port, TRY_EVERY};
 use super::strips::Strips;

@@ -58,6 +58,7 @@ A Cargo workspace. Packages are named `sidestick-<dir>` (a crate can't be called
 - `crates/input`: device backends (DirectInput, the Loupedeck).
 - `crates/output`: vJoy, keys and mouse, LEDs.
 - `crates/doctor`: the doctor's checks, their order and their typed results.
+- `crates/draw`: a device screen's picture, one drawing for the device and for the window (resvg).
 - `crates/gui`: the window, its models and its words (`i18n/`).
 - `crates/app`: the binary: wiring, the main loop, the command line.
 - `crates/probe`: a small program sent to a tester to record what a device says.

@@ -3501,7 +3501,7 @@ probe, nothing sent but the handshake). The way above holds:
 5. **The first step past the text: an icon from a file**, right after the first
    build: the screen action browses for an image, **copied into `%APPDATA%\SideStick\icons`** (a closed loop: the
    profile points at our copy, the PC's like the presets), PNG and JPG first, scaled to the key's 90 × 90 (its light, its name: point 9 of the section linked below); a profile shared
-   without its icons falls back to the keys' text, never blank; we ship no icons of our own. **CIG's icons are SVG**
+   without its icons falls back to the keys' text, never blank. Some ready-made ones ship too, from a free set ([point 6](#a-keys-look-and-a-games-design)). **CIG's icons are SVG**
    (221 in StarDeck): SVG comes with them if RSI ever says yes.
    **Then the rest** (["A key's look and a game's design"](#a-keys-look-and-a-games-design)): CIG's [StarDeck](https://github.com/cig-oss/sc-stardeck-plugin) (its Stream Deck
    plugin, Rust) as **the inspiration, ideas only**: its licence (CIG's developer terms) is source-available, Star
@@ -3561,7 +3561,7 @@ device's ID, the serial port listed without opening it); games never see it.
    there while nothing reads it. The doctor's finding (answer 6 above) comes with step 1.
 8. **Point 8's two threads become one**: a serial port can wait on a reading and a drawing at once (overlapped I/O);
    a key's picture took about 1 ms to send. A drawing goes out one key at a time, so a touch never waits for twelve.
-9. **No font to ship**: Windows draws the text itself (GDI, already in our `windows` crates), in any language.
+9. **No font to ship**: the words are in Windows' own fonts, in any language. Windows drew them itself (GDI) until [resvg](#a-keys-look-and-a-games-design) took over, point 7 there.
    No new dependency in step 1, the serial port included.
 10. **The strips' glide** runs in the same thread, a step every 10 ms for 150 ms, then only the finger's readings.
 11. **The numbers are forever** (a profile stores "button 5"): **the round buttons 8, 1, 2 … 7 from the left**: the device prints 0 to 7 on them, a
@@ -3639,7 +3639,11 @@ colors, a mode's colors, the LED actions, blinks, sequences and app signals reac
 6. **Fonts and icons**: from free sets, their licenses checked (Material Design Icons, Lucide: neither has a landing gear), not drawn by us; a game maker's own only in that game's add-on, as its license allows, never in SideStick.
 7. **How to draw it**: [resvg](https://github.com/linebender/resvg) (["The Stream Deck"](#the-stream-deck-as-an-input-device), point 5), so the window's preview and the key are one picture. **Measured on a Mac** (Apple's chip, one thread, resvg 0.51, fonts in memory,
    36 keys in three designs, 4,320 pictures at 90 × 90): **0.09 ms a key on average**, read, drawn and turned into the device's 16-bit colors; 0.17 ms for all but 1 in 100, 0.5 ms the worst. 12 keys: 1.1 ms; 12 keys at 20
-   pictures a second: about 2 % of a core, on the device's own thread. Nothing to cache. **To measure on Windows** before adding it, with the sending to the device, likely the slower part.
+   pictures a second: about 2 % of a core, on the device's own thread. Nothing to cache.
+   **Measured on Windows, with the sending** (a Ryzen 7 9800X3D, a Loupedeck Live, the sketch's seven looks): **0.15 ms a key on average** (0.11 an icon, 0.18 a graph), 0.22 ms for all but 1 in 100, 0.5 ms the worst.
+   Windows' own drawing, used before it, took 0.26. **The sending is the slower part, the same whatever draws: 0.87 ms a key**, and 0.05 to show it. 12 keys changing at once: 13.6 ms, a touch read between any two of them;
+   20 times a second: 5 % of a core, the sending in it. Flat out: 880 pictures a second. So resvg draws them (`crates/draw`).
+   **We pick its fonts ourselves**: its own search for a letter Segoe UI lacks goes through every font of Windows, 12 ms a picture.
    **At 90 × 90 pixels** the lines hold from 1.5 pixels up; thinner ticks fade, and so does a thin font under 14 pixels. To judge on the device. The keys' pictures can then be tested without one, a tool of ours only.
 8. **Later, maybe**: a key grayed while its game is away or its press can't work.
 9. **A user's own pictures** (the Icon look, a file of theirs; tried on a finished icon pack at 90 × 90, not on the device). Packs are mostly finished pictures: a black background, the name and a frame drawn in, nothing see-through.

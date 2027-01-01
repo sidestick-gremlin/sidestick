@@ -1,0 +1,18 @@
+[package]
+name = "sidestick-draw"
+description = "A device screen's picture: one drawing for the device and for the window."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+sidestick-core.workspace = true
+# Its text only: the fonts are Windows' own, picked by us (`fonts.rs`), and no picture inside an SVG.
+resvg = { version = "0.51.0", default-features = false, features = ["text"] }
+# How wide a text is: the crate resvg reads its fonts with.
+skrifa = "0.50.0"
+
+[lints]
+workspace = true

@@ -9,13 +9,12 @@ use sidestick_core::input::{Control, InputRef};
 use sidestick_core::led::{Color, DeviceLed, KeyPart, LedState};
 use sidestick_core::level::Level;
 use sidestick_core::profile::{Action, ActionKind};
-use sidestick_core::screen::layout::{HEIGHT, RING, layout, seen};
 use sidestick_core::screen::{
-    DECIMALS_MOST, DeviceScreen, Face, LINES, NAME_MOST, Screen, ScreenId, ScreenShow, Shows,
-    TEXT_MOST,
+    DECIMALS_MOST, DeviceScreen, Face, LINES, NAME_MOST, Screen, ScreenId, Shows, TEXT_MOST,
 };
 use sidestick_core::stack_edit::StackAt;
 use sidestick_core::times::TimeOf;
+use sidestick_draw::KeyLight;
 
 use crate::i18n::Words;
 use crate::input_field::{self, Asked};
@@ -24,6 +23,7 @@ use crate::led_action_editor::{LedEditState, LedView};
 use crate::model::{Command, DeviceView, KeyLit, LiveInputs, SCREENS_PER_ROW, ScreenValue};
 use crate::saturation_form::Amount;
 use crate::screen_form::{self as form, Refused, ScreenState};
+use crate::screen_picture;
 use crate::theme::{self, DARK, Hint, OUTLINE, RADIUS};
 
 pub const WIDTH: f32 = 620.0;
@@ -340,54 +340,23 @@ fn picture(
     };
     // A blink blinks, its other half what's under.
     let now = now(ui);
-    let colors = stacks.each_ref().map(|stack| {
+    let [background, data, ring] = stacks.each_ref().map(|stack| {
         let (color, next) = lights::color(stack, now);
         if let Some(next) = next {
             ui.request_repaint_after(next.saturating_sub(now));
         }
         color
     });
-    paint(ui, rect, &show, colors);
+    let light = KeyLight {
+        background,
+        data,
+        ring,
+    };
+    screen_picture::paint(ui, rect, &show, light);
 }
 
 fn now(ui: &egui::Ui) -> Duration {
     Duration::from_secs_f64(ui.input(|i| i.time).max(0.0))
-}
-
-/// What's seen of a screen in `rect`, as big as it is, on its key's lights: the background's, the data's, the ring's.
-fn paint(ui: &egui::Ui, rect: Rect, show: &ScreenShow, [light, data, ring]: [Option<Color>; 3]) {
-    let width = HEIGHT * rect.width() / rect.height();
-    let seen = seen(width);
-    let scale = rect.height() / seen.height;
-    let (color, background) = show.colors(light);
-    let (color, background) = (theme::device(color), theme::device(background));
-    // Black on these two is "off" (EDGE_CASES G33).
-    let lit = |c: Option<Color>| c.filter(|c| *c != Color::OFF).map(theme::device);
-    let data = lit(data).filter(|_| matches!(show.face, Face::Value { .. }));
-    let painter = ui.painter().with_clip_rect(rect);
-    painter.rect_filled(rect, CornerRadius::ZERO, background);
-    if let Some(ring) = lit(ring) {
-        let edge = Stroke::new(RING * scale, ring);
-        painter.rect_stroke(rect, CornerRadius::ZERO, edge, egui::StrokeKind::Inside);
-    }
-    let font = |size: f32| egui::FontId::proportional(size * scale);
-    let measure = |text: &str, size: f32| {
-        let galley = painter.layout_no_wrap(text.to_string(), font(size), color);
-        galley.size().x / scale
-    };
-    for (i, words) in layout(&show.face, width, measure).into_iter().enumerate() {
-        let at = rect.min + Vec2::new(words.x - seen.x, words.y - seen.y) * scale;
-        // A value's number is the first.
-        let ink = data.filter(|_| i == 0).unwrap_or(color);
-        let font = font(words.size);
-        painter.text(at, Align2::CENTER_CENTER, &words.text, font, ink);
-    }
-    ui.painter().rect_stroke(
-        rect,
-        CornerRadius::ZERO,
-        Stroke::new(OUTLINE * 0.5, DARK.line),
-        egui::StrokeKind::Outside,
-    );
 }
 
 /// "Show on": the field, `width` wide, its device's grid, and under it how to fill it, who has the key picked or what else shows there.

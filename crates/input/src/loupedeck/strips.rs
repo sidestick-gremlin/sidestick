@@ -6,8 +6,9 @@ use std::time::Duration;
 
 use sidestick_core::screen::{ScreenId, ScreenShow, Side, Third};
 use sidestick_core::times::TimeOf;
+use sidestick_draw::{KeyLight, Look};
 
-use super::keys::{KeyLight, Look, Panel, REDRAW};
+use super::keys::{Panel, REDRAW};
 
 /// The strips are drawn this often at most, both together: a finger moves 70 times a second.
 const BARS: Duration = Duration::from_millis(15);

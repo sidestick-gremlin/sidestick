@@ -7,23 +7,14 @@ use std::time::Duration;
 
 use sidestick_core::led::Color;
 use sidestick_core::screen::{Face, ScreenId, ScreenShow, readable_on};
+use sidestick_draw::{KeyLight, Look};
 
 use super::pad::{KEYS, key_number};
 
 /// A key's words or its number change this often at most: 20 times a second (10 are a bit few). Its light doesn't wait.
 pub const REDRAW: Duration = Duration::from_millis(50);
 
-/// A key's lights, as the LED thread sets them. None: nobody does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct KeyLight {
-    /// None: black.
-    pub background: Option<Color>,
-    /// Its number's. None or black: not lit, as the other words.
-    pub data: Option<Color>,
-    /// A frame's. None or black: no frame.
-    pub ring: Option<Color>,
-}
-
+/// The keys' lights, as the LED thread sets them.
 pub type KeyLights = [KeyLight; KEYS];
 
 /// What the engine asks of a device's screens, until it asks for something else. Nothing: every key its number, each strip its bar.
@@ -33,47 +24,6 @@ pub struct Panel {
     pub screens: BTreeMap<ScreenId, ScreenShow>,
     /// A short hum under the finger as a key is pressed.
     pub buzz: bool,
-}
-
-/// What a key or a strip's part shows.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Look {
-    pub face: Face,
-    pub color: Color,
-    pub background: Color,
-    /// The number's own color. None: as the other words.
-    pub data: Option<Color>,
-    /// The frame's color. None: no frame.
-    pub ring: Option<Color>,
-}
-
-impl Look {
-    /// On its key's `light` (a strip's part has none).
-    pub fn of(show: &ScreenShow, light: KeyLight) -> Self {
-        let (color, background) = show.colors(light.background);
-        Self::lit(show.face.clone(), color, background, light)
-    }
-
-    /// Its data's light is a value's only (EDGE_CASES G32): kept off a text, it asks for no picture there.
-    fn lit(face: Face, color: Color, background: Color, light: KeyLight) -> Self {
-        let on = |c: Option<Color>| c.filter(|c| *c != Color::OFF);
-        Self {
-            data: on(light.data).filter(|_| matches!(face, Face::Value { .. })),
-            ring: on(light.ring),
-            face,
-            color,
-            background,
-        }
-    }
-
-    fn colors(&self) -> [Option<Color>; 4] {
-        [
-            Some(self.color),
-            Some(self.background),
-            self.data,
-            self.ring,
-        ]
-    }
 }
 
 #[derive(Debug, Clone, Default)]
