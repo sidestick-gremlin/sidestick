@@ -8,7 +8,7 @@
 use std::cell::{Cell, RefCell};
 
 use eframe::egui::{self, RichText};
-use sidestick_core::cycle::{CycleRow, Hold};
+use sidestick_core::cycle::{CycleRow, Hold, Plays};
 use sidestick_core::level::Level;
 use sidestick_core::macros::{Macro, Step, Target};
 use sidestick_core::output::{VJoyButton, VJoyId};
@@ -347,13 +347,10 @@ fn row_card(
     let answer = target_ui::card(ctx, id, w, title, &around, &mut target, &mut st.card);
     // Its own hold kept (a hand-written one), its target changed.
     if row.click().map(|(t, _)| t) != Some(&target) {
-        let hold = match row.steps.steps() {
-            [Step::Tap { hold, .. }] => *hold,
-            _ => None,
-        };
+        let hold = row.click().and_then(|(_, hold)| hold);
         // Its value kept too (step 5: a row's value stays with its place).
         *row = CycleRow {
-            steps: Macro::new(vec![Step::Tap { target, hold }]),
+            plays: Plays::Steps(Macro::new(vec![Step::Tap { target, hold }])),
             sets: row.sets,
         };
     }

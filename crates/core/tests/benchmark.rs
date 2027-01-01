@@ -498,7 +498,7 @@ shared_condition = \"c9999\""
                 };
                 writeln!(
                     t,
-                    "rows = [{{ steps = [{{ vjoy = {vjoy}, button = 121 }}]{} }}, {{ steps = [{{ vjoy = {vjoy}, button = 122 }}]{} }}, {{ steps = [{{ vjoy = {vjoy}, button = 123 }}]{} }}]\n",
+                    "rows = [{{ steps = [{{ vjoy = {vjoy}, button = 121 }}]{} }}, {{ steps = [{{ vjoy = {vjoy}, button = 122 }}]{} }}, {{ steps = [{{ set_axis = {{ stepped_axis = \"sa85000\", to = 21 }} }}]{} }}]\n",
                     tag("up"),
                     tag("off"),
                     tag("down")
@@ -659,6 +659,21 @@ shared_condition = \"c9999\""
             }
         )
         .unwrap();
+    }
+    // Each axis moved by steps set from two buttons of its own (DESIGN.md "Set an axis"), a press and a long one.
+    for s in 0..size.stepped {
+        for (n, (to, press)) in [("-15.5", ""), ("0", "press = \"long\"\n")]
+            .iter()
+            .enumerate()
+        {
+            writeln!(
+                t,
+                "[[stack]]\nfrom = {}\n\n[[stack.action]]\nset_axis = {{ stepped_axis = \"sa{}\", to = {to} }}\n{press}",
+                from_button(s % size.devices, 240 + 2 * s + n),
+                85000 + s
+            )
+            .unwrap();
+        }
     }
     // The brightness (DESIGN.md "Brightness"), up and down on two buttons of the first device.
     for (n, turn) in ["up", "down"].iter().enumerate() {

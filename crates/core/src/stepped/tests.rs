@@ -129,6 +129,40 @@ fn off_in_a_mode_its_buttons_are_plain_again() {
     assert!(p.stepped[i].modes.is_empty());
 }
 
+/// EDGE_CASES T21: what set it stays and sets nothing; what sets one after it still does.
+#[test]
+fn deleted_the_buttons_that_set_it_stay() {
+    use crate::set_axis::SetAxis;
+    let mut p = profile();
+    let first = p.create_stepped(spec("First")).unwrap();
+    let mut second = spec("Second");
+    (second.up, second.down, second.reset) = (button(1, 31), button(1, 32), None);
+    let second = p.create_stepped(second).unwrap();
+    let set = |i| SetAxis {
+        axis: Some(stepped_input(i)),
+        to: 21.0,
+    };
+    let rows = vec![set(first).into(), set(second).into()];
+    let actions = [
+        ActionKind::Cycle { rows },
+        ActionKind::SetAxis(set(first)),
+        ActionKind::SetAxis(set(second)),
+    ];
+    p.stacks.push(Stack {
+        input: button(1, 9),
+        mode: ModeId::DEFAULT,
+        actions: actions.map(crate::profile::Action::new).into(),
+        when: Default::default(),
+    });
+    p.delete_stepped(first).unwrap();
+    let left: Vec<_> = (p.stacks.last().unwrap().actions.iter())
+        .flat_map(|a| a.kind.axes_set().map(|s| s.axis))
+        .collect();
+    let second = Some(stepped_input(0));
+    assert_eq!(left, [None, second, None, second]);
+    assert_eq!(p.validate(), []);
+}
+
 #[test]
 fn what_it_cant_be() {
     let mut p = profile();

@@ -103,9 +103,20 @@ fn action_key(p: &Profile, a: &Action) -> String {
         } => format!("macro {preset:?} {:?} {repeat:?}", steps.steps()),
         ActionKind::Zone(z) => format!("zone {:?}", p.zones.get(z.zone).map(|z| z.id)),
         ActionKind::Led { setup, lines, .. } => format!("led {lines:?} {setup:?}"),
-        // A row changed, added or taken away: back to row 1.
-        ActionKind::Cycle { rows } => format!("cycle {rows:?}"),
+        // A row changed, added or taken away: back to row 1. An axis a row sets by its ID: another one deleted renumbers it.
+        ActionKind::Cycle { rows } => {
+            let axes: Vec<Option<Source>> = (a.kind.axes_set())
+                .map(|s| s.axis.map(|axis| source(p, axis)))
+                .collect();
+            let rows: Vec<(Option<f64>, Option<&crate::macros::Macro>, Option<InputRef>)> = (rows
+                .iter())
+            .map(|r| (r.set_axis().map(|s| s.to), r.steps(), r.sets))
+            .collect();
+            format!("cycle {rows:?} {axes:?}")
+        }
         ActionKind::Brightness { turn } => format!("brightness {}", turn.word()),
+        // Its place left out: a new one counts from the next press.
+        ActionKind::SetAxis(s) => format!("set {:?}", s.axis.map(|axis| source(p, axis))),
         // Its number is kept by its last digit; its name and colors say nothing of it.
         ActionKind::Screen(s) => match &s.shows {
             Shows::Text(_) | Shows::Icon { .. } | Shows::Picture { .. } => {
@@ -314,12 +325,13 @@ impl Evaluator {
             modifiers,
             rests: _, // prepared again
             stepped,
-            stepped_on: _, // worked out again with `effective`
-            spent: _,      // per step
-            own: _,        // found again
-            seen: _,       // devices: not the profile's (D15)
-            present: _,    // per step
-            extra: _,      // per step
+            stepped_on: _,  // worked out again with `effective`
+            stepped_set: _, // per step
+            spent: _,       // per step
+            own: _,         // found again
+            seen: _,        // devices: not the profile's (D15)
+            present: _,     // per step
+            extra: _,       // per step
             zone_buttons,
             zone_next: _,       // per step
             missing: _,         // devices

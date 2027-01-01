@@ -157,17 +157,16 @@ pub fn add_new(
             | ActionKind::Mouse { .. }
             | ActionKind::Macro { .. }
             | ActionKind::Brightness { .. }
+            | ActionKind::SetAxis(_)
             | ActionKind::Saturation(_)
             | ActionKind::Trim(_)
             | ActionKind::Screen(_)
             | ActionKind::Led { .. } => {}
             // A cycle's vJoy buttons are taken too.
             ActionKind::Cycle { rows } => {
-                for row in rows {
-                    for t in row.steps.targets() {
-                        if let crate::macros::Target::VJoy(b) = t {
-                            used.entry(b.device).or_default().buttons.insert(b.button);
-                        }
+                for t in (rows.iter().filter_map(|r| r.steps())).flat_map(|m| m.targets()) {
+                    if let crate::macros::Target::VJoy(b) = t {
+                        used.entry(b.device).or_default().buttons.insert(b.button);
                     }
                 }
             }
@@ -379,6 +378,7 @@ fn target_device(kind: &ActionKind) -> Option<VJoyId> {
         | ActionKind::Macro { .. }
         | ActionKind::Cycle { .. }
         | ActionKind::Brightness { .. }
+        | ActionKind::SetAxis(_)
         | ActionKind::Saturation(_)
         | ActionKind::Trim(_)
         | ActionKind::Screen(_)
@@ -425,6 +425,7 @@ fn target_name(kind: &ActionKind) -> String {
         ActionKind::Macro { .. } => "a macro".into(),
         ActionKind::Cycle { .. } => "a cycle".into(),
         ActionKind::Brightness { turn } => format!("brightness {}", turn.word()),
+        ActionKind::SetAxis(_) => "an axis set".into(),
         ActionKind::Saturation(_) => "a saturation".into(),
         ActionKind::Trim(_) => "a trim".into(),
         ActionKind::Screen(_) => "a screen".into(),
@@ -507,6 +508,7 @@ mod tests {
                     ActionKind::Game { command, .. } => format!("game {}", command.name),
                     ActionKind::Cycle { .. } => "cycle".into(),
                     ActionKind::Brightness { turn } => format!("brightness {}", turn.word()),
+                    ActionKind::SetAxis(_) => "set axis".into(),
                     ActionKind::Saturation(_) => "saturation".into(),
                     ActionKind::Trim(_) => "trim".into(),
                     ActionKind::Screen(_) => "screen".into(),

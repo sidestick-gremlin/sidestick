@@ -384,9 +384,8 @@ pub fn warning(addons: &[AddonCommands], kind: &ActionKind) -> Option<LineWarnin
             .any(|a| a.signature == g.game && a.axis_refused(g))
             .then_some(LineWarning::Value(ValueProblem::NotAnAxis)),
         ActionKind::Macro { steps, .. } => in_steps(steps).then_some(LineWarning::ValueInSteps),
-        ActionKind::Cycle { rows } => {
-            (rows.iter().any(|r| in_steps(&r.steps))).then_some(LineWarning::ValueInRows)
-        }
+        ActionKind::Cycle { rows } => (rows.iter().filter_map(|r| r.steps()).any(in_steps))
+            .then_some(LineWarning::ValueInRows),
         _ => None,
     }
 }

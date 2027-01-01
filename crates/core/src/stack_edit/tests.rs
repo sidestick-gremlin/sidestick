@@ -1667,6 +1667,66 @@ fn a_brightness_goes_on_a_real_button_only() {
     round_trip(&p);
 }
 
+/// Offered with an axis moved by steps only, on a real button; a stick is never one it sets, in a cycle's row either.
+#[test]
+fn setting_an_axis_goes_on_a_real_button_and_sets_a_knob_only() {
+    use crate::set_axis::SetAxis;
+    let mut p = profile();
+    let b3 = at(&p, 0, Control::Button(3));
+    let new = StackEdit::Add(NewAction::SetAxis);
+    let refused = Err(StackEditError::DoesNotFit);
+    assert_eq!(p.edit_stack(b3, new.clone()), refused, "no such axis yet");
+    let knob = |n| at(&p, 0, Control::Button(n)).input;
+    let spec = crate::stepped::SteppedSpec {
+        name: "Knob".into(),
+        up: knob(28),
+        down: knob(27),
+        reset: None,
+        clicks: 100,
+    };
+    let i = p.create_stepped(spec).unwrap();
+    p.edit_stack(b3, new.clone()).unwrap();
+    let none = ActionKind::SetAxis(SetAxis::default());
+    assert_eq!(kinds(&p, p.stacks.len() - 1), vec![none.clone()]);
+    round_trip(&p);
+    let x = at(&p, 0, Control::Axis(Axis::X));
+    let zone = StackAt {
+        mode: ModeId::DEFAULT,
+        input: zone_input(0),
+        block: 0,
+    };
+    for place in [x, zone] {
+        assert_eq!(p.edit_stack(place, new.clone()), refused);
+    }
+    assert_eq!(
+        p.edit_stack(zone, StackEdit::Replace(0, Box::new(Action::new(none)))),
+        refused
+    );
+    let mut put = |axis, to| {
+        let set = SetAxis {
+            axis: Some(axis),
+            to,
+        };
+        let row = crate::cycle::CycleRow::from(set);
+        let rows = vec![row.clone(), row];
+        let one = p.edit_stack(
+            b3,
+            StackEdit::Replace(0, Box::new(Action::new(ActionKind::SetAxis(set)))),
+        );
+        let cycle = p.edit_stack(
+            b3,
+            StackEdit::Replace(0, Box::new(Action::new(ActionKind::Cycle { rows }))),
+        );
+        assert_eq!(one, cycle);
+        one
+    };
+    let axis = crate::stepped::stepped_input(i);
+    assert_eq!(put(axis, 21.0), Ok(()));
+    assert_eq!(put(x.input, 21.0), refused, "a stick");
+    assert_eq!(put(axis, 120.0), refused);
+    round_trip(&p);
+}
+
 /// One group per stack, its others by its "+"; an edit that doesn't fit is refused.
 #[test]
 fn a_screen_goes_on_any_input() {

@@ -3,12 +3,14 @@
 //! next; a hold re-arms row 1, sending nothing.
 //!
 //! A row is a container, as a macro is: its steps, from day one in the file. Until the cycle grows, a row is a single
-//! tap of a vJoy button, a key or a mouse button ([`check_rows`]): the file never says more than the engine plays.
+//! tap of a vJoy button, a key or a mouse button ([`check_rows`]): the file never says more than the engine plays. Or it
+//! sets an axis moved by steps ([`crate::set_axis`]): a kind of its own, since a macro never does.
 
 use std::time::Duration;
 
 use crate::input::{Control, InputRef};
 use crate::macros::{Macro, Step, Target};
+use crate::set_axis::SetAxis;
 use crate::times::{TimeOf, Times};
 
 /// The fewest rows a cycle has: one row would be a plain click.
@@ -53,24 +55,71 @@ impl Hold {
 /// One row of a cycle: what one press sends, and the game state it produces if tagged (step 5, synced to the game).
 #[derive(Debug, Clone, PartialEq)]
 pub struct CycleRow {
-    pub steps: Macro,
+    pub plays: Plays,
     /// The game state's value this row produces (the gear handle is Down): when the game turns to it, the row after it
     /// is armed (IDEAS.md "The cycle", step 5). Every row tagged or none ([`check_rows`]).
     pub sets: Option<crate::input::InputRef>,
+}
+
+/// What a row does on its press.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Plays {
+    Steps(Macro),
+    /// Puts an axis moved by steps at a place.
+    SetAxis(SetAxis),
+}
+
+impl From<SetAxis> for CycleRow {
+    fn from(set: SetAxis) -> Self {
+        Self {
+            plays: Plays::SetAxis(set),
+            sets: None,
+        }
+    }
 }
 
 impl CycleRow {
     /// A row tapping `target`, held the app's default.
     pub fn tap(target: Target) -> Self {
         Self {
-            steps: Macro::new(vec![Step::tap(target)]),
+            plays: Plays::Steps(Macro::new(vec![Step::tap(target)])),
             sets: None,
+        }
+    }
+
+    /// Its steps; None for one that sets an axis.
+    pub fn steps(&self) -> Option<&Macro> {
+        match &self.plays {
+            Plays::Steps(m) => Some(m),
+            Plays::SetAxis(_) => None,
+        }
+    }
+
+    pub fn steps_mut(&mut self) -> Option<&mut Macro> {
+        match &mut self.plays {
+            Plays::Steps(m) => Some(m),
+            Plays::SetAxis(_) => None,
+        }
+    }
+
+    /// The axis it sets, if that's what it does.
+    pub fn set_axis(&self) -> Option<&SetAxis> {
+        match &self.plays {
+            Plays::SetAxis(s) => Some(s),
+            Plays::Steps(_) => None,
+        }
+    }
+
+    pub fn set_axis_mut(&mut self) -> Option<&mut SetAxis> {
+        match &mut self.plays {
+            Plays::SetAxis(s) => Some(s),
+            Plays::Steps(_) => None,
         }
     }
 
     /// The tap this row plays, and how long it holds it (None: the default macro tap): None unless the row is a single tap.
     pub fn click(&self) -> Option<(&Target, Option<Duration>)> {
-        match self.steps.steps() {
+        match self.steps()?.steps() {
             [Step::Tap { target, hold }] => Some((target, *hold)),
             _ => None,
         }
@@ -78,13 +127,21 @@ impl CycleRow {
 }
 
 /// Why these rows aren't a cycle the engine plays (for now: at least two, each a single tap of a vJoy button, a key or
-/// a mouse button; no wheel step, no device button). The message names the row, counted from 1.
+/// a mouse button, or an axis set; no wheel step, no device button). The message names the row, counted from 1.
 pub fn check_rows(rows: &[CycleRow]) -> Result<(), String> {
     if rows.len() < MIN_ROWS {
         return Err(format!("a cycle has at least {MIN_ROWS} rows"));
     }
     for (i, row) in rows.iter().enumerate() {
         let n = i + 1;
+        if let Some(set) = row.set_axis() {
+            if !set.is_valid() {
+                return Err(format!(
+                    "row {n}: a place from -100 to 100 %, of an axis moved by steps"
+                ));
+            }
+            continue;
+        }
         let Some((target, _)) = row.click() else {
             return Err(format!(
                 "row {n}: a row is a single tap for now (one vJoy button, key or mouse button)"
@@ -199,7 +256,7 @@ mod tests {
         assert_eq!(check_rows(&ok), Ok(()));
         assert!(check_rows(&ok[..1]).unwrap_err().contains("at least 2"));
         let two_taps = CycleRow {
-            steps: Macro::new(vec![Step::tap(vjoy(1)), Step::tap(vjoy(2))]),
+            plays: Plays::Steps(Macro::new(vec![Step::tap(vjoy(1)), Step::tap(vjoy(2))])),
             sets: None,
         };
         let err = check_rows(&[ok[0].clone(), two_taps]).unwrap_err();
@@ -215,10 +272,10 @@ mod tests {
     #[test]
     fn a_row_holds_its_own_time_or_the_default() {
         let row = CycleRow {
-            steps: Macro::new(vec![Step::Tap {
+            plays: Plays::Steps(Macro::new(vec![Step::Tap {
                 target: vjoy(3),
                 hold: Some(200 * MS),
-            }]),
+            }])),
             sets: None,
         };
         assert_eq!(row.click(), Some((&vjoy(3), Some(200 * MS))));

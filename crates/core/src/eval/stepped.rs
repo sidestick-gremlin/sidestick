@@ -8,7 +8,8 @@ use super::{Evaluator, InputState};
 use crate::input::{Control, DeviceId, InputRef, InputValue};
 use crate::modes::ModeState;
 use crate::profile::Profile;
-use crate::stepped::{step, stepped_input};
+use crate::set_axis::SetAxis;
+use crate::stepped::{step, stepped_input, stepped_of};
 use crate::times::{TimeOf, Times};
 
 /// One axis: where it is, and its buttons. The engine's own, and what the window's "Try it" bar moves: one feel.
@@ -127,6 +128,11 @@ impl Stepped {
         };
     }
 
+    /// Puts it at a place, -1 … 1 (DESIGN.md "Set an axis"). Whether it moved.
+    pub fn put(&mut self, value: f64) -> bool {
+        std::mem::replace(&mut self.value, value) != value
+    }
+
     /// Where it is, -1 … 1.
     pub fn value(&self) -> f64 {
         self.value
@@ -193,6 +199,20 @@ impl Evaluator {
             if self.is_here(axis.up.device) || self.is_here(axis.down.device) {
                 out.insert(stepped_input(i), InputValue::Axis(self.stepped[i].value));
             }
+        }
+    }
+
+    /// A press puts a stepped axis at a place (DESIGN.md "Set an axis"), its clicks of this step counted already (T22): what reads
+    /// it sees it at the next step, asked for at once. One off in this mode is put there all the same; one whose device is gone is
+    /// back in the middle and stays there.
+    pub(super) fn set_stepped(&mut self, profile: &Profile, set: &SetAxis) {
+        let Some(i) = set.axis.and_then(stepped_of) else {
+            return;
+        };
+        if let Some(axis) = profile.stepped.get(i)
+            && (self.is_here(axis.up.device) || self.is_here(axis.down.device))
+        {
+            self.stepped_set |= self.stepped[i].put(set.value());
         }
     }
 

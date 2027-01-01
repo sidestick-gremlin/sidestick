@@ -104,6 +104,7 @@ impl Evaluator {
                 | ActionKind::Game { .. }
                 | ActionKind::Macro { .. }
                 | ActionKind::Brightness { .. }
+                | ActionKind::SetAxis(_)
                 | ActionKind::Cycle { .. } => {}
             }
         }

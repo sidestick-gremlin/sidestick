@@ -89,8 +89,10 @@ impl Evaluator {
     /// longer one re-arms row 1 (when the hold is the cycle's). Its peers follow; one that moved this step already (a
     /// peer in the same stack) doesn't move again. The click queues on the group's leader, so a double press across a
     /// mode switch never holds two rows at once (O15).
+    /// A row that sets an axis has no click to queue: it's set at once.
     pub(super) fn step_cycle(
         &mut self,
+        profile: &Profile,
         slot: usize,
         rows: &[CycleRow],
         setup: &CycleSlot,
@@ -102,7 +104,9 @@ impl Evaluator {
         }
         let row = if e.short {
             let row = self.cycle_at[slot].row.min(rows.len() - 1);
-            if let Some((_, hold)) = rows[row].click() {
+            if let Some(set) = rows[row].set_axis() {
+                self.set_stepped(profile, set);
+            } else if let Some((_, hold)) = rows[row].click() {
                 let tap = self.times.get(TimeOf::MacroTap);
                 self.cycle_clicks[setup.leader].add(now, row, hold.unwrap_or(tap), tap);
             }

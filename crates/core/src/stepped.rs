@@ -251,7 +251,7 @@ impl Profile {
 
     /// "Delete…": the axis and its stacks go, its buttons run their own again. Never refused, as a merge's (C13). A merge
     /// reading it goes too, a merge of one axis being none; a saturation or a trim it moved stays, moved by
-    /// nothing.
+    /// nothing, and a button that set it stays, setting nothing (EDGE_CASES T21).
     pub fn delete_stepped(&mut self, i: usize) -> Result<(), SteppedError> {
         if i >= self.stepped.len() {
             return Err(SteppedError::NoSuchAxis);
@@ -275,6 +275,16 @@ impl Profile {
         }
         for from in self.merges.iter_mut().flat_map(|m| &mut m.from) {
             shift(from);
+        }
+        for set in (self.stacks.iter_mut().flat_map(|s| &mut s.actions))
+            .flat_map(|a| a.kind.axes_set_mut())
+        {
+            if set.axis == Some(input) {
+                set.axis = None;
+            }
+            if let Some(axis) = &mut set.axis {
+                shift(axis);
+            }
         }
         self.renumber_movers(input, shift);
         Ok(())

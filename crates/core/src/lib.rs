@@ -78,6 +78,7 @@ pub mod profile;
 pub mod restore_check;
 pub mod saturation;
 pub mod screen;
+pub mod set_axis;
 pub mod setup;
 pub mod shared;
 pub mod signal;

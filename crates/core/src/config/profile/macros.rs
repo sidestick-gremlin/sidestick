@@ -33,15 +33,14 @@ pub(super) fn macro_steps(list: &[FileStep]) -> Result<Macro, Vec<String>> {
 
 /// One macro step: a tap, down, up or a wait.
 pub(super) fn convert_step(step: &FileStep) -> Result<Flat, String> {
-    let is_target = step.key.is_some()
-        || step.mouse.is_some()
-        || step.vjoy.is_some()
-        || step.device.is_some()
-        || step.button.is_some()
-        || step.game.is_some()
-        || step.command.is_some()
-        || step.name.is_some()
-        || has_number(step);
+    let inner = [&step.down, &step.up].into_iter().flatten();
+    if step.set_axis.is_some() || inner.into_iter().any(|s| s.set_axis.is_some()) {
+        return Err(
+            "`set_axis` is a button's action or the only step of a cycle's row, never a macro's"
+                .into(),
+        );
+    }
+    let is_target = is_target(step);
     let kinds = [
         is_target,
         step.wait_ms.is_some(),
@@ -100,6 +99,36 @@ pub(super) fn convert_step(step: &FileStep) -> Result<Flat, String> {
     Ok(Flat::Tap {
         target: step_target(step)?,
         hold,
+    })
+}
+
+fn is_target(step: &FileStep) -> bool {
+    step.key.is_some()
+        || step.mouse.is_some()
+        || step.vjoy.is_some()
+        || step.device.is_some()
+        || step.button.is_some()
+        || step.game.is_some()
+        || step.command.is_some()
+        || step.name.is_some()
+        || has_number(step)
+}
+
+/// The axis a cycle's row sets, as its only step; None: a row of a macro's steps.
+pub(super) fn row_axis(steps: &[FileStep]) -> Option<Result<&super::FileSetAxis, String>> {
+    let set = steps.iter().find_map(|s| s.set_axis.as_ref())?;
+    let alone = |s: &FileStep| {
+        !is_target(s)
+            && s.hold_ms.is_none()
+            && s.wait_ms.is_none()
+            && s.wait.is_none()
+            && s.recorded.is_none()
+            && s.down.is_none()
+            && s.up.is_none()
+    };
+    Some(match steps {
+        [one] if alone(one) => Ok(set),
+        _ => Err("a row that sets an axis (`set_axis`) does nothing else".into()),
     })
 }
 

@@ -5,11 +5,12 @@ use std::time::Duration;
 
 use super::convert::{ModeIds, control, convert_conditions, mode_by_id, same_zone};
 use super::ids::{Kind, parse_id};
-use super::macros::macro_steps;
+use super::macros::{macro_steps, row_axis};
 use super::setups::{axis_setup, button_setup, press};
 use super::{FileAction, FileLedLine, FileRange, FileRepeat, FileRepeatStop, FileSwitch};
 use crate::axis::{AxisRange, AxisSetup};
 use crate::button::Press;
+use crate::cycle::Plays;
 use crate::game::command::{GameAxis, GameCommand, SendOn};
 use crate::game::value::Act;
 use crate::input::{Control, DeviceId, InputRef};
@@ -21,6 +22,7 @@ use crate::profile::{
     Action, ActionKind, AxisTarget, ItemId, LedGroup, LedLine, LedTarget, Switch, Zone, ZoneName,
 };
 use crate::screen::Screen;
+use crate::set_axis::SetAxis;
 use crate::shared::SharedCondition;
 use crate::times::Period;
 use crate::travel::Travel;
@@ -248,6 +250,7 @@ pub(super) fn convert_action(
     modes: &ModeIds,
     zones: &[ZoneName],
     merges: &[ItemId],
+    stepped: &[ItemId],
     games: &super::convert::Games,
     macros: &[(String, Macro)],
     sequences: &[Arc<LedSequence>],
@@ -285,7 +288,7 @@ pub(super) fn convert_action(
         }
     };
     let mut action = convert_kind(
-        file, modes, zones, merges, games, macros, sequences, groups, linked,
+        file, modes, zones, merges, stepped, games, macros, sequences, groups, linked,
     )?;
     let Some(text) = link else {
         return Ok(action);
@@ -638,6 +641,51 @@ pub(super) fn trim(
     })
 }
 
+/// An axis moved by steps put at a place (DESIGN.md "Set an axis"): `set_axis = { stepped_axis = "sa5", to = 0 }` and its press.
+/// `when`: its conditions, read as any action's.
+pub(super) fn set_axis(
+    mut file: FileAction,
+    stepped: &[ItemId],
+    when: impl Fn(&FileAction) -> Result<crate::condition::Conditions, String>,
+) -> Result<Action, String> {
+    let (when, press) = (when(&file)?, press(&file)?);
+    let set = (file.set_axis.take()).ok_or("`set_axis` says the axis and its place")?;
+    let set = axis_set(&set, stepped)?;
+    let enabled = file.enabled.take().unwrap_or(true);
+    (file.press, file.press_ms) = (None, None);
+    (file.light, file.light_preset, file.light_was_preset) = (None, None, None);
+    if !file.is_empty() {
+        return Err(
+            "`set_axis` puts an axis at a place, nothing else: only `press` beside it".into(),
+        );
+    }
+    Ok(Action {
+        enabled,
+        when,
+        press,
+        ..Action::new(ActionKind::SetAxis(set))
+    })
+}
+
+/// An action's `set_axis` or a cycle's row's. An axis that isn't in the profile any more is none, as if deleted now (T21).
+fn axis_set(f: &super::FileSetAxis, stepped: &[ItemId]) -> Result<SetAxis, String> {
+    let axis = match &f.stepped_axis {
+        Some(id) => stepped_at(id, stepped)?,
+        None => None,
+    };
+    let set = SetAxis { axis, to: f.to };
+    match set.is_valid() {
+        true => Ok(set),
+        false => Err("`set_axis`: `to` is a place on the axis, in %: -100 to 100".into()),
+    }
+}
+
+/// The axis moved by steps with this ID, if it's still in the profile.
+fn stepped_at(id: &str, stepped: &[ItemId]) -> Result<Option<InputRef>, String> {
+    let id = parse_id(Kind::Stepped, id)?;
+    Ok((stepped.iter().position(|s| *s == id)).map(crate::stepped::stepped_input))
+}
+
 /// The output a saturation or a trim acts on.
 fn acts_on(to: super::FileAxisOutput, what: &str) -> Result<AxisTarget, String> {
     match (to.vjoy, to.axis, &to.game, &to.game_axis) {
@@ -678,10 +726,7 @@ fn mover(f: &super::FileInput, stepped: &[ItemId]) -> Result<Option<InputRef>, S
         || f.merge.is_some()
         || super::convert::names_a_game(super::convert::game_fields!(f));
     match (f.device, f.axis, &f.stepped_axis) {
-        (None, None, Some(id)) if !other => {
-            let id = parse_id(Kind::Stepped, id)?;
-            Ok((stepped.iter().position(|s| *s == id)).map(crate::stepped::stepped_input))
-        }
+        (None, None, Some(id)) if !other => stepped_at(id, stepped),
         (Some(device), Some(axis), None) if !other && !DeviceId(device).is_game() => {
             Ok(Some(InputRef {
                 device: DeviceId(device),
@@ -698,6 +743,7 @@ fn convert_kind(
     modes: &ModeIds,
     zones: &[ZoneName],
     merges: &[ItemId],
+    stepped: &[ItemId],
     games: &super::convert::Games,
     macros: &[(String, Macro)],
     sequences: &[Arc<LedSequence>],
@@ -787,8 +833,11 @@ fn convert_kind(
         let rows_file = rows;
         let rows = (rows.iter().enumerate())
             .map(|(i, row)| {
-                let steps = macro_steps(&row.steps)
-                    .map_err(|p| format!("`rows`, row {}: {}", i + 1, p.join("; ")))?;
+                let plays = match row_axis(&row.steps) {
+                    Some(set) => set.and_then(|s| axis_set(s, stepped)).map(Plays::SetAxis),
+                    None => (macro_steps(&row.steps).map(Plays::Steps)).map_err(|p| p.join("; ")),
+                }
+                .map_err(|p| format!("`rows`, row {}: {p}", i + 1))?;
                 // The game state it sets (step 5): read as any game input, so a rename follows it.
                 let sets = match &row.sets {
                     Some(s) => Some(
@@ -802,7 +851,7 @@ fn convert_kind(
                     ),
                     None => None,
                 };
-                Ok(crate::cycle::CycleRow { steps, sets })
+                Ok(crate::cycle::CycleRow { plays, sets })
             })
             .collect::<Result<Vec<_>, String>>()?;
         crate::cycle::check_rows(&rows).map_err(|e| format!("`rows`: {e}"))?;

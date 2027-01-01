@@ -332,6 +332,8 @@ struct FileStep {
     recorded: Option<bool>,
     down: Option<Box<FileStep>>,
     up: Option<Box<FileStep>>,
+    /// A cycle's row that sets an axis, its only step. Refused in a macro: a preset is the PC's, the axis its profile's.
+    set_axis: Option<FileSetAxis>,
 }
 
 /// `repeat = "toggle"` (the default), `"held"`, or a number of runs.
@@ -744,6 +746,8 @@ struct FileAction {
     rows: Option<Vec<FileCycleRow>>,
     /// The cockpit's brightness (DESIGN.md "Brightness"): `"up"` or `"down"`, a step per press.
     brightness: Option<String>,
+    /// An axis moved by steps put at a place (DESIGN.md "Set an axis").
+    set_axis: Option<FileSetAxis>,
     /// How strong an output of its axis is (DESIGN.md "Saturation"): the output as an axis action's `to`, `max` in %, `by` the axis
     /// that moves it, left out while nothing does.
     saturation: Option<FileAxisOutput>,
@@ -905,6 +909,7 @@ impl FileAction {
             macro_preset,
             rows,
             brightness,
+            set_axis,
             saturation,
             max,
             by,
@@ -949,6 +954,7 @@ impl FileAction {
             && macro_preset.is_none()
             && rows.is_none()
             && brightness.is_none()
+            && set_axis.is_none()
             && saturation.is_none()
             && max.is_none()
             && by.is_none()
@@ -958,7 +964,15 @@ impl FileAction {
     }
 }
 
-/// A cycle's row: `{ steps = [ … ] }`, the macro's steps (a single tap for now).
+/// `{ stepped_axis = "sa5", to = 21 }`: the axis by its ID, left out while there's none, and its place in %.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FileSetAxis {
+    stepped_axis: Option<String>,
+    to: f64,
+}
+
+/// A cycle's row: `{ steps = [ … ] }`, the macro's steps (a single tap for now), or one step that sets an axis.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FileCycleRow {

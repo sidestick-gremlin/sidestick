@@ -220,6 +220,7 @@ mod leds;
 mod macros;
 mod modes;
 mod screens;
+mod set_axis;
 mod times;
 mod typed_rename;
 mod zones;

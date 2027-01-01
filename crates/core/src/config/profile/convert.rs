@@ -747,12 +747,15 @@ pub(super) fn convert(
             } else if file_action.screen.is_some() {
                 super::old_screen::update(&mut file_action, input);
                 super::actions::screen(file_action, &led_sequences, led_target_groups)
+            } else if file_action.set_axis.is_some() {
+                super::actions::set_axis(file_action, &stepped_ids, own_when)
             } else {
                 convert_action(
                     file_action,
                     &mode_ids,
                     &zones,
                     &merge_ids,
+                    &stepped_ids,
                     &games,
                     &macros,
                     &led_sequences,
@@ -767,14 +770,8 @@ pub(super) fn convert(
                         games.with(&command.game, |_| ());
                     }
                     // Its macro steps' and cycle rows' too (their marks read from the same games).
-                    let steps: Vec<&crate::macros::Macro> = match &action.kind {
-                        crate::profile::ActionKind::Macro { steps, .. } => vec![steps],
-                        crate::profile::ActionKind::Cycle { rows } => {
-                            rows.iter().map(|r| &r.steps).collect()
-                        }
-                        _ => Vec::new(),
-                    };
-                    for target in steps.into_iter().flat_map(crate::macros::Macro::targets) {
+                    for target in (action.kind.step_lists()).flat_map(crate::macros::Macro::targets)
+                    {
                         if let crate::macros::Target::Game(command, _) = target {
                             games.with(&command.game, |_| ());
                         }
