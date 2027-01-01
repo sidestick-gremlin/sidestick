@@ -495,3 +495,78 @@ fn an_old_archives_waits_at_the_default_come_back_at_the_default() {
     assert_eq!(waits(2), [Some(200), Some(250)]);
     assert!(parse_archive(&archive(3)).is_err());
 }
+
+/// "Add without them": the device's own axes go too, with their stacks and the merge reading one; what they moved on another device
+/// stays, moved by nothing. Removing it leaves them, so bringing it back gives everything back.
+#[test]
+fn adding_a_device_without_its_stacks_takes_its_own_axes_too() {
+    let on = |d: &str, n: u16| format!("{{ device = \"{d}\", button = {n} }}");
+    let axis = |id: &str, name: &str, up: String, down: String| {
+        format!(
+            "\n[[stepped_axis]]\nid = \"{id}\"\nname = \"{name}\"\nup = {up}\ndown = {down}\nclicks = 20\n\
+             [[stack]]\nfrom = {{ stepped_axis = \"{id}\" }}\n[[stack.action]]\nto = {{ vjoy = 1, axis = \"rx\" }}\n"
+        )
+    };
+    let text = format!(
+        r#"{PROFILE}
+[[stack]]
+from = {{ device = "{THROTTLE}", axis = "x" }}
+[[stack.action]]
+to = {{ vjoy = 1, axis = "z" }}
+[[stack.action]]
+trim = {{ vjoy = 1, axis = "z" }}
+by = {{ stepped_axis = "sa11" }}
+[[stack.action]]
+saturation = {{ vjoy = 1, axis = "z" }}
+by = {{ stepped_axis = "sa13" }}
+{}{}{}
+[[merge]]
+id = "mg20"
+name = "Both"
+from = [{{ device = "{THROTTLE}", axis = "y" }}, {{ stepped_axis = "sa12" }}]
+how = "max"
+[[stack]]
+from = {{ merge = "mg20" }}
+[[stack.action]]
+to = {{ vjoy = 1, axis = "ry" }}
+"#,
+        axis("sa11", "Trim knob", on(STICK, 11), on(STICK, 12)),
+        axis("sa12", "Merged knob", on(STICK, 13), on(STICK, 14)),
+        axis("sa13", "Shared", on(STICK, 15), on(THROTTLE, 15)),
+    )
+    .replace("next_id = 9", "next_id = 30");
+    let p = read(&text);
+    let movers = |p: &Profile| -> Vec<Option<String>> {
+        (p.stacks.iter().flat_map(|s| &s.actions))
+            .filter_map(crate::modifier::Modifier::of)
+            .map(|m| {
+                let i = crate::stepped::stepped_of(m.by?)?;
+                Some(p.stepped[i].name.clone())
+            })
+            .collect()
+    };
+    let names = |p: &Profile| p.stepped.iter().map(|a| a.name.clone()).collect::<Vec<_>>();
+    let (trim, shared) = (Some("Trim knob".to_string()), Some("Shared".to_string()));
+    assert_eq!(movers(&p), [trim.clone(), shared.clone()]);
+    let (rest, parked) = park(&p, id(STICK), "2027-01-01");
+    assert_eq!(names(&rest), names(&p), "they wait for it");
+    assert_eq!(own_axes(&rest, id(STICK)), [0, 1]);
+
+    let back = bring_back(&rest, &parked, &[]).unwrap();
+    assert_eq!(movers(&back), [trim, shared.clone()]);
+    assert_eq!(back.merges.len(), 1);
+
+    let fresh = start_afresh(&rest, id(STICK));
+    assert!(fresh.members().contains(&id(STICK)));
+    assert!(fresh.stacks.iter().all(|s| s.input.device != id(STICK)));
+    assert_eq!(names(&fresh), ["Shared"], "half the throttle's");
+    assert_eq!(movers(&fresh), [None, shared], "the other one renumbered");
+    assert!(fresh.merges.is_empty());
+    let own = (fresh.stacks.iter()).filter(|s| crate::stepped::stepped_of(s.input).is_some());
+    assert_eq!(own.count(), 1);
+    assert!(fresh.validate().is_empty(), "{:?}", fresh.validate());
+    assert_eq!(read(&write_profile(&fresh)), fresh);
+    // Nothing of its own there: only listed.
+    let (rest, _) = park(&p, id(THROTTLE), "2027-01-01");
+    assert_eq!(names(&start_afresh(&rest, id(THROTTLE))).len(), 3);
+}

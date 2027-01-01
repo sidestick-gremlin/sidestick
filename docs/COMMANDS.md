@@ -535,7 +535,8 @@ Opens **home**, as in `docs/gui/home-review-fixes.html`:
   up the same way), the card turns unused and says "7 stacks parked on …" and how often the profile still reads
   it (conditions elsewhere: off while it's out). When conditions elsewhere read its zones, it **asks first** in
   red, listing them: **Remove anyway** breaks them (they read as off until it's back) or Cancel (P16). **Add to profile** on a parked device asks "bring back its 7 parked
-  stacks?" (**Bring back** / **Add without them** / Cancel), naming a mode or macro that comes back with them
+  stacks?" (**Bring back** / **Add without them** / Cancel), naming a mode or macro that comes back with them. "Add without them" also takes out the axes made
+  from its buttons (P25), the question says which and what they moved; Ctrl+Z undoes it
   (P17) and asking per input that got a new stack meanwhile.
 - **A click on a used card** opens the **device view** (an unused card: add it first, with its "…"): "← Home" goes back, the switch stays top
   right ("Switch on" from there goes home). The location bar ("Combat › WarBRD › X axis", mode and device in

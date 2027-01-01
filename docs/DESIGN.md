@@ -5418,7 +5418,9 @@ only where one choice is clearly the better default.
      **Removing parks the device's stacks in an archive**: the profile stays clean, nothing is
      lost. One archive per profile, next to it, **not ending in `.toml`** (the profiles folder loads every
      `.toml`), e.g. `star-citizen.parked` (TOML inside): per removed device, its stacks from every mode (zones
-     included) and the date. "Add to profile" on that device then asks "bring back its N parked stacks?". What
+     included) and the date. "Add to profile" on that device then asks "bring back its N parked stacks?".
+     **"Add without them" is a fresh start**: what was made from the device goes, its own [axes moved by steps](#encoder-to-axis) too, and its
+     parked stacks leave the archive, so they aren't offered again. Ctrl+Z puts it all back ([P25](EDGE_CASES.md)). What
      lives on another device's stack but reads the removed one (a condition, an LED action) stays in the profile:
      its input reads as off (C5) or the LED goes dark, and that card says so. If those inputs got new stacks meanwhile, bringing back
      asks per input: keep the new one, or take the parked one. The bring-back question is a yellow dialog.

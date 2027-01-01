@@ -760,6 +760,9 @@ impl Home {
                             date: parked.date.clone(),
                             preview: park::preview(p, parked).map_err(|e| e.to_string()),
                         }),
+                    own_axes: profile
+                        .filter(|_| !used.contains(&b.id))
+                        .and_then(|p| crate::device_view::own_axes(p, bindings, b.id)),
                     optional: profile.is_some_and(|p| p.is_optional(b.id)),
                     vjoy: profile
                         .map(|p| p.vjoy_of(b.id).iter().map(|v| v.0).collect())
@@ -1408,6 +1411,40 @@ impl Home {
         }
         // As `passthrough`, `link` and `swap` do: the version before this change kept, numbered backups.
         crate::safe_write::rewrite(&loaded.file, write_profile(&profile)).map_err(|e| e.to_string())
+    }
+
+    /// "Add without them": the device in the profile with nothing of what it had there ([`park::start_afresh`]), its parked stacks out
+    /// of the archive so they aren't offered again. One edit, Ctrl+Z puts both files back.
+    pub fn add_afresh(
+        &mut self,
+        id: DeviceId,
+        history: &mut History,
+        engine: &EngineSide,
+    ) -> Result<(), String> {
+        let loaded = self.edited()?;
+        let file = loaded.file.clone();
+        let profile = park::start_afresh(&loaded.profile, id);
+        let mut archive = profiles::load_archive(&file)?;
+        let bindings = crate::bindings::load(&self.bindings)?;
+        let path = profiles::archive_path(&file);
+        let read = || -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
+            let bytes = std::fs::read(&path).ok();
+            bytes.map(|b| (path.clone(), b)).into_iter().collect()
+        };
+        let before = read();
+        self.edit(&file, &profile, history, engine)?;
+        if archive.take(id).is_none() {
+            return Ok(());
+        }
+        profiles::save_archive(&file, &archive)?;
+        history.device_step(crate::edits::DeviceStep {
+            what: "adding this device without its parked stacks".into(),
+            before: bindings.clone(),
+            after: bindings,
+            files: vec![file],
+            written: crate::file_undo::FilesStep::between(&before, &read()),
+        });
+        Ok(())
     }
 
     /// The profile "Add to profile" and "Remove from profile" change: the one Switch on starts with.
@@ -4280,6 +4317,7 @@ fn addon_cards(
                     .map(|p| sidestick_core::go::newly_away(p, &park::park(p, id, "").0))
                     .unwrap_or_default(),
                 parked: None,
+                own_axes: None,
                 optional: profile.is_some_and(|p| p.is_optional(id)),
                 vjoy: Vec::new(),
                 axes: 0,
@@ -4402,6 +4440,83 @@ mod tests {
         std::fs::write(&file, good).unwrap();
         read(&mut home);
         assert!(home.bindings_editable().is_ok() && home.rests_mounted == rests);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// "Add without them", the whole click on real files: the device's stacks and its own axes stay out, its parked stacks aren't offered
+    /// again. Ctrl+Z: the profile and the archive as before. Ctrl+Y: done again.
+    #[test]
+    fn a_device_added_without_its_stacks_comes_back_bare_and_ctrl_z_undoes_it() {
+        const STICK: &str = "00000000-0000-0000-0000-000000000001";
+        const DECK: &str = "00000000-0000-0000-0000-000000000002";
+        let dir = std::env::temp_dir().join(format!("sidestick-afresh-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let bindings = dir.join("bindings.toml");
+        std::fs::write(&bindings, "format = 1\n").unwrap();
+        let file = dir.join("toto.toml");
+        let text = format!(
+            r#"
+format = 1
+[profile]
+name = "toto"
+next_id = 9
+[[device]]
+id = "{DECK}"
+[[stepped_axis]]
+id = "sa3"
+name = "Axis"
+up = {{ device = "{DECK}", button = 28 }}
+down = {{ device = "{DECK}", button = 27 }}
+clicks = 80
+[[stack]]
+from = {{ device = "{STICK}", axis = "y" }}
+[[stack.action]]
+to = {{ vjoy = 2, axis = "y" }}
+[[stack.action]]
+trim = {{ vjoy = 2, axis = "y" }}
+by = {{ stepped_axis = "sa3" }}
+[[stack]]
+from = {{ stepped_axis = "sa3" }}
+[[stack.action]]
+to = {{ vjoy = 2, axis = "z" }}
+[[stack]]
+from = {{ device = "{DECK}", button = 9 }}
+[[stack.action]]
+to = {{ vjoy = 2, button = 9 }}
+"#
+        );
+        std::fs::write(&file, text).unwrap();
+        let deck = DeviceId(DECK.parse().unwrap());
+        let mut home = Home::new(&bindings);
+        let load = || profiles::load_seeded(&file, &[]).unwrap();
+        home.profiles.push(load());
+        let engine = sidestick_gui::model::link().0;
+        let mut history = History::default();
+        home.remove_device(deck).unwrap();
+        home.profiles[0] = load();
+        let archive = profiles::archive_path(&file);
+        let both = || (load().profile, std::fs::read(&archive).unwrap());
+        let parked = || profiles::load_archive(&file).unwrap().get(deck).is_some();
+        let removed = both();
+        assert!(parked());
+        assert_eq!(removed.0.stepped.len(), 1, "it waits for the device");
+
+        home.add_afresh(deck, &mut history, &engine).unwrap();
+        let added = both();
+        let p = &added.0;
+        assert!(p.members().contains(&deck) && !parked());
+        assert_eq!((p.stepped.len(), p.stacks.len()), (0, 1));
+        assert_eq!(p.trims().next().unwrap().2.by, None, "the stick's stays");
+
+        home.undo(false, &mut history, &engine).unwrap();
+        assert!(both() == removed && parked());
+        home.undo(true, &mut history, &engine).unwrap();
+        assert!(both() == added);
+        // Removed and added again: nothing to ask.
+        home.profiles[0] = load();
+        home.remove_device(deck).unwrap();
+        assert!(!parked() && load().profile.stepped.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

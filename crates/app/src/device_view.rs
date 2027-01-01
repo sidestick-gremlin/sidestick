@@ -550,6 +550,38 @@ fn stepped_line(lens: &Lens, i: usize) -> SteppedLine {
     }
 }
 
+/// The axes made from a removed device's buttons, and what goes or stays when it's added without them. None: it has none.
+pub fn own_axes(
+    p: &Profile,
+    bindings: &Bindings,
+    device: DeviceId,
+) -> Option<sidestick_gui::model::OwnAxes> {
+    use sidestick_core::park::{own_axes, start_afresh};
+    let own: Vec<InputRef> = (own_axes(p, device).into_iter())
+        .map(stepped_input)
+        .collect();
+    if own.is_empty() {
+        return None;
+    }
+    let lens = Lens::new(p, bindings, ModeId::DEFAULT);
+    let mut merges: Vec<usize> = own.iter().filter_map(|i| p.merged_into(*i)).collect();
+    merges.dedup();
+    // What's on another of them, or on a merge that goes, goes with it.
+    let goes =
+        |input: InputRef| own.contains(&input) || merges.iter().any(|m| merge_input(*m) == input);
+    let places: Vec<(usize, usize)> = (own.iter().flat_map(|i| p.moved_by(*i)))
+        .filter(|(s, _)| !goes(p.stacks[*s].input))
+        .collect();
+    Some(sidestick_gui::model::OwnAxes {
+        names: (own.iter().filter_map(|i| stepped_of(*i)))
+            .map(|i| p.stepped[i].name.clone())
+            .collect(),
+        moves: lens.moved(&places),
+        merges: merges.iter().map(|m| p.merges[*m].name.clone()).collect(),
+        breaks: sidestick_core::go::newly_broken(p, &start_afresh(p, device)),
+    })
+}
+
 /// Every axis of the profile's devices, in the bindings' order, then the ones moved by steps (the merge dialog's choices).
 fn axes(p: &Profile, bindings: &Bindings) -> Vec<AxisChoice> {
     let members = p.members();
@@ -2860,6 +2892,44 @@ by = {{ stepped_axis = "sa2" }}
         }
         assert!(on(3).unwrap().moves.is_empty());
         assert_eq!(v.stepped[0].moves.len(), 2, "said before deleting it");
+    }
+
+    /// A removed device's own axes, for the question on adding it back (EDGE_CASES P25): what they move elsewhere, the merge that reads
+    /// one; not what's on a merge or an axis that goes too.
+    #[test]
+    fn a_removed_devices_own_axes_say_what_they_move() {
+        use sidestick_core::modifier::ModifierKind;
+        let knob = |id: &str, name: &str, n: u16| {
+            format!(
+                "[[stepped_axis]]\nid = \"{id}\"\nname = \"{name}\"\nup = {{ device = \"{THROTTLE}\", button = {n} }}\ndown = {{ device = \"{THROTTLE}\", button = {} }}\nclicks = 20\n",
+                n + 1
+            )
+        };
+        let moved = |kind: &str, axis: &str, by: &str| {
+            format!(
+                "[[stack.action]]\n{kind} = {{ vjoy = 1, axis = \"{axis}\" }}\nby = {{ stepped_axis = \"{by}\" }}\n"
+            )
+        };
+        let p = parse_profile(&format!(
+            "format = 1\n[profile]\nname = \"t\"\nnext_id = 30\n{}{}{}\
+             [[merge]]\nid = \"mg9\"\nname = \"Both\"\nfrom = [{{ device = \"{STICK}\", axis = \"y\" }}, {{ stepped_axis = \"sa2\" }}]\nhow = \"max\"\n\
+             [[stack]]\nfrom = {{ device = \"{STICK}\", axis = \"x\" }}\n[[stack.action]]\nto = {{ vjoy = 1, axis = \"x\" }}\n{}{}\
+             [[stack]]\nfrom = {{ merge = \"mg9\" }}\n[[stack.action]]\nto = {{ vjoy = 1, axis = \"y\" }}\n{}",
+            knob("sa1", "Axis", 27),
+            knob("sa2", "Merged", 29),
+            knob("sa3", "Axis 2", 31),
+            moved("trim", "x", "sa1"),
+            moved("saturation", "x", "sa3"),
+            moved("saturation", "y", "sa3"),
+        ))
+        .unwrap();
+        let own = own_axes(&p, &bindings(), id(THROTTLE)).unwrap();
+        assert_eq!(own.names, ["Axis", "Merged", "Axis 2"]);
+        assert_eq!(own.merges, ["Both"]);
+        let kinds: Vec<_> = own.moves.iter().map(|m| m.kind).collect();
+        assert_eq!(kinds, [ModifierKind::Trim, ModifierKind::Saturation]);
+        assert!(own.breaks.is_empty());
+        assert_eq!(own_axes(&p, &bindings(), id(STICK)), None);
     }
 
     /// A merged source shows its merge's stack (DESIGN.md "Merges in the GUI and in modes"); not merged in a mode
