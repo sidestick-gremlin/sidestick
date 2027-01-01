@@ -664,6 +664,7 @@ piece.leds = { one = "1 LED", other = "{n} LED" }
 piece.macros = { one = "1 macro", other = "{n} macros" }
 piece.cycles = { one = "1 cycle", other = "{n} cycles" }
 piece.brightness = { one = "luminosité", other = "{n} crans de luminosité" }
+piece.axes_set = { one = "1 axe mis à une valeur", other = "{n} axes mis à une valeur" }
 piece.commands = { one = "1 commande de jeu", other = "{n} commandes de jeu" }
 piece.game_axes = { one = "1 axe de jeu", other = "{n} axes de jeu" }
 piece.zones = { one = "1 zone", other = "{n} zones" }
@@ -1388,6 +1389,7 @@ delete_merge = "La fusion {merge} le lit : elle disparaît aussi, l'autre axe r
 delete_saturates = "Il règle la saturation de {places} : elle y reste, réglée par rien."
 delete_trims = "Elle règle le trim de {places} : le trim y reste, plus rien ne le règle."
 delete_breaks = "Des conditions lisent ses zones : elles les liront comme off. Vous pouvez les modifier avant."
+delete_sets = { one = "{n} bouton le met à une valeur : son action reste et ne fait rien.", other = "{n} boutons le mettent à une valeur : leurs actions restent et ne font rien." }
 add = "En faire un axe avec un autre bouton…"
 status_on = "⇅ {name}"
 status_on_hint = "Déplace {name} dans ce mode : sa pile tourne ici, pas celle de ce bouton"
@@ -1407,6 +1409,23 @@ is_down = "descendre {button}"
 is_reset = "recentrer {button}"
 shared = "La même pile s'affiche sur tous."
 kept = "Sa propre pile est gardée : elle tourne là où l'axe est inactif ou supprimé."
+
+# Un bouton met un axe déplacé pas à pas à un endroit, comme action ou ligne d'un cycle (DESIGN.md "Set an axis").
+[set_axis]
+add = "Mettre un axe à…"
+add_hint = "Met à une valeur un axe fait d'une molette ou de boutons"
+title = "Mettre un axe à… · {input}"
+row = "Axe"
+card = "{axis} à {place}"
+none = "Aucun axe"
+nothing = "Aucun axe choisi : cette action ne fait rien"
+row_nothing = "Une ligne n'a aucun axe choisi : elle ne fait rien"
+axis = "Axe"
+record = "**Ctrl + tourner** la molette pour le remplir."
+which = "Un axe fait d'une molette ou de boutons."
+held = "Cet axe est là où votre main le met : il en faut un fait d'une molette ou de boutons."
+to = "Mettre à"
+where = "La position de la molette, de -100 à 100 %."
 
 # Un axe rendu plus fort ou plus doux par un autre, une molette par exemple (DESIGN.md "Saturation").
 [saturation]

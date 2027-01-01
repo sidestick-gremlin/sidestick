@@ -553,6 +553,15 @@ fn stepped_line(lens: &Lens, i: usize) -> SteppedLine {
         breaks,
         moves: lens.moved(&p.moved_by(stepped_input(i))),
         merge: (p.merged_into(stepped_input(i))).map(|m| p.merges[m].name.clone()),
+        set_by: {
+            let sets = |s: &&Stack| {
+                (s.actions.iter().flat_map(|a| a.kind.axes_set()))
+                    .any(|set| set.axis == Some(stepped_input(i)))
+            };
+            let from: std::collections::BTreeSet<InputRef> =
+                p.stacks.iter().filter(sets).map(|s| s.input).collect();
+            from.len()
+        },
     }
 }
 
@@ -1306,6 +1315,11 @@ impl<'a> Lens<'a> {
             ActionKind::Cycle { .. } => Target::Cycle,
             ActionKind::Screen(_) => Target::Screen,
             ActionKind::Brightness { turn } => Target::Brightness(*turn),
+            ActionKind::SetAxis(s) => {
+                Target::SetAxis(sidestick_gui::set_axis_form::Said::of(s, |a| {
+                    stepped_name(self.p, a)
+                }))
+            }
             // Its add-on's name and its command's label; not on this PC, its signature and key (never blank).
             ActionKind::Game { command, .. } => {
                 let addon = self.commands.iter().find(|a| a.signature == command.game);
@@ -1813,12 +1827,18 @@ fn how(
             repeat: repeat.is_some(),
         },
         ActionKind::Brightness { .. } => How::Brightness { press: a.press },
+        ActionKind::SetAxis(_) => How::SetAxis { press: a.press },
         ActionKind::Cycle { rows } => How::Cycle {
-            rows: sidestick_gui::cycle_rows::words(rows, |c| p.value_of(c)),
+            rows: sidestick_gui::cycle_rows::words(rows, |c| p.value_of(c), |a| stepped_name(p, a)),
             sets: rows.iter().map(|r| r.sets).collect(),
         },
         _ => How::Hat,
     }
+}
+
+/// An axis moved by steps, by its name.
+fn stepped_name(p: &Profile, axis: InputRef) -> Option<String> {
+    Some(p.stepped.get(stepped_of(axis)?)?.name.clone())
 }
 
 /// What a Screen's value is in a stack.
@@ -1887,6 +1907,7 @@ fn summary(lens: &Lens, stacks: &[&Stack]) -> Summary {
                         Target::Cycle => Piece::Cycles,
                         Target::Screen => Piece::Screens,
                         Target::Brightness(_) => Piece::Brightness,
+                        Target::SetAxis(_) => Piece::AxesSet,
                         Target::Game { .. } => Piece::Commands,
                         Target::GameAxis { .. } => Piece::GameAxes,
                     });

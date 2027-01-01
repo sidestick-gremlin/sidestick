@@ -316,6 +316,10 @@ fn delete(
             };
             dialog::text(ui, w.get(key, &[("places", &w.list(&places))]));
         }
+        if let Some(n) = line.map(|a| a.set_by).filter(|n| *n > 0) {
+            ui.add_space(6.0);
+            dialog::text(ui, w.count("stepped.delete_sets", n, &[]));
+        }
         if !breaks.is_empty() {
             ui.add_space(6.0);
             dialog::text(ui, w.get("stepped.delete_breaks", &[]));

@@ -372,9 +372,10 @@ impl DeviceUi {
     }
 
     /// Whether what's open takes an input with Ctrl + press: the conditions editor, a macro's, a saturation's, a trim's or a Screen's,
-    /// a dialog with input fields.
+    /// an axis set by a button, a dialog with input fields.
     fn fills_from_press(&self) -> bool {
-        let editor = |e: &Editor| e.is_macro() || e.is_modifier() || e.is_screen();
+        let editor =
+            |e: &Editor| e.is_macro() || e.is_modifier() || e.is_screen() || e.sets_an_axis();
         self.conditions.is_some()
             || self.editor.as_ref().is_some_and(editor)
             || self.stepped_form.is_some()
@@ -393,7 +394,7 @@ impl DeviceUi {
                 editor.pick(input);
                 return;
             }
-            if editor.is_modifier() || editor.is_screen() {
+            if editor.is_modifier() || editor.is_screen() || editor.sets_an_axis() {
                 editor.touched(view, input);
                 return;
             }
@@ -1009,6 +1010,7 @@ pub fn body(
             games: &view.games,
             addons: &addons,
             commands: &view.addon_commands,
+            view,
         };
         let sat = modifier_view(w, view, &dui.live, editor.at, editor.index, live);
         let scr = screen_view(w, view, &dui.live, editor.at, live);
@@ -4137,6 +4139,12 @@ fn block_body(
                         crate::model::LineWarning::ValueInRows => {
                             (w.get("value.in_rows", &[]), Level::Orange)
                         }
+                        crate::model::LineWarning::SetsNoAxis => {
+                            (w.get("set_axis.nothing", &[]), Level::Orange)
+                        }
+                        crate::model::LineWarning::RowSetsNoAxis => {
+                            (w.get("set_axis.row_nothing", &[]), Level::Orange)
+                        }
                         crate::model::LineWarning::CopiedFromDeletedPreset(name) => (
                             w.get("device.copied_from_deleted_preset", &[("name", name)]),
                             Level::Orange,
@@ -4591,8 +4599,10 @@ fn led_card(
         if let Some(warning) = &a.warning {
             use sidestick_core::level::Level;
             let text = match warning {
-                // A game command's, never an LED's.
-                crate::model::LineWarning::Value(_)
+                // A game command's or an axis set's, never an LED's.
+                crate::model::LineWarning::SetsNoAxis
+                | crate::model::LineWarning::RowSetsNoAxis
+                | crate::model::LineWarning::Value(_)
                 | crate::model::LineWarning::ValueInSteps
                 | crate::model::LineWarning::ValueInRows => String::new(),
                 crate::model::LineWarning::CopiedFromDeletedPreset(name) => {
@@ -4998,6 +5008,11 @@ fn add_menu(
             list.entries
                 .push(entry("device.add_brightness", NewAction::Brightness));
         }
+        // With an axis moved by steps in the profile (DESIGN.md "Set an axis").
+        if button && !view.stepped.is_empty() {
+            list.entries
+                .push(entry("set_axis.add", NewAction::SetAxis).hint(word("set_axis.add_hint")));
+        }
         list.addons = with_commands();
     }
     // What a device's screen shows (DESIGN.md "The Screen action"): on any input, with a screen in the profile.
@@ -5086,6 +5101,7 @@ fn add_menu(
                         | NewAction::Macro
                         | NewAction::Cycle
                         | NewAction::Brightness
+                        | NewAction::SetAxis
                         | NewAction::Screen(_)
                 ) =>
             {

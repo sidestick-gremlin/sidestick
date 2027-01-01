@@ -1619,6 +1619,10 @@ pub enum LineWarning {
     /// An LED action on a device that isn't in the profile (by its name; None: not bound on this PC): never lit there,
     /// kept for when it's added (orange).
     LedNotInProfile(Option<String>),
+    /// "Set an axis to…" with no axis, never picked or deleted since: it does nothing (EDGE_CASES T21).
+    SetsNoAxis,
+    /// The same on one of a cycle's rows.
+    RowSetsNoAxis,
 }
 
 /// One config of the game state layer (on screen "a game state"): a mode of its own layer, used when one of its entries
@@ -1721,6 +1725,8 @@ pub enum Piece {
     Cycles,
     /// Steps of the cockpit's brightness.
     Brightness,
+    /// Axes put at a place.
+    AxesSet,
     /// Game commands (output to the game).
     Commands,
     /// Game axes (output to the game, its axes).
@@ -1768,6 +1774,8 @@ pub enum Target {
     Cycle,
     /// A step of the cockpit's brightness, up or down (DESIGN.md "Brightness").
     Brightness(sidestick_core::brightness::Turn),
+    /// An axis moved by steps put at a place (DESIGN.md "Set an axis").
+    SetAxis(crate::set_axis_form::Said),
     /// What a device's screens show of it (DESIGN.md "The Screen action"): one group whatever they show.
     Screen,
     /// A game command (output to the game): its add-on's name ("MSFS") and its command's label ("Toggle the gear").
@@ -1912,6 +1920,10 @@ pub enum How {
     },
     /// A brightness step: which presses (held, it goes on by itself).
     Brightness {
+        press: Press,
+    },
+    /// An axis set: which presses.
+    SetAxis {
         press: Press,
     },
     /// A cycle's rows, in one line ("21 → 22 → G → Left click"), and each row's value when it follows the game (step 5:
@@ -3888,6 +3900,8 @@ pub struct SteppedLine {
     pub merge: Option<String>,
     /// The axis outputs it makes stronger or softer: they stay, moved by nothing.
     pub moves: Vec<MovedLine>,
+    /// How many buttons set it ("Set an axis to…", a cycle's row): they stay, doing nothing.
+    pub set_by: usize,
 }
 
 impl SteppedLine {

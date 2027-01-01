@@ -5,6 +5,7 @@
 use sidestick_core::cycle::CycleRow;
 use sidestick_core::game::command::GameCommand;
 use sidestick_core::game::value::{StepAct, ValueCommand};
+use sidestick_core::input::InputRef;
 use sidestick_core::keys::MouseButton;
 use sidestick_core::macros::Target;
 use sidestick_core::output::{VJOY_MAX_BUTTONS, VJoyButton, VJoyId};
@@ -63,15 +64,21 @@ pub enum RowWord {
         act: StepAct,
         unit: Option<crate::value_form::Unit>,
     },
+    /// An axis put at a place.
+    Axis(crate::set_axis_form::Said),
 }
 
-/// `value`: the game value a command is, if it's one.
+/// `value`: the game value a command is, if it's one; `axis`: an axis's name.
 pub fn words<'a>(
     rows: &[CycleRow],
     value: impl Fn(&GameCommand) -> Option<&'a ValueCommand>,
+    axis: impl Fn(InputRef) -> Option<String>,
 ) -> Vec<RowWord> {
     (rows.iter())
         .filter_map(|r| {
+            if let Some(set) = r.set_axis() {
+                return Some(RowWord::Axis(crate::set_axis_form::Said::of(set, &axis)));
+            }
             Some(match r.click()?.0 {
                 Target::VJoy(b) => RowWord::VJoy(b.button),
                 Target::Key(k) => RowWord::Key(k.to_string()),
@@ -172,7 +179,7 @@ mod tests {
             CycleRow::tap(Target::Mouse(MouseButton::Left)),
         ];
         assert_eq!(
-            words(&rows, |_| None),
+            words(&rows, |_| None, |_| None),
             [
                 RowWord::VJoy(21),
                 RowWord::Key("G".into()),
@@ -186,11 +193,21 @@ mod tests {
             CycleRow::tap(Target::Game(c, StepAct::Set(Amount::new(to).unwrap())))
         };
         let w = crate::i18n::Words::english();
-        let said = |rows: &[CycleRow]| crate::describe::cycle_rows(&w, &words(rows, |_| None));
+        let knob = |_| Some("Knob".to_string());
+        let said =
+            |rows: &[CycleRow]| crate::describe::cycle_rows(&w, &words(rows, |_| None, knob));
         let flaps = [set("FLAPS_SET", 0.0), set("FLAPS_SET", 33.0)];
         assert_eq!(said(&flaps), "FLAPS_SET: 0 → 33");
         let mixed = [flaps[1].clone(), row(vjoy(1, 21))];
         assert_eq!(said(&mixed), "FLAPS_SET 33 → 21");
+        // Axes set, the same.
+        let put = |to| -> CycleRow {
+            let axis = Some(sidestick_core::stepped::stepped_input(0));
+            sidestick_core::set_axis::SetAxis { axis, to }.into()
+        };
+        let presets = [put(21.0), put(-15.5), put(0.0)];
+        assert_eq!(said(&presets), "Knob: 21 % → -15.5 % → 0 %");
+        assert_eq!(said(&[put(21.0), row(vjoy(1, 7))]), "Knob 21 % → 7");
         assert!(deletable(3));
         assert!(!deletable(2));
     }

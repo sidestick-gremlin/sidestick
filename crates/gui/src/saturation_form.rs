@@ -451,6 +451,7 @@ mod tests {
                 breaks: Vec::new(),
                 merge: None,
                 moves: Vec::new(),
+                set_by: 0,
             }],
             merges: vec![MergeLine {
                 name: "Trimmed".into(),

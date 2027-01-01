@@ -70,6 +70,7 @@ mod tests {
             "device.add_macro",
             "device.add_cycle",
             "device.add_brightness",
+            "set_axis.add",
             "screen.add",
         ];
         let sorted = |w: Words| {
@@ -90,6 +91,7 @@ mod tests {
                 "Mode switch",
                 "Mouse",
                 "Screen",
+                "Set an axis to…",
                 "vJoy button"
             ]
         );
@@ -104,6 +106,7 @@ mod tests {
                 "LED",
                 "Luminosité",
                 "Macro",
+                "Mettre un axe à…",
                 "Souris"
             ]
         );
