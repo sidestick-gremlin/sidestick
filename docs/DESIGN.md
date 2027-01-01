@@ -1213,6 +1213,7 @@ What's surest first, each step tested on the device before the next: the window 
    - **The fonts are Windows' own**: Segoe UI Semibold, and for a letter it lacks the first of a short list that has it, looked for once. Small words get a hair of outline, or they'd fade on the device.
    - **The looks are drawn** (built, `crates/draw/src/gauge.rs`; the window's "Look" row is next), in the 80 × 80 pixels the plastic leaves in sight.
      - A ring, a needle, a bar or a graph that nobody lights is in the design's own green. One too close to the background's color gets a thin edge in the words' ink, **a colored number too**, on every look (under a contrast of 3).
+     - **A Ring, a Dial and an Icon have a smaller title, higher up** (12 pixels for 15), so what's round sits near the middle of the key. With no title it's in the middle.
      - **A Ring light is the look's own ring** on Ring, Dial (its arc) and Icon (its circle), a frame around the key on the others. **Data** is the number with the needle, the bar or the graph's line, or the icon.
      - Its value away: a dash, no needle and no fill. Zero in the middle has a line across.
      - **The Graph's past is kept by whoever draws it** (`trace.rs`), 66 columns: the device's thread for the key. It starts as the key starts to show it and is gone with it (Off, another mode). It moves on twice a second until it's a flat line, then asks

@@ -16,6 +16,9 @@ pub const OWN: Color = Color::rgb(0x24, 0xBD, 0x8D);
 const MIDDLE: f32 = 40.0;
 const ROOM: f32 = 72.0;
 
+/// A round look's title: smaller than the other looks' and higher, which leaves the middle of the key to what's round.
+const TITLE: f32 = 12.0;
+const TITLE_AT: f32 = 9.0;
 /// Under this contrast with what's behind it, a line or an icon gets a thin edge in the words' ink.
 const FADES: f32 = 1.9;
 /// A graph's least height, in last digits and as a part of its value: a steady number stays flat, its trembling is no mountain.
@@ -79,11 +82,11 @@ struct Value<'a> {
 }
 
 fn an_icon(sheet: &mut Sheet, path: &str, name: &str) {
-    sheet.name(name);
+    sheet.title(name);
     // With no name it has the whole key.
     let (at, radius, side) = match name.is_empty() {
         true => ((MIDDLE, MIDDLE), 33.0, 40.0),
-        false => ((MIDDLE, 51.3), 25.5, 31.0),
+        false => ((MIDDLE, 46.0), 26.0, 31.0),
     };
     let edge = sheet.look.ring.unwrap_or(OWN);
     sheet.line(&arc(at, radius, 0.0, 360.0), 3.4, edge);
@@ -101,10 +104,10 @@ fn an_icon(sheet: &mut Sheet, path: &str, name: &str) {
 
 /// A full circle, filled from the top: zero's place.
 fn ring(sheet: &mut Sheet, v: &Value) {
-    sheet.name(v.name);
+    sheet.title(v.name);
     let (at, radius, thick) = match v.name.is_empty() {
         true => ((MIDDLE, MIDDLE), 35.0, 7.0),
-        false => ((MIDDLE, 51.7), 24.0, 6.0),
+        false => ((MIDDLE, 46.0), 25.0, 6.0),
     };
     let angle = |place: f64| (360.0 * (place - v.scale.zero())) as f32;
     sheet.faint(&arc(at, radius, 0.0, 360.0), thick, 0.24);
@@ -136,17 +139,20 @@ fn ring(sheet: &mut Sheet, v: &Value) {
 /// Where a dial's needle turns, how long it is, how far it goes on each side and where its number is.
 fn dial_places(turned: Turned) -> (Point, f32, f32, Point) {
     match turned {
-        Turned::Up => ((MIDDLE, 54.0), 30.0, 72.0, (MIDDLE, 70.0)),
-        Turned::Right => ((12.0, 50.0), 37.0, 42.0, (62.0, 70.0)),
-        Turned::Down => ((MIDDLE, 29.0), 29.0, 62.0, (MIDDLE, 70.0)),
-        Turned::Left => ((68.0, 50.0), 37.0, 42.0, (18.0, 70.0)),
+        Turned::Up => ((MIDDLE, 48.5), 30.0, 72.0, (MIDDLE, 65.0)),
+        Turned::Right => ((12.0, 46.0), 37.0, 42.0, (62.0, 66.0)),
+        Turned::Down => ((MIDDLE, 23.5), 30.0, 62.0, (MIDDLE, 65.0)),
+        Turned::Left => ((68.0, 46.0), 37.0, 42.0, (18.0, 66.0)),
     }
 }
 
 /// A needle. Its low end is on the left; turned to the right, at the top; to the left, at the bottom.
 fn dial(sheet: &mut Sheet, v: &Value, turned: Turned) {
-    sheet.name(v.name);
+    sheet.title(v.name);
     let (at, radius, half, (x, y)) = dial_places(turned);
+    // With no title, in the middle.
+    let up = if v.name.is_empty() { 4.0 } else { 0.0 };
+    let (at, y) = ((at.0, at.1 - up), y - up);
     let middle = match turned {
         Turned::Up => 0.0,
         Turned::Right => 90.0,
@@ -287,6 +293,12 @@ pub fn fitted(columns: &[Option<i64>]) -> Scale {
 }
 
 impl Sheet<'_> {
+    /// A round look's name.
+    fn title(&mut self, name: &str) {
+        let words = self.sized(name, TITLE, MIDDLE, TITLE_AT, ROOM);
+        self.words(words, None);
+    }
+
     /// Small on top.
     fn name(&mut self, name: &str) {
         let words = self.small(name, self.seen.width / 2.0, NAME, self.seen.width - 8.0);
@@ -294,8 +306,11 @@ impl Sheet<'_> {
     }
 
     fn small(&self, text: &str, x: f32, y: f32, room: f32) -> Words {
+        self.sized(text, small(self.seen.width), x, y, room)
+    }
+
+    fn sized(&self, text: &str, size: f32, x: f32, y: f32, room: f32) -> Words {
         let mut measure = |t: &str, size| FONTS.width(t, size);
-        let size = small(self.seen.width);
         Words {
             text: cut(text, size, room, &mut measure),
             x,
