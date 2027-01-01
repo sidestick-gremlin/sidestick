@@ -15,8 +15,8 @@ use sidestick_core::led::Color;
 use sidestick_core::screen::OwnPicture;
 
 /// The biggest file taken, and the most pixels one may have (a small file can hold a huge picture).
-pub const FILE_MOST: u64 = 20 << 20;
-const PIXELS_MOST: u64 = 8000 * 8000;
+pub const FILE_MOST: u64 = 5 << 20;
+const PIXELS_MOST: u64 = 16_000_000;
 /// Our copy's longest side: more than a key has on any device, or in the window.
 const SIDE: u32 = 256;
 /// Where the copies taken off the list are: a profile put back by an undo still finds its own.

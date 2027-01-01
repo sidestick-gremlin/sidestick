@@ -89,13 +89,23 @@ fn what_isnt_taken() {
     }
     let heavy = vec![0; FILE_MOST as usize + 1];
     assert_eq!(take("a.png", &heavy), Err(Refused::TooBig));
-    // A few bytes that say 60,000 x 60,000: never made.
-    let mut huge = good.clone();
-    huge[16..24].copy_from_slice(&[0, 0, 0xEA, 0x60, 0, 0, 0xEA, 0x60]);
-    let mut crc = flate2::Crc::new();
-    crc.update(&huge[12..29]);
-    huge[29..33].copy_from_slice(&crc.sum().to_be_bytes());
-    assert_eq!(take("a.png", &huge), Err(Refused::TooBig));
+    // A few bytes that say how many pixels: looked at before any is made.
+    let says = |width: u32, height: u32| {
+        let mut huge = good.clone();
+        huge[16..20].copy_from_slice(&width.to_be_bytes());
+        huge[20..24].copy_from_slice(&height.to_be_bytes());
+        let mut crc = flate2::Crc::new();
+        crc.update(&huge[12..29]);
+        huge[29..33].copy_from_slice(&crc.sum().to_be_bytes());
+        take("a.png", &huge)
+    };
+    assert_eq!(says(60_000, 60_000), Err(Refused::TooBig));
+    assert_eq!(says(4000, 4001), Err(Refused::TooBig));
+    assert_eq!(
+        says(4000, 4000),
+        Err(Refused::NotAPicture),
+        "16 million: read"
+    );
 }
 
 /// The light takes the place of its black, JPG's too; with no light it's as it was made.
@@ -272,7 +282,8 @@ fn a_damaged_copy_is_known_before_its_key_shows_it() {
     assert!(pictures.iter().all(have), "on the disk, not read yet");
     assert_eq!(pictures.each_ref().map(check), [true, false]);
     assert_eq!(pictures.each_ref().map(have), [true, false]);
-    let ready = (store().read.values()).filter(|r| matches!(r, Read::Good(_)));
+    let s = store();
+    let ready = (s.read.values()).filter(|r| matches!(r, Read::Good(_)));
     assert_eq!(ready.count(), 1);
     let _ = std::fs::remove_dir_all(&dir);
 }

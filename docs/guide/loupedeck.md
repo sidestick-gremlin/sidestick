@@ -156,7 +156,7 @@ On a ring, a dial or an icon, the light called "Ring" is its own circle. On the 
 You have an icon pack or a picture you like? Put it on a key:
 
 1. Under "Look", click **"Icon"**, then the button with the icon's name.
-2. **"A picture of yours…"**: pick a PNG or a JPG, 20 MB at most.
+2. **"A picture of yours…"**: pick a PNG or a JPG, 5 MB and 16 million pixels at most.
 
 SideStick keeps its own small copy, so you can move or delete your file. Your pictures stay at the top of that list for your other keys.
 
