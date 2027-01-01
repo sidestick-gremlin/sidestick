@@ -775,11 +775,17 @@ impl Profile {
                 }
                 let old = self.stacks[index].actions[n].clone();
                 let mut action = action;
-                if let ActionKind::Screen(s) = &mut action.kind {
+                if let Some(s) = action.kind.screen_mut() {
                     s.tidy();
                 }
                 self.replace_keeping_link(index, n, *action);
                 self.follow_edit(index, n, &old);
+                let by = |a: &Action| Trim::of(a).and_then(|t| t.by);
+                if let Some(knob) = by(&self.stacks[index].actions[n])
+                    && by(&old) != Some(knob)
+                {
+                    self.screens_stay_on(knob);
+                }
                 // A wait linked in the editor (IDEAS.md "The waits on the game"): what it reads numbered, so it's fed.
                 self.number_waits();
                 Ok(())
@@ -1145,7 +1151,9 @@ impl Profile {
                 if self.stacks[index].actions.iter().any(has) {
                     return Err(StackEditError::DoesNotFit);
                 }
-                Action::new(ActionKind::Screen(crate::screen::Screen::new(at.input, on)))
+                let mut screen = crate::screen::Screen::new(at.input, on);
+                self.screen_on_a_knob(at.input, &mut screen);
+                Action::new(ActionKind::Screen(screen))
             }
             NewAction::Zone(first) => {
                 if !control.reads_as_axis() || zone_of(at.input).is_some() {
@@ -1199,6 +1207,11 @@ impl Profile {
                         setup: ButtonSetup::default(),
                         target: *target,
                     },
+                    ActionKind::Screen(s) => {
+                        let mut s = s.clone();
+                        self.screen_on_a_knob(at.input, &mut s);
+                        ActionKind::Screen(s)
+                    }
                     kind => kind.clone(),
                 };
                 // Right after the last action on that output: the group stays together.

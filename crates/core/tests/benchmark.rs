@@ -391,15 +391,17 @@ light = [{{ targets = [{{ device = \"{}\", led = \"onboard:1\" }}], color = \"gr
                 saturated += 1;
                 writeln!(
                     t,
-                    "\n[[stack.action]]\nsaturation = {{ vjoy = {vjoy}, axis = \"{axis}\" }}\nmax = 30\nby = {{ stepped_axis = \"sa85000\" }}"
+                    "\n[[stack.action]]\nsaturation = {{ vjoy = {vjoy}, axis = \"{axis}\" }}\nmax = 30\nby = {{ stepped_axis = \"sa85000\" }}\nscreen = {{ on = {}, name = \"Strength\" }}",
+                    from_button(0, 24)
                 )
                 .unwrap();
             }
             if trimmed < size.trimmed.min(size.stepped) {
                 writeln!(
                     t,
-                    "\n[[stack.action]]\ntrim = {{ vjoy = {vjoy}, axis = \"{axis}\" }}\nmax = 30\nby = {{ stepped_axis = \"sa{}\" }}",
-                    85000 + trimmed
+                    "\n[[stack.action]]\ntrim = {{ vjoy = {vjoy}, axis = \"{axis}\" }}\nmax = 30\nby = {{ stepped_axis = \"sa{}\" }}\nscreen = {{ on = {}, name = \"Trim\" }}",
+                    85000 + trimmed,
+                    from_button(0, 25 + trimmed)
                 )
                 .unwrap();
                 trimmed += 1;
@@ -1338,7 +1340,9 @@ fn benchmark_profiles_are_valid() {
             .filter(|a| matches!(a.kind, sidestick_core::profile::ActionKind::Cycle { .. }))
             .count();
         assert_eq!(cycles, size.cycles, "every cycle placed");
-        let screens = size.screens + size.stepped + size.game_numbers;
+        // The saturations and the trims have their own (DESIGN.md "A built-in screen").
+        let modifiers = size.saturated + size.trimmed.min(size.stepped);
+        let screens = size.screens + size.stepped + size.game_numbers + modifiers;
         assert_eq!(profile.screens().count(), screens);
     }
 }

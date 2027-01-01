@@ -379,6 +379,9 @@ fn write_action(out: &mut String, action: &Action, profile: &Profile) {
             if let Some(name) = &s.was_preset {
                 *out += &format!("was_preset = {}\n", string(name));
             }
+            if let Some(s) = &s.screen {
+                write_screen(out, s, true);
+            }
         }
         ActionKind::Trim(t) => {
             *out += &format!(
@@ -391,6 +394,9 @@ fn write_action(out: &mut String, action: &Action, profile: &Profile) {
             }
             if t.invert {
                 *out += "invert = true\n";
+            }
+            if let Some(s) = &t.screen {
+                write_screen(out, s, true);
             }
         }
         ActionKind::Button { setup, target } => {
@@ -447,7 +453,7 @@ fn write_action(out: &mut String, action: &Action, profile: &Profile) {
         }
         ActionKind::Cycle { rows } => write_cycle_rows(out, rows, profile),
         ActionKind::Brightness { turn } => *out += &format!("brightness = \"{}\"\n", turn.word()),
-        ActionKind::Screen(s) => write_screen(out, s),
+        ActionKind::Screen(s) => write_screen(out, s, false),
         ActionKind::Hat { target } => {
             *out += &format!(
                 "to = {{ vjoy = {}, hat = {} }}\n",
@@ -507,8 +513,9 @@ fn write_action(out: &mut String, action: &Action, profile: &Profile) {
     }
 }
 
-/// `screen = { on = { device = "…", button = 12 }, value = "output", name = "Trim" }`: only what isn't a new one's.
-fn write_screen(out: &mut String, s: &crate::screen::Screen) {
+/// `screen = { on = { device = "…", button = 12 }, value = "output", name = "Trim" }`: only what isn't a new one's. `built_in`: a
+/// saturation's or a trim's, which shows its amount, no `value` to say.
+fn write_screen(out: &mut String, s: &crate::screen::Screen, built_in: bool) {
     use crate::screen::{ScreenId, Shows};
     let mut parts = Vec::new();
     if let Some(on) = s.on {
@@ -528,7 +535,9 @@ fn write_screen(out: &mut String, s: &crate::screen::Screen) {
             decimals,
         } => {
             let value = if *raw { "input" } else { "output" };
-            parts.push(format!("value = \"{value}\""));
+            if !built_in {
+                parts.push(format!("value = \"{value}\""));
+            }
             if !name.is_empty() {
                 parts.push(format!("name = {}", string(name)));
             }

@@ -602,8 +602,10 @@ impl ActionKind {
     pub fn led_lists(&self) -> (&[LedLine], &[LedLine]) {
         match self {
             ActionKind::Led { lines, off, .. } => (lines, off),
-            ActionKind::Screen(s) => (&s.light.lines, &s.light.off),
-            _ => (&[], &[]),
+            _ => match self.screen() {
+                Some(s) => (&s.light.lines, &s.light.off),
+                None => (&[], &[]),
+            },
         }
     }
 
@@ -611,17 +613,16 @@ impl ActionKind {
     pub fn led_lists_mut(&mut self) -> Option<(&mut Vec<LedLine>, &mut Vec<LedLine>)> {
         match self {
             ActionKind::Led { lines, off, .. } => Some((lines, off)),
-            ActionKind::Screen(s) => Some((&mut s.light.lines, &mut s.light.off)),
-            _ => None,
+            _ => {
+                let s = self.screen_mut()?;
+                Some((&mut s.light.lines, &mut s.light.off))
+            }
         }
     }
 
     /// Every target its LED lists name (one twice when two lines name it), a Screen's "This key" as the LED it is.
     pub fn led_targets(&self) -> impl Iterator<Item = LedTarget> {
-        let light = match self {
-            ActionKind::Screen(s) => s.key_light(),
-            _ => None,
-        };
+        let light = self.screen().and_then(|s| s.key_light());
         let (lines, off) = self.led_lists();
         (lines.iter().chain(off))
             .flat_map(LedLine::targets)
@@ -938,9 +939,9 @@ impl Profile {
 
     /// "This key" in an action on `input`: the key a Screen shows on, else the input's own light (EDGE_CASES G29).
     pub fn this_key(&self, input: InputRef, action: &ActionKind) -> Option<DeviceLed> {
-        match action {
-            ActionKind::Screen(s) => s.key_light(),
-            _ => self.own_light(input),
+        match action.screen() {
+            Some(s) => s.key_light(),
+            None => self.own_light(input),
         }
     }
 

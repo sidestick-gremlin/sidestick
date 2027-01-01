@@ -42,7 +42,7 @@ impl Evaluator {
             let state = self.axes.entry(target).or_insert(AxisOut {
                 driver: drives.map(|d| d.key),
                 modified: drives.map_or([None; 2], |d| d.modified),
-                trim: 0.0,
+                much: [0.0; 2],
                 kept: None,
                 aim: start,
                 driven: false,
@@ -58,19 +58,19 @@ impl Evaluator {
                     key,
                     value: v,
                     modified,
-                    trim,
+                    much,
                 }) => {
                     if !state.driven && matches!(target, AxisKey::Game(_)) {
                         (state.driver, state.value, state.since) = (Some(key), v, None);
                         state.modified = modified;
                     }
                     (state.driven, state.kept, state.aim) = (true, None, v);
-                    state.trim = trim;
+                    state.much = much;
                     (Some((key, modified)), v)
                 }
                 None if state.keeps(&left, &gone) => (None, state.aim),
                 None => {
-                    state.trim = 0.0;
+                    state.much = [0.0; 2];
                     (None, rest)
                 }
             };
@@ -308,7 +308,7 @@ mod tests {
         let mut state = AxisOut {
             driver: Some((0, 0)),
             modified: [None; 2],
-            trim: 0.0,
+            much: [0.0; 2],
             kept: None,
             aim: 0.3,
             driven: true,

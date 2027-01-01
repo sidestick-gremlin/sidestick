@@ -11,7 +11,9 @@ use std::time::Duration;
 use super::{AxisKey, Evaluator, LedClaims, LedShown, Outputs, put_plan};
 use crate::input::{Control, InputRef, InputValue};
 use crate::led::Color;
+use crate::modifier::{Modifier, ModifierKind};
 use crate::profile::{ActionKind, ModeId, Profile, zone_of};
+use crate::saturation::Saturation;
 use crate::screen::{DeviceScreen, Face, ScreenId, ScreenShow, Shows, steady};
 use crate::stepped::{output_decimals, place_decimals, stepped_of, trim_decimals};
 use crate::times::TimeOf;
@@ -33,7 +35,7 @@ pub(super) struct ScreenPlan {
     decimals: u8,
     background: Option<Color>,
     stays: Option<Duration>,
-    /// Its input is an axis moved by steps: it never trembles, so its number follows each click, with no margin.
+    /// What it reads is moved by steps: it never trembles, so its number follows each click, with no margin.
     steps: bool,
 }
 
@@ -53,12 +55,13 @@ enum Reads {
     Text(Arc<str>),
     /// What the game gets: the stack's live axis output, this one (its last) when none is.
     Output(AxisKey),
-    /// On a knob that trims an axis, with no output of its own: what `by`, the knob, adds to one of these (the last that has some in
-    /// it now), up to `max` %.
-    Trim {
-        by: InputRef,
-        on: Vec<AxisKey>,
+    /// What these saturations or these trims, one knob's, make of their outputs (the last that has one in it now), up to `max` %.
+    Amount {
+        of: ModifierKind,
+        on: Vec<(AxisKey, (usize, usize))>,
         max: i64,
+        /// Built into them: 0 % while none is in an output. Else on the knob, a dash while it's away.
+        built_in: bool,
     },
     /// An axis where it is, or a game's value.
     Input(Reading),
@@ -139,7 +142,11 @@ impl Evaluator {
                     .filter(|(_, x)| x.enabled && matches!(x.kind, ActionKind::Axis { .. }))
                     .find_map(|(i, _)| self.axis_key[first[s] + i])
             };
+            let own = Modifier::of(&stack.actions[a]);
             let (reads, name, decimals) = match &screen.shows {
+                Shows::Value { name, .. } if own.is_some() => {
+                    (self.reads_own(profile, (s, a)), name.as_str(), 0)
+                }
                 Shows::Text(t) => (Reads::Text(text(t, on.screen)), "", 0),
                 Shows::Value {
                     name,
@@ -162,7 +169,9 @@ impl Evaluator {
                 }
             };
             // On an axis moved by steps, enough decimals for each click to show.
-            let decimals = match stepped_of(stack.input).and_then(|i| profile.stepped.get(i)) {
+            let moving = own.map_or(Some(stack.input), |m| m.by);
+            let moved = moving.and_then(stepped_of);
+            let decimals = match moved.and_then(|i| profile.stepped.get(i)) {
                 Some(moved) => self.click_decimals(profile, s, moved.clicks, &reads),
                 None => decimals,
             };
@@ -191,26 +200,62 @@ impl Evaluator {
                 decimals,
                 background: screen.background,
                 stays: (on.screen.is_strip()).then(|| self.times.or(screen.stays, TimeOf::Strip)),
-                steps: stepped_of(stack.input).is_some(),
+                steps: moved.is_some(),
             });
+        }
+    }
+
+    /// What the saturation's or the trim's own screen shows (DESIGN.md "A built-in screen"): its real amount, its preset's other axes'
+    /// too.
+    fn reads_own(&self, profile: &Profile, (s, a): (usize, usize)) -> Reads {
+        let action = &profile.stacks[s].actions[a];
+        let trimmed =
+            (crate::trim::Trim::of(action).and_then(|t| t.by)).map(|by| profile.trimmed_by(by));
+        let linked = (Saturation::of(action).and_then(|x| x.preset.as_ref())).map(|link| {
+            let all = profile.stacks.iter().enumerate();
+            all.flat_map(|(s, x)| (0..x.actions.len()).map(move |a| (s, a)))
+                .filter(|&(s, a)| {
+                    Saturation::of(&profile.stacks[s].actions[a])
+                        .is_some_and(|x| x.preset.as_ref() == Some(link))
+                })
+                .collect()
+        });
+        let places = trimmed.or(linked).unwrap_or_else(|| vec![(s, a)]);
+        let of = match &action.kind {
+            ActionKind::Trim(_) => ModifierKind::Trim,
+            _ => ModifierKind::Saturation,
+        };
+        self.reads_amount(profile, of, &places, true)
+    }
+
+    fn reads_amount(
+        &self,
+        profile: &Profile,
+        of: ModifierKind,
+        places: &[(usize, usize)],
+        built_in: bool,
+    ) -> Reads {
+        let max = (places.iter())
+            .filter_map(|&(s, a)| Some(Modifier::of(&profile.stacks[s].actions[a])?.max))
+            .max();
+        let key = |&(s, a): &(usize, usize)| self.modifiers[self.first[s] + a]?.key;
+        Reads::Amount {
+            of,
+            on: (places.iter())
+                .filter_map(|at| Some((key(at)?, *at)))
+                .collect(),
+            max: max.unwrap_or(0).into(),
+            built_in,
         }
     }
 
     /// What a Screen on `input` shows of the trims it moves (DESIGN.md "Trim", point 8), None when it moves none.
     fn reads_trim(&self, profile: &Profile, input: InputRef) -> Option<Reads> {
         let trims = profile.trimmed_by(input);
-        let max = (trims.iter())
-            .filter_map(|&(s, a)| Some(crate::trim::Trim::of(&profile.stacks[s].actions[a])?.max))
-            .max()?;
-        let slot = |&(s, a): &(usize, usize)| self.modifiers[self.first[s] + a];
-        Some(Reads::Trim {
-            by: input,
-            on: trims.iter().filter_map(|t| slot(t)?.key).collect(),
-            max: max.into(),
-        })
+        (!trims.is_empty()).then(|| self.reads_amount(profile, ModifierKind::Trim, &trims, false))
     }
 
-    /// The decimals of a Screen's number on the `s`-th stack's input, an axis moved by `clicks` from end to end.
+    /// The decimals of a number on the `s`-th stack's screen, what it reads moved by `clicks` from end to end.
     fn click_decimals(&self, profile: &Profile, s: usize, clicks: u16, reads: &Reads) -> u8 {
         let actions = &profile.stacks[s].actions;
         let all = match reads {
@@ -224,9 +269,9 @@ impl Evaluator {
                     _ => None,
                 })
                 .max(),
-            Reads::Trim { by, .. } => (profile.trims())
-                .filter(|(.., t)| t.by == Some(*by))
-                .map(|(.., t)| trim_decimals(t.max, clicks))
+            Reads::Amount { on, .. } => (on.iter())
+                .filter_map(|&(_, (s, a))| Modifier::of(&profile.stacks[s].actions[a]))
+                .map(|m| trim_decimals(m.max, clicks))
                 .max(),
         };
         all.unwrap_or(0)
@@ -256,6 +301,11 @@ impl Evaluator {
     /// When the second text of the action in `slot` shows, if it's a Screen with one.
     pub(super) fn screen_second(&self, slot: usize) -> Second {
         (self.screen_plans.get(slot).and_then(Option::as_ref)).map_or(Second::Never, |p| p.second)
+    }
+
+    /// Whether the action in `slot` points at a screen.
+    pub(super) fn shows_on_a_screen(&self, slot: usize) -> bool {
+        self.screen_plans.get(slot).is_some_and(Option::is_some)
     }
 
     /// Whether the action in `slot` held at the last step.
@@ -339,6 +389,7 @@ impl Evaluator {
                         false => shows.unit.clone(),
                     },
                     number: state.drawn,
+                    plus: matches!(shows.reads, Reads::Amount { built_in: true, .. }),
                     decimals: shows.decimals,
                     widest: state.widest.unwrap_or_default(),
                 },
@@ -392,12 +443,28 @@ impl Evaluator {
                 now.filter(|_| value.is_some())
                     .map(|v| digits(Travel::from_raw(v.clamp(-1.0, 1.0)).shown(reading)))
             }
-            (Reads::Trim { by, on, max }, value) => {
+            (
+                Reads::Amount {
+                    of,
+                    on,
+                    max,
+                    built_in,
+                },
+                value,
+            ) => {
                 state.widest = Some((-max * ten, max * ten));
-                let now = (on.iter().rev().filter_map(|k| self.axes.get(k)))
-                    .find(|x| x.modified[1].is_some_and(|(_, knob)| knob == *by))
-                    .map_or(0.0, |x| x.trim * 100.0);
-                value.map(|_| digits(now))
+                let which = match of {
+                    ModifierKind::Saturation => 0,
+                    ModifierKind::Trim => 1,
+                };
+                let now = on.iter().rev().find_map(|(key, (s, a))| {
+                    let x = self.axes.get(key)?;
+                    // Its driver's stack, or the one that left it its value (M20).
+                    let stack = x.driver.map(|d| d.0).or(x.kept);
+                    let it = x.modified[which].is_some_and(|(by, _)| by == *a);
+                    (stack == Some(*s) && it).then_some(x.much[which] * 100.0)
+                });
+                (value.is_some() || *built_in).then(|| digits(now.unwrap_or(0.0)))
             }
             (Reads::Input(reading), value) => {
                 state.widest = Some(percent(*reading));

@@ -65,8 +65,7 @@ impl PresetKind for LedPreset {
     fn link(action: &Action) -> Option<&PresetLink> {
         match &action.kind {
             ActionKind::Led { preset, .. } => preset.as_ref(),
-            ActionKind::Screen(s) => s.light.preset.as_ref(),
-            _ => None,
+            kind => kind.screen()?.light.preset.as_ref(),
         }
     }
     fn slots(action: &mut Action) -> Option<(&mut Option<PresetLink>, &mut Option<String>)> {
@@ -74,8 +73,10 @@ impl PresetKind for LedPreset {
             ActionKind::Led {
                 preset, was_preset, ..
             } => Some((preset, was_preset)),
-            ActionKind::Screen(s) => Some((&mut s.light.preset, &mut s.light.was_preset)),
-            _ => None,
+            kind => {
+                let light = &mut kind.screen_mut()?.light;
+                Some((&mut light.preset, &mut light.was_preset))
+            }
         }
     }
     /// Its lists and toggle on one action, its groups as this profile reads them. On a Screen, which decides itself when each plays: its
@@ -96,13 +97,15 @@ impl PresetKind for LedPreset {
                 setup.toggle = self.toggle;
                 *on_press = self.on_press;
             }
-            Some(ActionKind::Screen(screen)) => {
-                (screen.light.lines, screen.light.off) = match screen.again {
-                    Some(_) => (lines, off),
-                    None => (Vec::new(), lines),
-                };
+            Some(kind) => {
+                if let Some(screen) = kind.screen_mut() {
+                    (screen.light.lines, screen.light.off) = match screen.again {
+                        Some(_) => (lines, off),
+                        None => (Vec::new(), lines),
+                    };
+                }
             }
-            _ => {}
+            None => {}
         }
     }
     fn light_link(when: &Conditions) -> Option<&PresetLink> {
@@ -138,16 +141,16 @@ impl PresetKind for LedPreset {
                 ..
             }) => (lines.as_slice(), off.as_slice(), setup.toggle, *on_press),
             // The other way round from [`Self::put`].
-            Some(ActionKind::Screen(s)) => match s.again {
-                Some(_) => (
+            kind => match kind.and_then(ActionKind::screen) {
+                Some(s) if s.again.is_some() => (
                     s.light.lines.as_slice(),
                     s.light.off.as_slice(),
                     true,
                     false,
                 ),
-                None => (s.light.off.as_slice(), &[][..], false, false),
+                Some(s) => (s.light.off.as_slice(), &[][..], false, false),
+                None => return Err(PresetError::WrongAction),
             },
-            _ => return Err(PresetError::WrongAction),
         };
         Ok(Self {
             id,

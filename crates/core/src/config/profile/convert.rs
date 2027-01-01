@@ -738,10 +738,12 @@ pub(super) fn convert(
                     led_target_groups,
                 )
             };
+            let own_screen =
+                |f| super::actions::built_in_screen(f, &led_sequences, led_target_groups);
             let action = if file_action.trim.is_some() {
-                super::actions::trim(file_action, input, &stepped_ids, own_when)
+                super::actions::trim(file_action, input, &stepped_ids, own_when, own_screen)
             } else if file_action.is_saturation() {
-                super::actions::saturation(file_action, input, &stepped_ids, own_when)
+                super::actions::saturation(file_action, input, &stepped_ids, own_when, own_screen)
             } else if file_action.screen.is_some() {
                 super::old_screen::update(&mut file_action, input);
                 super::actions::screen(file_action, &led_sequences, led_target_groups)

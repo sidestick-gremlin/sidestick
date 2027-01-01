@@ -160,6 +160,7 @@ fn a_file_says_it_and_takes_it_back() {
         max: 40,
         by: Some(stepped_input(1)),
         invert: true,
+        screen: None,
     };
     assert_eq!(p.trims().next().unwrap().2, &wanted);
     assert!(p.devices().contains(&axis(2, Axis::Z).device));
@@ -236,6 +237,48 @@ fn a_merge_counts_as_its_axes_and_edited_away_the_first_keeps_the_knob() {
         .unwrap();
     set(&mut p, z, &|t| t.by = Some(stepped_input(1)));
     assert_eq!(moved(&p)[3], (z, None));
+}
+
+/// A Screen on a trim's knob shows the knob (DESIGN.md "A built-in screen", point 8): a new one, another one, and one that was there
+/// before the knob was picked. One a profile has on the trim stays on it.
+#[test]
+fn a_screen_on_its_knob_shows_the_knob() {
+    use crate::screen::{Screen, Shows};
+    let raws = |p: &Profile| -> Vec<bool> {
+        (p.screens())
+            .map(|(.., s)| matches!(s.shows, Shows::Value { raw: true, .. }))
+            .collect()
+    };
+    let (x, y, knob) = (axis(1, Axis::X), axis(1, Axis::Y), axis(2, Axis::Z));
+    let mut p = profile();
+    p.edit_stack(stack(knob), StackEdit::Add(NewAction::Screen(None)))
+        .unwrap();
+    assert_eq!(raws(&p), [true], "new, on a trim's knob");
+    // As an older profile has it: what the game gets. An edit of the trim leaves it.
+    let ActionKind::Screen(s) = &mut p.stacks.last_mut().unwrap().actions[0].kind else {
+        panic!();
+    };
+    *s = Screen::new(knob, None);
+    set(&mut p, y, &|t| t.max = 30);
+    assert_eq!(raws(&p), [false]);
+    p.edit_stack(stack(knob), StackEdit::Add(NewAction::Another(0)))
+        .unwrap();
+    assert_eq!(raws(&p), [false, true]);
+    // On an axis that moves nothing yet, then picked.
+    let spare = axis(4, Axis::X);
+    let mut p = profile();
+    p.edit_stack(stack(spare), StackEdit::Add(NewAction::Screen(None)))
+        .unwrap();
+    assert_eq!(raws(&p), [false]);
+    set(&mut p, x, &|t| t.by = Some(spare));
+    assert_eq!(raws(&p), [true]);
+    // With an output of its own, it goes on showing that.
+    let other = axis(3, Axis::X);
+    let mut p = profile();
+    p.edit_stack(stack(other), StackEdit::Add(NewAction::Screen(None)))
+        .unwrap();
+    set(&mut p, x, &|t| t.by = Some(other));
+    assert_eq!(raws(&p), [false]);
 }
 
 /// The same axis driving two outputs can have the knob on both, and in every mode.

@@ -294,6 +294,7 @@ mod tests {
                 name: "Speed".into(),
                 unit: "knots".into(),
                 number: Some(120),
+                plus: false,
                 decimals: 0,
                 widest: (0, 300),
             },

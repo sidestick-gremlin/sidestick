@@ -9,6 +9,7 @@ use crate::input::InputRef;
 use crate::merge_edit::same_axis;
 use crate::profile::{Action, ActionKind, AxisTarget, Profile};
 use crate::saturation::MAX_DEFAULT;
+use crate::screen::Screen;
 use crate::travel::Travel;
 
 /// One output's trim in a stack.
@@ -22,6 +23,8 @@ pub struct Trim {
     pub by: Option<InputRef>,
     /// The knob's low end adds instead.
     pub invert: bool,
+    /// The key its real amount shows on (DESIGN.md "A built-in screen"): always with one picked.
+    pub screen: Option<Box<Screen>>,
 }
 
 impl Trim {
@@ -31,6 +34,7 @@ impl Trim {
             max: MAX_DEFAULT,
             by: None,
             invert: false,
+            screen: None,
         }
     }
 

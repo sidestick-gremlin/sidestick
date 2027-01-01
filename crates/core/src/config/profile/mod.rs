@@ -753,7 +753,8 @@ struct FileAction {
     saturation_preset: Option<FileLink>,
     /// What another axis adds to an output of its axis (DESIGN.md "Trim"): as `saturation`, with `invert`.
     trim: Option<FileAxisOutput>,
-    /// What a device's screen shows (DESIGN.md "The Screen action").
+    /// What a device's screen shows (DESIGN.md "The Screen action"). Beside a `saturation` or a `trim`, the key its amount shows on
+    /// (DESIGN.md "A built-in screen").
     screen: Option<FileScreen>,
 }
 

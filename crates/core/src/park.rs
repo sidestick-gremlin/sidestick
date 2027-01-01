@@ -493,10 +493,7 @@ fn used(profile: &Profile) -> (BTreeSet<String>, BTreeSet<String>, BTreeSet<Stri
                 ActionKind::Switch(Switch::Hard(m) | Switch::Temporary(m) | Switch::Toggle(m)) => {
                     modes.insert(*m);
                 }
-                ActionKind::Led { .. } | ActionKind::Screen(_) => {
-                    action.kind.led_shows().for_each(&mut sequence)
-                }
-                _ => {}
+                kind => kind.led_shows().for_each(&mut sequence),
             }
         }
         // The lights' sequences too (DESIGN.md "A condition's light").

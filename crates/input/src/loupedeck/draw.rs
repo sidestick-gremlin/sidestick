@@ -291,6 +291,7 @@ mod tests {
             name: "Speed".into(),
             unit: "knots".into(),
             number: Some(888),
+            plus: false,
             decimals: 0,
             widest: (0, 888),
         };
@@ -325,6 +326,7 @@ mod tests {
                 name: "Elevator trim".into(),
                 unit: "feet per minute".into(),
                 number: Some(number),
+                plus: false,
                 decimals: 1,
                 widest,
             };

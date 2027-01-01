@@ -396,14 +396,15 @@ impl Profile {
         for s in &mut self.stacks {
             s.actions.retain_mut(|a| match &mut a.kind {
                 ActionKind::Led { lines, off, .. } => !drop_target(lines, off, on),
-                // A Screen's light goes, its words stay.
-                ActionKind::Screen(s) => {
-                    if drop_target(&mut s.light.lines, &mut s.light.off, on) {
+                // A screen's light goes, its words stay.
+                kind => {
+                    if let Some(s) = kind.screen_mut()
+                        && drop_target(&mut s.light.lines, &mut s.light.off, on)
+                    {
                         s.light = Default::default();
                     }
                     true
                 }
-                _ => true,
             });
             // A light left with no target goes (its preset link too); its condition stays.
             let lists =

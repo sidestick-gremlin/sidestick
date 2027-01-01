@@ -20,6 +20,7 @@ use crate::output::{VJoyAxis, VJoyButton, VJoyHat, VJoyId};
 use crate::profile::{
     Action, ActionKind, AxisTarget, ItemId, LedGroup, LedLine, LedTarget, Switch, Zone, ZoneName,
 };
+use crate::screen::Screen;
 use crate::shared::SharedCondition;
 use crate::times::Period;
 use crate::travel::Travel;
@@ -322,6 +323,7 @@ pub(super) fn saturation(
     on: InputRef,
     stepped: &[ItemId],
     when: impl Fn(&FileAction) -> Result<crate::condition::Conditions, String>,
+    screen: impl Fn(super::FileScreen) -> Result<Screen, String>,
 ) -> Result<Action, String> {
     let when = when(&file)?;
     let to = (file.saturation.take()).ok_or(
@@ -347,11 +349,12 @@ pub(super) fn saturation(
     if was_preset.is_some() && preset.is_some() {
         return Err("`was_preset` is for a saturation of its own, not a linked one".into());
     }
+    let screen = (file.screen.take()).map(screen).transpose()?.map(Box::new);
     let enabled = file.enabled.take().unwrap_or(true);
     (file.light, file.light_preset, file.light_was_preset) = (None, None, None);
     if !file.is_empty() {
         return Err(
-            "a saturation is its output, `max` (or `saturation_preset`) and `by`, nothing else"
+            "a saturation is its output, `max` (or `saturation_preset`), `by` and `screen`, nothing else"
                 .into(),
         );
     }
@@ -364,6 +367,7 @@ pub(super) fn saturation(
             by,
             preset,
             was_preset,
+            screen,
         }))
     })
 }
@@ -374,9 +378,6 @@ pub(super) fn screen(
     sequences: &[Arc<LedSequence>],
     groups: LedGroups<'_>,
 ) -> Result<Action, String> {
-    use crate::screen::{
-        DECIMALS_MOST, DeviceScreen, LINES, NAME_MOST, Screen, ScreenLight, Shows, TEXT_MOST,
-    };
     if !(file.when.is_empty() && file.when_any.is_empty()) {
         return Err("a `screen` has no `when` of its own: one per key and mode, so its mode decides (its stack's `when` still counts)".into());
     }
@@ -385,6 +386,36 @@ pub(super) fn screen(
     if !file.is_empty() {
         return Err("a `screen` action is its `screen = { … }`, nothing else".into());
     }
+    Ok(Action {
+        enabled,
+        ..Action::new(ActionKind::Screen(screen_of(f, sequences, groups)?))
+    })
+}
+
+/// A saturation's or a trim's own (DESIGN.md "A built-in screen"): the key, its name and its light; what it shows is the amount.
+pub(super) fn built_in_screen(
+    mut f: super::FileScreen,
+    sequences: &[Arc<LedSequence>],
+    groups: LedGroups<'_>,
+) -> Result<Screen, String> {
+    if f.on.is_none() {
+        return Err("`screen` beside a `saturation` or a `trim` says the key: `on`".into());
+    }
+    if f.text.is_some() || f.value.is_some() || f.decimals.is_some() || f.again.is_some() {
+        return Err("`screen` beside a `saturation` or a `trim` shows the amount: its `name`, no `text`, `value`, `decimals` or `again`".into());
+    }
+    f.value = Some(super::FileScreenValue::Output);
+    screen_of(f, sequences, groups)
+}
+
+fn screen_of(
+    f: super::FileScreen,
+    sequences: &[Arc<LedSequence>],
+    groups: LedGroups<'_>,
+) -> Result<Screen, String> {
+    use crate::screen::{
+        DECIMALS_MOST, DeviceScreen, LINES, NAME_MOST, ScreenLight, Shows, TEXT_MOST,
+    };
     if f.color.is_some() || f.blink.is_some() {
         return Err("`screen` has no `color` or `blink` any more: its text is black or white, its key's light blinks (`leds = [{ targets = [{ this_key = true }], color = \"red\", blink = \"slow\" }]`)".into());
     }
@@ -465,21 +496,18 @@ pub(super) fn screen(
         None => (None, Vec::new()),
         Some(a) => (Some(words("again.text", a.text)?), list(a.leds)?),
     };
-    Ok(Action {
-        enabled,
-        ..Action::new(ActionKind::Screen(Screen {
-            on,
-            shows,
-            again,
-            light: ScreenLight {
-                lines,
-                off,
-                preset,
-                was_preset: f.was_preset,
-            },
-            background: f.background.map(|c| c.parse::<Color>()).transpose()?,
-            stays,
-        }))
+    Ok(Screen {
+        on,
+        shows,
+        again,
+        light: ScreenLight {
+            lines,
+            off,
+            preset,
+            was_preset: f.was_preset,
+        },
+        background: f.background.map(|c| c.parse::<Color>()).transpose()?,
+        stays,
     })
 }
 
@@ -513,6 +541,7 @@ pub(super) fn trim(
     on: InputRef,
     stepped: &[ItemId],
     when: impl Fn(&FileAction) -> Result<crate::condition::Conditions, String>,
+    screen: impl Fn(super::FileScreen) -> Result<Screen, String>,
 ) -> Result<Action, String> {
     let when = when(&file)?;
     let to = file.trim.take().ok_or("a trim says its output")?;
@@ -521,11 +550,14 @@ pub(super) fn trim(
         max: (file.max.take()).map_or(Ok(crate::saturation::MAX_DEFAULT), saturation_max)?,
         by: moved_by(file.by.take(), on, stepped, "trim")?,
         invert: file.invert.take().unwrap_or_default(),
+        screen: (file.screen.take()).map(screen).transpose()?.map(Box::new),
     };
     let enabled = file.enabled.take().unwrap_or(true);
     (file.light, file.light_preset, file.light_was_preset) = (None, None, None);
     if !file.is_empty() {
-        return Err("a trim is its output, `max`, `by` and `invert`, nothing else".into());
+        return Err(
+            "a trim is its output, `max`, `by`, `invert` and `screen`, nothing else".into(),
+        );
     }
     Ok(Action {
         enabled,
