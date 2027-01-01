@@ -13,7 +13,7 @@ pub fn folder() -> PathBuf {
     app_dir().join("icons")
 }
 
-/// The file at `from` taken in. One already on the list keeps the name it has there.
+/// The file at `from` taken in. One already on the list keeps the name it has there, its copy written again if it's damaged.
 pub fn add(from: &Path, folder: &Path, list: &[OwnPicture]) -> Result<OwnPicture, PictureTrouble> {
     let failed = |e: std::io::Error| PictureTrouble::Failed(e.to_string());
     if std::fs::metadata(from).map_err(failed)?.len() > FILE_MOST {
@@ -25,8 +25,10 @@ pub fn add(from: &Path, folder: &Path, list: &[OwnPicture]) -> Result<OwnPicture
         Refused::TooBig => PictureTrouble::TooBig,
         Refused::NotAPicture => PictureTrouble::NotAPicture,
     })?;
-    if let Some(known) = list.iter().find(|p| p.mark() == picture.mark()) {
-        return Ok(known.clone());
+    let known = list.iter().find(|p| p.mark() == picture.mark());
+    let picture = known.cloned().unwrap_or(picture);
+    if known.is_some() && pictures::is_good(&file(folder, &picture)) {
+        return Ok(picture);
     }
     std::fs::create_dir_all(folder).map_err(failed)?;
     crate::safe_write::write(&file(folder, &picture), copy).map_err(failed)?;
@@ -109,6 +111,28 @@ mod tests {
         add(&from, &icons, &[]).unwrap();
         remove(&arm, &icons).unwrap();
         assert!(remove(&arm, &icons).is_err(), "gone already");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Our copy damaged (zeros after a blue screen) or gone: the same file picked again writes it again, under the name it had.
+    #[test]
+    fn a_damaged_copy_picked_again_is_written_again() {
+        let dir = temp("damaged");
+        let (from, icons) = (dir.join("Master arm.png"), dir.join("icons"));
+        std::fs::write(&from, DOT).unwrap();
+        let arm = add(&from, &icons, &[]).unwrap();
+        let copy = icons.join(format!("{arm}.png"));
+        let good = std::fs::read(&copy).unwrap();
+        let again = dir.join("arm 2.png");
+        std::fs::write(&again, DOT).unwrap();
+        let pick = || add(&again, &icons, std::slice::from_ref(&arm));
+        std::fs::write(&copy, vec![0; good.len()]).unwrap();
+        assert_eq!(pick(), Ok(arm.clone()));
+        assert!(std::fs::read(&copy).unwrap() == good, "damaged");
+        std::fs::remove_file(&copy).unwrap();
+        assert_eq!(pick(), Ok(arm.clone()));
+        assert!(std::fs::read(&copy).unwrap() == good, "gone");
+        assert_eq!(std::fs::read_dir(&icons).unwrap().count(), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

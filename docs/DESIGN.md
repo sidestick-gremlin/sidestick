@@ -1063,7 +1063,7 @@ invert = true                     # left out: not inverted
    - **"Save as preset"**: the axis's own screen becomes the preset's.
    - **No Detach on a modifier**: an axis that wants its own takes the saturation off and adds a new one, which starts with no screen.
 4. **A trim has a screen of its own**: it has no preset.
-5. **"Name and lights…" opens the Screen's own window**, the same one: the name on top of the key, its three lights, later its look (the five that show an amount: [The Screen action](#the-screen-action), point 11). No "What the game gets / Where it is" there. The name starts as the preset's, else "Saturation" or "Trim".
+5. **"Name and lights…" opens the Screen's own window**, the same one: the name on top of the key, its three lights, its look (the five that show an amount: [The Screen action](#the-screen-action), point 11). No "What the game gets / Where it is" there. The name starts as the preset's, else "Saturation" or "Trim".
 6. **It's a Screen for every rule of the keys**: one per key in each mode, a taken key refused with what shows there and a link, the top mode's wins, shown as long as its stack runs (a shared one: as long as one of its axes' does).
    **The axes of one preset count as one** there, an axis and a merge it's in too (a new merge copies the stack, its screen with it): no [G27](EDGE_CASES.md#led-control) between them.
 7. **The stack's line says the key**: "saturation "Strength" · Strength knob · ± 30 % · on Button 12". The key's own stack lists it with a link, as another input's Screen.
@@ -1184,7 +1184,7 @@ The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
     - **The screen built into a saturation or a trim** picks among the five that show its amount, in "Name and lights…": Number, Ring, Dial, Bar and Graph, from minus its maximum to plus its maximum, zero in the middle. No Text and no Icon:
       the key would no longer say the amount. Its look is the preset's, as its name and its lights are.
     - **The icon is picked once**, for both texts: the states only change the words and the lights.
-    - **A picture of the user's own** is in the icons' list too: "A picture of yours…", a PNG or a JPG, 20 MB at most. It can have another for the second text (gear up, gear down).
+    - **A picture of the user's own** is in the icons' list too: "A picture of yours…", a PNG or a JPG, 5 MB and 16 million pixels at most. It can have another for the second text (gear up, gear down).
       - **Its light takes the place of its black**; a see-through one gets it behind. It has no Data: nothing inside it is recolored. Its ring is a frame around the key.
       - **With no name it fills the key**, as its name is often in it. One that isn't square is whole, the light on its sides.
       - **SideStick keeps its own small copy**, so the user's file can move or go. "Back up everything" takes the copies, "Restore…" puts them back.
@@ -1276,12 +1276,14 @@ What's surest first, each step tested on the device before the next: the window 
      - **48 ready-made icons** (`icons.rs`), from the [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache 2.0, in the release's licences page), under their own names in the file. No landing gear among them: a plane landing says it.
    - **A user's own pictures** (built, `crates/draw/src/pictures.rs`):
      - **The copy**: a PNG in `%APPDATA%\SideStick\icons`, 256 pixels on its longest side at most (10 to 30 KB), upright, nothing of what the file said besides (where a photo was taken). A file is known by what's in it, not by its name's ending;
-       more than 64 million pixels is refused before they're read.
+       more than 5 MB or 16 million pixels is refused before they're read.
      - **The light in place of the black**: wholly behind what's darker than 3 % (a JPG's black is never quite black), not at all from 30 % up, blended between the two, so the edges stay smooth. With no light the picture is as it was made.
      - **See-through**: one with more than a quarter of it see-through has a shape of its own and keeps its black. Less is a finished picture with round corners: its black goes too, or its light would show in the corners only.
      - **Its place**: the 80 × 80 pixels in sight, 62 under a name. Read once and kept ready at the sizes asked for: 0.1 ms a key, the device's color correction in it, 0.5 to 2 ms the first time, on the device's own thread.
      - **Taken off the list, a copy goes to `icons\deleted`** and is still found there: an undo or a device brought back into a profile has its picture.
      - The folder's date is looked at once a second: a file put there or deleted by hand counts at once.
+     - **The selected profile's are read as the app looks for those gone**, on its own thread: a damaged copy (zeros after a blue screen) is said before Switch on and the keys find them ready.
+     - **A copy Windows refuses for a moment** (an antivirus on a file just written) isn't a damaged one: tried again a second later, said to be missing only once that lasts 5 s. A damaged or missing copy is written again when the same file is picked again.
    - **The window's "Look" row** (built, `screen_looks.rs` and `screen_looks_ui.rs`), between "Show on" and the pictures, in "Name and lights…" too; not there when one look fits alone (a button on a strip's part).
      - **Each picture is the key with that look**, its words, its value and its first text's light as they are now. Picked, **the words follow** from a look to another; a text's lines, a value's settings and an icon are back if that look is picked again
        before the window closes. Pointed at a strip's part, a look with no room there becomes the number, an icon its text.
