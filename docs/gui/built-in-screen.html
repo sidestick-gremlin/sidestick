@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SideStick built-in screen sketch</title>
+<!-- Validated, to build. Where it and DESIGN.md differ, DESIGN.md wins. A screen built into a saturation and a trim: their window picks a key that shows the real amount, nothing to wire (DESIGN.md "A built-in screen").
+     The screen belongs to the preset: every axis on it shows on the same key. An axis that loads another preset drops the screen it had and gets that preset's, if it has one here.
+     A preset deleted: each axis keeps its own copy of the maximum and the knob, the screen goes for all. No Detach: take the saturation off and add a new one. A trim has its own screen, no preset.
+     Pieces (style.html): the Dialog, the Input field, the Slider, the Menu, the picture of a key, the orange line of a taken key. New: the "Screen" part of the window.
+     "Name and lights…" opens the Screen's own window (screen-looks.html), simplified here. The deck and the sliders are only for trying. Words are drafts. Wireframe; the real GUI is egui. -->
+<style>
+  :root { --bg: #1f1e1c; --panel: #262523; --card: #2c2c2a; --pop: #3a3936; --text: #f1efe8; --muted: #b4b2a9; --faint: #888780;
+          --line: #444441; --selected: #504f4b; --hint: #85b7eb; --green: #6cc070; --orange: #f0a35e; --curve: #22b8cf; --radius: 6px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 13px/1.55 system-ui, sans-serif; }
+  .page { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0 0 2px; font-weight: 600; }
+  p { margin: 0 0 12px; color: var(--muted); }
+  button, input { font: inherit; color: inherit; }
+  button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 1px solid var(--hint); outline-offset: 1px; }
+  b { font-weight: 500; }
+  .cases { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .cases button { border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 10px 3px; color: var(--muted); }
+  .cases button.on { background: var(--selected); color: var(--text); }
+  .gui { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; min-height: 470px; }
+  .crumb { color: var(--muted); margin-bottom: 12px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 14px; }
+  .lab { color: var(--faint); font-size: 12px; margin-bottom: 4px; }
+  .in { display: block; width: 100%; padding: 5px 8px; border: 1px solid transparent; border-radius: var(--radius); }
+  .in.sel { border-color: var(--faint); background: var(--card); }
+  .in small, .says { color: var(--faint); font-size: 12px; }
+  .in small { display: block; }
+  .out { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px 10px; margin-top: 8px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .row .sp { flex: 1; }
+  .plus { color: var(--muted); padding: 0 6px; border-radius: 4px; }
+  .plus:hover, .how:hover { background: var(--selected); }
+  .how { display: flex; flex-wrap: wrap; gap: 0 8px; width: 100%; padding: 2px 6px 2px 12px; border-radius: 4px; color: var(--faint); font-size: 12.5px; }
+  .how .now { color: var(--green); }
+  .how .to { color: var(--orange); }
+  .add { color: var(--faint); margin-top: 10px; }
+  .menu { position: absolute; z-index: 8; background: var(--pop); border: 1px solid var(--faint); border-radius: var(--radius); padding: 4px 0; min-width: 170px; }
+  .menu button { display: block; width: 100%; padding: 3px 12px; }
+  .menu button:hover { background: var(--selected); }
+  .menu .says { padding: 0 12px 3px; max-width: 250px; }
+  .shade { position: absolute; inset: 0; background: rgba(0, 0, 0, .5); border-radius: 8px; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 12px; }
+  .dlg { min-width: 0; width: 620px; max-width: 100%; background: var(--panel); border: 1px solid var(--muted); border-radius: 8px; padding: 14px 16px; }
+  .dlg h2 { font-size: 15px; margin: 0; font-weight: 600; }
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .top .sp { flex: 1; }
+  .linked { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px; color: var(--muted); }
+  .linked .g { color: var(--green); }
+  .body { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 18px; margin-top: 14px; }
+  .graph { width: 210px; height: 210px; display: block; }
+  .set > div { margin-bottom: 12px; }
+  .set .k { color: var(--faint); margin-bottom: 3px; }
+  .field { display: flex; align-items: center; gap: 6px; }
+  .field .box { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 10px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .field.rec .box, .field.rec .r { border-color: var(--hint); }
+  .field .empty { color: var(--faint); }
+  .r { border: 1px solid var(--line); border-radius: 3px; padding: 5px; }
+  .r i { display: block; width: 10px; height: 10px; border-radius: 50%; background: #ff2d2d; }
+  .bin { color: var(--muted); padding: 0 4px; font-size: 15px; }
+  .sl { display: flex; align-items: center; gap: 8px; }
+  .sl.off { opacity: .5; }
+  input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 60px; height: 16px; margin: 0; background: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--muted) var(--f), var(--line) var(--f)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--text); }
+  input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--muted) var(--f), var(--line) var(--f)); }
+  input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--text); }
+  .n { width: 46px; background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; text-align: right; }
+  .foot { display: flex; gap: 8px; margin-top: 14px; }
+  .foot .sp { flex: 1; }
+  .btn { border: 1px solid var(--line); border-radius: var(--radius); padding: 3px 12px 4px; background: var(--card); }
+  .btn.sm { padding: 1px 9px 2px; font-size: 12px; }
+  .btn.sug { border-color: var(--muted); background: var(--selected); }
+  .hand { margin-top: 14px; border: 1px dashed var(--line); border-radius: var(--radius); padding: 10px 14px; display: grid; grid-template-columns: 110px minmax(0, 1fr) 52px; gap: 6px 12px; align-items: center; }
+  .hand .says { grid-column: 1 / -1; }
+  .hand .num { text-align: right; font-variant-numeric: tabular-nums; }
+  @media (max-width: 620px) { .cols, .body { grid-template-columns: minmax(0, 1fr); } }
+  .page { max-width: 1120px; }
+  .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
+  .gui { min-height: 560px; }
+  .deck { background: #0b0b0a; border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .deck button svg, .pic svg { display: block; width: 100%; height: auto; border-radius: 4px; }
+  .deck.rec { border-color: var(--hint); }
+  .deck button.on { outline: 2px solid var(--hint); outline-offset: 1px; border-radius: 4px; }
+  .hand { grid-template-columns: 96px minmax(0, 1fr) 46px; }
+  .scr { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 12px; }
+  .scr .k { color: var(--faint); margin-bottom: 6px; }
+  .scr .in2 { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 14px; align-items: start; }
+  .pic { width: 90px; outline: 1px solid var(--line); border-radius: 4px; }
+  .pic.none { height: 90px; outline-style: dashed; display: grid; place-items: center; color: var(--faint); font-size: 12px; }
+  .warn { color: var(--orange); margin-top: 4px; }
+  .link { color: var(--hint); }
+  .x { color: var(--faint); padding: 0 6px; border-radius: 4px; }
+  .x:hover { background: var(--selected); color: var(--text); }
+  .line { display: flex; align-items: center; } .line .how { flex: 1; }
+  .menu .pre { display: flex; align-items: flex-start; } .menu .pre > button:first-child { flex: 1; } .menu .pre .x { width: auto; padding: 3px 10px; }
+  .menu { min-width: 290px; }
+  .over { z-index: 9; }
+  .txt { width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 10px; }
+  .part { display: flex; align-items: center; border-bottom: 1px solid var(--line); padding: 5px 0; } .part .sp { flex: 1; }
+  .tickb { display: flex; align-items: center; gap: 7px; }
+  @media (max-width: 860px) { .wrap { grid-template-columns: minmax(0, 1fr); } .deck { max-width: 340px; } }
+</style>
+</head>
+<body><div class="page">
+<h1>A screen built into the saturation and the trim</h1>
+<p>Pick a key in the window and it shows the real amount. Turn the knobs on the right, the keys follow.</p>
+<div class="cases" id="cases"></div>
+<div class="wrap"><div class="gui" id="gui"></div>
+<div><div class="deck" id="deck"></div><div class="says" id="decksays" style="margin-top:6px"></div>
+<div class="hand" id="hand"></div></div></div>
+</div>
+<script>
+  const $ = (s) => document.querySelector(s), gui = $('#gui'), FEW = 5, MANY = 75;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[x]));
+  const AXES = { X: ['WarBRD · X axis', 'vJoy 1 X'], Y: ['WarBRD · Y axis', 'vJoy 1 Y'], Z: ['WarBRD · Z twist', 'vJoy 1 Rz'] };
+  const KNOBS = { s: 'Strength knob', g: 'Gunner knob', t: 'Trim knob' };
+  // Keys other Screens have already: 14 can't be picked.
+  const OTHERS = { 14: ['Gear', 'down'] };
+  // A modifier: { preset } or its own { max, by, scr }. A preset's maximum is the PC's; its knob and its screen are this profile's (`by`, `scr`).
+  const scr = (key, name) => ({ key, name });
+  const fresh = () => ({ sel: 'X', menu: null, pos: 60, knob: { s: 40, g: -50, t: 30 },
+    presets: { Strength: { max: 30, by: 's', scr: scr(12, 'Strength') }, Gunner: { max: 60, by: 'g', scr: null } },
+    sat: { X: { preset: 'Strength' }, Y: { preset: 'Strength' }, Z: { preset: 'Gunner' } },
+    trim: { X: null, Y: { max: 30, by: 't', scr: null }, Z: null } });
+  const CASES = {
+    'With a screen': () => open('sat', 'X'),
+    'No screen yet': () => open('sat', 'Z'),
+    'A trim': () => { S.trim.Y.scr = scr(13, 'Pitch trim'); open('trim', 'Y'); },
+    'Load another preset': () => { S.presets.Gunner.scr = scr(16, 'Gunner'); open('sat', 'X'); S.menu = 'load'; },
+    'Delete a preset': () => { open('sat', 'X'); D.ask = 'Strength'; },
+    'A taken key': () => { open('sat', 'Z'); D.rec = 'scr'; D.taken = 14; },
+    'Name and lights': () => { open('sat', 'X'); D.win = true; },
+    'In the stack': () => { S.sel = 'Y'; S.trim.Y.scr = scr(13, 'Pitch trim'); },
+  };
+  let S, D = null, which = 'With a screen';
+  const users = (p) => Object.keys(S.sat).filter((a) => S.sat[a]?.preset === p);
+  // Where a modifier's settings live: its preset's or its own. So a knob or a screen changed on one axis changes on all of the preset's.
+  const home = (kind, a) => { const m = S[kind][a]; return !m ? null : m.preset ? S.presets[m.preset] : m; };
+  const shown = () => { // every built-in screen once, by its key
+    const all = new Map();
+    for (const kind of ['sat', 'trim']) for (const a of Object.keys(AXES)) { const h = home(kind, a); if (h?.scr) all.set(h.scr.key, { h, kind, a, preset: S[kind][a].preset }); }
+    return all;
+  };
+  const share = (h) => (h?.by ? S.knob[h.by] / 100 * h.max / 100 * (h.inv ? -1 : 1) : 0);
+  const n = (v) => `${Math.round(v)} %`, signed = (v) => { const r = Math.round(v); return r === 0 ? '0' : `${r < 0 ? '−' : '+'}${Math.abs(r)}`; };
+  const where = (k) => `Loupedeck Live · Button ${k}`;
+
+  const curve = (t) => { const v = Math.min(1, Math.max(0, (t - .05) / .95)); return .65 * v + .35 * v * v * v; };
+  const strength = (t, k) => { if (k <= 0) return curve(t) * (1 + k); const end = Math.max(.07, 1 - k); return curve(t <= .05 ? t : Math.min(1, .05 + (t - .05) * .95 / (end - .05))); };
+  const gives = (x, k, kind) => (kind === 'sat' ? Math.sign(x) * strength(Math.abs(x), k) : Math.max(-1, Math.min(1, Math.sign(x) * curve(Math.abs(x)) + k)));
+  function now(kind, h) {
+    if (!h.by) return 'As its curve is, until something moves it.';
+    const k = share(h);
+    if (kind === 'trim') return `Now: ${signed(k * 100)} %.`;
+    return Math.abs(k) < .005 ? 'Now: as its curve is.' : k > 0 ? `Now: full at ${n(100 - k * 100)} of the stroke.` : `Now: the full stroke gives ${n(100 + k * 100)}.`;
+  }
+  function graph(kind, h) {
+    const k = share(h), px = (x) => 105 + x * 100, py = (y) => 105 - y * 100, x = S.pos / 100;
+    const path = (kk) => { let p = ''; for (let i = 0; i <= 120; i++) { const u = -1 + i / 60; p += `${i ? 'L' : 'M'}${px(u).toFixed(1)} ${py(gives(u, kk, kind)).toFixed(1)}`; } return p; };
+    return `<svg class="graph" viewBox="0 0 210 210" role="img" aria-label="The curve alone, dashed; as the knob makes it, solid"><rect x=".5" y=".5" width="209" height="209" fill="none" stroke="var(--line)"/><path d="M105 0V210M0 105H210" stroke="var(--line)" stroke-dasharray="2 3"/>
+      <path d="${path(0)}" fill="none" stroke="var(--faint)" stroke-dasharray="4 4"/><path d="${path(k)}" fill="none" stroke="var(--curve)" stroke-width="2"/><circle cx="${px(x)}" cy="${py(gives(x, k, kind))}" r="5" fill="var(--text)"/></svg>`;
+  }
+  // A key as the device draws it: a name, the amount, its unit; a value from elsewhere; or its number.
+  function picture(key) {
+    const m = shown().get(key), T = (s, y, px, room = 78) => `<text x="45" y="${y}" font-size="${Math.min(px, room / Math.max(1, s.length * .56))}" text-anchor="middle" fill="#fff" font-family="'Segoe UI', system-ui, sans-serif" font-weight="600" style="font-variant-numeric:tabular-nums">${esc(s)}</text>`;
+    const o = OTHERS[key];
+    return `<svg viewBox="0 0 90 90" aria-hidden="true"><rect width="90" height="90" fill="#000"/>${m ? T(m.h.scr.name, 18, 14) + T(signed(share(m.h) * 100), 60, 38, 72) + T('%', 80, 14) : o ? T(o[0], 42, 24) + T(o[1], 68, 24) : T(String(key), 57, 34)}</svg>`;
+  }
+
+  function lineOf(kind, a) {
+    const m = S[kind][a], h = home(kind, a); if (!m) return '';
+    return `<div class="line"><button class="how" data-do="edit" data-k="${kind}"><span>${kind === 'trim' ? 'trim' : m.preset ? `saturation "${m.preset}"` : 'saturation'}</span>${h.by ? `<span>${KNOBS[h.by]} · ± ${h.max} %</span>` : '<span class="to">Moved by nothing yet → record its knob</span>'}${h.scr ? `<span>on Button ${h.scr.key}</span>` : ''}</button><button class="x" data-do="remove" data-k="${kind}" aria-label="Take it off">×</button></div>`;
+  }
+  const stack = () => { const a = S.sel; return `<b>${AXES[a][0].split(' · ')[1]}</b><div class="out"><div class="row"><b>${AXES[a][1]}</b><span class="sp"></span><button class="plus" data-do="plus" aria-label="Add to this output">+</button></div><div class="how"><span>preset "Soft stick"</span></div>${lineOf('sat', a)}${lineOf('trim', a)}</div><div class="add">+ Add</div>`; };
+  function menu() {
+    if (S.menu === 'plus') return `<div class="menu" id="menu" data-at="plus" style="min-width:150px"><button>Curve</button>${S.sat[S.sel] ? '' : '<button data-do="new" data-k="sat">Saturation</button>'}${S.trim[S.sel] ? '' : '<button data-do="new" data-k="trim">Trim</button>'}</div>`;
+    if (S.menu !== 'load') return '';
+    return `<div class="menu" id="menu" data-at="load">${Object.entries(S.presets).map(([p, h]) => `<div class="pre"><button data-do="link" data-p="${p}">${p} · ± ${h.max} %<div class="says" style="padding:0">${users(p).length ? `${users(p).length === 1 ? '1 axis' : `${users(p).length} axes`} · ${h.scr ? `shows on Button ${h.scr.key}` : 'no screen'}` : 'not used in this profile'}</div></button><button class="x" data-do="ask" data-p="${p}" aria-label="Delete this preset" title="Delete this preset">⌫</button></div>`).join('') || '<div class="says">No preset</div>'}</div>`;
+  }
+  function screenPart(kind, a, h, same) {
+    const rec = D.rec === 'scr', t = D.taken, by = t && (OTHERS[t] ? OTHERS[t][0] : shown().get(t)?.h.scr.name);
+    return `<div class="scr"><div class="k">Screen</div><div class="in2">${h.scr ? `<div class="pic" id="pic">${picture(h.scr.key)}</div>` : '<div class="pic none">no screen</div>'}
+      <div><div class="field ${rec ? 'rec' : ''}"><span class="box ${h.scr ? '' : 'empty'}">${h.scr ? where(h.scr.key) : 'Not set'}</span><button class="r" data-do="recscr" aria-label="Record"><i></i></button>${h.scr ? '<button class="bin" data-do="clearscr" aria-label="Clear">⌫</button>' : ''}</div>
+      ${t ? `<div class="warn">Button ${t} already shows "${esc(by)}". <button class="link">Go there</button></div>` : ''}
+      <div class="says" style="margin-top:4px">${rec ? '<b style="color:var(--hint)">Ctrl + press</b> the key that shows it.' : h.scr ? same : `The amount ${kind === 'trim' ? 'this trim adds' : 'this saturation gives'}, live on a key.`}</div>
+      ${h.scr ? '<button class="btn sm" data-do="win" style="margin-top:8px">Name and lights…</button>' : ''}</div></div></div>`;
+  }
+  function dialog() {
+    if (!D) return '';
+    const { kind, a } = D, m = S[kind][a], h = home(kind, a), p = m.preset, u = p ? users(p).length : 0, locked = p && !D.all, same = u > 1 ? `Same on ${u} axes in this profile.` : '';
+    return `<div class="shade"><div class="dlg" role="dialog"><div class="top"><h2>${kind === 'trim' ? 'Trim' : 'Saturation'} → ${AXES[a][1]}</h2><span class="sp"></span>${kind === 'trim' ? '' : `<button class="btn sm" data-do="load">Load preset</button>${p ? '' : '<button class="btn sm" data-do="save">Save as preset</button>'}`}</div>
+      ${p ? `<div class="linked"><span>${D.all ? 'Editing preset' : 'Preset'} "${p}" · <span class="g">used by ${u} ${u === 1 ? 'axis' : 'axes'}</span></span>${D.all ? '' : `<button class="btn sm" data-do="all">${u === 1 ? 'Edit the preset' : `Edit for all ${u} axes`}</button>`}</div>` : ''}
+      <div class="body"><div id="graph">${graph(kind, h)}</div><div class="set">
+        <div><div class="k">Moved by</div><div class="field ${D.rec === 'by' ? 'rec' : ''}"><span class="box ${h.by ? '' : 'empty'}">${h.by ? `Loupedeck Live · ${KNOBS[h.by]}` : 'Not set'}</span><button class="r" data-do="recby" aria-label="Record"><i></i></button>${h.by ? '<button class="bin" data-do="clearby" aria-label="Clear">⌫</button>' : ''}</div>
+          <div class="says" style="margin-top:4px">${D.rec === 'by' ? '<b style="color:var(--hint)">Ctrl + turn</b> a knob to fill it.' : same}</div></div>
+        <div><div class="k">Maximum</div><div class="sl ${locked ? 'off' : ''}"><input type="range" id="max" min="${FEW}" max="${MANY}" value="${h.max}" style="--f:${(h.max - FEW) / (MANY - FEW) * 100}%" ${locked ? 'disabled' : ''} aria-label="Maximum"><span>±</span><span class="n" id="maxn">${h.max}</span><span>%</span>${kind === 'trim' ? `<button class="btn sm" data-do="inv" style="${h.inv ? 'background:var(--selected)' : ''}">Inverted</button>` : ''}</div></div>
+        <div id="now" style="color:var(--text);margin:0">${now(kind, h)}</div></div></div>
+      ${screenPart(kind, a, h, same)}
+      <div class="foot"><button class="btn">Conditions…</button><span class="sp"></span><button class="btn sug" data-do="done">Done</button><button class="btn" data-do="cancel">Cancel</button></div></div></div>${D.win ? win(kind, a, h, same) : ''}${D.ask ? ask(D.ask) : ''}`;
+  }
+  // The Screen's own window (screen-looks.html), simplified: no "What the game gets / Where it is", the amount is all it shows.
+  const win = (kind, a, h, same) => `<div class="shade over"><div class="dlg" style="width:520px" role="dialog"><h2>Screen of the ${kind === 'trim' ? 'trim' : 'saturation'} → ${AXES[a][1]}</h2><div class="says">${same}</div>
+    <div class="in2" style="display:grid;grid-template-columns:130px minmax(0,1fr);gap:18px;margin-top:14px;align-items:start"><div class="pic" id="pic2" style="width:130px">${picture(h.scr.key)}</div><div><div class="says">Name</div><input class="txt" id="name" value="${esc(h.scr.name)}" aria-label="Name" style="margin:3px 0 12px">
+    ${['Background', 'Data', 'Ring'].map((x) => `<div class="part"><b>${x}</b><span class="sp"></span><button class="plus" aria-label="Add a light">+</button></div>`).join('')}<div class="says" style="margin-top:6px">The three lights, as on any Screen.</div></div></div>
+    <div class="foot"><span class="sp"></span><button class="btn sug" data-do="unwin">Done</button></div></div></div>`;
+  function ask(p) {
+    const u = users(p), h = S.presets[p], list = u.map((a) => AXES[a][1]).join(' and ');
+    const says = !u.length ? 'No axis uses it in this profile.' : `It's used by ${list}: ${u.length === 1 ? 'it keeps' : 'each keeps'} its own copy of the maximum and the knob${h.scr ? '.' : ', so nothing changes.'}`;
+    return `<div class="shade over"><div class="dlg" style="width:430px" role="dialog"><h2>Delete the preset "${p}"?</h2><div style="margin-top:10px;color:var(--muted)">${says}${u.length && h.scr ? `<br><span style="color:var(--text)">Its screen goes: Button ${h.scr.key} shows its number again.</span>` : ''}</div><div class="foot"><span class="sp"></span><button class="btn sug" data-do="delete" data-p="${p}">Delete</button><button class="btn" data-do="unask">Cancel</button></div></div></div>`;
+  }
+  function live() {
+    const h = D && home(D.kind, D.a), rec = D && D.rec === 'scr';
+    $('#deck').className = `deck ${rec ? 'rec' : ''}`;
+    $('#deck').innerHTML = Array.from({ length: 12 }, (_, i) => `<button data-key="${i + 9}" class="${h?.scr?.key === i + 9 ? 'on' : ''}" aria-label="Button ${i + 9}">${picture(i + 9)}</button>`).join('');
+    $('#decksays').textContent = rec ? 'The field is blue: a click on a key stands for Ctrl + press.' : 'The Loupedeck. Button 14 has a Screen of its own already.';
+    if (!D) return;
+    $('#graph').innerHTML = graph(D.kind, h); $('#now').textContent = now(D.kind, h);
+    for (const id of ['#pic', '#pic2']) if ($(id) && h.scr) $(id).innerHTML = picture(h.scr.key);
+  }
+  function sliders() {
+    $('#hand').innerHTML = `<div class="says">Your hand, only for trying.</div><span>The stick</span><input type="range" data-s="pos" min="-100" max="100" value="${S.pos}" aria-label="The stick"><span class="num"></span>${Object.entries(KNOBS).map(([k, t]) => `<span>${t}</span><input type="range" data-s="${k}" min="-100" max="100" step="2" value="${S.knob[k]}" aria-label="${t}"><span class="num"></span>`).join('')}`;
+    document.querySelectorAll('#hand input').forEach((i) => { const put = () => { i.style.setProperty('--f', `${(+i.value + 100) / 2}%`); i.nextElementSibling.textContent = n(+i.value); }; put();
+      i.oninput = () => { const k = i.dataset.s; if (k === 'pos') S.pos = +i.value; else S.knob[k] = +i.value; put(); if (D?.rec === 'by' && k !== 'pos') { home(D.kind, D.a).by = k; D.rec = null; draw(); } else live(); }; });
+  }
+  function draw() {
+    gui.innerHTML = `<div class="crumb">Default › ${AXES[S.sel][0].replace(' · ', ' › ')}</div><div class="cols"><div><div class="lab">Inputs</div>${Object.keys(AXES).map((a) => `<button class="in ${a === S.sel ? 'sel' : ''}" data-in="${a}"><b>${AXES[a][0]}</b><small>${AXES[a][1]}</small></button>`).join('')}</div><div><div class="lab">Stack</div>${stack()}</div></div>${dialog()}${menu()}`;
+    const m = $('#menu');
+    if (m) { const g = gui.getBoundingClientRect(), r = gui.querySelector(`[data-do="${m.dataset.at}"]`).getBoundingClientRect(); Object.assign(m.style, { top: `${r.bottom - g.top + 3}px`, left: `${Math.max(8, Math.min(r.left - g.left, g.width - m.offsetWidth - 8))}px` }); }
+    if (D) $('#max').oninput = (e) => { const h = home(D.kind, D.a); h.max = +e.target.value; $('#maxn').textContent = h.max; e.target.style.setProperty('--f', `${(h.max - FEW) / (MANY - FEW) * 100}%`); live(); };
+    if (D?.win) $('#name').oninput = (e) => { home(D.kind, D.a).scr.name = e.target.value; live(); };
+    live();
+  }
+  const copy = (x) => JSON.parse(JSON.stringify(x));
+  function open(kind, a, isNew) { S.sel = a; const was = copy({ presets: S.presets, sat: S.sat, trim: S.trim }); if (isNew) was[kind][a] = null; D = { kind, a, rec: isNew ? 'by' : null, taken: null, all: false, was }; S.menu = null; }
+  const H = () => home(D.kind, D.a);
+  const DO = {
+    plus: () => { S.menu = S.menu ? null : 'plus'; }, load: () => { S.menu = S.menu ? null : 'load'; },
+    new: (t) => { const k = t.dataset.k; S[k][S.sel] = { max: 30, by: null, scr: null }; open(k, S.sel, true); },
+    edit: (t) => open(t.dataset.k, S.sel), remove: (t) => { S[t.dataset.k][S.sel] = null; },
+    // The screen is the preset's: the one the axis had stays with the preset it leaves (or goes, if it was the axis's own).
+    link: (t) => { S.sat[D.a] = { preset: t.dataset.p }; D.all = false; D.rec = null; D.taken = null; S.menu = null; },
+    save: () => { let p = 'New preset', i = 2; while (S.presets[p]) p = `New preset ${i++}`; S.presets[p] = S.sat[D.a]; S.sat[D.a] = { preset: p }; },
+    all: () => { D.all = true; }, inv: () => { H().inv = !H().inv; },
+    ask: (t) => { D.ask = t.dataset.p; S.menu = null; }, unask: () => { D.ask = null; },
+    delete: (t) => { const p = t.dataset.p, { max, by } = S.presets[p]; for (const a of users(p)) S.sat[a] = { max, by, scr: null }; delete S.presets[p]; D.ask = null; D.all = false; D.was = copy({ presets: S.presets, sat: S.sat, trim: S.trim }); },
+    recby: () => { D.rec = D.rec === 'by' ? null : 'by'; D.taken = null; }, clearby: () => { H().by = null; },
+    recscr: () => { D.rec = D.rec === 'scr' ? null : 'scr'; D.taken = null; }, clearscr: () => { H().scr = null; D.taken = null; },
+    win: () => { D.win = true; }, unwin: () => { D.win = false; },
+    done: () => { D = null; }, cancel: () => { Object.assign(S, D.was); D = null; },
+  };
+  gui.addEventListener('click', (e) => {
+    const t = e.target.closest('button');
+    if (!t) { if (S.menu) { S.menu = null; draw(); } return; }
+    if (t.dataset.in) { S.sel = t.dataset.in; S.menu = null; } else if (DO[t.dataset.do]) DO[t.dataset.do](t); else S.menu = null;
+    draw();
+  });
+  $('#deck').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || D?.rec !== 'scr') return;
+    const key = +b.dataset.key, h = H(), m = shown().get(key);
+    if (OTHERS[key] || (m && m.h !== h)) D.taken = key;
+    else { h.scr = scr(key, h.scr?.name ?? (D.kind === 'trim' ? 'Trim' : S.sat[D.a].preset || 'Saturation')); D.rec = null; D.taken = null; }
+    draw();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (S.menu) S.menu = null; else if (D?.win) D.win = false; else if (D?.ask) D.ask = null; else if (D) DO.cancel(); draw(); });
+  function show(name) {
+    which = name; S = fresh(); D = null; CASES[name]();
+    $('#cases').innerHTML = Object.keys(CASES).map((c) => `<button class="${c === which ? 'on' : ''}">${c}</button>`).join('');
+    document.querySelectorAll('#cases button').forEach((b) => { b.onclick = () => show(b.textContent); });
+    sliders(); draw();
+  }
+  show(which);
+</script>
+</body>
+</html>
