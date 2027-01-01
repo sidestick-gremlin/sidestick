@@ -401,8 +401,10 @@ pub(super) fn built_in_screen(
     if f.on.is_none() {
         return Err("`screen` beside a `saturation` or a `trim` says the key: `on`".into());
     }
-    if f.text.is_some() || f.value.is_some() || f.decimals.is_some() || f.again.is_some() {
-        return Err("`screen` beside a `saturation` or a `trim` shows the amount: its `name`, no `text`, `value`, `decimals` or `again`".into());
+    let ends = f.from.is_some() || f.to.is_some();
+    let words = f.text.is_some() || f.icon.is_some() || f.again.is_some();
+    if words || f.value.is_some() || f.decimals.is_some() || ends {
+        return Err("`screen` beside a `saturation` or a `trim` shows the amount: its `name` and its `look`, no `text`, `icon`, `value`, `decimals`, `from`, `to` or `again`".into());
     }
     f.value = Some(super::FileScreenValue::Output);
     screen_of(f, sequences, groups)
@@ -414,7 +416,7 @@ fn screen_of(
     groups: LedGroups<'_>,
 ) -> Result<Screen, String> {
     use crate::screen::{
-        DECIMALS_MOST, DeviceScreen, LINES, NAME_MOST, ScreenLight, Shows, TEXT_MOST,
+        DECIMALS_MOST, DeviceScreen, Ends, LINES, NAME_MOST, ScreenLight, Shows, TEXT_MOST,
     };
     if f.color.is_some() || f.blink.is_some() {
         return Err("`screen` has no `color` or `blink` any more: its text is black or white, its key's light blinks (`leds = [{ targets = [{ this_key = true }], color = \"red\", blink = \"slow\" }]`)".into());
@@ -441,12 +443,39 @@ fn screen_of(
         true => Err(format!("`screen.{what}` has {LINES} lines at most")),
         false => short(what, text, TEXT_MOST),
     };
+    let look = value_look(f.look, f.turned)?;
+    let ends = Ends {
+        from: f.from,
+        to: f.to,
+    };
+    if f.value.is_none() && (f.look.is_some() || !ends.is_empty()) {
+        return Err("`screen`: `look`, `from` and `to` go with a `value`; beside a `text`, `icon` names an icon".into());
+    }
+    if f.value.is_some() && f.icon.is_some() {
+        return Err("`screen.icon` goes with a `text`, its name, not a `value`".into());
+    }
+    if !ends.is_valid() {
+        return Err("`screen`: `from` is under `to`".into());
+    }
+    let strip = on.map(|on| on.screen.is_strip());
+    if strip == Some(true) && (f.icon.is_some() || !look.on_strip()) {
+        return Err(
+            "a strip's part is narrow: a `text`, or a `value` as a \"number\" or a \"bar\"".into(),
+        );
+    }
+    let icon = f.icon.map(|i| i.parse()).transpose()?;
     let shows = match (f.text, f.value) {
         (Some(text), None) => {
             if f.name.is_some() || f.decimals.is_some() {
                 return Err("`screen`: `name` and `decimals` go with `value`, not a `text`".into());
             }
-            Shows::Text(words("text", text)?)
+            match icon {
+                Some(icon) => Shows::Icon {
+                    icon,
+                    name: short("text", text, NAME_MOST)?,
+                },
+                None => Shows::Text(words("text", text)?),
+            }
         }
         (None, Some(value)) => {
             let decimals = f.decimals.unwrap_or(0);
@@ -457,6 +486,8 @@ fn screen_of(
                 name: short("name", f.name.unwrap_or_default(), NAME_MOST)?,
                 raw: value == super::FileScreenValue::Input,
                 decimals,
+                look,
+                ends,
             }
         }
         _ => {
@@ -465,7 +496,6 @@ fn screen_of(
             );
         }
     };
-    let strip = on.map(|on| on.screen.is_strip());
     if shows.is_value() && f.again.is_some() {
         return Err("`screen.again` is a second text: it goes with a `text`, not a `value`".into());
     }
@@ -508,6 +538,29 @@ fn screen_of(
         },
         background: f.background.map(|c| c.parse::<Color>()).transpose()?,
         stays,
+    })
+}
+
+fn value_look(
+    look: Option<super::FileLook>,
+    turned: Option<super::FileTurned>,
+) -> Result<crate::screen::ValueLook, String> {
+    use super::{FileLook, FileTurned};
+    use crate::screen::{Turned, ValueLook};
+    if turned.is_some() && look != Some(FileLook::Dial) {
+        return Err("`screen.turned` is a dial's (`look = \"dial\"`)".into());
+    }
+    Ok(match look {
+        None | Some(FileLook::Number) => ValueLook::Number,
+        Some(FileLook::Ring) => ValueLook::Ring,
+        Some(FileLook::Dial) => ValueLook::Dial(match turned {
+            None | Some(FileTurned::Up) => Turned::Up,
+            Some(FileTurned::Right) => Turned::Right,
+            Some(FileTurned::Down) => Turned::Down,
+            Some(FileTurned::Left) => Turned::Left,
+        }),
+        Some(FileLook::Bar) => ValueLook::Bar,
+        Some(FileLook::Graph) => ValueLook::Graph,
     })
 }
 

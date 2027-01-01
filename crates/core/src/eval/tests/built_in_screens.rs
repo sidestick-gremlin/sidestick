@@ -253,3 +253,18 @@ fn an_edit_keeps_it() {
     r.e.edit_profile(&old, &r.p);
     assert_eq!(r.at(10, 12), Some(20));
 }
+
+/// Its gauge goes from minus its maximum to plus its maximum, zero in the middle, with the look it was given.
+#[test]
+fn an_amounts_gauge_goes_as_far_as_its_maximum() {
+    for kind in ["saturation", "trim"] {
+        let more = modifier(kind, "x", "max = 20", 12).replace("name =", "look = \"ring\", name =");
+        let out = Rig::new(profile(&more, "", "")).step(0);
+        let Some(Face::Value { look, scale, .. }) = out.screens[&on(12)].as_ref().map(|s| &s.face)
+        else {
+            panic!("{kind}: an amount");
+        };
+        assert_eq!(*look, crate::screen::ValueLook::Ring);
+        assert_eq!(*scale, crate::screen::Scale::of((-20, 20)), "{kind}");
+    }
+}

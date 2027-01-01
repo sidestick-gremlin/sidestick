@@ -97,6 +97,9 @@ fn a_change_is_what_the_user_sees() {
             plus: false,
             decimals: 0,
             widest: (0, high),
+            look: crate::screen::ValueLook::Number,
+            scale: crate::screen::Scale::of((0, high)),
+            marks: Default::default(),
         },
         background: Some(color),
         stays: Some(Duration::from_millis(1500)),
@@ -178,4 +181,37 @@ fn a_key_has_a_light_and_a_strip_a_color() {
     assert_eq!(full(key, Some("b")), (1, 1, None));
     assert_eq!(full(key, None), (0, 1, None));
     assert_eq!(full(strip, Some("b")), (0, 0, Some(BLUE)));
+}
+
+/// Pointed at a strip's part, a key's look that has no room there becomes the plain one.
+#[test]
+fn a_look_follows_its_place() {
+    let at = InputRef {
+        device: DeviceId::ZONES,
+        control: Control::Axis(crate::input::Axis::X),
+    };
+    let mut s = Screen::new(at, None);
+    s.on = Some(DeviceScreen {
+        device: DeviceId::ZONES,
+        screen: ScreenId::Strip(Side::Left, Third::Top),
+    });
+    let mut tidied = |shows| {
+        s.shows = shows;
+        s.tidy();
+        s.shows.clone()
+    };
+    let with = |to| {
+        let mut shows = Shows::value("Trim", false);
+        if let Shows::Value { look, .. } = &mut shows {
+            *look = to;
+        }
+        shows
+    };
+    assert_eq!(tidied(with(ValueLook::Ring)), with(ValueLook::Number));
+    assert_eq!(tidied(with(ValueLook::Bar)), with(ValueLook::Bar));
+    let icon = Shows::Icon {
+        icon: "gear".parse().unwrap(),
+        name: "Gear".into(),
+    };
+    assert_eq!(tidied(icon), Shows::Text("Gear".into()));
 }

@@ -516,7 +516,7 @@ fn write_action(out: &mut String, action: &Action, profile: &Profile) {
 /// `screen = { on = { device = "…", button = 12 }, value = "output", name = "Trim" }`: only what isn't a new one's. `built_in`: a
 /// saturation's or a trim's, which shows its amount, no `value` to say.
 fn write_screen(out: &mut String, s: &crate::screen::Screen, built_in: bool) {
-    use crate::screen::{ScreenId, Shows};
+    use crate::screen::{ScreenId, Shows, Turned, ValueLook};
     let mut parts = Vec::new();
     if let Some(on) = s.on {
         let screen = match on.screen {
@@ -529,10 +529,15 @@ fn write_screen(out: &mut String, s: &crate::screen::Screen, built_in: bool) {
     }
     match &s.shows {
         Shows::Text(t) => parts.push(format!("text = {}", string(t))),
+        Shows::Icon { icon, name } => {
+            parts.push(format!("icon = \"{icon}\", text = {}", string(name)))
+        }
         Shows::Value {
             name,
             raw,
             decimals,
+            look,
+            ends,
         } => {
             let value = if *raw { "input" } else { "output" };
             if !built_in {
@@ -543,6 +548,17 @@ fn write_screen(out: &mut String, s: &crate::screen::Screen, built_in: bool) {
             }
             if *decimals > 0 {
                 parts.push(format!("decimals = {decimals}"));
+            }
+            if *look != ValueLook::Number {
+                parts.push(format!("look = \"{}\"", look.word()));
+            }
+            if let ValueLook::Dial(turned) = look
+                && *turned != Turned::Up
+            {
+                parts.push(format!("turned = \"{}\"", turned.word()));
+            }
+            for (word, end) in [("from", ends.from), ("to", ends.to)] {
+                parts.extend(end.map(|v| format!("{word} = {v}")));
             }
         }
     }

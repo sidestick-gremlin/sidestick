@@ -594,7 +594,7 @@ shared_condition = \"c9999\""
             "[[stack]]\nfrom = {{ game = \"{GAME}\", number = \"n{n}\" }}\n\n[[stack.action]]\n\
              zone = {{ id = \"z{0}\", name = \"Fast {n}\", at_least = 250, unit = \"knots\" }}\n\n\
              [[stack.action]]\nzone = {{ id = \"z{1}\", name = \"Band {n}\", at_least = 100, at_most = 140, unit = \"knots\", margin = 2 }}\n\n\
-             [[stack.action]]\nscreen = {{ on = {4}, value = \"output\", name = \"Speed\", decimals = 1 }}\n\n\
+             [[stack.action]]\nscreen = {{ on = {4}, value = \"output\", name = \"Speed\", decimals = 1, look = \"dial\" }}\n\n\
              [[stack]]\nfrom = {{ zone = \"z{0}\" }}\n\n[[stack.action]]\nto = {{ device = \"{2}\", led = \"slave:{3}\", color = \"red\" }}\n\n\
              [[stack]]\nfrom = {{ zone = \"z{1}\" }}\n\n[[stack.action]]\nto = {{ device = \"{2}\", led = \"slave:{3}\", color = \"green\" }}\n",
             75000 + 2 * n,

@@ -8,7 +8,7 @@ use sidestick_core::modifier::{Modifier, ModifierKind};
 use sidestick_core::preset_store::PresetLink;
 use sidestick_core::profile::{Action, ActionKind, ItemId, LedLine, LedTarget, part_travel};
 use sidestick_core::screen::{
-    DeviceScreen, Face, Screen, ScreenId, ScreenLight, ScreenShow, Shows,
+    DeviceScreen, Face, Scale, Screen, ScreenId, ScreenLight, ScreenShow, Shows,
 };
 use sidestick_core::stack_edit::StackAt;
 use sidestick_core::times::TimeOf;
@@ -326,7 +326,7 @@ pub fn cards(w: &Words, at: StackAt, s: &Screen) -> Vec<(String, String)> {
         return vec![(w.get("screen.led_always", &[]), String::new())];
     };
     let first = match &s.shows {
-        Shows::Text(t) => t.as_str(),
+        Shows::Text(t) | Shows::Icon { name: t, .. } => t.as_str(),
         Shows::Value { .. } => "",
     };
     let second = if again.trim().is_empty() {
@@ -412,16 +412,18 @@ fn quoted(w: &Words, s: &Screen, text: &str) -> String {
 pub fn what(w: &Words, s: &Screen, of: ScreenValue) -> String {
     let words = |t: &str| quoted(w, s, t);
     match &s.shows {
-        Shows::Text(t) => match s.again.as_deref().filter(|a| !a.trim().is_empty()) {
-            Some(again) => {
-                let then = match of {
-                    ScreenValue::State => "screen.then_on",
-                    _ => "screen.then",
-                };
-                w.get(then, &[("first", &words(t)), ("second", &words(again))])
+        Shows::Text(t) | Shows::Icon { name: t, .. } => {
+            match s.again.as_deref().filter(|a| !a.trim().is_empty()) {
+                Some(again) => {
+                    let then = match of {
+                        ScreenValue::State => "screen.then_on",
+                        _ => "screen.then",
+                    };
+                    w.get(then, &[("first", &words(t)), ("second", &words(again))])
+                }
+                None => words(t),
             }
-            None => words(t),
-        },
+        }
         Shows::Value { name, raw, .. } => {
             let value = match of {
                 ScreenValue::Output if !raw => "screen.what_game",
@@ -634,20 +636,40 @@ pub fn preview(
                 (t, _) => t.into(),
             },
         ),
-        Shows::Value { name, decimals, .. } => {
+        Shows::Icon { icon, name } => Face::Icon {
+            icon: icon.clone(),
+            name: again.unwrap_or(name).trim().into(),
+        },
+        Shows::Value {
+            name,
+            decimals,
+            look,
+            ends,
+            ..
+        } => {
             let decimals = if limits.is_some() { clicks } else { *decimals };
             let ten = 10i64.pow(u32::from(decimals));
             let number = number.map(|n| (n * ten as f64).round() as i64);
             let now = number.unwrap_or(0);
+            let widest = limits.map_or((now.min(0), now.max(100 * ten)), |(l, h)| {
+                (l * ten, h * ten)
+            });
+            let scale = match limits {
+                Some(_) => Scale::of(widest),
+                None => ends
+                    .scale(decimals)
+                    .unwrap_or_else(|| Scale::grown(widest, decimals)),
+            };
             Face::Value {
                 name: name.trim().into(),
                 unit: unit.into(),
                 number,
                 plus: false,
                 decimals,
-                widest: limits.map_or((now.min(0), now.max(100 * ten)), |(l, h)| {
-                    (l * ten, h * ten)
-                }),
+                widest,
+                look: *look,
+                scale,
+                marks: Default::default(),
             }
         }
     };
@@ -880,11 +902,7 @@ mod tests {
         assert_eq!(said(&s, true), "\"Trim off\"");
         let mut v = Screen::new(input(1, Control::Axis(Axis::Rz)), None);
         assert_eq!(said(&v, false), "no screen picked yet, what the game gets");
-        v.shows = Shows::Value {
-            name: "Trim".into(),
-            raw: true,
-            decimals: 0,
-        };
+        v.shows = Shows::value("Trim", true);
         v.on = Some(key(12));
         assert_eq!(said(&v, true), "\"Trim\", where it is");
         assert_eq!(said(&text(Some(key(9)), " "), true), "the key's number");
@@ -935,11 +953,7 @@ mod tests {
             assert_eq!(Screen::of(&a), Some(&Screen::built_in(key(12), "Strength")));
             assert!(!state.recording);
             // Renamed, then moved: its name stays.
-            a.kind.screen_mut().unwrap().shows = Shows::Value {
-                name: "Mine".into(),
-                raw: false,
-                decimals: 0,
-            };
+            a.kind.screen_mut().unwrap().shows = Shows::value("Mine", false);
             state.pick(&screens, this(), key(13), &mut a);
             assert_eq!(Screen::of(&a), Some(&Screen::built_in(key(13), "Mine")));
             let w = Words::english();

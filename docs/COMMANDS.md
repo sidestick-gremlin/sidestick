@@ -1280,7 +1280,8 @@ A saturation (`saturation = { vjoy = 1, axis = "x" }` on a `[[stack.action]]`, D
 
 A screen (`screen = { on = { device = "…", button = 12 }, text = "Gear" }`, or `value = "output"`; on a strip `strip = "left", part = "top"` for the button, DESIGN.md "The Screen action") is refused
 without a `text` or a `value`, with more than 3 lines or 3 decimals, with a value on a button or a hat, with `held = true` on an axis, with
-a `stays_ms` outside 500 to 60000 or with anything beside it in its action.
+a `stays_ms` outside 500 to 60000 or with anything beside it in its action. Its look (`look = "dial", turned = "left"`, `from` and `to`, `icon = "landing-gear"`) is refused
+beside the wrong one of the two (`look` goes with a `value`, `icon` with a `text`), with `from` over `to` or on an axis, and on a strip unless it's `"number"` or `"bar"`.
 
 With axis presets (`preset = { id = "…", name = "…" }` on an axis action, or the name alone in older files), `check` mounts them from the presets folder and says where
 else each is used: `Presets: "Soft pitch" (1 here, used by 2 axes in 1 profile elsewhere)`. A preset that isn't
