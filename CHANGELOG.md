@@ -28,7 +28,7 @@ need to report a known bug again, unless you have something new on it.
 
 ### Fixed
 
-- **A trim added next to a saturation** opened the saturation's window, and "Cancel" there took the saturation away. Each opens its own now.
+- **A trim added next to a saturation** opened the saturation's window. "Cancel" there took the saturation away. Each opens its own now.
 - **"Add without them"**, on a device you bring back into a profile, left the axes made from its knobs. They go too now, the question tells
   you which ones and Ctrl+Z undoes it.
 - **A light that comes from your game** has its name in the "Screen" window. It was a long code.
