@@ -191,7 +191,7 @@ fn the_folder_says_what_there_is() {
     std::fs::write(file(&gear), &copy).unwrap();
     std::fs::write(file(&arm), "broken").unwrap();
     s.look(true);
-    assert_eq!(s.copies.len(), 2);
+    assert_eq!((s.copies.len(), s.changes), (2, 1));
     let first = s.get(&gear).unwrap();
     assert_eq!(s.get(&gear), Some(first.clone()), "read once");
     assert_eq!(s.get(&arm), None, "never a panic");
@@ -203,6 +203,7 @@ fn the_folder_says_what_there_is() {
     // Another one added: this one isn't read again.
     s.look(true);
     assert_eq!(s.get(&gear), Some(first));
+    assert_eq!(s.changes, 1, "nothing new");
     // Off the list: still drawn.
     std::fs::rename(file(&gear), dir.join(DELETED).join(format!("{gear}.png"))).unwrap();
     s.look(true);
@@ -213,4 +214,5 @@ fn the_folder_says_what_there_is() {
         s.copies.is_empty() && s.get(&gear).is_none(),
         "gone by hand"
     );
+    assert_eq!(s.changes, 3);
 }

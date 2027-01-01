@@ -224,6 +224,8 @@ struct Store {
     copies: BTreeMap<String, Copy>,
     /// None: a file that isn't a picture.
     read: BTreeMap<String, Option<Own>>,
+    /// How many times they changed.
+    changes: u64,
 }
 
 static STORE: LazyLock<Mutex<Store>> = LazyLock::new(Mutex::default);
@@ -260,6 +262,7 @@ impl Store {
             a == b
         };
         self.read.retain(|mark, _| same(mark));
+        self.changes += u64::from(was != self.copies);
     }
 
     fn get(&mut self, picture: &OwnPicture) -> Option<Own> {
@@ -312,6 +315,11 @@ pub fn list() -> Vec<OwnPicture> {
     let mut all: Vec<OwnPicture> = listed.map(|c| c.picture.clone()).collect();
     all.sort_by_cached_key(|p| (p.words().to_lowercase(), p.mark().to_string()));
     all
+}
+
+/// How many times the copies changed: a key that shows one is to look again.
+pub fn changes() -> u64 {
+    store().changes
 }
 
 /// Whether this PC has it, one taken off the list too: else its keys show their words.

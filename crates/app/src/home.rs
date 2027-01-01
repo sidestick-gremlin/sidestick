@@ -78,6 +78,8 @@ pub struct Home {
     profiles: Vec<Loaded>,
     /// The last picture file picked, counted: taken, or why not.
     pub picture_added: sidestick_gui::model::PictureAdded,
+    /// How many times the pictures had changed when the devices were last told.
+    pictures_seen: u64,
     last_scan: Option<Instant>,
     /// Bound devices plugged in, at the last scan.
     online: BTreeSet<DeviceId>,
@@ -252,6 +254,7 @@ impl Home {
             bindings: bindings.to_path_buf(),
             profiles: Vec::new(),
             picture_added: Default::default(),
+            pictures_seen: Default::default(),
             last_scan: None,
             online: BTreeSet::new(),
             addons_found: Default::default(),
@@ -871,6 +874,10 @@ impl Home {
         });
         // The user's own pictures this PC doesn't have; the list reads the folder again if it changed.
         sidestick_draw::pictures::list();
+        let changes = sidestick_draw::pictures::changes();
+        if std::mem::replace(&mut self.pictures_seen, changes) != changes {
+            sidestick_input::loupedeck::hub::look_again();
+        }
         let pictures = profile.map_or_else(Vec::new, |p| {
             sidestick_core::go::pictures_gone(p, sidestick_draw::pictures::have)
         });

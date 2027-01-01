@@ -247,6 +247,13 @@ pub fn set_brightness(level: Level) {
     }
 }
 
+/// Every device looks again at what its screens should show: a user's own picture is there, or gone.
+pub fn look_again() {
+    for d in lock(&DECKS).values().filter_map(Weak::upgrade) {
+        d.0.wake.set();
+    }
+}
+
 /// What this device's screens show from now on, plugged in or not (a cable pulled and back: they come back with it). Never waits:
 /// its thread draws. False: no such device held.
 pub fn show(instance: &str, panel: Panel) -> bool {
