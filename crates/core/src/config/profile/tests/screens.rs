@@ -246,6 +246,9 @@ fn a_look_reads_and_writes_back() {
     for icon in [
         "icon = \"landing-gear\", text = \"Gear\", again = { text = \"Gear up\" }",
         "icon = \"landing-gear\", text = \"\"",
+        "picture = \"Gear up-1f3a9c2e\", text = \"\"",
+        "picture = \"Gear up-1f3a9c2e\", text = \"Gear\", again = { text = \"\" }",
+        "picture = \"Gear up-1f3a9c2e\", text = \"\", again = { picture = \"été-00000000\", text = \"\" }",
     ] {
         let screen = format!("screen = {{ {deck}, {icon} }}");
         let p = parse_profile(&on("button = 1", &screen)).unwrap();
@@ -266,9 +269,31 @@ fn a_look_is_checked() {
         (
             key,
             "value = \"output\", icon = \"gear\"",
-            "goes with a `text`",
+            "go with a `text`",
         ),
         (key, "icon = \"gear\"", "shows a `text`"),
+        (key, "picture = \"a-1f3a9c2e\"", "shows a `text`"),
+        (
+            key,
+            "picture = \"../a-1f3a9c2e\", text = \"\"",
+            "picture's name",
+        ),
+        (
+            key,
+            "picture = \"a-1f3a9c2e\", icon = \"gear\", text = \"\"",
+            "not both",
+        ),
+        (
+            key,
+            "text = \"\", again = { text = \"\", picture = \"a-1f3a9c2e\" }",
+            "first text's",
+        ),
+        (
+            key,
+            "value = \"output\", picture = \"a-1f3a9c2e\"",
+            "go with a `text`",
+        ),
+        (part, "picture = \"a-1f3a9c2e\", text = \"\"", "narrow"),
         (key, "icon = \"../gear\", text = \"\"", "icon's name"),
         (
             key,
@@ -315,7 +340,12 @@ fn a_built_in_screen_has_a_look() {
         );
         assert_eq!(parse_profile(&written).unwrap(), p);
     }
-    for rest in [", icon = \"gear\"", ", from = 1", ", to = 1"] {
+    for rest in [
+        ", icon = \"gear\"",
+        ", picture = \"a-1f3a9c2e\"",
+        ", from = 1",
+        ", to = 1",
+    ] {
         let e = of(rest).unwrap_err().to_string();
         assert!(e.contains("shows the amount"), "{rest}: {e}");
     }

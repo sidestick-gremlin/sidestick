@@ -37,7 +37,7 @@ impl Pick {
     pub fn of(shows: &Shows) -> Self {
         match shows {
             Shows::Text(_) => Self::Text,
-            Shows::Icon { .. } => Self::Icon,
+            Shows::Icon { .. } | Shows::Picture { .. } => Self::Icon,
             Shows::Value { look, .. } => match look {
                 ValueLook::Number => Self::Number,
                 ValueLook::Ring => Self::Ring,
@@ -82,7 +82,8 @@ pub fn offered(control: Control, strip: bool, built_in: bool) -> Vec<Pick> {
 #[derive(Debug, Clone, Default)]
 pub struct Aside {
     text: Option<String>,
-    icon: Option<Icon>,
+    /// An icon or pictures of the user's own.
+    icon: Option<Shows>,
     value: Option<Shows>,
     turned: Turned,
 }
@@ -91,7 +92,7 @@ impl Aside {
     fn keep(&mut self, shows: &Shows) {
         match shows {
             Shows::Text(t) => self.text = Some(t.clone()),
-            Shows::Icon { icon, .. } => self.icon = Some(icon.clone()),
+            Shows::Icon { .. } | Shows::Picture { .. } => self.icon = Some(shows.clone()),
             Shows::Value { look, .. } => {
                 if let ValueLook::Dial(turned) = look {
                     self.turned = *turned;
@@ -110,7 +111,9 @@ impl Aside {
         aside.keep(&s.shows);
         let words = match &s.shows {
             Shows::Text(t) => t,
-            Shows::Icon { name, .. } | Shows::Value { name, .. } => name,
+            Shows::Icon { name, .. } | Shows::Picture { name, .. } | Shows::Value { name, .. } => {
+                name
+            }
         };
         let name = one_line(words);
         match pick {
@@ -119,9 +122,19 @@ impl Aside {
                 Some(t) if one_line(&t) == name => t,
                 _ => name,
             }),
-            Pick::Icon => Shows::Icon {
-                icon: aside.icon.unwrap_or_else(first_icon),
-                name,
+            Pick::Icon => match aside.icon {
+                Some(Shows::Picture {
+                    picture, second, ..
+                }) => Shows::Picture {
+                    picture,
+                    second: second.filter(|_| s.again.is_some()),
+                    name,
+                },
+                Some(Shows::Icon { icon, .. }) => Shows::Icon { icon, name },
+                _ => Shows::Icon {
+                    icon: first_icon(),
+                    name,
+                },
             },
             _ => {
                 let mut shows = (aside.value).unwrap_or_else(|| Shows::value("", raw));
@@ -275,6 +288,7 @@ pub fn marks(
 #[cfg(test)]
 mod tests {
     use sidestick_core::input::{Axis, DeviceId, InputRef};
+    use sidestick_core::screen::OwnPicture;
 
     use super::*;
 
@@ -351,6 +365,24 @@ mod tests {
         assert_eq!(s.shows, Shows::Text("Taxi".into()));
         aside.pick(&mut s, Pick::Icon, false);
         assert!(matches!(&s.shows, Shows::Icon { icon, .. } if icon.name() == "compass"));
+    }
+
+    /// The user's pictures are back with their look, as an icon is.
+    #[test]
+    fn a_picture_comes_back() {
+        let [up, down] = ["up.png", "down.png"].map(|f| OwnPicture::of(f, f.as_bytes()));
+        let mut s = screen(Control::Button(1));
+        s.shows = Shows::Picture {
+            picture: up,
+            second: Some(down),
+            name: "Gear".into(),
+        };
+        s.again = Some("".into());
+        let (was, mut aside) = (s.shows.clone(), Aside::default());
+        aside.pick(&mut s, Pick::Text, false);
+        assert_eq!(s.shows, Shows::Text("Gear".into()));
+        aside.pick(&mut s, Pick::Icon, false);
+        assert_eq!(s.shows, was);
     }
 
     #[test]

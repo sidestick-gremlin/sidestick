@@ -799,7 +799,7 @@ pub fn part_at(s: &Screen, x: f32, y: f32) -> KeyPart {
             ..
         } => 0.25..0.75,
         Shows::Value { .. } => 0.25..0.95,
-        Shows::Text(_) | Shows::Icon { .. } => 0.0..0.0,
+        Shows::Text(_) | Shows::Icon { .. } | Shows::Picture { .. } => 0.0..0.0,
     };
     let edge = [x, y, 1.0 - x, 1.0 - y].into_iter().fold(1.0, f32::min) * side;
     // Wider than the frame drawn: a thin thing to point at.

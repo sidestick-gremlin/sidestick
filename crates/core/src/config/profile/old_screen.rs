@@ -56,6 +56,7 @@ pub(super) fn update(action: &mut FileAction, input: InputRef) {
     {
         s.again = Some(FileScreenAgain {
             text: std::mem::take(text),
+            picture: None,
             leds: s.leds.take(),
         });
     }

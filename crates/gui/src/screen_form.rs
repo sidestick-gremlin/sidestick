@@ -339,7 +339,7 @@ pub fn cards(w: &Words, at: StackAt, s: &Screen) -> Vec<(String, String)> {
         return vec![(w.get("screen.led_always", &[]), String::new())];
     };
     let first = match &s.shows {
-        Shows::Text(t) | Shows::Icon { name: t, .. } => t.as_str(),
+        Shows::Text(t) | Shows::Icon { name: t, .. } | Shows::Picture { name: t, .. } => t.as_str(),
         Shows::Value { .. } => "",
     };
     let second = if again.trim().is_empty() {
@@ -351,8 +351,8 @@ pub fn cards(w: &Words, at: StackAt, s: &Screen) -> Vec<(String, String)> {
         "screen.while_on" => ["screen.led_while_off", "screen.led_while_on"],
         _ => ["screen.led_first", "screen.led_pressed"],
     };
-    let card = |text, when| (quoted(w, s, text), w.get(when, &[]));
-    vec![card(first, whens[0]), card(second, whens[1])]
+    let card = |text, n: usize| (quoted(w, s, text, n == 1), w.get(whens[n], &[]));
+    vec![card(first, 0), card(second, 1)]
 }
 
 /// Whether it shows on a strip's part: as it changes, then the strip's own bar again.
@@ -409,10 +409,24 @@ pub fn goes_with_preset(w: &Words, here: Option<&Screen>, elsewhere: bool) -> Ve
     here.into_iter().chain(others).collect()
 }
 
-/// A text of its, quoted on one line; empty, what shows instead.
-fn quoted(w: &Words, s: &Screen, text: &str) -> String {
-    if let (Shows::Icon { icon, .. }, "") = (&s.shows, text.trim()) {
-        return crate::screen_looks::icon_words(w, icon.name());
+/// A text of its, the `second` one or the first, quoted on one line; empty, what shows instead.
+fn quoted(w: &Words, s: &Screen, text: &str, second: bool) -> String {
+    match (&s.shows, text.trim()) {
+        (Shows::Icon { icon, .. }, "") => {
+            return crate::screen_looks::icon_words(w, icon.name());
+        }
+        (
+            Shows::Picture {
+                picture,
+                second: other,
+                ..
+            },
+            "",
+        ) => {
+            let other = other.as_ref().filter(|_| second);
+            return other.unwrap_or(picture).words().to_string();
+        }
+        _ => {}
     }
     match text.trim().is_empty() {
         true if on_strip(s) => w.get("screen.its_bar", &[]),
@@ -426,16 +440,31 @@ fn quoted(w: &Words, s: &Screen, text: &str) -> String {
 
 /// What it shows, in a few words: `"Trim off"`, `"Trim", what the game gets`.
 pub fn what(w: &Words, s: &Screen, of: ScreenValue) -> String {
-    let words = |t: &str| quoted(w, s, t);
+    let words = |t: &str| quoted(w, s, t, false);
     match &s.shows {
-        Shows::Text(t) | Shows::Icon { name: t, .. } => {
-            match s.again.as_deref().filter(|a| !a.trim().is_empty()) {
+        Shows::Text(t) | Shows::Icon { name: t, .. } | Shows::Picture { name: t, .. } => {
+            // No words of its own but another picture: the first ones.
+            let other = matches!(
+                &s.shows,
+                Shows::Picture {
+                    second: Some(_),
+                    ..
+                }
+            );
+            let again = s.again.as_deref().map(|a| match a.trim() {
+                "" if other => t,
+                a => a,
+            });
+            match again.filter(|a| other || !a.is_empty()) {
                 Some(again) => {
                     let then = match of {
                         ScreenValue::State => "screen.then_on",
                         _ => "screen.then",
                     };
-                    w.get(then, &[("first", &words(t)), ("second", &words(again))])
+                    w.get(
+                        then,
+                        &[("first", &words(t)), ("second", &quoted(w, s, again, true))],
+                    )
                 }
                 None => words(t),
             }
@@ -656,6 +685,16 @@ pub fn preview(
             icon: icon.clone(),
             name: again.unwrap_or(name).trim().into(),
         },
+        Shows::Picture {
+            picture,
+            second: other,
+            name,
+        } => Face::Picture {
+            picture: (other.as_ref().filter(|_| second))
+                .unwrap_or(picture)
+                .clone(),
+            name: again.unwrap_or(name).trim().into(),
+        },
         Shows::Value {
             name,
             decimals,
@@ -829,7 +868,7 @@ mod tests {
     use sidestick_core::input::{Axis, DeviceId};
     use sidestick_core::output::{VJoyAxis, VJoyId};
     use sidestick_core::profile::{ItemId, ModeId};
-    use sidestick_core::screen::{Side, Third};
+    use sidestick_core::screen::{OwnPicture, Side, Third};
 
     fn id(n: u128) -> DeviceId {
         DeviceId(uuid::Uuid::from_u128(n))
@@ -934,6 +973,22 @@ mod tests {
             name: "".into(),
         };
         assert_eq!(said(&icon, true), "Bomb");
+        // The user's pictures with no name say their files' words, each its own.
+        let own = |file: &str| OwnPicture::of(file, file.as_bytes());
+        let mut picture = text(Some(key(9)), "");
+        picture.shows = Shows::Picture {
+            picture: own("Gear up.png"),
+            second: Some(own("Gear down.png")),
+            name: "".into(),
+        };
+        picture.again = Some("".into());
+        assert_eq!(said(&picture, true), "Gear up, then Gear down");
+        let cards = cards(&w, this().0, &picture);
+        assert_eq!([&cards[0].0, &cards[1].0], ["Gear up", "Gear down"]);
+        if let Shows::Picture { second, name, .. } = &mut picture.shows {
+            (*second, *name) = (None, "Gear".into());
+        }
+        assert_eq!(said(&picture, true), "\"Gear\"");
         // On a strip: how long it stays.
         v.on = Some(part());
         assert_eq!(

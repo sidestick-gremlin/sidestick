@@ -16,8 +16,10 @@ use crate::profile::{Action, ActionKind, LedLine, ModeId, Profile};
 
 pub mod layout;
 pub mod look;
+pub mod picture;
 
 pub use look::{Ends, Icon, Scale, Turned, ValueLook};
+pub use picture::OwnPicture;
 
 /// The most lines a text has on a screen.
 pub const LINES: usize = 3;
@@ -140,6 +142,12 @@ pub enum Shows {
     Text(String),
     /// An icon, this name small on top of it (empty: none).
     Icon { icon: Icon, name: String },
+    /// A picture of the user's own, in the same way. The second text may have another (None: the same one).
+    Picture {
+        picture: OwnPicture,
+        second: Option<OwnPicture>,
+        name: String,
+    },
     /// Its value: an axis's, a game's value or number.
     Value {
         /// Small on top.
@@ -175,9 +183,20 @@ impl Shows {
         matches!(self, Self::Value { look, .. } if *look == graph)
     }
 
-    /// Whether a data light has something to light: a number or an icon.
+    /// Whether a data light has something to light: a number or an icon. Nothing inside a user's own picture is recolored.
     pub fn has_data(&self) -> bool {
-        !matches!(self, Self::Text(_))
+        !matches!(self, Self::Text(_) | Self::Picture { .. })
+    }
+
+    /// The user's own pictures it shows.
+    pub fn pictures(&self) -> impl Iterator<Item = &OwnPicture> {
+        let (first, second) = match self {
+            Self::Picture {
+                picture, second, ..
+            } => (Some(picture), second.as_ref()),
+            _ => (None, None),
+        };
+        first.into_iter().chain(second)
     }
 }
 
@@ -252,7 +271,9 @@ impl Screen {
                 let number = matches!(input.control, Control::Number(_));
                 value && self.again.is_none() && (number || ends.is_empty())
             }
-            Shows::Text(_) | Shows::Icon { .. } => !(value && self.again.is_some()),
+            Shows::Text(_) | Shows::Icon { .. } | Shows::Picture { .. } => {
+                !(value && self.again.is_some())
+            }
         }
     }
 
@@ -262,7 +283,7 @@ impl Screen {
     }
 
     /// Takes off what its place or its words have no use for: a strip has no light and not every look, a key no plain background, one
-    /// text no second list.
+    /// text no second list and no second picture.
     pub fn tidy(&mut self) {
         if self.shows.is_value() {
             self.again = None;
@@ -271,7 +292,9 @@ impl Screen {
             Some(true) => {
                 self.light = ScreenLight::default();
                 match &mut self.shows {
-                    Shows::Icon { name, .. } => self.shows = Shows::Text(std::mem::take(name)),
+                    Shows::Icon { name, .. } | Shows::Picture { name, .. } => {
+                        self.shows = Shows::Text(std::mem::take(name));
+                    }
                     Shows::Value { look, .. } if !look.on_strip() => *look = ValueLook::Number,
                     Shows::Text(_) | Shows::Value { .. } => {}
                 }
@@ -281,6 +304,9 @@ impl Screen {
         }
         if self.again.is_none() {
             self.light.lines.clear();
+            if let Shows::Picture { second, .. } = &mut self.shows {
+                *second = None;
+            }
         }
     }
 }
@@ -341,6 +367,11 @@ pub enum Face {
     Text(Arc<str>),
     Icon {
         icon: Icon,
+        name: Arc<str>,
+    },
+    /// A picture of the user's own: its words when this PC doesn't have it.
+    Picture {
+        picture: OwnPicture,
         name: Arc<str>,
     },
     Value {

@@ -532,6 +532,9 @@ fn write_screen(out: &mut String, s: &crate::screen::Screen, built_in: bool) {
         Shows::Icon { icon, name } => {
             parts.push(format!("icon = \"{icon}\", text = {}", string(name)))
         }
+        Shows::Picture { picture, name, .. } => {
+            parts.push(format!("picture = \"{picture}\", text = {}", string(name)))
+        }
         Shows::Value {
             name,
             raw,
@@ -571,6 +574,12 @@ fn write_screen(out: &mut String, s: &crate::screen::Screen, built_in: bool) {
     parts.extend(own(&s.light.off));
     if let Some(text) = &s.again {
         let mut again = vec![format!("text = {}", string(text))];
+        if let Shows::Picture {
+            second: Some(p), ..
+        } = &s.shows
+        {
+            again.insert(0, format!("picture = \"{p}\""));
+        }
         again.extend(own(&s.light.lines));
         parts.push(format!("again = {{ {} }}", again.join(", ")));
     }

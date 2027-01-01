@@ -196,7 +196,7 @@ pub(crate) fn read_checked(zip_path: &Path) -> Result<Checked, String> {
 /// A file a backup takes: one of ours (`restore_check::ours`), text and under the restore's cap. The same rules both
 /// ways, so a backup of ours always goes back whole.
 fn backed_up(app: &Path, rel: &Path) -> bool {
-    sidestick_core::restore_check::ours(rel) && !left_out(&app.join(rel))
+    sidestick_core::restore_check::ours(rel) && !left_out(app, rel)
 }
 
 /// The app folder holds a setup to back up: one file of ours at least (a new PC, or a folder of markers and strays,
@@ -208,10 +208,11 @@ pub(crate) fn has_setup() -> bool {
     list.iter().any(|rel| backed_up(&app, rel))
 }
 
-fn left_out(path: &Path) -> bool {
-    use sidestick_core::restore_check::{MAX_ENTRY, is_text};
-    let big = std::fs::metadata(path).is_ok_and(|m| m.len() > MAX_ENTRY);
-    big || std::fs::read(path).is_ok_and(|d| !is_text(&d))
+fn left_out(app: &Path, rel: &Path) -> bool {
+    use sidestick_core::restore_check::{MAX_ENTRY, readable};
+    let path = app.join(rel);
+    let big = std::fs::metadata(&path).is_ok_and(|m| m.len() > MAX_ENTRY);
+    big || std::fs::read(path).is_ok_and(|d| !readable(rel, &d))
 }
 
 /// The whole setup zipped into `folder` (default: Documents\SideStick backups), the session logs left out: Settings'

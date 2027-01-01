@@ -402,9 +402,10 @@ pub(super) fn built_in_screen(
         return Err("`screen` beside a `saturation` or a `trim` says the key: `on`".into());
     }
     let ends = f.from.is_some() || f.to.is_some();
-    let words = f.text.is_some() || f.icon.is_some() || f.again.is_some();
+    let picture = f.icon.is_some() || f.picture.is_some();
+    let words = f.text.is_some() || picture || f.again.is_some();
     if words || f.value.is_some() || f.decimals.is_some() || ends {
-        return Err("`screen` beside a `saturation` or a `trim` shows the amount: its `name` and its `look`, no `text`, `icon`, `value`, `decimals`, `from`, `to` or `again`".into());
+        return Err("`screen` beside a `saturation` or a `trim` shows the amount: its `name` and its `look`, no `text`, `icon`, `picture`, `value`, `decimals`, `from`, `to` or `again`".into());
     }
     f.value = Some(super::FileScreenValue::Output);
     screen_of(f, sequences, groups)
@@ -449,32 +450,50 @@ fn screen_of(
         to: f.to,
     };
     if f.value.is_none() && (f.look.is_some() || !ends.is_empty()) {
-        return Err("`screen`: `look`, `from` and `to` go with a `value`; beside a `text`, `icon` names an icon".into());
+        return Err("`screen`: `look`, `from` and `to` go with a `value`; beside a `text`, `icon` names an icon and `picture` a picture of yours".into());
     }
-    if f.value.is_some() && f.icon.is_some() {
-        return Err("`screen.icon` goes with a `text`, its name, not a `value`".into());
+    let pictured = f.icon.is_some() || f.picture.is_some();
+    if f.value.is_some() && pictured {
+        return Err(
+            "`screen.icon` and `screen.picture` go with a `text`, their name, not a `value`".into(),
+        );
+    }
+    if f.icon.is_some() && f.picture.is_some() {
+        return Err("`screen` has an `icon` or a `picture`, not both".into());
     }
     if !ends.is_valid() {
         return Err("`screen`: `from` is under `to`".into());
     }
     let strip = on.map(|on| on.screen.is_strip());
-    if strip == Some(true) && (f.icon.is_some() || !look.on_strip()) {
+    if strip == Some(true) && (pictured || !look.on_strip()) {
         return Err(
             "a strip's part is narrow: a `text`, or a `value` as a \"number\" or a \"bar\"".into(),
         );
     }
     let icon = f.icon.map(|i| i.parse()).transpose()?;
+    let picture = f.picture.map(|p| p.parse()).transpose()?;
+    let second = (f.again.as_ref().and_then(|a| a.picture.as_ref()))
+        .map(|p| p.parse())
+        .transpose()?;
+    if second.is_some() && picture.is_none() {
+        return Err("`screen.again.picture` is another one than the first text's `picture`".into());
+    }
     let shows = match (f.text, f.value) {
         (Some(text), None) => {
             if f.name.is_some() || f.decimals.is_some() {
                 return Err("`screen`: `name` and `decimals` go with `value`, not a `text`".into());
             }
-            match icon {
-                Some(icon) => Shows::Icon {
+            match (icon, picture) {
+                (Some(icon), _) => Shows::Icon {
                     icon,
                     name: short("text", text, NAME_MOST)?,
                 },
-                None => Shows::Text(words("text", text)?),
+                (None, Some(picture)) => Shows::Picture {
+                    picture,
+                    second,
+                    name: short("text", text, NAME_MOST)?,
+                },
+                (None, None) => Shows::Text(words("text", text)?),
             }
         }
         (None, Some(value)) => {

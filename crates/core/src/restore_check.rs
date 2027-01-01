@@ -9,6 +9,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use crate::config::{FORMAT_VERSION, PROFILE_FORMAT};
+use crate::screen::picture::is_png;
 
 /// The most a backup's files may hold in all (a real setup: about 75 MB, its captures included).
 pub const MAX_TOTAL: u64 = 1 << 30;
@@ -24,8 +25,10 @@ pub enum Refused {
     Twice(String),
     /// Over [`MAX_TOTAL`] in all, or a file over [`MAX_ENTRY`] (said or read).
     TooBig,
-    /// A file that isn't text: all of SideStick's are.
+    /// A file that isn't text: all of SideStick's are, but the pictures.
     NotText(PathBuf),
+    /// A user's own picture that isn't a PNG.
+    NotPng(PathBuf),
     /// A file written by a newer version of the app.
     Newer(PathBuf, i64),
 }
@@ -42,6 +45,7 @@ impl fmt::Display for Refused {
                 MAX_ENTRY >> 20
             ),
             Self::NotText(rel) => write!(f, "{} isn't a SideStick file (not text)", rel.display()),
+            Self::NotPng(rel) => write!(f, "{} isn't a picture (not a PNG)", rel.display()),
             Self::Newer(rel, v) => write!(
                 f,
                 "{} is from a newer SideStick (format {v}): update SideStick first",
@@ -76,7 +80,10 @@ pub const FOLDERS: &[(&str, &str)] = &[
     ("captures", "csv"),
     ("recordings", "csv"),
     ("crashes", "txt"),
+    (PICTURES, "png"),
 ];
+/// Our copies of the user's own pictures, and its `deleted/`.
+pub const PICTURES: &str = "icons";
 /// The preset kinds' folders, under `profiles/presets` (each with its `deleted/`).
 pub const PRESET_KINDS: &[&str] = &["curves", "leds", "macros", "saturations", "signals"];
 /// The safety copies of "Remove this device…" (H26): `deleted/<device> <date>/`, each holding the files it changed or
@@ -124,6 +131,7 @@ pub fn ours(rel: &Path) -> bool {
         ["profiles", "presets", kind] | ["profiles", "presets", kind, "deleted"] => {
             PRESET_KINDS.contains(&kind) && ext("toml")
         }
+        [PICTURES, "deleted"] => ext("png"),
         [folder] => FOLDERS
             .iter()
             .any(|(f, e)| *f == folder && *f != "profiles" && ext(e)),
@@ -168,17 +176,33 @@ pub fn check_listing(listed: &[Listed]) -> Result<Vec<String>, Refused> {
     Ok(left_out)
 }
 
-/// Text, as every file SideStick writes: UTF-8 (a program or a picture never is). A file a blue screen filled with
+fn is_picture(rel: &Path) -> bool {
+    let first = rel.components().next();
+    first.is_some_and(|c| c.as_os_str().eq_ignore_ascii_case(PICTURES))
+}
+
+/// What a file of the setup holds: text, or a PNG for a user's own picture.
+pub fn readable(rel: &Path, data: &[u8]) -> bool {
+    match is_picture(rel) {
+        true => is_png(data),
+        false => is_text(data),
+    }
+}
+
+/// Text, as every other file SideStick writes: UTF-8 (a program or a picture never is). A file a blue screen filled with
 /// zeros still is: it goes back as it was.
-pub fn is_text(data: &[u8]) -> bool {
+fn is_text(data: &[u8]) -> bool {
     std::str::from_utf8(data).is_ok()
 }
 
-/// A file read from the zip: text, and not from a newer format. Only a `format` this version can read and that is
+/// A file read from the zip: text (a PNG for a picture), and not from a newer format. Only a `format` this version can read and that is
 /// newer refuses: a file without one (a capture, a broken profile kept aside) goes back as it is.
 pub fn check_entry(rel: &Path, data: &[u8]) -> Result<(), Refused> {
-    if !is_text(data) {
-        return Err(Refused::NotText(rel.to_path_buf()));
+    if !readable(rel, data) {
+        return Err(match is_picture(rel) {
+            true => Refused::NotPng(rel.to_path_buf()),
+            false => Refused::NotText(rel.to_path_buf()),
+        });
     }
     let Some(ours) = format_of(rel) else {
         return Ok(());
@@ -305,6 +329,20 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_is_a_png() {
+        let (rel, png) = (
+            Path::new("icons/arm-1f3a9c2e.png"),
+            b"\x89PNG\r\n\x1a\n\xff",
+        );
+        assert_eq!(check_entry(rel, png), Ok(()));
+        for wrong in [&b"MZ\x90\x00"[..], b"format = 1", b""] {
+            assert_eq!(check_entry(rel, wrong), Err(Refused::NotPng(rel.into())));
+        }
+        // Nowhere else.
+        assert!(check_entry(Path::new("profiles/sc.toml"), png).is_err());
+    }
+
+    #[test]
     fn a_newer_format_stops_the_restore_an_unreadable_one_doesnt() {
         let newer = b"format = 3\n[profile]\nname = \"x\"\n";
         for rel in [
@@ -353,6 +391,8 @@ mod tests {
             "captures/c1.csv",
             "recordings/record-x.csv",
             "crashes/crash-1.txt",
+            "icons/Master arm-1f3a9c2e.png",
+            "icons/deleted/Master arm-1f3a9c2e.png",
             "deleted/stick 2026-12-10/bindings.toml",
             "deleted/stick 2026-12-10/profiles/sc.toml",
             "deleted/stick 2026-12-10/captures/c1.csv",
@@ -368,6 +408,8 @@ mod tests {
             "profiles/sc.toml.bad",
             "profiles/.toml",
             "captures/c1.toml",
+            "icons/arm.exe",
+            "icons/mine/arm.png",
             "engine-on.txt",
             "deleted/bindings.toml",
             "deleted/stick/tools/notepad.exe",

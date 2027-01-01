@@ -1277,6 +1277,8 @@ What's surest first, each step tested on the device before the next: the window 
      - **Its scale**: an axis's 0 to 100 % or ± 100 %, an amount's ± its maximum, the user's two ends, or the one that grows. That one starts again from 100 at each On. Once under zero it's as far on both sides, zero in the middle.
      - **A zone's mark** is on a game's number and on an axis "where it is". On "What the game gets" there's none: the curve, the trim or the merge moves the number away from where the zone is.
      - **An icon this version doesn't have** is no error: its words show, or its name.
+     - **A picture of the user's own** (`crates/core/src/screen/picture.rs`): `picture = "Master arm-1f3a9c2e"` beside a `text`, another one in `again` or none. Its name is its file's words, then a mark made from what was in that file:
+       the same file is the same picture on any PC, two files of one name are two, and no name can point outside our folder. One this PC doesn't have is no error either: the key shows its words, or the picture's.
    - The key's picture is made on the device's own thread, as before, the window's on the window's, only when it changes.
 
 *The three performance questions*: (1) yes, a Screen's LED per update as an LED action's: a benchmark profile gets some, lights on Data and Ring too with step 5; (2) no new thread, wait or I/O; (3) no budget change.
@@ -2209,7 +2211,7 @@ for debugging and bug reports:
     an export's suggested name the same. Files made before keep their names.
   - **The global export / import, in the big overlay's Settings, "Your setup"** (the app-wide things; the doctor's
     footer until 2026-12-14): for the user's own setup (a new
-    PC, a reinstall), so **a zip**: every profile and its backups, the presets, the settings, the bindings with
+    PC, a reinstall), so **a zip**: every profile and its backups, the presets, the settings, the user's own pictures, the bindings with
     their calibration and baselines (the user's units travel with the user), the session logs left out. **Its
     import is a restore**: it **replaces everything** (the folder's files not in the zip go too,
     unlike the CLI's `restore` of before), Off only, and **first zips the current state by itself** into
@@ -2220,9 +2222,9 @@ for debugging and bug reports:
     **a name not ours is left out, not refused**: not restored, named in the restore's note ("Left out, not
     SideStick's: …", said short: a line per top-level entry, a folder with its count, 8 at most); the logs and the markers of what runs now (`engine-on.txt`…) left out without a word. Our files:
     its directory first, every name inside the app folder and ours there once, 1 GB in all and 256 MB a file at
-    most, then each file in turn, capped whatever the zip says, text, and not from a newer format (a readable
+    most, then each file in turn, capped whatever the zip says, text (a PNG for a picture), and not from a newer format (a readable
     `format` newer than ours in a profile, a parked file, a preset, the bindings or the settings): any of those stops
-    the restore. The backup zips only our names, text and under the cap, so a zip of ours always goes back; a folder with
+    the restore. The backup zips only our names, text or a PNG and under the cap, so a zip of ours always goes back; a folder with
     nothing of ours (a new PC, only markers or strays) has nothing to zip first, not an error; a test
     reads the app's source for every file it writes in its folder, so a new kind is never forgotten in the list. The
     CLI's `restore` reads and checks the same way), the old folder moved aside, not deleted; then **the app
