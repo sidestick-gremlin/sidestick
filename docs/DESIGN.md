@@ -907,11 +907,11 @@ came as a merge ("Both added" moves the stick's rest) and isn't one: an axis is 
    menu, "Curve", "Saturation" or "Trim"; not in "+ Add", it drives nothing by itself.
 3. **Its settings**: the preset, the axis that moves it, the maximum. **The maximum is one number both ways, ± 30 % for a new one**:
    all the way up, full at 70 % of the stroke; all the way down, the full stroke gives 70 %. From ± 5 to ± 75 %.
-4. **Presets like a curve's**: Load, Save as, Detach, "Edit for all N axes", through the common preset
-   store. **The preset holds the maximum; what moves it is kept in the profile**, the same for every axis using it there (as [a preset's
+4. **Presets like a curve's**: Load, Save as, "Edit for all N axes", through the common preset
+   store. No Detach (to build with [the built-in screen](#a-built-in-screen), it's in the window until then). **The preset holds the maximum; what moves it is kept in the profile**, the same for every axis using it there (as [a preset's
    shared condition](#axis-presets): a preset is the PC's and names no device, an axis made from a knob exists in its profile only). Loaded
    on a second axis, the knob comes with it. In another profile nothing moves it yet: the axis is as its curve is and an orange line on its card
-   says so, a click opening the window. Detached, the action keeps both as its own.
+   says so, a click opening the window. The preset deleted, each action keeps both as its own.
 5. **What can move it**: a device's axis or one [moved by steps](#encoder-to-axis), recorded with Ctrl + move or Ctrl + turn (the Input field), never the
    axis itself. Read as a merge reads its sources: raw, its own stack playing no part; an axis off in a mode keeps its value and still counts. A
    knob that isn't an axis yet: the field says so in orange, naming "Make it an axis with another button…".
@@ -996,6 +996,30 @@ invert = true                     # left out: not inverted
 
 **As built** (`crates/core/src/trim.rs`; what it shares with a saturation: `modifier.rs`): the window is Saturation's, its graph and live point with the trim alone, as Saturation's shows the saturation alone. The live output has both.
 **With a "Both added" merge**, a profile loads without it (T18): the loader still reads the word.
+
+### A built-in screen
+
+**A saturation and a trim can show their real amount on a key, with nothing to wire** (to build; sketch: [built-in-screen.html](gui/built-in-screen.html), validated). Their window has a "Screen" part: pick a key, it says "Strength +12 %".
+
+1. **In the window, under the settings**: a live picture of the key and "Show on", an Input field as a [Screen](#the-screen-action)'s (Ctrl + press the key or the device's grid; a strip's part too). Its delete button takes the screen off. None by default.
+   Shown when a device of the profile has a screen, as "Screen" in "+ Add".
+2. **The number is the real amount, signed**: the knob's place times the maximum, "+12 %" for a knob at 40 % of ± 30 %, for a saturation too. For a trim it's the trim the output has in it ([Trim](#trim), point 8).
+   A saturation on several axes: 0 % only when none of them has it in now.
+3. **A saturation's screen belongs to its preset**, kept in the profile as its knob is: every axis on the preset shows on the same key, one screen and not several. Changed on one axis, it changes for all ("Same on 2 axes in this profile.").
+   - **An axis that loads another preset drops the screen it had and gets that preset's**, if it has one in this profile; else it starts without ([G36](EDGE_CASES.md#led-control)). The "Load preset" list says the key each one shows on.
+   - **The preset deleted, each axis keeps its own copy of the maximum and the knob, the screen goes for all of them** ([G35](EDGE_CASES.md#led-control)). The delete's question says so and names the key.
+   - **"Save as preset"**: the axis's own screen becomes the preset's.
+   - **No Detach on a modifier**: an axis that wants its own takes the saturation off and adds a new one, which starts with no screen.
+4. **A trim has a screen of its own**: it has no preset.
+5. **"Name and lights…" opens the Screen's own window**, the same one: the name on top of the key, its three lights, later its look. No "What the game gets / Where it is" there. The name starts as the preset's, else "Saturation" or "Trim".
+6. **It's a Screen for every rule of the keys**: one per key in each mode, a taken key refused with what shows there and a link, the top mode's wins, shown as long as its stack runs (a shared one: as long as one of its axes' does).
+   **The axes of one preset count as one** there, an axis and a merge it's in too (a new merge copies the stack, its screen with it): no [G27](EDGE_CASES.md#led-control) between them.
+7. **The stack's line says the key**: "saturation "Strength" · Strength knob · ± 30 % · on Button 12". The key's own stack lists it with a link, as another input's Screen.
+8. **A Screen on the knob or on the axis stays**, for the knob's own 0 to 100 %. *Open*: whether a new one on a trim's knob still offers "What the game gets", the same number as the built-in screen; the profiles that have it keep it either way.
+
+An older SideStick can't read a profile that has one: the change log says so.
+
+**The performance questions**: (1) the amount is worked out already on every update, the screen only reads it; (2) no thread, wait or I/O on the hot path, the key is drawn where the others are; (3) no budget change.
 
 ### The Screen action
 
