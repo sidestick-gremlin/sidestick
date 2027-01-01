@@ -361,6 +361,7 @@ bring_axes_title = { one = "{device}: bring back the axis made from its buttons,
 without_axes = { one = "\"Add without them\" also takes out the axis made from its buttons: {names}.", other = "\"Add without them\" also takes out the axes made from its buttons: {names}." }
 without_trims = "The trim of {places} stays, moved by nothing until you pick another knob."
 without_saturates = "The saturation of {places} stays, moved by nothing until you pick another knob."
+without_sets = { one = "{n} button sets an axis that goes: its action stays and does nothing.", other = "{n} buttons set an axis that goes: their actions stay and do nothing." }
 without_merges = { one = "The merge {names} reads one of them: it goes too.", other = "The merges {names} read one of them: they go too." }
 without_undo = "Ctrl+Z undoes it."
 without_breaks = "Conditions read their zones: they'll read them as off."
