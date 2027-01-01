@@ -1092,7 +1092,7 @@ The steps: ["The keys as LEDs, to build"](#the-keys-as-leds-to-build).
    never rests (airspeed) hides the bar for good: the user's to find out, the app says nothing.
 8. **Its lights are three lists**, in the window beside the key's picture: **Background** (the whole square), **Data** (the number, the needle, the bar or the icon: never the words) and **Ring** (a frame on a look without one).
    - **A list fills itself**: every LED action of the profile that lights this part in this mode, inherited ones too, the winner first ([G7](EDGE_CASES.md#led-control)), each by its input's name with its color, two if it has one for each
-     state (off, then on), a blink blinking. Under the background's, the mode's color or the device's own, with where it's from. Nothing lights it: the part's name alone.
+     state (off, then on), a blink blinking. A game's input by its game's short name ("MSFS Gear is Up"), or the user's own for the add-on. Under the background's, the mode's color or the device's own, with where it's from. Nothing lights it: the part's name alone.
    - **No color is set in this window.** A click on a light, or on that part of the picture, opens **the LED action editor** ("The LED canvas", point 16) over it, on the step that lights the part, its colors open, with a small picture of the key.
      Several on that part: the picture opens the Screen's own, else the first. None: its "+" list.
    - **Pointed at in the list, the picture shows the key with that light on.** Otherwise it shows the Screen's own light only: the others come and go.
@@ -1214,7 +1214,7 @@ What's surest first, each step tested on the device before the next: the window 
    - **The looks are drawn** (built, `crates/draw/src/gauge.rs`), in the 80 × 80 pixels the plastic leaves in sight.
      - A ring, a needle, a bar or a graph that nobody lights is in the design's own green. One too close to the background's color gets a thin edge in the words' ink, **a colored number too**, on every look (under a contrast of 3).
      - **A Ring, a Dial and an Icon have a smaller title, higher up** (12 pixels for 15), so what's round sits near the middle of the key. With no title it's in the middle.
-     - **A Ring light is the look's own ring** on Ring, Dial (its arc) and Icon (its circle), a frame around the key on the others. **Data** is the number with the needle, the bar or the graph's line, or the icon.
+     - **A Ring light is the look's own ring** on Ring, Dial (its arc) and Icon (its circle), a frame around the key on the others, its inside corners a bit round. **Data** is the number with the needle, the bar or the graph's line, or the icon.
      - Its value away: a dash, no needle and no fill. Zero in the middle has a line across.
      - **The Graph's past is kept by whoever draws it** (`trace.rs`), 66 columns: the device's thread for the key. It starts as the key starts to show it and is gone with it (Off, another mode). It moves on twice a second until it's a flat line, then asks
        for nothing. Its least height: 10 of the number's last digits, or a fiftieth of its value.

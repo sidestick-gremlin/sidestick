@@ -43,6 +43,8 @@ On the key's line, **"+ Add"**, then **"Screen"**:
 2. **Type your text** under the picture, up to three lines. It's written as big as it fits.
 3. **"Press again"**, if you want, adds a second text: "Lights off", then "Lights on". Each press shows the other one.
 
+You'd rather have a picture? Click **"Icon"** under "Look", then pick one of the 48: type "gear" or "fuel" to find it. Your text becomes its name.
+
 "Done", then switch on: the key shows it. **While SideStick is off, the keys show their numbers**, so you can find them while
 you set up your profile.
 
@@ -63,7 +65,7 @@ stays on after the press, unless you pick ["While held"](led-actions.md#when) th
 
 Back in the list, point at a line: the picture shows the key with that light. A click changes it, the **"✕"** at its end takes it off.
 
-"Data" is there only when the key shows a number: [that's next](#read).
+"Data" is there only when the key shows an icon or a number: [that's next](#read).
 
 ### A color you didn't ask for? { #under }
 
@@ -122,6 +124,32 @@ The key follows the game, not your presses: it's right even when you move the ge
 
 **One "Screen" per key** in each [mode](modes.md). A key that already has one can't be picked: an orange line says what it shows, with a link to go
 there. Everything else can still [light it](#light).
+
+## Pick its look { #look }
+
+The same value can look very different. **"Look"**, in the "Screen" window, is a row of small live pictures of your key. Click the one you
+like:
+
+![A key in its seven looks: number, ring, dial, bar, graph, text, icon](img/loupedeck-looks.svg)
+
+- **Number**: the easiest to read.
+- **Ring** and **Dial**: where it is between its two ends, at a glance. The arrows turn the dial: **→** for flaps, its low end at the top, **←**
+  for a pitch trim, its low end at the bottom.
+- **Bar**: the number and a bar under it.
+- **Graph**: its last 30 seconds. Am I climbing?
+- **Text** and **Icon**: no value, your words only.
+
+Your name, your colors and your settings follow from a look to another, so try them all.
+
+**A game's number has no end**: SideStick can't know how fast your plane flies. So the scale grows by itself: 0 to 100, then 200, 500, 1000… You know
+it? Type it in **"From"** and **"To"**, 0 and 320 for example.
+
+**Your [zones](zones.md) show too**, as a small mark on a ring, a dial or a bar: the top speed of your flaps, for example. On an axis, pick
+"Where it is" to see them.
+
+**A long number gets small** in a ring or a dial. For an altitude, take a bar or a graph.
+
+On a ring, a dial or an icon, the light called "Ring" is its own circle. On the others it's a frame around the key.
 
 ## Show a knob's value beside it { #strip }
 

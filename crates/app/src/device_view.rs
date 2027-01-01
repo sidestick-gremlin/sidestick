@@ -32,6 +32,8 @@ use sidestick_gui::model::{
 pub struct AddonSeed {
     pub seed: GameInputs,
     pub game: String,
+    /// Its game's short name ("MSFS"), as its list says it: beside its inputs, where room is short.
+    pub short: String,
     /// Its list's names by key ("engine-count" → "Engine count"): its values', states' and numbers'.
     pub names: std::collections::HashMap<String, String>,
     /// Its states marked `plain` (their values read alone in an entry), by key.
@@ -77,6 +79,7 @@ pub fn build(
             },
             addon: None,
             signature: None,
+            short: String::new(),
         })
         .collect();
     // Only the profile's devices (adding one is home's job, and an unused card doesn't open).
@@ -110,6 +113,7 @@ pub fn build(
                 .map(|n| Control::Button(u16::try_from(n).unwrap_or(u16::MAX)))
                 .collect(),
             addon: Some(addon_of(g.device).map_or_else(|| sig.clone(), |a| a.game.clone())),
+            short: addon_of(g.device).map_or_else(|| sig.clone(), |a| a.short.clone()),
             signature: Some(sig.clone()),
         });
     }
@@ -131,6 +135,7 @@ pub fn build(
         .or_else(|| devices.iter().find(|t| t.used).map(|t| t.id));
     let mut lens = Lens::new(p, bindings, mode);
     lens.commands = addon_commands.as_slice();
+    lens.addons = addons;
     if !live.is_empty() {
         lens.order = live;
     }
@@ -794,6 +799,8 @@ struct Lens<'a> {
     alone: Vec<(usize, usize)>,
     /// The add-ons that take commands: a game command's line names its add-on and its command (output to the game).
     commands: &'a [sidestick_gui::model::AddonCommands],
+    /// The add-ons here, for their names.
+    addons: &'a [AddonSeed],
 }
 
 /// What an input shows ([`Lens::shown`]).
@@ -814,6 +821,7 @@ impl<'a> Lens<'a> {
             never: Vec::new(),
             alone: p.alone_linked(),
             commands: &[],
+            addons: &[],
         };
         let inputs: BTreeSet<InputRef> = p.stacks.iter().map(|s| s.input).collect();
         let mut drivers: HashMap<Target, Vec<InputRef>> = HashMap::new();
@@ -909,8 +917,19 @@ impl<'a> Lens<'a> {
         (None, Vec::new())
     }
 
+    /// A device's name and color; an add-on's: the user's name for it, else its game's short one ("MSFS"), never its hidden ID.
     fn label(&self, device: DeviceId) -> (String, sidestick_core::led::Color) {
         let color = crate::bindings::color(self.bindings, device);
+        if let Some(g) = self.p.games.iter().find(|g| g.device == device) {
+            let addon = self.addons.iter().find(|a| a.seed.device == device);
+            let own = self.bindings.addon_labels.get(&g.signature).cloned();
+            let name = own.or_else(|| Some(addon?.short.clone()));
+            let color = self.bindings.addons.get(&g.signature).copied();
+            return (
+                name.unwrap_or_else(|| g.signature.clone()),
+                color.unwrap_or_else(|| crate::bindings::color(self.bindings, device)),
+            );
+        }
         (self.bindings.devices.iter())
             .find(|b| b.id == device)
             .map_or_else(|| (device.to_string(), color), |b| (b.label.clone(), color))
@@ -3579,6 +3598,7 @@ preset = "Precision"
 #[cfg(test)]
 mod addon_tests {
     use super::*;
+    use sidestick_core::bindings::{Binding, Fingerprint};
     use sidestick_core::input::InputRef;
 
     fn seed() -> AddonSeed {
@@ -3590,10 +3610,76 @@ mod addon_tests {
         AddonSeed {
             seed,
             game: "Star Citizen".into(),
+            short: "SC".into(),
             names: [("gear".to_string(), "Landing gear".to_string())].into(),
             plain: Default::default(),
             states_only: Default::default(),
         }
+    }
+
+    /// What a game lights is named by its add-on's short name, or the user's for it; with no add-on here, as the file names it. Never by a
+    /// hidden ID.
+    #[test]
+    fn a_games_light_says_which_game() {
+        let deck = "4531abf6-5e12-4663-b9c2-cfbfd94657c1";
+        let text = format!(
+            "format = 2\n[profile]\nname = \"t\"\n[[device]]\nid = \"{deck}\"\n[[game]]\nname = \"star-citizen\"\n\
+             [[stack]]\nfrom = {{ game = \"star-citizen\", state = \"gear\", is = \"deployed\" }}\n[[stack.action]]\n\
+             to = {{ device = \"{deck}\", led = \"key:9:ring\", color = \"red\" }}\n"
+        );
+        let p = sidestick_core::config::parse_profile(&text).unwrap();
+        let named = |bindings: &Bindings, addons: &[AddonSeed]| {
+            let here = sidestick_core::stack_edit::ThisPc::default();
+            let view = build(
+                Some(&p),
+                bindings,
+                Look::default(),
+                &[],
+                addons,
+                &Default::default(),
+                &here,
+            );
+            let Some(Driver::Input { device, .. }) = view.screens.lit.first().map(|l| &l.from)
+            else {
+                panic!("its light")
+            };
+            device.clone()
+        };
+        let mut a = seed();
+        a.seed.device = p.games[0].device;
+        let mut bindings = Bindings::default();
+        bindings.devices.push(Binding {
+            id: DeviceId(deck.parse().unwrap()),
+            label: "Loupedeck Live".into(),
+            fingerprint: Fingerprint {
+                vid: sidestick_core::brand::LOUPEDECK_VID,
+                pid: sidestick_core::brand::LOUPEDECK_LIVE_PID,
+                name: "Loupedeck Live".into(),
+                serial: None,
+                interface: None,
+                path: None,
+                axes: Vec::new(),
+                buttons: 38,
+                hats: 0,
+            },
+            leds: Default::default(),
+            led_layout: Default::default(),
+            led_groups: Vec::new(),
+            group_colors: Default::default(),
+            next_group: 1,
+            no_leds: false,
+            calibration: Default::default(),
+            not_used: false,
+            buzz: false,
+            color: None,
+            pick: None,
+        });
+        assert_eq!(named(&bindings, std::slice::from_ref(&a)), "SC");
+        assert_eq!(named(&bindings, &[]), "star-citizen");
+        bindings
+            .addon_labels
+            .insert("star-citizen".into(), "The 'verse".into());
+        assert_eq!(named(&bindings, std::slice::from_ref(&a)), "The 'verse");
     }
 
     /// A name of the user's with words: its values in the form's order, not their numbers' (a word added in the middle

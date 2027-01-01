@@ -883,9 +883,15 @@ fn lit_hint(w: &Words, view: &DeviceView, l: &KeyLit, name: &str) -> String {
     let [off, on] = &l.looks;
     let said =
         |key: &str, look: &Option<LedState>| w.get(key, &[("look", &look_said(w, look.as_ref()))]);
-    lines.push(said("screen.look_on", on));
+    // "MSFS Gear is Up": "While it is", never "is Off … While it's on".
+    let state = l.at.input.device.is_game() && matches!(l.at.input.control, Control::Button(_));
+    let keys = match state {
+        true => ["screen.look_is", "screen.look_is_not"],
+        false => ["screen.look_on", "screen.look_off"],
+    };
+    lines.push(said(keys[0], on));
     if off.is_some() {
-        lines.push(said("screen.look_off", off));
+        lines.push(said(keys[1], off));
     }
     lines.push(match lights::editable(view, l) {
         None => w.get("screen.go", &[]),

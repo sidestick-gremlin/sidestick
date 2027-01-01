@@ -5497,6 +5497,7 @@ mod tests {
             stacked: vec![],
             addon: None,
             signature: None,
+            short: String::new(),
         };
         let view = DeviceView {
             devices: vec![tab],

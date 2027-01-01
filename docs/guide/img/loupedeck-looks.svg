@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 124" font-family="system-ui, sans-serif">
+  <!-- Our own drawing (no screenshot), the guide: a key in its seven looks: an airspeed as a number, a ring, a dial, a bar and a graph, then a text and an icon. -->
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#85b7eb"/></marker></defs>
+  <rect x="17" y="12" width="80" height="80" rx="3" fill="#000" stroke="#6b6a66" stroke-width="1.2"/>
+  <text x="57" y="30" font-size="13" fill="#f1efe8" text-anchor="middle" font-weight="600">Speed</text>
+  <text x="57" y="65" font-size="36" fill="#f1efe8" text-anchor="middle" font-weight="600">210</text>
+  <text x="57" y="83" font-size="13" fill="#f1efe8" text-anchor="middle">kt</text>
+  <text x="57" y="112" font-size="12" fill="#f1efe8" text-anchor="middle" font-weight="600">Number</text>
+  <rect x="118" y="12" width="80" height="80" rx="3" fill="#000" stroke="#6b6a66" stroke-width="1.2"/>
+  <text x="158" y="25" font-size="11" fill="#f1efe8" text-anchor="middle" font-weight="600">Speed</text>
+  <path d="M158.0 33.0A25 25 0 1 1 158.0 33.0" fill="none" stroke="#f1efe8" stroke-width="6" stroke-opacity="0.24" stroke-linecap="butt"/>
+  <path d="M158.0 33.0A25 25 0 1 1 137.2 71.9" fill="none" stroke="#24bd8d" stroke-width="6" stroke-opacity="1" stroke-linecap="round"/>
+  <text x="158" y="61" font-size="18" fill="#f1efe8" text-anchor="middle" font-weight="600">210</text>
+  <text x="158" y="75" font-size="11" fill="#f1efe8" text-anchor="middle">kt</text>
+  <text x="158" y="112" font-size="12" fill="#f1efe8" text-anchor="middle" font-weight="600">Ring</text>
+  <rect x="219" y="12" width="80" height="80" rx="3" fill="#000" stroke="#6b6a66" stroke-width="1.2"/>
+  <text x="259" y="25" font-size="11" fill="#f1efe8" text-anchor="middle" font-weight="600">Speed</text>
+  <path d="M230.5 51.2A30 30 0 0 1 287.5 51.2" fill="none" stroke="#f1efe8" stroke-width="2.4" stroke-opacity="0.35" stroke-linecap="round"/>
+  <path d="M237.1 53.4L230.5 51.2" stroke="#f1efe8" stroke-width="1.6" stroke-opacity="0.7" stroke-linecap="round"/>
+  <path d="M245.5 41.9L241.4 36.2" stroke="#f1efe8" stroke-width="1.6" stroke-opacity="0.7" stroke-linecap="round"/>
+  <path d="M259.0 37.5L259.0 30.5" stroke="#f1efe8" stroke-width="1.6" stroke-opacity="0.7" stroke-linecap="round"/>
+  <path d="M272.5 41.9L276.6 36.2" stroke="#f1efe8" stroke-width="1.6" stroke-opacity="0.7" stroke-linecap="round"/>
+  <path d="M280.9 53.4L287.5 51.2" stroke="#f1efe8" stroke-width="1.6" stroke-opacity="0.7" stroke-linecap="round"/>
+  <path d="M259 60.5L269.3 35.6" stroke="#24bd8d" stroke-width="3.6" stroke-opacity="1" stroke-linecap="round"/>
+  <circle cx="259" cy="60.5" r="4.2" fill="#f1efe8" stroke="none" stroke-width="0"/>
+  <text x="259" y="83" font-size="17" fill="#f1efe8" text-anchor="middle" font-weight="600">210</text>
+  <text x="259" y="112" font-size="12" fill="#f1efe8" text-anchor="middle" font-weight="600">Dial</text>
+  <rect x="320" y="12" width="80" height="80" rx="3" fill="#000" stroke="#6b6a66" stroke-width="1.2"/>
+  <text x="360" y="30" font-size="13" fill="#f1efe8" text-anchor="middle" font-weight="600">Speed</text>
+  <text x="360" y="62" font-size="30" fill="#f1efe8" text-anchor="middle" font-weight="600">210</text>
+  <rect x="331" y="70" width="58" height="8" rx="3" fill="#f1efe8" fill-opacity="0.24"/>
+  <rect x="331" y="70" width="38.1" height="8" rx="3" fill="#24bd8d"/>
+  <text x="360" y="112" font-size="12" fill="#f1efe8" text-anchor="middle" font-weight="600">Bar</text>
+  <rect x="421" y="12" width="80" height="80" rx="3" fill="#000" stroke="#6b6a66" stroke-width="1.2"/>
+  <text x="461" y="30" font-size="13" fill="#f1efe8" text-anchor="middle" font-weight="600">Speed</text>
+  <text x="461" y="50" font-size="20" fill="#f1efe8" text-anchor="middle" font-weight="600">210</text>
+  <path d="M429.0 78.7L432.2 77.4L435.5 76.8L438.8 77.0L442.0 77.6L445.2 77.6L448.5 76.7L451.8 74.9L455.0 73.1L458.2 72.0L461.5 71.9L464.8 72.2L468.0 71.9L471.2 70.7L474.5 68.6L477.8 66.6L481.0 65.4L484.2 65.0L487.5 65.1L490.8 64.6L494.0 63.2L494.0 86L429.0 86Z" fill="#24bd8d" fill-opacity="0.22"/>
+  <path d="M429.0 78.7L432.2 77.4L435.5 76.8L438.8 77.0L442.0 77.6L445.2 77.6L448.5 76.7L451.8 74.9L455.0 73.1L458.2 72.0L461.5 71.9L464.8 72.2L468.0 71.9L471.2 70.7L474.5 68.6L477.8 66.6L481.0 65.4L484.2 65.0L487.5 65.1L490.8 64.6L494.0 63.2" fill="none" stroke="#24bd8d" stroke-width="2.6" stroke-linejoin="round"/>
+  <circle cx="494.0" cy="63.2" r="3" fill="#f1efe8" stroke="none" stroke-width="0"/>
+  <text x="461" y="112" font-size="12" fill="#f1efe8" text-anchor="middle" font-weight="600">Graph</text>
+  <rect x="522" y="12" width="80" height="80" rx="3" fill="#000" stroke="#6b6a66" stroke-width="1.2"/>
+  <text x="562" y="49" font-size="18" fill="#f1efe8" text-anchor="middle" font-weight="600">Landing</text>
+  <text x="562" y="70" font-size="18" fill="#f1efe8" text-anchor="middle" font-weight="600">lights</text>
+  <text x="562" y="112" font-size="12" fill="#f1efe8" text-anchor="middle" font-weight="600">Text</text>
+  <rect x="623" y="12" width="80" height="80" rx="3" fill="#000" stroke="#6b6a66" stroke-width="1.2"/>
+  <text x="663" y="25" font-size="11" fill="#f1efe8" text-anchor="middle" font-weight="600">Gear</text>
+  <circle cx="663" cy="58" r="26" fill="none" stroke="#24bd8d" stroke-width="3.4"/>
+  <path transform="translate(647.5 42.5) scale(1.292)" fill="#f1efe8" d="M2.5,19H21.5V21H2.5V19M9.68,13.27L14.03,14.43L19.34,15.85C20.14,16.06 20.96,15.59 21.18,14.79C21.39,14 20.92,13.17 20.12,12.95L14.81,11.53L12.05,2.5L10.12,2V10.28L5.15,8.95L4.22,6.63L2.77,6.24V11.41L4.37,11.84L9.68,13.27Z"/>
+  <text x="663" y="112" font-size="12" fill="#f1efe8" text-anchor="middle" font-weight="600">Icon</text>
+</svg>

@@ -97,6 +97,7 @@ fn view(stacks: Vec<InputStack>) -> DeviceView {
         stacked: Vec::new(),
         addon: None,
         signature: None,
+        short: String::new(),
     };
     let spots = LoupedeckLed::all().map(|l| LedSpot {
         led: sidestick_core::led::LedId::Loupedeck(l),

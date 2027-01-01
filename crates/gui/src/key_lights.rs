@@ -681,11 +681,11 @@ pub fn input_name(w: &Words, view: &DeviceView, input: InputRef) -> String {
     w.get("device.by_input", &[("device", device), ("input", &input)])
 }
 
-/// Its tab's name: the user's, else the add-on's.
+/// The user's name for it, else the add-on's game in short, as the engine's side names it on a light's line.
 fn tab(d: &crate::model::DeviceTab) -> &str {
-    match (d.label.as_str(), &d.addon) {
-        ("", Some(addon)) => addon,
-        (label, _) => label,
+    match d.label.as_str() {
+        "" => &d.short,
+        label => label,
     }
 }
 

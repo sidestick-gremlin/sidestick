@@ -192,6 +192,8 @@ fn svg(look: &Look, width: f32, shown: fn(Color) -> Color) -> String {
     sheet.out
 }
 
+/// How round a frame's inside corners are.
+const ROUND: f32 = 7.0;
 /// Under this contrast with its background a number is hard to read.
 const READS: f32 = 3.0;
 
@@ -226,11 +228,13 @@ impl Sheet<'_> {
             return;
         };
         let Seen { width, height, .. } = self.seen;
-        let (right, bottom) = (width - RING, height - RING);
+        // Its inside, the corners a bit round.
+        let (right, bottom, r) = (width - RING, height - RING, ROUND);
+        let (near, wide, high) = (RING + r, right - r, bottom - r);
         // Wider than any cover.
         let (out, far, low) = (-20, width + 20.0, height + 20.0);
         self.add(format_args!(
-            r#"<path fill="{ring}" fill-rule="evenodd" d="M{out} {out}H{far}V{low}H{out}ZM{RING} {RING}H{right}V{bottom}H{RING}Z"/>"#
+            r#"<path fill="{ring}" fill-rule="evenodd" d="M{out} {out}H{far}V{low}H{out}ZM{near} {RING}H{wide}A{r} {r} 0 0 1 {right} {near}V{high}A{r} {r} 0 0 1 {wide} {bottom}H{near}A{r} {r} 0 0 1 {RING} {high}V{near}A{r} {r} 0 0 1 {near} {RING}Z"/>"#
         ));
     }
 

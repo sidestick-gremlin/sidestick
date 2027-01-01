@@ -59,8 +59,17 @@ fn a_ring_is_a_frame() {
         let (x, y) = (i % 90, i / 90);
         // As wide on each side once the cover is on: 4 pixels hidden on the left and the top, 6 on the others.
         let ring = !(8..80).contains(&x) || !(8..80).contains(&y);
-        assert_eq!(c, if ring { GREEN } else { BLUE }, "{x}, {y}");
+        // Its inside corners are round.
+        let corner = [x, y].iter().all(|n| !(15..73).contains(n));
+        if ring || !corner {
+            assert_eq!(c, if ring { GREEN } else { BLUE }, "{x}, {y}");
+        }
     }
+    let at = |x: usize, y: usize| p[y * 90 + x];
+    for (x, y) in [(8, 8), (79, 8), (8, 79), (79, 79)] {
+        assert_eq!(at(x, y), GREEN, "{x}, {y}");
+    }
+    assert_eq!(at(11, 11), BLUE, "a bit");
 }
 
 /// The window's picture is the device's, its hidden edges left out, whatever its size.

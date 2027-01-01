@@ -1522,6 +1522,7 @@ impl Home {
             .map(|a| crate::device_view::AddonSeed {
                 seed: crate::addons::seed(&a.file, &self.bindings_read),
                 game: a.file.game.clone(),
+                short: (a.file.short.clone()).unwrap_or_else(|| a.file.game.clone()),
                 names: (a.file.values.iter().map(|v| (&v.key, &v.name)))
                     .chain(a.file.states.iter().map(|s| (&s.key, &s.name)))
                     .chain(a.file.numbers.iter().map(|n| (&n.key, &n.name)))
