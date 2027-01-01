@@ -73,15 +73,26 @@ pub fn size(w: &Words, line: &PreMapLine) -> String {
     .join(" · ")
 }
 
-/// "axes 6/8 · buttons 40/128 · hats 1/4", and whether one is over (the whole line red). Fitting, its numbers are marked
-/// (`**6/8**`): sky blue, so the eye goes to the vJoy device's count, not the devices' own.
-pub fn room(w: &Words, r: &VJoyRoom) -> (String, bool) {
+/// How a piece of a vJoy device's room shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ink {
+    Word,
+    /// Sky blue, so the eye goes to the vJoy device's count, not the devices' own.
+    Count,
+    /// Red: more than it has, or the vJoy device isn't there.
+    Over,
+}
+
+/// "axes 9/8 · buttons 40/128 · hats 1/4" in pieces: the numbers stand out from their words, the 9 alone in red.
+pub fn room(w: &Words, r: &VJoyRoom) -> Vec<(String, Ink)> {
+    use crate::changelog::Span;
     if r.missing {
-        return (w.get("pre_map.missing", &[]), true);
+        return vec![(w.get("pre_map.missing", &[]), Ink::Over)];
     }
-    let over = [r.axes, r.buttons, r.hats].iter().any(|(u, of)| u > of);
-    let mark = if over { "" } else { "**" };
-    let part = |(used, of): (usize, usize)| format!("{mark}{used}/{of}{mark}");
+    let part = |(used, of): (usize, usize)| match used > of {
+        true => format!("`{used}`**/{of}**"),
+        false => format!("**{used}/{of}**"),
+    };
     let text = w.get(
         "pre_map.room",
         &[
@@ -90,7 +101,13 @@ pub fn room(w: &Words, r: &VJoyRoom) -> (String, bool) {
             ("hats", &part(r.hats)),
         ],
     );
-    (text, over)
+    (crate::changelog::spans(&text).into_iter())
+        .map(|span| match span {
+            Span::Plain(t) => (t, Ink::Word),
+            Span::Bold(t) => (t, Ink::Count),
+            Span::Code(t) => (t, Ink::Over),
+        })
+        .collect()
 }
 
 /// The footer's line: what Do it does, or nothing to do; empty while something doesn't fit (the red says it).
@@ -385,29 +402,32 @@ mod tests {
             left_alone: false,
             missing: false,
         };
-        assert_eq!(
-            room(&w, &r),
-            ("axes 9/8 · buttons 40/128 · hats 1/4".into(), true)
-        );
-        // It fits, full or not: its numbers marked.
+        let inks = |r: &VJoyRoom, ink: Ink| -> Vec<String> {
+            let pieces = room(&w, r).into_iter();
+            pieces.filter(|p| p.1 == ink).map(|p| p.0).collect()
+        };
+        let line: String = room(&w, &r).into_iter().map(|p| p.0).collect();
+        assert_eq!(line, "axes 9/8 · buttons 40/128 · hats 1/4");
+        // Only the number that's over is red.
+        assert_eq!(inks(&r, Ink::Over), ["9"]);
+        assert_eq!(inks(&r, Ink::Count), ["/8", "40/128", "1/4"]);
+        // Full isn't over.
         let full = VJoyRoom {
             axes: (8, 8),
             ..r.clone()
         };
-        assert_eq!(
-            room(&w, &full),
-            (
-                "axes **8/8** · buttons **40/128** · hats **1/4**".into(),
-                false
-            )
-        );
+        assert!(inks(&full, Ink::Over).is_empty());
+        assert_eq!(inks(&full, Ink::Count), ["8/8", "40/128", "1/4"]);
         // A vJoy device gone under what's mapped on it: its card red, no pick, Do it gray.
         let gone = VJoyRoom {
             id: 2,
             missing: true,
             ..r
         };
-        assert_eq!(room(&w, &gone), ("not set up on this PC".into(), true));
+        assert_eq!(
+            room(&w, &gone),
+            [("not set up on this PC".to_string(), Ink::Over)]
+        );
         let mut view = PreMapView {
             vjoy: vec![gone],
             gone: vec![2],

@@ -27,7 +27,7 @@ use crate::model::{
     Command, DeviceView, EngineState, LiveInputs, Look, NameCheck, NumberZone, StackBlock,
     StackView, Touch, UnitCheck, ZoneBlock,
 };
-use crate::new_action::{Next, next_of};
+use crate::new_action::{Next, next_of, shown_action};
 use crate::split_form::SplitForm;
 use crate::stepped_form::SteppedForm;
 use crate::theme::{self, DARK, Hint, MERGED, OUTLINE, RADIUS, YELLOW};
@@ -758,8 +758,7 @@ pub fn body(
                         led_offer(view, at, None),
                         new_zone(view, at),
                         crate::screen_form::from_game(view, at.input),
-                        &view.addon_commands,
-                        &view.game_driven,
+                        view,
                         view.brightness,
                         screen_offer(view, at, None),
                         &dui.styles,
@@ -951,9 +950,8 @@ pub fn body(
     // An action just added (a key, the mouse, a switch): its editor opens once the view shows it.
     if let Some(o) = &dui.open_new {
         let shown = o.stack(view).and_then(|at| {
-            let index = o.place(view, at)?;
-            let action = shown_action(view, at, index).filter(Editor::fits)?;
-            Some((at, index, action))
+            let (index, action) = o.action(view, at)?;
+            Editor::fits(&action).then_some((at, index, action))
         });
         if let Some((at, index, action)) = shown {
             let mut editor = Editor::new(at, index, action).fresh(o.fresh);
@@ -3013,8 +3011,7 @@ fn stack_column(
                 led_offer(ed.view, at, Some(block)),
                 new_zone(ed.view, at),
                 crate::screen_form::from_game(ed.view, at.input),
-                &ed.view.addon_commands,
-                &ed.view.game_driven,
+                ed.view,
                 ed.view.brightness,
                 screen_offer(ed.view, at, Some(block)),
                 ed.styles,
@@ -3649,42 +3646,6 @@ fn reorder(
     }
 }
 
-/// The action at `index` of the stack `at`, as the view shows it (its zones' stacks included).
-fn shown_action(
-    view: &DeviceView,
-    at: StackAt,
-    index: usize,
-) -> Option<sidestick_core::profile::Action> {
-    view.stack.iter().flat_map(|s| &s.blocks).find_map(|b| {
-        let full = |b: &StackBlock| {
-            b.groups
-                .iter()
-                .flat_map(|g| g.actions.iter().chain(&g.modifiers))
-                .find(|a| a.index == index)
-                .map(|a| a.full.clone())
-                .or_else(|| {
-                    (b.leds.iter())
-                        .find(|a| a.index == index)
-                        .map(|a| a.full.clone())
-                })
-                .or_else(|| {
-                    b.switch
-                        .as_ref()
-                        .filter(|s| s.action == index)
-                        .map(|s| s.full.clone())
-                })
-        };
-        if b.at == Some(at) {
-            return full(b);
-        }
-        b.zones
-            .iter()
-            .flat_map(|z| &z.blocks)
-            .find(|zb| zb.at == Some(at))
-            .and_then(full)
-    })
-}
-
 /// The other actions of the stack `at` than the `index`-th (its outputs' groups: where a preset can be twice), for
 /// Load preset's "already in this stack".
 fn stack_others(
@@ -3755,13 +3716,8 @@ fn plus(
                     ed.send(Some(at), StackEdit::Add(new));
                     // Its window opens once the view shows it.
                     *ed.open_new = Some(OpenNew {
-                        at,
-                        index: last,
                         modifier: Some(kind),
-                        since: Instant::now(),
-                        fresh: None,
-                        zone_after: None,
-                        number: false,
+                        ..OpenNew::on(ed.view, at, last)
                     });
                 }
             }
@@ -3786,15 +3742,7 @@ fn another_screen(
     let r = ui.add(button).hint(w.get("screen.add_plus", &[]));
     if let (true, Some(at)) = (r.clicked(), at) {
         ed.send(Some(at), StackEdit::Add(NewAction::Another(last)));
-        *ed.open_new = Some(OpenNew {
-            at,
-            index: last + 1,
-            modifier: None,
-            since: Instant::now(),
-            fresh: None,
-            zone_after: None,
-            number: false,
-        });
+        *ed.open_new = Some(OpenNew::on(ed.view, at, last + 1));
     }
 }
 
@@ -4428,8 +4376,7 @@ fn block_body(
                         // Not an axis: no zone to add.
                         (Vec::new(), LedOffer::NoLeds, true),
                         crate::screen_form::from_game(ed.view, at.input),
-                        &ed.view.addon_commands,
-                        &ed.view.game_driven,
+                        ed.view,
                         // A real button's only.
                         false,
                         screen_offer(ed.view, at, z.blocks.first()),
@@ -4703,6 +4650,8 @@ struct OpenNew {
     at: StackAt,
     /// Its place there; a saturation's or a trim's: a curve's of its output.
     index: usize,
+    /// What the view showed at that place when it was added: until the edit is in, that one is still there.
+    was: Option<sidestick_core::profile::Action>,
     modifier: Option<ModifierKind>,
     since: Instant,
     /// Its kind's name in `settings.toml` (the editor's "Set as default").
@@ -4716,6 +4665,34 @@ struct OpenNew {
 }
 
 impl OpenNew {
+    /// An action just added there, the view not showing it yet.
+    fn on(view: &DeviceView, at: StackAt, index: usize) -> Self {
+        Self {
+            at,
+            index,
+            was: shown_action(view, at, index),
+            modifier: None,
+            since: Instant::now(),
+            fresh: None,
+            zone_after: None,
+            number: false,
+        }
+    }
+
+    /// A new zone on that axis: its first action, in the zone's own stack.
+    fn in_zone(at: StackAt, before: Vec<String>) -> Self {
+        Self {
+            at,
+            index: 0,
+            was: None,
+            modifier: None,
+            since: Instant::now(),
+            fresh: None,
+            zone_after: Some(before),
+            number: false,
+        }
+    }
+
     /// A new number zone's panel, once the view shows the zone: the zone named none of the names before it.
     fn zone(&self, view: &DeviceView) -> Option<ZoneKey> {
         let before = self.zone_after.as_ref()?;
@@ -4727,12 +4704,18 @@ impl OpenNew {
             .map(|z| (self.at, z.action))
     }
 
-    /// Its place in that stack, once the view shows it.
-    fn place(&self, view: &DeviceView, at: StackAt) -> Option<usize> {
-        match self.modifier {
-            Some(kind) => crate::new_action::modifier(view, at, self.index, kind),
-            None => Some(self.index),
+    /// Its place in that stack and the action, once the view shows it.
+    fn action(
+        &self,
+        view: &DeviceView,
+        at: StackAt,
+    ) -> Option<(usize, sidestick_core::profile::Action)> {
+        if let Some(kind) = self.modifier {
+            let index = crate::new_action::modifier(view, at, self.index, kind)?;
+            return Some((index, shown_action(view, at, index)?));
         }
+        let action = crate::new_action::added(view, at, self.index, self.was.as_ref())?;
+        Some((self.index, action))
     }
 
     /// The stack the editor opens on, once the view shows it.
@@ -4889,14 +4872,14 @@ fn add_menu(
     led: LedOffer,
     zone: (Vec<String>, LedOffer, bool),
     game: bool,
-    addons: &[crate::model::AddonCommands],
-    game_driven: &[sidestick_core::game::command::GameAxis],
+    view: &DeviceView,
     brightness: bool,
     screen: ScreenOffer,
     styles: &std::collections::BTreeMap<String, NewStyle>,
     out: &mut Vec<Command>,
     open_new: &mut Option<OpenNew>,
 ) -> Option<AddPick> {
+    let (addons, game_driven) = (&view.addon_commands, &view.game_driven);
     let axis = matches!(at.input.control, Control::Axis(_));
     // A hat only shows on a screen: its own output is the pre-map's.
     let hat = matches!(at.input.control, Control::Hat(_));
@@ -5039,15 +5022,7 @@ fn add_menu(
             at,
             edit: StackEdit::AddZoneGame(command, act),
         });
-        *open_new = Some(OpenNew {
-            at,
-            index: 0,
-            modifier: None,
-            since: Instant::now(),
-            fresh: None,
-            zone_after: Some(zone.0),
-            number: false,
-        });
+        *open_new = Some(OpenNew::in_zone(at, zone.0));
         return dialog;
     }
     if let Some(axis) = picked_axis {
@@ -5065,15 +5040,7 @@ fn add_menu(
             at,
             edit: StackEdit::AddGame(command, act),
         });
-        *open_new = Some(OpenNew {
-            at,
-            index: next.action,
-            modifier: None,
-            since: Instant::now(),
-            fresh: None,
-            zone_after: None,
-            number: false,
-        });
+        *open_new = Some(OpenNew::on(view, at, next.action));
         return dialog;
     }
     if let Some(new) = picked {
@@ -5098,13 +5065,9 @@ fn add_menu(
             // On a game number, the zone's panel instead, "Above" focused and empty (the sketch's "A new zone").
             NewAction::Zone(first) if first != NewZoneAction::VJoyButton => {
                 *open_new = Some(OpenNew {
-                    at,
-                    index: 0,
-                    modifier: None,
-                    since: Instant::now(),
                     fresh: key,
-                    zone_after: Some(zone.0),
                     number: matches!(at.input.control, Control::Number(_)),
+                    ..OpenNew::in_zone(at, zone.0)
                 });
             }
             NewAction::Zone(_) => {}
@@ -5124,13 +5087,8 @@ fn add_menu(
                     next.action
                 };
                 *open_new = Some(OpenNew {
-                    at,
-                    index,
-                    modifier: None,
-                    since: Instant::now(),
                     fresh: key,
-                    zone_after: None,
-                    number: false,
+                    ..OpenNew::on(view, at, index)
                 });
             }
             _ => {}

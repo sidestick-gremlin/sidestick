@@ -150,7 +150,8 @@ fn size(layout: &Layout) -> [usize; 3] {
     need(layout)
 }
 
-/// What didn't fit on a vJoy device, by the device whose stack it is (None: a merge's, a macro's).
+/// What didn't fit on a vJoy device, by the device whose stack it is (None: a merge's, a macro's): each output once, however
+/// many actions drive it (curves, a saturation, its stack in another mode).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Short {
     pub device: Option<DeviceId>,
@@ -160,7 +161,8 @@ pub struct Short {
     pub hats: usize,
 }
 
-/// A vJoy device's room after the pre-map: used of how many ("axes 6/8, buttons 40/128").
+/// A vJoy device's room after the pre-map: used of how many ("axes 6/8, buttons 40/128"). What doesn't fit there counts ("axes
+/// 9/8"), each output once whoever drives it, and no more on the vJoy device it leaves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Room {
     pub axes: (usize, usize),
@@ -197,8 +199,15 @@ pub struct PreMapped {
 /// A vJoy device that no longer exists counts everything on it (a vJoy 2 gone after a vJoy update once read "Nothing to
 /// do"; DESIGN.md "vJoy control", 1).
 pub fn over_count(profile: &Profile, vjoy: &BTreeMap<VJoyId, Layout>) -> BTreeMap<VJoyId, usize> {
-    (used(profile).into_iter())
-        .filter_map(|(id, u)| {
+    past_size(&used(profile), vjoy)
+}
+
+fn past_size(
+    used: &BTreeMap<VJoyId, Used>,
+    vjoy: &BTreeMap<VJoyId, Layout>,
+) -> BTreeMap<VJoyId, usize> {
+    (used.iter())
+        .filter_map(|(&id, u)| {
             let Some(room) = vjoy.get(&id) else {
                 return Some((id, u.axes.len() + u.buttons.len() + u.hats.len()))
                     .filter(|(_, n)| *n > 0);
@@ -263,6 +272,7 @@ pub fn apply(
         out
     });
     let mut landed: BTreeMap<(Output, VJoyId), Option<Output>> = BTreeMap::new();
+    let mut counted: BTreeSet<(Option<DeviceId>, Output, VJoyId)> = BTreeSet::new();
     visit(&mut p, |device, out| {
         let Some(to) = goes(device, vjoy_of(out)) else {
             return out;
@@ -271,14 +281,27 @@ pub fn apply(
             .entry((out, to))
             .or_insert_with(|| land(out, to, vjoy.get(&to), &mut taken));
         new.unwrap_or_else(|| {
-            count_short(&mut short, device, to, out);
+            if counted.insert((device, out, to)) {
+                count_short(&mut short, device, to, out);
+            }
             out
         })
     });
+    // What each vJoy device lacks for what goes there.
+    let mut lacks: BTreeMap<VJoyId, [usize; 3]> = BTreeMap::new();
+    for ((out, to), _) in landed.iter().filter(|(_, new)| new.is_none()) {
+        let kind = match out {
+            Output::VJoyAxis(_) => 0,
+            Output::VJoyButton(_) => 1,
+            Output::VJoyHat(_) => 2,
+        };
+        lacks.entry(*to).or_default()[kind] += 1;
+    }
 
     // The new ones: the basic remap where they go, beside everything above, biggest first as proposed (the biggest
-    // keeps its axis names, a rudder beside it moves to free ones).
-    let mut used = used(&p);
+    // keeps its axis names, a rudder beside it moves to free ones). What doesn't fit where it goes holds no place where it
+    // was: it's on its way out, and nothing is done until it fits.
+    let mut used = taken;
     let mut order: Vec<usize> = (0..lines.len()).collect();
     order.sort_by_key(|&i| std::cmp::Reverse(size(&lines[i].layout)));
     for i in order {
@@ -324,6 +347,10 @@ pub fn apply(
                 p.stacks.extend(stacks);
                 let (axes, buttons, hats) = (missing.axes.len(), missing.buttons.0, missing.hats.0);
                 if axes + buttons + hats > 0 {
+                    let lack = lacks.entry(to).or_default();
+                    for (k, n) in [axes, buttons, hats].into_iter().enumerate() {
+                        lack[k] += n;
+                    }
                     short.push(Short {
                         device: Some(line.device),
                         vjoy: to,
@@ -346,19 +373,19 @@ pub fn apply(
         })
         .collect();
 
-    let used = self::used(&p);
     let room = (vjoy.iter())
         .map(|(id, layout)| {
             let u = used.get(id).cloned().unwrap_or_default();
+            let [axes, buttons, hats] = lacks.get(id).copied().unwrap_or_default();
             let room = Room {
-                axes: (u.axes.len(), layout.axes.len()),
-                buttons: (u.buttons.len(), usize::from(layout.buttons)),
-                hats: (u.hats.len(), usize::from(layout.hats)),
+                axes: (u.axes.len() + axes, layout.axes.len()),
+                buttons: (u.buttons.len() + buttons, usize::from(layout.buttons)),
+                hats: (u.hats.len() + hats, usize::from(layout.hats)),
             };
             (*id, room)
         })
         .collect();
-    let over = over_count(&p, vjoy).into_keys().collect();
+    let over = past_size(&used, vjoy).into_keys().collect();
     // Where something landed under another number (a clash, a smaller vJoy device): no swap there.
     let renumbered: BTreeSet<VJoyId> = (landed.iter())
         .filter(|((out, _), new)| new.is_some_and(|n| !same_number(*out, n)))

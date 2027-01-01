@@ -208,6 +208,9 @@ clever: each device's axes to axes, buttons to buttons, hats to hats, on a vJoy 
    fixed), or **Ignore**, a checkbox in the device's line:
    it stays in the profile with nothing mapped, doesn't light the button again, and shows
    ignored in the list next time; unticked, the line takes its proposal back. "Ignore" alone lights Do it (it's kept). Adding vJoy devices from here: later (below).
+   **A vJoy device picked that's too full shows what it would need**, "axes 9/8", the 9 alone red: each output counts once, whatever
+   drives it (curves, a trim, another mode), and no more on the vJoy device it leaves. A vJoy device made smaller can hold
+   something it doesn't have with a count that isn't over (Rx on X, Y and Z: "axes 1/3"): no red number, the red line under the cards says it.
 4. **Nothing is mapped until Do it.** Then only what isn't used yet is mapped: inputs the user mapped by hand are
    never touched (`passthrough::add_new`). Names are kept where free (Z → Z), otherwise the next free axis, each axis's Range as for any new mapping
    ([Off / On](#engine-states-off--on)); buttons
