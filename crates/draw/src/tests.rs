@@ -24,6 +24,10 @@ fn text(t: &str) -> Face {
 
 fn value(name: &str, unit: &str, number: i64, widest: (i64, i64)) -> Face {
     Face::Value {
+        source: sidestick_core::screen::Source::Input(sidestick_core::input::InputRef {
+            device: sidestick_core::input::DeviceId::ZONES,
+            control: sidestick_core::input::Control::Number(0),
+        }),
         name: name.into(),
         unit: unit.into(),
         number: Some(number),

@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
-use sidestick_core::screen::{Face, GRAPH, ScreenShow, ValueLook};
+use sidestick_core::screen::{Face, GRAPH, ScreenShow, Source, ValueLook};
 
 /// As many as the graph has pixels across.
 pub const COLUMNS: usize = 66;
@@ -18,8 +18,8 @@ pub struct Trace {
     columns: VecDeque<Option<i64>>,
     /// The last one's place in time, in columns.
     last: u128,
-    /// Whose it is: another value starts another graph.
-    of: Option<(Arc<str>, Arc<str>, u8)>,
+    /// What it's of, and in which last digit: another starts another graph. Never its words, they can change or be another's too.
+    of: Option<(Source, u8)>,
 }
 
 impl Trace {
@@ -30,8 +30,7 @@ impl Trace {
     /// What `show` says at `now`, from a clock that only goes on. Anything but a graph empties it.
     pub fn hear(&mut self, show: Option<&ScreenShow>, now: Duration) {
         let Some(Face::Value {
-            name,
-            unit,
+            source,
             number,
             decimals,
             look: ValueLook::Graph,
@@ -43,13 +42,13 @@ impl Trace {
             }
             return;
         };
-        let same = |(n, u, d): &(Arc<str>, Arc<str>, u8)| (n, u, d) == (name, unit, decimals);
+        let of = Some((*source, *decimals));
         let column = Self::column(now);
-        if !self.of.as_ref().is_some_and(same) {
+        if self.of != of {
             *self = Self {
                 columns: VecDeque::new(),
                 last: column,
-                of: Some((name.clone(), unit.clone(), *decimals)),
+                of,
             };
         }
         // Nothing said since: it stayed where it was.
@@ -89,13 +88,22 @@ impl Trace {
 
 #[cfg(test)]
 mod tests {
+    use sidestick_core::input::{Axis, Control, DeviceId, InputRef};
+    use sidestick_core::modifier::ModifierKind;
+    use sidestick_core::profile::ModeId;
     use sidestick_core::screen::Scale;
 
     use super::*;
 
+    const X: InputRef = InputRef {
+        device: DeviceId::ZONES,
+        control: Control::Axis(Axis::X),
+    };
+
     fn show(name: &str, number: Option<i64>, look: ValueLook) -> ScreenShow {
         ScreenShow {
             face: Face::Value {
+                source: Source::Input(X),
                 name: name.into(),
                 unit: "ft".into(),
                 number,
@@ -168,13 +176,48 @@ mod tests {
         assert_eq!(t.wake(now + s(31)), None);
     }
 
+    /// Its words are no part of it: a unit that loses its "s" at exactly 1, a name typed meanwhile. Two values of one name are two graphs,
+    /// each mode's trim too.
+    #[test]
+    fn a_graph_is_its_values_not_its_words() {
+        let of = |source, name: &str, unit: &str, number| {
+            let mut s = show(name, Some(number), ValueLook::Graph);
+            if let Face::Value {
+                source: is,
+                unit: u,
+                ..
+            } = &mut s.face
+            {
+                (*is, *u) = (source, unit.into());
+            }
+            s
+        };
+        let mut t = Trace::default();
+        let flaps = Source::Input(X);
+        t.hear(Some(&of(flaps, "Flaps", "notches", 2)), s(10));
+        t.hear(Some(&of(flaps, "Flaps", "notch", 1)), s(20));
+        t.hear(Some(&of(flaps, "My flaps", "notches", 0)), s(30));
+        let all = columns(&t);
+        assert!(all.len() > 40 && all[0] == Some(2) && all.last() == Some(&Some(0)));
+        let trim = |mode| Source::Made(ModeId(mode), X, Some(ModifierKind::Trim));
+        for source in [trim(0), trim(1), Source::Made(ModeId(1), X, None), flaps] {
+            t.hear(Some(&of(source, "Trim", "%", 7)), s(40));
+            assert_eq!(columns(&t), [Some(7)], "{source:?}");
+            t.hear(Some(&of(source, "Trim", "%", 7)), s(41));
+        }
+    }
+
     /// Another value, or another look and back: a graph of its own.
     #[test]
     fn another_value_starts_another_graph() {
         let mut t = Trace::default();
         t.hear(Some(&alt(10)), s(10));
         t.hear(Some(&alt(20)), s(20));
-        t.hear(Some(&show("Speed", Some(5), ValueLook::Graph)), s(21));
+        let mut speed = show("Speed", Some(5), ValueLook::Graph);
+        if let Face::Value { source, .. } = &mut speed.face {
+            *source = Source::Made(ModeId::DEFAULT, X, None);
+        }
+        t.hear(Some(&speed), s(21));
         assert_eq!(columns(&t), [Some(5)]);
         for other in [None, Some(&show("Speed", Some(5), ValueLook::Bar))] {
             t.hear(other, s(22));

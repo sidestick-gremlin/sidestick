@@ -260,6 +260,10 @@ mod tests {
     fn a_keys_parts_are_lit_on_their_own() {
         let value = ScreenShow {
             face: Face::Value {
+                source: sidestick_core::screen::Source::Input(sidestick_core::input::InputRef {
+                    device: sidestick_core::input::DeviceId::ZONES,
+                    control: sidestick_core::input::Control::Number(0),
+                }),
                 name: "Speed".into(),
                 unit: "knots".into(),
                 number: Some(120),
@@ -305,6 +309,10 @@ mod tests {
     fn a_graph_goes_on_by_itself() {
         let graph = |n| {
             let face = Face::Value {
+                source: sidestick_core::screen::Source::Input(sidestick_core::input::InputRef {
+                    device: sidestick_core::input::DeviceId::ZONES,
+                    control: sidestick_core::input::Control::Number(0),
+                }),
                 name: "Altitude".into(),
                 unit: "ft".into(),
                 number: Some(n),
