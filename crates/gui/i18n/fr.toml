@@ -362,6 +362,7 @@ bring_axes_title = { one = "{device} : récupérer l'axe fait de ses boutons, {
 without_axes = { one = "\"Ajouter sans elles\" enlève aussi l'axe fait de ses boutons : {names}.", other = "\"Ajouter sans elles\" enlève aussi les axes faits de ses boutons : {names}." }
 without_trims = "Le trim de {places} reste là, réglé par rien tant que vous ne choisissez pas une autre molette."
 without_saturates = "La saturation de {places} reste là, réglée par rien tant que vous ne choisissez pas une autre molette."
+without_sets = { one = "{n} bouton met à une valeur un axe qui s'en va : son action reste et ne fait rien.", other = "{n} boutons mettent à une valeur un axe qui s'en va : leurs actions restent et ne font rien." }
 without_merges = { one = "La fusion {names} lit l'un d'eux : elle s'en va aussi.", other = "Les fusions {names} lisent l'un d'eux : elles s'en vont aussi." }
 without_undo = "Ctrl+Z l'annule."
 without_breaks = "Des conditions lisent leurs zones : elles les liront comme off."

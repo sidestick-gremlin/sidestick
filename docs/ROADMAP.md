@@ -16,8 +16,6 @@ what you tell us.
 
 ### Next
 
-- **Your own icons on the Loupedeck's keys.** A key shows a text, an axis's position or a number from your
-  game today. It will show a picture you choose too.
 - **Copy and paste.** Everything an input does, copied to another input or another profile.
 
 ### Later

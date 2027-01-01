@@ -68,7 +68,7 @@ helping me keep the lights on, there's a [Ko-fi](https://ko-fi.com/ktall) and
 - **Modes** give the same stick a second job and **conditions** make an action depend on another input.
 - **LEDs** on Virpil's devices, Sony's DualSense and the Loupedeck Live: lit by your modes, your buttons and your game.
 - **The Loupedeck Live, screens included**: its keys, knobs and strips work like a joystick's. Its keys show a word, an
-  axis's position or a number from your game.
+  icon, your own picture or a live value from your stick or your game, as a number, a gauge or a graph.
 - **Add-ons connect it to your simulator**, both ways. The first is for Microsoft Flight Simulator (tested on
   MSFS 2020): your LEDs show the gear as the aircraft has it, your buttons and axes fly it with nothing to bind in the sim.
 - **The live output** shows what your game receives, while you play.

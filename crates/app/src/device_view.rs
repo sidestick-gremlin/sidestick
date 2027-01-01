@@ -553,16 +553,19 @@ fn stepped_line(lens: &Lens, i: usize) -> SteppedLine {
         breaks,
         moves: lens.moved(&p.moved_by(stepped_input(i))),
         merge: (p.merged_into(stepped_input(i))).map(|m| p.merges[m].name.clone()),
-        set_by: {
-            let sets = |s: &&Stack| {
-                (s.actions.iter().flat_map(|a| a.kind.axes_set()))
-                    .any(|set| set.axis == Some(stepped_input(i)))
-            };
-            let from: std::collections::BTreeSet<InputRef> =
-                p.stacks.iter().filter(sets).map(|s| s.input).collect();
-            from.len()
-        },
+        set_by: set_by(p, &[stepped_input(i)]),
     }
+}
+
+/// How many buttons set one of these axes, as an action or a cycle's row.
+fn set_by(p: &Profile, axes: &[InputRef]) -> usize {
+    let sets = |s: &&Stack| {
+        (s.actions.iter().flat_map(|a| a.kind.axes_set()))
+            .any(|set| set.axis.is_some_and(|a| axes.contains(&a)))
+    };
+    let from: std::collections::BTreeSet<InputRef> =
+        p.stacks.iter().filter(sets).map(|s| s.input).collect();
+    from.len()
 }
 
 /// The axes made from a removed device's buttons, and what goes or stays when it's added without them. None: it has none.
@@ -594,6 +597,7 @@ pub fn own_axes(
             .map(|i| p.stepped[i].name.clone())
             .collect(),
         moves: lens.moved(&places),
+        set_by: set_by(p, &own),
         merges: merges.iter().map(|m| p.merges[*m].name.clone()).collect(),
         breaks: sidestick_core::go::newly_broken(p, &start_afresh(p, device)),
     })
@@ -3022,7 +3026,11 @@ set_axis = {{ stepped_axis = "sa2", to = 50 }}
             "format = 1\n[profile]\nname = \"t\"\nnext_id = 30\n{}{}{}\
              [[merge]]\nid = \"mg9\"\nname = \"Both\"\nfrom = [{{ device = \"{STICK}\", axis = \"y\" }}, {{ stepped_axis = \"sa2\" }}]\nhow = \"max\"\n\
              [[stack]]\nfrom = {{ device = \"{STICK}\", axis = \"x\" }}\n[[stack.action]]\nto = {{ vjoy = 1, axis = \"x\" }}\n{}{}\
-             [[stack]]\nfrom = {{ merge = \"mg9\" }}\n[[stack.action]]\nto = {{ vjoy = 1, axis = \"y\" }}\n{}",
+             [[stack]]\nfrom = {{ merge = \"mg9\" }}\n[[stack.action]]\nto = {{ vjoy = 1, axis = \"y\" }}\n{}\
+             [[stack]]\nfrom = {{ device = \"{STICK}\", button = 5 }}\n[[stack.action]]\nset_axis = {{ stepped_axis = \"sa1\", to = 0 }}\n\
+             [[stack.action]]\nset_axis = {{ stepped_axis = \"sa3\", to = 0 }}\n\
+             [[stack]]\nfrom = {{ device = \"{STICK}\", button = 6 }}\n[[stack.action]]\nrows = [\n\
+             {{ steps = [{{ vjoy = 1, button = 21 }}] }},\n{{ steps = [{{ set_axis = {{ stepped_axis = \"sa2\", to = 21 }} }}] }},\n]\n",
             knob("sa1", "Axis", 27),
             knob("sa2", "Merged", 29),
             knob("sa3", "Axis 2", 31),
@@ -3034,6 +3042,7 @@ set_axis = {{ stepped_axis = "sa2", to = 50 }}
         let own = own_axes(&p, &bindings(), id(THROTTLE)).unwrap();
         assert_eq!(own.names, ["Axis", "Merged", "Axis 2"]);
         assert_eq!(own.merges, ["Both"]);
+        assert_eq!(own.set_by, 2, "two buttons, a cycle's row too");
         let kinds: Vec<_> = own.moves.iter().map(|m| m.kind).collect();
         assert_eq!(kinds, [ModifierKind::Trim, ModifierKind::Saturation]);
         assert!(own.breaks.is_empty());

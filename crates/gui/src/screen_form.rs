@@ -1143,7 +1143,6 @@ mod tests {
         assert_eq!(goes_with_preset(&w, None, false), Vec::<String>::new());
     }
 
-    /// Where the finger lands fills the field, only while it's blue; the strip's axis moving under it doesn't.
     /// A look with no room on a strip's part is the plain one as soon as the part is picked, not once the engine has said so.
     #[test]
     fn a_look_has_room_where_it_is_pointed() {
@@ -1175,6 +1174,7 @@ mod tests {
         }
     }
 
+    /// Where the finger lands fills the field, only while it's blue; the strip's axis moving under it doesn't.
     #[test]
     fn a_finger_on_a_strip_fills_the_field_with_its_part() {
         let screens = deck(Vec::new());

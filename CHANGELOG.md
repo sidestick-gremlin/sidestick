@@ -3,6 +3,44 @@
 Each version in a few lines: what's new, what's fixed, the bugs we already know about and the ones we're hunting. No
 need to report a known bug again, unless you have something new on it.
 
+## SideStick 0.9.4 (2027-01-01)
+
+**Your Loupedeck's keys show a gauge, an icon or your own picture and a button can set a knob where you like it.**
+
+### Before you fly
+
+- **Going back to 0.9.3**: it can't open a profile that uses one of the new things below (a key's look, your own picture, a screen in a
+  saturation or a trim, a button that sets an axis). To keep a way back, click "Back up everything" in Settings before you try them.
+- **"Detach" is gone from the saturation's window.** An axis that wants a saturation of its own: take the shared one off, then add a new one.
+
+### New
+
+- **A key's look**: a number, a ring, a dial, a bar, a graph of its last 30 seconds, a text or one of 48 icons. In the "Screen" window, "Look"
+  shows each one live, on your own key: click the one you like.
+- **Your own picture on a key**, a PNG or a JPG: under "Icon", "A picture of yours…". Its black lights up in the key's color. Your
+  pictures never go with a profile you share.
+- **A saturation and a trim show on a key** what they really do, "Trim +12 %": in their own window, under "Screen", click the red dot, then
+  hold Ctrl and press the key.
+- **"Set an axis to…"**: a button puts a knob you made an axis at a place, back to 0 for example. In a cycle, each press can go to the next
+  one: combat, landing, 0.
+- **A new cycle starts empty**: add your own rows, "Done" waits for two. You can delete any row now.
+- **The pre-map shows what doesn't fit**: "axes 9/8", the 9 in red.
+
+### Fixed
+
+- **A trim added next to a saturation** opened the saturation's window. "Cancel" there took the saturation away. Each opens its own now.
+- **"Add without them"**, on a device you bring back into a profile, left the axes made from its knobs. They go too now, the question tells
+  you which ones and Ctrl+Z undoes it.
+- **A light that comes from your game** has its name in the "Screen" window. It was a long code.
+
+### Known bugs
+
+- **The window can close and come back by itself** while Discord streams it, as another of its windows opens or closes.
+- **A profile written by hand with two saturations on one output** doesn't open, since 0.9.3: keep one of them.
+
+What 0.9.0 says below about known bugs still holds, except that there's an add-on to download now. The lowest brightness in a dark room is no
+longer a question: we tried it on the Loupedeck's screen and it's fine.
+
 ## SideStick 0.9.3 (2027-01-01)
 
 **Your Loupedeck's keys light up and a knob can trim your stick.** A few things from 0.9.2 change with it: read these first.

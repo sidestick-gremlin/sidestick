@@ -8,7 +8,7 @@ use sidestick_core::stepped::stepped_input;
 
 use crate::model::{DeviceView, MergeCommand};
 
-/// The three methods, in the dialog's order: "One each way", "The one pushed furthest", "Both added".
+/// The methods, in the dialog's order: "One each way", "The one pushed furthest".
 pub const HOWS: [MergeHow; 2] = [MergeHow::CenterSplit, MergeHow::Max];
 
 /// The merge dialog, open.

@@ -2493,7 +2493,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "sidestick-app"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "clap",
  "sidestick-core",
@@ -2511,7 +2511,7 @@ dependencies = [
 
 [[package]]
 name = "sidestick-core"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "minisign",
  "minisign-verify",
@@ -2523,7 +2523,7 @@ dependencies = [
 
 [[package]]
 name = "sidestick-doctor"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "serde",
  "sidestick-core",
@@ -2536,7 +2536,7 @@ dependencies = [
 
 [[package]]
 name = "sidestick-draw"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "flate2",
  "image",
@@ -2547,7 +2547,7 @@ dependencies = [
 
 [[package]]
 name = "sidestick-game-detect"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -2557,7 +2557,7 @@ dependencies = [
 
 [[package]]
 name = "sidestick-gui"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "arc-swap",
  "eframe",
@@ -2573,7 +2573,7 @@ dependencies = [
 
 [[package]]
 name = "sidestick-input"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "sidestick-core",
  "sidestick-draw",
@@ -2582,7 +2582,7 @@ dependencies = [
 
 [[package]]
 name = "sidestick-output"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "libloading 0.9.0",
  "sidestick-core",
@@ -2592,14 +2592,14 @@ dependencies = [
 
 [[package]]
 name = "sidestick-probe"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "sidestick-input",
 ]
 
 [[package]]
 name = "sidestick-sign"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "clap",
  "minisign",

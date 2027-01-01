@@ -978,6 +978,8 @@ pub struct OwnAxes {
     pub names: Vec<String>,
     /// The saturations and the trims they move on other devices: they stay, moved by nothing.
     pub moves: Vec<MovedLine>,
+    /// How many buttons of other devices set one ("Set an axis to…", a cycle's row): they stay, doing nothing.
+    pub set_by: usize,
     /// The merges reading one: they go too.
     pub merges: Vec<String>,
     /// The conditions reading their zones.
@@ -4450,6 +4452,7 @@ mod tests {
         let own = OwnAxes {
             names: vec!["Zoom".into()],
             moves: Vec::new(),
+            set_by: 0,
             merges: Vec::new(),
             breaks: Vec::new(),
         };
